@@ -98,6 +98,7 @@
   import { dispatchExtensionShortcut } from '$lib/stores/extensionShortcuts.svelte'
   import { shortcutsOverlay, openShortcutsOverlay } from '$lib/stores/shortcutsOverlay.svelte'
   import { executeCommand, openCommandPalette, registerCommand } from '$lib/stores/commandPalette.svelte'
+  import { contextPaneVisible as computeContextPaneVisible } from '$lib/contextPaneVisibility'
   import { isMacPlatform, withShortcut } from '$lib/keyboard/format'
   import { sharedPaneWidths, dragListWidth } from '$lib/sidebar/folderPane'
   import { getListAction, runListAction as runActionOnTarget } from '$lib/actions/listActions'
@@ -474,7 +475,7 @@
   // Selected conversation state
   let selectedThreadId = $state<string | null>(null)
   // An opened desktop conversation must not make its message index disappear.
-  const contextPaneVisible = $derived(!contextPaneAutoHide || contextPaneRevealed || (getLayoutMode() !== 'narrow' && !!selectedThreadId))
+  const contextPaneVisible = $derived(computeContextPaneVisible({ autoHide: contextPaneAutoHide, revealed: contextPaneRevealed, narrow: getLayoutMode() === 'narrow' }))
   let selectedConversationFolderId = $state<string | null>(null)
   let selectedConversationAccountId = $state<string | null>(null)
   // Read-state changes are intentionally excluded from the backend's global
