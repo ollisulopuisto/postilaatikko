@@ -3176,7 +3176,6 @@
   </div>
   {/if}
 
-  {#if folderId === 'triage'}<p class="border-b border-border px-3 py-2 text-xs text-muted-foreground">{$_('triage.defaultScope')}</p>{/if}
 
   {#if folderId && showQuickFilters && !allMailSearch}
     <div class="flex items-center gap-2 overflow-x-auto border-b border-border px-3 py-2" aria-label={$_('messageList.quickFilters')}>
