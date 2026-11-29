@@ -21,7 +21,7 @@
   import { laterQueue as readLaterQueue, undoLaterChange } from './lib/stores/later.svelte'
   import { laterQueue as replyLaterQueue } from './lib/stores/later.svelte'
   import { publishUndoOperationCreated, publishUndoOperationCompleted, rememberUnreadForUndo, setUnreadRestorer } from './lib/components/list/undoMutationEvents'
-  import { runMessageMutation } from './lib/components/list/mutationInFlight'
+  import { runMessageMutation, runArchiveMutation } from './lib/components/list/mutationInFlight'
   import type { virtualfolder } from '../wailsjs/go/models'
   import { GetAccounts, GetFolders, GetFolderTree, GetMessage, OpenMailWindow, OpenComposerWindow, MarkAsRead, MarkAsUnread, Star, Unstar, MarkAsSpamWithUndo, MarkAsNotSpamWithUndo, ArchiveWithUndo, ArchiveAndMarkReadWithUndo, UndoOperation } from '../wailsjs/go/app/App'
   import { EventsEmit, WindowSetTitle, Quit } from '../wailsjs/runtime/runtime'
@@ -171,7 +171,7 @@
     list?.handleActionComplete(false)
   }
   async function archive(ids: string[]) {
-    await run(() => runMessageMutation(ids, async () => {
+    await run(() => runArchiveMutation(ids, async () => {
       const result = await ArchiveWithUndo(ids)
       const operation = result.operationId
       publishUndoOperationCreated(operation, ids, 'archive')
@@ -194,7 +194,7 @@
       const flags = await Promise.all(ids.map(id => GetMessage(id).then(m => (m && !m.isRead ? id : null)).catch(() => null)))
       unreadIds = flags.filter((id): id is string => id !== null)
     }
-    await run(() => runMessageMutation(ids, async () => {
+    await run(() => runArchiveMutation(ids, async () => {
       const result = await ArchiveAndMarkReadWithUndo(ids)
       if (result.coalesced) return
       if (!result.atomic) {

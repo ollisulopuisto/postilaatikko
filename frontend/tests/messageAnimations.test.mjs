@@ -148,7 +148,7 @@ test('archive-and-read animates and mutates only resolved matched targets', asyn
     conversation: { messages: [{ id: 'matched' }, { id: 'unmatched' }] },
     resolveDisplayedMessageTarget: ids => { calls.push(['resolve', ids]); return targets },
     messageAnimations,
-    runMessageMutation: async (ids, mutation) => {
+    runArchiveMutation: async (ids, mutation) => {
       calls.push(['mutate', ids])
       assert.equal(messageAnimations.isAnimating('matched'), 'archive')
       assert.equal(messageAnimations.isAnimating('unmatched'), undefined)

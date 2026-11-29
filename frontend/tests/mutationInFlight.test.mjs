@@ -90,3 +90,31 @@ test('an overlapping batch is rejected as a whole', async () => {
   gate.resolve()
   await first
 })
+
+test('archive display hides before backend work and restores on rejection', async () => {
+  const { runArchiveMutation } = await loadGuard()
+  const phases = []
+  const previousWindow = globalThis.window
+  const previousEvent = globalThis.CustomEvent
+  globalThis.window = { dispatchEvent: event => { phases.push(event.detail.phase) } }
+  globalThis.CustomEvent = class { constructor(type, init) { this.type = type; this.detail = init.detail } }
+  try {
+    await assert.rejects(runArchiveMutation(['archive-fail'], async () => {
+      assert.deepEqual(phases, ['start'])
+      throw new Error('offline')
+    }), /offline/)
+    assert.deepEqual(phases, ['start', 'failed'])
+    phases.length = 0
+    const gate = deferred()
+    const running = runArchiveMutation(['archive-success'], async () => { await gate.promise })
+    assert.deepEqual(phases, ['start'])
+    await runArchiveMutation(['archive-success'], async () => assert.fail('duplicate ran'))
+    assert.deepEqual(phases, ['start'])
+    gate.resolve()
+    await running
+    assert.deepEqual(phases, ['start', 'settled'])
+  } finally {
+    globalThis.window = previousWindow
+    globalThis.CustomEvent = previousEvent
+  }
+})
