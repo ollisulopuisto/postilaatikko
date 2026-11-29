@@ -79,6 +79,9 @@ test('virtual all-unread archive stays hidden through stale reload and restores 
     })
     await page.waitForTimeout(800)
     assert.equal(await rows.count(),1,'confirmed real absence replaces tombstone')
+    // A later expiry tick must not resurrect frozen baseline rows.
+    await page.waitForTimeout(1200)
+    assert.equal(await rows.count(),1)
     assert.deepEqual(errors,[])
   } finally {
     await browser.close(); await server.close()

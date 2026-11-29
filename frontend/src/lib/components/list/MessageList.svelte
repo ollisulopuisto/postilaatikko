@@ -648,6 +648,7 @@
     if (phase === 'start' && !conversations.some(row => row.messageIds?.some(id => ids.includes(id)))) return
     if (phase === 'start') {
       pendingServerActionSelection = captureAutoSelectNext(activeList, selectedThreadId, checkedThreadIds)
+      releaseFrozenOrder()
       archiveTombstones.start(ids)
     }
     if (phase === 'failed') { archiveTombstones.fail(ids); pendingServerActionSelection = null }
@@ -2273,11 +2274,16 @@
       ? captureScrollAnchor(rows.map(row => ({ key: row.dataset.mailRowKey!, top: row.getBoundingClientRect().top, bottom: row.getBoundingClientRect().bottom })), viewportTop, container.scrollTop)
       : null
     const previousKeys = conversations.map(row => mailRowKey(row, accountId))
+    // An explicit archive owns reconciliation, not the passive frozen-order
+    // pill. Otherwise the baseline can keep a removed row until TTL expires.
+    conversations = reconcilePassiveRows(next, isVirtualFolderView && archivedDisplayIds.size > 0 ? 'replace' : mode)
     if (isVirtualFolderView) {
-      archiveTombstones.reconcile(new Set(next.flatMap(row => row.messageIds || [])))
+      // Frozen-order presentation can retain a removed backend row. Retire a
+      // tombstone only after the displayed data, not merely a provider page,
+      // has accepted the reconciled absence.
+      archiveTombstones.reconcile(new Set(conversations.flatMap(row => row.messageIds || [])))
       updateArchiveDisplay()
     }
-    conversations = reconcilePassiveRows(next, mode)
     // A same-folder refresh can drop the selected conversation (snoozed or
     // moved from another client): clear the phantom so Space can't open a
     // bulk action on a row that no longer exists. Never auto-select a
