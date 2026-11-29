@@ -4,6 +4,8 @@
 
 - Checking for updates no longer fails with "Päivityksiä ei voitu tarkistaa": release versions like 2026.11.28.2 have four numbers and the version parser accepted only three.
 
+- If the sender identities fail to load when a compose window opens (for example a slow remote helper), Send and draft save now retry the load instead of failing with "Valitse lähettäjän identiteetti" or "Tallennus epäonnistui", and show the real error if it still fails.
+
 - The Mac app icon now follows Apple's icon grid: the squircle sits at 824 pt inside the 1024 pt canvas with the standard transparent margin, instead of nearly filling it, and is shipped at full 1024 px resolution.
 
 - The Mac app's quick-filter row (All, Waiting for me, Unread, Read later) now shows icons instead of text labels; the names remain as hover tooltips and accessible labels. The grey explanatory paragraph at the top of the All folders list is removed.

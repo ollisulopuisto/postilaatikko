@@ -882,6 +882,8 @@
       return 'unchanged'
     }
 
+    await retryIdentitiesIfMissing()
+
     let resolveSaving!: (result: DraftSaveResult) => void
     savingComplete = new Promise<DraftSaveResult>(resolve => { resolveSaving = resolve })
 
@@ -1709,6 +1711,32 @@
     await validateAndSend()
   }
 
+  // Identities that failed to load at open (for example a slow or briefly
+  // unreachable remote helper) leave no sender, so Send and draft save would
+  // both fail. Try the load again at the point of use, and report the real error.
+  let identityRetry: Promise<void> | null = null
+  async function retryIdentitiesIfMissing(): Promise<void> {
+    if (selectedIdentityId && identities.some(i => i.id === selectedIdentityId)) return
+    if (identityRetry) return identityRetry
+    identityRetry = (async () => {
+      try {
+        if (api.getAllAccountIdentities) {
+          const groups = await api.getAllAccountIdentities()
+          allGroups = (groups || []).filter(g => !g.account?.noOutgoingServer)
+          identities = allGroups.flatMap(g => g.identities || [])
+        } else {
+          identities = await api.getIdentities(accountId)
+        }
+        const accountIdentities = identities.filter(i => i.accountId === accountId)
+        const pick = accountIdentities.find(i => i.isDefault) || accountIdentities[0] || identities[0]
+        if (pick) selectedIdentityId = pick.id
+      } catch (err) {
+        addToast({ type: 'error', message: String(err) })
+      }
+    })().finally(() => { identityRetry = null })
+    return identityRetry
+  }
+
   async function validateAndSend() {
     if (toRecipients.length === 0) {
       addToast({
@@ -1718,6 +1746,7 @@
       return
     }
 
+    await retryIdentitiesIfMissing()
     const selectedIdentity = identities.find(i => i.id === selectedIdentityId)
     if (!selectedIdentity) {
       addToast({
