@@ -120,16 +120,16 @@ func compareReleaseVersions(left, right string) (int, error) {
 	return 0, nil
 }
 
-func parseReleaseVersion(version string) ([3]int, error) {
-	var parsed [3]int
+func parseReleaseVersion(version string) ([4]int, error) {
+	var parsed [4]int
 	version = strings.TrimSpace(version)
 	version = strings.TrimPrefix(strings.TrimPrefix(version, "v"), "V")
 	if index := strings.IndexAny(version, "-+"); index >= 0 {
 		version = version[:index]
 	}
 	parts := strings.Split(version, ".")
-	if len(parts) == 0 || len(parts) > 3 {
-		return parsed, fmt.Errorf("expected semantic version")
+	if len(parts) == 0 || len(parts) > len(parsed) {
+		return parsed, fmt.Errorf("expected 1 to 4 numeric components")
 	}
 
 	for i, part := range parts {
