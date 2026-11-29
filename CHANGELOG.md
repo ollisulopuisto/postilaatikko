@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Searching all accounts in remote mode no longer fails with "context deadline exceeded" after 20 seconds: remote searches now get a 100 second budget, just above the helper's own 90 second cap, so slow searches return results (partial ones if the helper hits its cap).
+
 ## Postilaatikko 2026.11.29.1
 
 - A wide window no longer hides the folder and message columns on its own (#353).
