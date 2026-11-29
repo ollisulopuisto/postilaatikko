@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## Postilaatikko 2026.11.29.3
+
+- Mail you already archived elsewhere (e-archived) no longer pops back into dynamic unread views while the mailbox reconciles (#364).
+
 ## Postilaatikko 2026.11.29.2
 
 - Built helper and apibench binaries are no longer tracked in the repository; they are built on demand instead (#361, #362).
