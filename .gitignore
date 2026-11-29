@@ -61,3 +61,6 @@ npm-debug.log*
 # Cache
 .cache/
 .gitnexus
+
+# Built helper binary (repo root)
+/postilaatikko-helper
