@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## Postilaatikko 2026.11.29.1
+
+- A wide window no longer hides the folder and message columns on its own (#353).
+
+- The compose window keeps one sender-identity selection between opening and the retry, so a retried load cannot switch the sender behind your back (#358).
+
 - Checking for updates no longer fails with "Päivityksiä ei voitu tarkistaa": release versions like 2026.11.28.2 have four numbers and the version parser accepted only three.
 
 - If the sender identities fail to load when a compose window opens (for example a slow remote helper), Send and draft save now retry the load instead of failing with "Valitse lähettäjän identiteetti" or "Tallennus epäonnistui", and show the real error if it still fails.
