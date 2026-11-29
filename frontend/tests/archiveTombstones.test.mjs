@@ -47,6 +47,6 @@ const list = await readFile(new URL('../src/lib/components/list/MessageList.svel
 test('displayed virtual rows and keyboard navigation use the same tombstone-filtered list', () => {
   assert.match(list, /\{#each displayedConversations as conv, index/)
   assert.match(list, /: displayedConversations\s*\)/)
-  assert.match(list, /phase === 'failed'\) \{ archiveTombstones.fail\(ids\)/)
+  assert.match(list, /phase === 'failed'\) \{\s*archiveTombstones.fail\(ids\)/)
   assert.match(list, /archiveTombstones.reconciled\(/)
 })

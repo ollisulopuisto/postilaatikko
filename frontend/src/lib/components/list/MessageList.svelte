@@ -641,6 +641,7 @@
 
   const archiveTombstones = new ArchiveTombstones()
   let archivedDisplayIds = $state<Set<string>>(new Set())
+  const archiveRollbackRows = new Map<string, { row: message.Conversation; index: number }>()
   function updateArchiveDisplay() { archivedDisplayIds = archiveTombstones.ids() }
   function handleArchiveDisplay(event: CustomEvent<ArchiveDisplayDetail>) {
     if (!isVirtualFolderView) return
@@ -649,10 +650,29 @@
     if (phase === 'start') {
       pendingServerActionSelection = captureAutoSelectNext(activeList, selectedThreadId, checkedThreadIds)
       releaseFrozenOrder()
+      conversations.forEach((row, index) => {
+        if (row.messageIds?.some(id => ids.includes(id))) archiveRollbackRows.set(rowKey(row), { row: cloneHeader(row), index })
+      })
       archiveTombstones.start(ids)
     }
-    if (phase === 'failed') { archiveTombstones.fail(ids); pendingServerActionSelection = null }
-    if (phase === 'settled') { archiveTombstones.settle(ids); scheduleReload() }
+    if (phase === 'failed') {
+      archiveTombstones.fail(ids)
+      const restored = [...conversations]
+      for (const [key, snapshot] of archiveRollbackRows) {
+        if (!snapshot.row.messageIds?.some(id => ids.includes(id))) continue
+        if (!restored.some(row => rowKey(row) === key)) restored.splice(Math.min(snapshot.index, restored.length), 0, snapshot.row)
+        archiveRollbackRows.delete(key)
+      }
+      conversations = restored
+      frozen = freezeOrder(restored, cloneHeader)
+      pendingServerActionSelection = null
+      scheduleReload()
+    }
+    if (phase === 'settled') {
+      archiveTombstones.settle(ids)
+      for (const [key, snapshot] of archiveRollbackRows) if (snapshot.row.messageIds?.some(id => ids.includes(id))) archiveRollbackRows.delete(key)
+      scheduleReload()
+    }
     updateArchiveDisplay()
   }
 
@@ -929,6 +949,7 @@
 
     rememberListState()
     archiveTombstones.clear()
+    archiveRollbackRows.clear()
     updateArchiveDisplay()
     prevAccountId = currentAccount
     prevFolderId = currentFolder

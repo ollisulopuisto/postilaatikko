@@ -61,7 +61,18 @@ test('virtual all-unread archive stays hidden through stale reload and restores 
     await page.waitForTimeout(800)
     assert.equal(await rows.count(),1,'stale all-unread reload cannot resurrect row')
     if (process.env.POSTI_ARCHIVE_CAPTURE_DIR) await page.screenshot({path:process.env.POSTI_ARCHIVE_CAPTURE_DIR + '/posti-archive-pending.png'})
-    await page.evaluate(async () => {window.failArchive(new Error('provider offline'));await window.pendingArchive})
+    // A read-change refresh can remove the backend row before an archive
+    // failure compensates it. Rollback must restore from its own snapshot.
+    await page.evaluate(() => {
+      window.savedRows = structuredClone(window.CONVS)
+      window.CONVS = window.CONVS.filter(row => row.threadId !== 'one')
+      for(const cb of window.listeners.get('virtualfolder:cacheUpdated') || []) cb({virtualFolderId:'all-unread'})
+    })
+    await page.waitForTimeout(800)
+    await page.evaluate(async () => {
+      window.failArchive(new Error('provider offline'));await window.pendingArchive
+      window.CONVS = window.savedRows
+    })
     await page.waitForTimeout(200)
     assert.equal(await rows.count(),2,'failure restores original rows')
     if (process.env.POSTI_ARCHIVE_CAPTURE_DIR) await page.screenshot({path:process.env.POSTI_ARCHIVE_CAPTURE_DIR + '/posti-archive-restored.png'})
