@@ -1,9 +1,12 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import ts from 'typescript'
 
 const app = readFileSync(new URL('../src/App.svelte', import.meta.url), 'utf8')
 const layout = readFileSync(new URL('../src/lib/stores/layout.svelte.ts', import.meta.url), 'utf8')
+const helperJS = ts.transpileModule(readFileSync(new URL('../src/lib/contextPaneVisibility.ts', import.meta.url), 'utf8'), { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText
+const { contextPaneVisible: computeContextPaneVisible } = await import(`data:text/javascript;base64,${Buffer.from(helperJS).toString('base64')}`)
 function derived(name) {
   return app.match(new RegExp(`const ${name} = \\$derived\\(([^\\n]+)\\)`))[1]
 }
@@ -26,13 +29,15 @@ test('phone drill-down and explicit reader focus remain overlays', () => {
   }
 })
 
-test('auto-hide cannot hide the desktop index while a conversation is selected', () => {
+test('auto-hide cannot hide the desktop index in wide windows, with or without a selected conversation', () => {
   for (const mode of ['medium', 'full']) {
-    const values = { contextPaneAutoHide: true, contextPaneRevealed: false, getLayoutMode: () => mode, selectedThreadId: 'thread-1' }
+    const values = { contextPaneAutoHide: true, contextPaneRevealed: false, getLayoutMode: () => mode, selectedThreadId: 'thread-1', computeContextPaneVisible }
     assert.equal(evaluate(derived('contextPaneVisible'), values), true, mode)
     values.selectedThreadId = null
-    assert.equal(evaluate(derived('contextPaneVisible'), values), false, 'auto-hide still works without an opened conversation')
+    assert.equal(evaluate(derived('contextPaneVisible'), values), true, 'no blank state: the index stays when nothing is open')
   }
+  const narrow = { contextPaneAutoHide: true, contextPaneRevealed: false, getLayoutMode: () => 'narrow', selectedThreadId: null, computeContextPaneVisible }
+  assert.equal(evaluate(derived('contextPaneVisible'), narrow), false, 'narrow windows keep auto-hide')
 })
 
 test('shared overlay transitions remain available to Contacts at medium widths', () => {
