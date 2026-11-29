@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## Postilaatikko 2026.11.29.2
+
+- Built helper and apibench binaries are no longer tracked in the repository; they are built on demand instead (#361, #362).
+
 - Searching all accounts in remote mode no longer fails with "context deadline exceeded" after 20 seconds: remote searches now get a 100 second budget, just above the helper's own 90 second cap, so slow searches return results (partial ones if the helper hits its cap).
 
 ## Postilaatikko 2026.11.29.1
