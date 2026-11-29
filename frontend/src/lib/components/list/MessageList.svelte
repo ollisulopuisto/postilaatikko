@@ -14,6 +14,8 @@
 </script>
 
 <script lang="ts">
+  import { ArchiveTombstones } from './archiveTombstones'
+  import { ARCHIVE_DISPLAY_EVENT, type ArchiveDisplayDetail } from './mutationInFlight'
   import { refreshVirtualView, isExpectedSearchCancellation } from './virtualFolderRefresh'
   import { freezeOrder, updateFrozenOrder, frozenRows, appendFrozenRows, type FrozenOrder } from './frozenOrder'
   import { focusedRowKey, findFocusedRow } from './focusedRow'
@@ -637,8 +639,31 @@
     }, 300)
   }
 
+  const archiveTombstones = new ArchiveTombstones()
+  let archivedDisplayIds = $state<Set<string>>(new Set())
+  function updateArchiveDisplay() { archivedDisplayIds = archiveTombstones.ids() }
+  function handleArchiveDisplay(event: CustomEvent<ArchiveDisplayDetail>) {
+    if (!isVirtualFolderView) return
+    const { phase, ids } = event.detail
+    if (phase === 'start' && !conversations.some(row => row.messageIds?.some(id => ids.includes(id)))) return
+    if (phase === 'start') {
+      pendingServerActionSelection = captureAutoSelectNext(activeList, selectedThreadId, checkedThreadIds)
+      archiveTombstones.start(ids)
+    }
+    if (phase === 'failed') { archiveTombstones.fail(ids); pendingServerActionSelection = null }
+    if (phase === 'settled') { archiveTombstones.settle(ids); scheduleReload() }
+    updateArchiveDisplay()
+  }
+
+
   // Listen for folder sync events from backend
   onMount(() => {
+    window.addEventListener(ARCHIVE_DISPLAY_EVENT, handleArchiveDisplay as (e: Event) => void)
+    const archiveExpiryTimer = setInterval(updateArchiveDisplay, 1000)
+    onDestroy(() => {
+      clearInterval(archiveExpiryTimer)
+      window.removeEventListener(ARCHIVE_DISPLAY_EVENT, handleArchiveDisplay as (e: Event) => void)
+    })
     void virtualFoldersStore.load()
     EventsOn('folder:synced', (data: { accountId: string; folderId: string }) => {
       // Reload if this is the current folder, or unified inbox when an inbox folder synced
@@ -653,9 +678,11 @@
       partial?: boolean
       undoAvailable?: boolean
       groups?: { state: string }[]
-      affected?: { accountId: string; folderId: string }[]
+      affected?: { accountId: string; folderId: string; messageId?: string }[]
     }) => {
+      if (data.state === 'undone' && data.operationId) { archiveTombstones.undo(data.operationId); updateArchiveDisplay() }
       if (data.state === 'reset_required') {
+        archiveTombstones.clear(); updateArchiveDisplay()
         scheduleReload()
         return
       }
@@ -674,6 +701,8 @@
         )
       }
       if (data.state !== 'sent' && data.state !== 'undone' && data.state !== 'outcome_unknown') return
+      if (data.state === 'outcome_unknown') { archiveTombstones.clear(); updateArchiveDisplay() }
+      archiveTombstones.reconciled((data.affected || []).flatMap(ref => ref.messageId ? [ref.messageId] : []))
       for (const ref of data.affected || []) {
         const relevant = (isUnifiedView && isUnifiedSpecialFolder(ref.accountId, ref.folderId)) ||
           (isVirtualFolderView && virtualFolderContains(ref.folderId)) ||
@@ -895,6 +924,8 @@
     if (currentAccount === prevAccountId && currentFolder === prevFolderId) return
 
     rememberListState()
+    archiveTombstones.clear()
+    updateArchiveDisplay()
     prevAccountId = currentAccount
     prevFolderId = currentFolder
     releaseFrozenOrder()
@@ -1754,6 +1785,9 @@
   // The list shared by rendering, keyboard navigation and action follow-up.
   // Inbox cards deliberately omit collapsed and "Show all" rows, so using the
   // raw backend list here would select a conversation the user cannot see.
+  const displayedConversations = $derived(isVirtualFolderView
+    ? conversations.filter(row => !row.messageIds?.some(id => archivedDisplayIds.has(id)))
+    : conversations)
   const activeList = $derived(
     isSearchMode
       ? (serverSearchMode ? serverSearchResults : searchResults)
@@ -1764,7 +1798,7 @@
           inboxDisplayMode === 'chronological',
           visibleInboxConversations,
         )
-        : conversations
+        : displayedConversations
   )
   const activeCount = $derived(
     isSearchMode
@@ -2039,7 +2073,7 @@
 
   /** Thread ids of the rendered rows containing the given message ids. */
   export function threadIdsForMessages(messageIds: string[]): string[] {
-    return threadIdsForMessageIds(activeList, messageIds)
+    return threadIdsForMessageIds(isVirtualFolderView ? conversations : activeList, messageIds)
   }
 
   export function handleActionComplete(autoSelectNext: boolean = false, affectedThreadIds?: readonly string[], affectedMessageIds?: readonly string[]) {
@@ -2239,6 +2273,10 @@
       ? captureScrollAnchor(rows.map(row => ({ key: row.dataset.mailRowKey!, top: row.getBoundingClientRect().top, bottom: row.getBoundingClientRect().bottom })), viewportTop, container.scrollTop)
       : null
     const previousKeys = conversations.map(row => mailRowKey(row, accountId))
+    if (isVirtualFolderView) {
+      archiveTombstones.reconcile(new Set(next.flatMap(row => row.messageIds || [])))
+      updateArchiveDisplay()
+    }
     conversations = reconcilePassiveRows(next, mode)
     // A same-folder refresh can drop the selected conversation (snoozed or
     // moved from another client): clear the phantom so Space can't open a
@@ -2739,11 +2777,14 @@
   }
 
   function handleUndoOperationCreated(event: CustomEvent<UndoOperationCreatedDetail>) {
+    archiveTombstones.associate(event.detail.operationId, event.detail.messageIds)
     associateSearchSnapshot(event.detail.operationId, event.detail.messageIds)
   }
 
   function handleUndoOperationCompleted(event: CustomEvent<string>) {
     releaseFrozenOrder()
+    archiveTombstones.undo(event.detail)
+    updateArchiveDisplay()
     restoreSearchSnapshot(event.detail)
   }
 
@@ -3672,7 +3713,7 @@
         {#if loading}<div class="flex justify-center py-4 text-sm text-muted-foreground"><Icon icon="mdi:loading" class="mr-2 h-4 w-4 animate-spin" />{$_('common.loading')}</div>{/if}
       {/if}
     {:else}
-      {#each conversations as conv, index (conv.threadId + '-' + (conv.accountId || accountId || ''))}
+      {#each displayedConversations as conv, index (conv.threadId + '-' + (conv.accountId || accountId || ''))}
         {@const convAccountId = (conv as any).accountId || accountId}
         {@const convFolderId = (conv as any).folderId || folderId}
         <ConversationRow

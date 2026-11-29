@@ -44,7 +44,7 @@
   import { PendingReadOnLeave } from './pendingReadOnLeave'
   import { preserveThreadMessageScope } from './threadScope'
   import { publishUndoOperationCompleted, publishUndoOperationCreated, rememberUnreadForUndo, setUnreadRestorer } from '../list/undoMutationEvents'
-  import { runMessageMutation } from '../list/mutationInFlight'
+  import { runMessageMutation, runArchiveMutation } from '../list/mutationInFlight'
   import { messageAnimations } from '$lib/stores/messageAnimations.svelte'
   import { getThreadSnapshot, setThreadSnapshot } from './threadSnapshotCache'
 
@@ -1305,7 +1305,7 @@
     try {
       messageIds = await resolveDisplayedMessageTarget(messageIds)
       messageAnimations.startRemoval(messageIds, 'archive')
-      await runMessageMutation(messageIds, async () => {
+      await runArchiveMutation(messageIds, async () => {
         moveMutationInFlight = true
         try {
           const result = await ArchiveWithUndo(messageIds)
@@ -1333,7 +1333,7 @@
       messageIds = await resolveDisplayedMessageTarget(messageIds)
       const unreadIds = (conversation?.messages ?? []).filter(m => !m.isRead && messageIds.includes(m.id)).map(m => m.id)
       messageAnimations.startRemoval(messageIds, 'archive')
-      await runMessageMutation(messageIds, async () => {
+      await runArchiveMutation(messageIds, async () => {
         moveMutationInFlight = true
         try {
           const result = await ArchiveAndMarkReadWithUndo(messageIds)

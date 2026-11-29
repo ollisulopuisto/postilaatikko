@@ -147,7 +147,6 @@ test('App specific Archive/Spam toasts use returned tokens while Ctrl+Z remains 
 
 test('App-owned message mutations share one guard through the list action executor', () => {
   for (const handler of [
-    'handleBulkArchive',
     'handleBulkSpam',
     'handleBulkMarkRead',
     'handleUndoLastFlag',
@@ -157,6 +156,7 @@ test('App-owned message mutations share one guard through the list action execut
     assert.match(extractFunction(appSource, handler), /runMessageMutation\(messageIds,/)
   }
 
+  assert.match(extractFunction(appSource, 'handleBulkArchive'), /runArchiveMutation\(messageIds,/)
   assert.match(extractFunction(appSource, 'runListAction'), /runActionOnTarget\(/)
   assert.match(messageListSource, /onBulkAction\?: \(actionId: string/)
   assert.match(messageListSource, /onBulkAction\?\.\(actionId\)/)

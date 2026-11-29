@@ -106,7 +106,7 @@
   import type { ActionTarget, ListTarget, MessageActionExecutor, RunOptions } from '$lib/actions/types'
   import { initLayout, getLayoutMode, getResponsiveView, showViewer, hideViewer, showSidebar, hideSidebar, isResponsive } from '$lib/stores/layout.svelte'
   import { publishUndoOperationCompleted, publishUndoOperationCreated, rememberUnreadForUndo, setUnreadRestorer } from '$lib/components/list/undoMutationEvents'
-  import { runMessageMutation } from '$lib/components/list/mutationInFlight'
+  import { runMessageMutation, runArchiveMutation } from '$lib/components/list/mutationInFlight'
   import { messageAnimations } from '$lib/stores/messageAnimations.svelte'
   // @ts-ignore - wailsjs path
   import { PrepareComposerReply, GetPendingMailto, GetDraftForEdit, DeleteDraft, ClearDraftHistory, SendMessageWithDraftGuard, DispatchRemotePendingSend, CancelPendingSend, CompletePendingSend, DismissFilterSuggestion, MarkFilterSuggestionCreated, ListPendingSends, MarkAsRead, MarkAsUnread, Star, Unstar, ArchiveWithUndo, ArchiveAndMarkReadWithUndo, MarkAsSpamWithUndo, MarkAsNotSpamWithUndo, ResolveMailActionTarget, GetMessage, UndoOperation, UndoLatestWithResult, SyncMailboxActionEvents, GetTermsAccepted, SetTermsAccepted, RefreshWindowConstraints, AcceptCertificate, GetStartHiddenActive, CloseWindow, QuitApp, RequestQuitApp, CancelQuitAppRequest, OpenComposerWindow, OpenMailWindow, OpenReaderWindow, GetSystemTheme, NotifyStartupComplete, GetOAuthBuildStatus, GetOAuthWarningDisabled, SetOAuthWarningDisabled, GetLastSeenVersion, SetLastSeenVersion, GetAppInfo, GetWindowDecorationStatus } from '../wailsjs/go/app/App.js'
@@ -2501,7 +2501,7 @@
   async function handleBulkArchive(messageIds: string[]) {
     messageAnimations.startRemoval(messageIds, 'archive')
     try {
-      await runMessageMutation(messageIds, async () => {
+      await runArchiveMutation(messageIds, async () => {
         const result = await ArchiveWithUndo(messageIds)
         if (result.coalesced) return
         showTargetedUndoToast($_('toast.archived'), result.operationId, messageIds, 'archive')
@@ -2530,7 +2530,7 @@
         const flags = await Promise.all(messageIds.map(id => GetMessage(id).then(m => (m && !m.isRead ? id : null)).catch(() => null)))
         unreadIds = flags.filter((id): id is string => id !== null)
       }
-      await runMessageMutation(messageIds, async () => {
+      await runArchiveMutation(messageIds, async () => {
         const result = await ArchiveAndMarkReadWithUndo(messageIds)
         if (result.coalesced) return
         if (!result.atomic) {

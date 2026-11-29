@@ -273,3 +273,40 @@ func TestExecuteActionGroupArchiveMarkReadRestoresOnlyOriginallyUnread(t *testin
 		t.Errorf("both messages must be back in fin, got m1=%q m2=%q", folderByID["m1"], folderByID["m2"])
 	}
 }
+
+// An all-folders unread view includes Archive/All Mail. The first move must
+// never expose the message there while it is still unread.
+func TestArchiveReadMarksReadBeforeMoving(t *testing.T) {
+	operations, messages, db := setupArchiveReadUndoRuntime(t)
+	move := moveToFolderInDB(db)
+	operations.setIMAPFlagsFunc = func(string, string, []*message.Message, string, bool) error { return nil }
+	operations.moveToFolderFunc = func(msgs []*message.Message, dst *folder.Folder) error {
+		current, err := messages.GetByIDs([]string{"m1"})
+		if err != nil {
+			return err
+		}
+		if !current[0].IsRead {
+			t.Error("archive move ran while the message still matched an all-folders unread view")
+		}
+		return move(msgs, dst)
+	}
+	if err := operations.ExecuteActionGroup(context.Background(), v1.ActionRequest{Action: v1.ActionArchiveMarkRead}, archiveReadGroup()); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestArchiveReadRestoresReadStateWhenMoveFails(t *testing.T) {
+	operations, messages, _ := setupArchiveReadUndoRuntime(t)
+	operations.setIMAPFlagsFunc = func(string, string, []*message.Message, string, bool) error { return nil }
+	operations.moveToFolderFunc = func([]*message.Message, *folder.Folder) error { return errors.New("move failed") }
+	if err := operations.ExecuteActionGroup(context.Background(), v1.ActionRequest{Action: v1.ActionArchiveMarkRead}, archiveReadGroup()); err == nil {
+		t.Fatal("expected move error")
+	}
+	current, err := messages.GetByIDs([]string{"m1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if current[0].IsRead || current[0].FolderID != "fin" {
+		t.Fatalf("failed archive changed original state: %+v", current[0])
+	}
+}

@@ -144,15 +144,14 @@ func (o *mailboxActionOperations) executeActionGroup(ctx context.Context, req v1
 		if err != nil {
 			return err
 		}
-		if _, err := o.ArchiveMessages(group.MessageIDs); err != nil {
-			return err
-		}
+		// Clear unread membership before moving into Archive/All Mail, which
+		// an all-folders dynamic unread view also searches.
 		if err := o.MarkAsRead(group.MessageIDs); err != nil {
-			// The move already happened at the provider, the read leg can fail
-			// after changing some provider flags, and a group that is not
-			// confirmed keeps no Undo snapshot. Compensate both legs before
-			// reporting the failure; any compensation error is surfaced with
-			// the failure so the state is repairable instead of silent.
+			return errors.Join(err, o.restoreGroupState(group, original))
+		}
+		if _, err := o.ArchiveMessages(group.MessageIDs); err != nil {
+			// Either leg can partially change provider/local state. Preserve
+			// compensation of both the folder and original read flags.
 			return errors.Join(err, o.restoreGroupState(group, original))
 		}
 		return nil
