@@ -109,6 +109,11 @@ func (a *App) SyncFolder(accountID, folderID string) error {
 	return a.syncFolder(accountID, folderID, true)
 }
 func (a *App) syncFolder(accountID, folderID string, restart bool) error {
+	if a.remoteServiceMode {
+		// The remote helper owns mailbox sync, so a manual refresh only
+		// reloads what the helper already has: nothing to do here.
+		return nil
+	}
 	if err := a.ensureSyncOwnership(); err != nil {
 		return err
 	}
