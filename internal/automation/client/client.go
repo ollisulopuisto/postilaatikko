@@ -515,15 +515,23 @@ func (c *Client) MutateFilterRule(ctx context.Context, req v1.FilterRuleMutation
 	return err
 }
 
+// WithTimeout returns a copy of the client that keeps the pinned endpoint,
+// credential and transport but applies a different per-request budget. The
+// receiver is unchanged. Caller cancellation remains authoritative and no
+// request is replayed.
+func (c *Client) WithTimeout(timeout time.Duration) *Client {
+	copy := *c
+	httpClient := *c.httpClient
+	httpClient.Timeout = timeout
+	copy.httpClient = &httpClient
+	return &copy
+}
+
 // gmailOwnerOperationClient keeps the pinned endpoint/credential/transport but
 // allows provider work beyond the connector's two-second health-read timeout.
 // Caller cancellation remains authoritative and no request is replayed.
 func (c *Client) gmailOwnerOperationClient() *Client {
-	copy := *c
-	httpClient := *c.httpClient
-	httpClient.Timeout = 30 * time.Second
-	copy.httpClient = &httpClient
-	return &copy
+	return c.WithTimeout(30 * time.Second)
 }
 
 // GmailPublication performs one explicit account-owning helper operation.
