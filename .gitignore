@@ -64,3 +64,6 @@ npm-debug.log*
 
 # Built helper binary (repo root)
 /postilaatikko-helper
+
+# Built apibench binary (repo root)
+/postilaatikko-apibench
