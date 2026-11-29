@@ -48,6 +48,13 @@ const (
 	// than the loopback budget.
 	mailboxRemoteAPIRequestTimeout = 20 * time.Second
 	mailboxMutationTimeout         = 30 * time.Second
+	// A search is not a health read: the helper fans the query out to the
+	// provider (thread list plus per-thread metadata) for every selected
+	// account and caps that work at 90 seconds server-side, after which it
+	// answers with partial results. Give the client a budget just above that
+	// cap so a slow but successful search returns instead of dying at the
+	// generic remote budget with "context deadline exceeded".
+	mailboxSearchRequestTimeout = 100 * time.Second
 )
 
 var (
@@ -581,7 +588,7 @@ func (c *mailboxServiceConnector) search(ctx context.Context, sessionID string, 
 			delete(c.searches, sessionID)
 		}
 	}()
-	return client.Search(searchCtx, req)
+	return client.WithTimeout(mailboxSearchRequestTimeout).Search(searchCtx, req)
 }
 
 func (c *mailboxServiceConnector) readThread(ctx context.Context, ref views.ThreadRef, scope views.Scope) (*views.ThreadView, error) {
