@@ -19,6 +19,9 @@ func TestCompareReleaseVersions(t *testing.T) {
 		{name: "short version", left: "1.2", right: "1.2.0", want: 0},
 		{name: "release metadata ignored", left: "1.2.3+linux", right: "1.2.3", want: 0},
 		{name: "prerelease numeric core", left: "1.2.4-beta.1", right: "1.2.3", want: 1},
+		{name: "four part calendar release newer", left: "2026.11.28.3", right: "2026.11.28.2", want: 1},
+		{name: "four part calendar release older", left: "v2026.11.12.1", right: "2026.11.28.2", want: -1},
+		{name: "four part same with build suffix", left: "2026.11.28.2", right: "2026.11.28.2-test.46189486616.1+b4117735ca3e", want: 0},
 		{name: "invalid", left: "latest", right: "1.0.0", wantErr: true},
 	}
 
@@ -42,7 +45,7 @@ func TestCompareReleaseVersions(t *testing.T) {
 }
 
 func TestParseReleaseVersionRejectsTooManyComponents(t *testing.T) {
-	if _, err := parseReleaseVersion("1.2.3.4"); err == nil {
+	if _, err := parseReleaseVersion("1.2.3.4.5"); err == nil {
 		t.Fatal("expected too many version components to fail")
 	}
 }

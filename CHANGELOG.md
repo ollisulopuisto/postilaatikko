@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Checking for updates no longer fails with "Päivityksiä ei voitu tarkistaa": release versions like 2026.11.28.2 have four numbers and the version parser accepted only three.
+
 - The Mac app icon now follows Apple's icon grid: the squircle sits at 824 pt inside the 1024 pt canvas with the standard transparent margin, instead of nearly filling it, and is shipped at full 1024 px resolution.
 
 - The desktop's local mode now lists and counts conversations with the same code as the mailbox service, so the two cannot drift apart. Local folder and unified lists also get the faster first page, and unified Archive orders same-time conversations the same way in both modes.
