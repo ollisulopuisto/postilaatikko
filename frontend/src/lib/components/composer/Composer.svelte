@@ -1057,43 +1057,7 @@
     }
     // Load identities — try cross-account first (main window), fall back to single-account (detached)
     try {
-      // When replying or forwarding on a no-outgoing account, honor that
-      // account's configured Reply/Forward-with identity (if any). Captured
-      // from the pre-filter list because no-outgoing accounts are removed
-      // before the picker sees them.
-      let replyForwardIdentity: account.Identity | null = null
-
-      if (api.getAllAccountIdentities) {
-        const groups = await api.getAllAccountIdentities()
-        const sourceGroup = (groups || []).find(g => g.account?.id === accountId)
-        // Exclude receive-only accounts: their identities can't actually
-        // be used as a From address, so they don't belong in the picker.
-        allGroups = (groups || []).filter(g => !g.account?.noOutgoingServer)
-        identities = allGroups.flatMap(g => g.identities || [])
-
-        const sourceReplyForwardId = sourceGroup?.account?.noOutgoingServer
-          ? ((sourceGroup.account as any).replyForwardIdentityId || '')
-          : ''
-        if (sourceReplyForwardId) {
-          replyForwardIdentity = identities.find(i => i.id === sourceReplyForwardId) || null
-        }
-      }
-      if (!api.getAllAccountIdentities) {
-        // Detached window — single account only
-        identities = await api.getIdentities(accountId)
-      }
-
-      // Select identity: explicit recipient match wins; then the source
-      // account's Reply/Forward-with preference (no-outgoing accounts
-      // only); then this account's default identity; then the first
-      // available identity as the ultimate fallback.
-      const matchedIdentity = selectIdentityForReply()
-      const accountIdentities = identities.filter(i => i.accountId === accountId)
-      const defaultIdentity = accountIdentities.find(i => i.isDefault) || accountIdentities[0]
-      const selectedIdentity = matchedIdentity || replyForwardIdentity || defaultIdentity || identities[0]
-      if (selectedIdentity) {
-        selectedIdentityId = selectedIdentity.id
-      }
+      await loadAndSelectIdentity()
     } catch (err) {
       console.error('Failed to load identities:', err)
       // Without this the first Send only says "select a sender identity" and
@@ -1711,6 +1675,48 @@
     await validateAndSend()
   }
 
+  // Loads every identity and picks the sender. Used both when the composer
+  // opens and when Send/draft save retry a failed load, so the choice is the same.
+  async function loadAndSelectIdentity(): Promise<void> {
+    // When replying or forwarding on a no-outgoing account, honor that
+    // account's configured Reply/Forward-with identity (if any). Captured
+    // from the pre-filter list because no-outgoing accounts are removed
+    // before the picker sees them.
+    let replyForwardIdentity: account.Identity | null = null
+
+    if (api.getAllAccountIdentities) {
+      const groups = await api.getAllAccountIdentities()
+      const sourceGroup = (groups || []).find(g => g.account?.id === accountId)
+      // Exclude receive-only accounts: their identities can't actually
+      // be used as a From address, so they don't belong in the picker.
+      allGroups = (groups || []).filter(g => !g.account?.noOutgoingServer)
+      identities = allGroups.flatMap(g => g.identities || [])
+
+      const sourceReplyForwardId = sourceGroup?.account?.noOutgoingServer
+        ? ((sourceGroup.account as any).replyForwardIdentityId || '')
+        : ''
+      if (sourceReplyForwardId) {
+        replyForwardIdentity = identities.find(i => i.id === sourceReplyForwardId) || null
+      }
+    }
+    if (!api.getAllAccountIdentities) {
+      // Detached window — single account only
+      identities = await api.getIdentities(accountId)
+    }
+
+    // Select identity: explicit recipient match wins; then the source
+    // account's Reply/Forward-with preference (no-outgoing accounts
+    // only); then this account's default identity; then the first
+    // available identity as the ultimate fallback.
+    const matchedIdentity = selectIdentityForReply()
+    const accountIdentities = identities.filter(i => i.accountId === accountId)
+    const defaultIdentity = accountIdentities.find(i => i.isDefault) || accountIdentities[0]
+    const selectedIdentity = matchedIdentity || replyForwardIdentity || defaultIdentity || identities[0]
+    if (selectedIdentity) {
+      selectedIdentityId = selectedIdentity.id
+    }
+  }
+
   // Identities that failed to load at open (for example a slow or briefly
   // unreachable remote helper) leave no sender, so Send and draft save would
   // both fail. Try the load again at the point of use, and report the real error.
@@ -1720,16 +1726,7 @@
     if (identityRetry) return identityRetry
     identityRetry = (async () => {
       try {
-        if (api.getAllAccountIdentities) {
-          const groups = await api.getAllAccountIdentities()
-          allGroups = (groups || []).filter(g => !g.account?.noOutgoingServer)
-          identities = allGroups.flatMap(g => g.identities || [])
-        } else {
-          identities = await api.getIdentities(accountId)
-        }
-        const accountIdentities = identities.filter(i => i.accountId === accountId)
-        const pick = accountIdentities.find(i => i.isDefault) || accountIdentities[0] || identities[0]
-        if (pick) selectedIdentityId = pick.id
+        await loadAndSelectIdentity()
       } catch (err) {
         addToast({ type: 'error', message: String(err) })
       }

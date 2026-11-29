@@ -17,3 +17,17 @@ test('a failed identity load is shown to the user, not only logged', () => {
   assert.ok(failure > -1)
   assert.match(onMount.slice(failure, failure + 400), /addToast\(\{ type: 'error'/)
 })
+
+test('open and retry pick the sender through one shared selection (reply identity honored on retry)', () => {
+  const fn = composer.indexOf('async function loadAndSelectIdentity(')
+  assert.ok(fn > -1, 'shared loadAndSelectIdentity must exist')
+  const body = composer.slice(fn, composer.indexOf('\n  }\n', fn))
+  assert.match(body, /selectIdentityForReply\(\)/)
+  assert.match(body, /replyForwardIdentity/)
+  assert.match(body, /noOutgoingServer/)
+  const retryAt = composer.indexOf('async function retryIdentitiesIfMissing(')
+  const retry = composer.slice(retryAt, composer.indexOf('\n  }\n', retryAt))
+  assert.match(retry, /loadAndSelectIdentity\(\)/)
+  assert.doesNotMatch(retry, /identities\[0\]/, 'retry must not re-pick a sender on its own')
+  assert.ok(onMount.includes('await loadAndSelectIdentity()'), 'open path must use the shared function')
+})
