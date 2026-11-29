@@ -43,6 +43,10 @@ const (
 	desktopRemoteMailboxSecretName = "mailbox_service_remote_client"
 	mailboxServiceEndpoint         = "http://127.0.0.1:8029"
 	mailboxAPIRequestTimeout       = 2 * time.Second
+	// A remote helper is reached over the network (for example a tailnet) and
+	// can be slow on first connect or while it syncs, so it needs far more
+	// than the loopback budget.
+	mailboxRemoteAPIRequestTimeout = 20 * time.Second
 	mailboxMutationTimeout         = 30 * time.Second
 )
 
@@ -180,7 +184,7 @@ func (c *mailboxServiceConnector) getClient() (*automationclient.Client, error) 
 			}
 		}
 		c.credential = &credential
-		c.client = newMailboxAPIClientAtWithTimeout(endpoint, credential.Token, mailboxAPIRequestTimeout, c.transport)
+		c.client = newMailboxAPIClientAtWithTimeout(endpoint, credential.Token, mailboxRequestTimeoutFor(endpoint), c.transport)
 		return c.client, nil
 	} else if !errors.Is(err, keyring.ErrCredentialNotFound) {
 		return nil, err
@@ -213,7 +217,7 @@ func (c *mailboxServiceConnector) getClient() (*automationclient.Client, error) 
 		return nil, err
 	}
 	c.credential = &desktopMailboxCredential{ClientID: grant.ClientID, Token: grant.Token}
-	c.client = newMailboxAPIClientAtWithTimeout(endpoint, grant.Token, mailboxAPIRequestTimeout, c.transport)
+	c.client = newMailboxAPIClientAtWithTimeout(endpoint, grant.Token, mailboxRequestTimeoutFor(endpoint), c.transport)
 	return c.client, nil
 }
 
@@ -283,6 +287,15 @@ func newMailboxAPIClientWithTimeout(token string, timeout time.Duration) *automa
 	return newMailboxAPIClientAtWithTimeout(mailboxServiceEndpoint, token, timeout)
 }
 
+// mailboxRequestTimeoutFor returns the per-request budget for an endpoint:
+// short for the local loopback helper, longer for a remote one.
+func mailboxRequestTimeoutFor(endpoint string) time.Duration {
+	if endpoint == "" || endpoint == mailboxServiceEndpoint {
+		return mailboxAPIRequestTimeout
+	}
+	return mailboxRemoteAPIRequestTimeout
+}
+
 func newMailboxAPIClientAt(endpoint, token string) *automationclient.Client {
 	return newMailboxAPIClientAtWithTimeout(endpoint, token, mailboxAPIRequestTimeout)
 }
@@ -338,7 +351,11 @@ func (c *mailboxServiceConnector) status(ctx context.Context) MailboxServiceStat
 			return MailboxServiceStatus{ErrorCode: "credential_unavailable", Message: "Desktop service credentials are unavailable."}
 		}
 	}
-	statusCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	statusTimeout := 2 * time.Second
+	if c.isRemote() {
+		statusTimeout = mailboxRemoteAPIRequestTimeout
+	}
+	statusCtx, cancel := context.WithTimeout(ctx, statusTimeout)
 	defer cancel()
 	capabilities, err := c.getCapabilities(statusCtx, client)
 	if err != nil {
@@ -1277,7 +1294,7 @@ func (a *App) ConfigureRemoteMailboxService(endpoint, token string) (MailboxServ
 		err := errors.New("enter the one-time bearer token issued for this desktop")
 		return MailboxServiceStatus{ErrorCode: "invalid_token", Message: err.Error()}, err
 	}
-	client := newMailboxAPIClientAtWithTimeout(validated, token, mailboxAPIRequestTimeout)
+	client := newMailboxAPIClientAtWithTimeout(validated, token, mailboxRemoteAPIRequestTimeout)
 	ctx := a.helperCommandContext()
 	capabilities, err := client.GetCapabilities(ctx)
 	if err != nil {

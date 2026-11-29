@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"sync"
 	"testing"
+	"time"
 
 	automationclient "github.com/ollisulopuisto/postilaatikko/internal/automation/client"
 	v1 "github.com/ollisulopuisto/postilaatikko/internal/automation/v1"
@@ -49,5 +50,15 @@ func TestMutateActionUsesConfiguredEndpoint(t *testing.T) {
 	}
 	if gotKey == "" {
 		t.Fatal("remote endpoint got no Idempotency-Key")
+	}
+}
+
+func TestMailboxRequestTimeoutForRemoteIsLonger(t *testing.T) {
+	if got := mailboxRequestTimeoutFor(mailboxServiceEndpoint); got != mailboxAPIRequestTimeout {
+		t.Fatalf("loopback timeout = %s, want %s", got, mailboxAPIRequestTimeout)
+	}
+	remote := mailboxRequestTimeoutFor("https://box.example.ts.net")
+	if remote < 10*time.Second || remote <= mailboxAPIRequestTimeout {
+		t.Fatalf("remote timeout = %s, want at least 10s and longer than loopback", remote)
 	}
 }
