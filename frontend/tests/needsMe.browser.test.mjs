@@ -73,7 +73,7 @@ test('real App retains Needs me through folder navigation and offers aggregate s
     await page.waitForFunction(()=>window.backendCalls.some(([name,args])=>name==='GetConversations'&&args[1]==='projects'&&args[5]==='needsMe'))
     await page.evaluate(()=>window.dispatchEvent(new CustomEvent('postilaatikko:navigate',{detail:{id:'triage',kind:'system',name:'All folders',folderType:'triage'}})))
     await page.waitForFunction(()=>window.backendCalls.some(([name,args])=>name==='GetUnifiedFolderConversations'&&args[0]==='triage'&&args[4]==='needsMe'))
-    await page.getByText('All enabled accounts. Excludes Spam, Sent, Drafts, Archive, Trash, All Mail and hidden folders. Snoozed mail returns when due.',{exact:true}).waitFor()
+    assert.equal(await page.getByText('All enabled accounts. Excludes Spam, Sent, Drafts, Archive, Trash, All Mail and hidden folders. Snoozed mail returns when due.',{exact:true}).count(),0)  // the explanatory paragraph was removed (sketch B)
     for(const lang of ['en','fi']){
       await page.evaluate(async lang=>{await(await import('/src/lib/i18n/index.ts')).initI18n(lang)},lang)
       await page.screenshot({path:join(captures,`needs-me-real-app-${lang}.png`),fullPage:true})

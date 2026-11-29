@@ -4,6 +4,8 @@
 
 - The Mac app icon now follows Apple's icon grid: the squircle sits at 824 pt inside the 1024 pt canvas with the standard transparent margin, instead of nearly filling it, and is shipped at full 1024 px resolution.
 
+- The Mac app's quick-filter row (All, Waiting for me, Unread, Read later) now shows icons instead of text labels; the names remain as hover tooltips and accessible labels. The grey explanatory paragraph at the top of the All folders list is removed.
+
 - The desktop's local mode now lists and counts conversations with the same code as the mailbox service, so the two cannot drift apart. Local folder and unified lists also get the faster first page, and unified Archive orders same-time conversations the same way in both modes.
 
 - Opening a folder no longer stalls while sync, filter moves or prefetch wait for the database write lock: message lists, counts and conversation reads use their own read-only connection pool, so queued writers can no longer take every connection.
