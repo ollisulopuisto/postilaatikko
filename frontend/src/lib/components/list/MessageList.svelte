@@ -702,7 +702,10 @@
         )
       }
       if (data.state !== 'sent' && data.state !== 'undone' && data.state !== 'outcome_unknown') return
-      if (data.state === 'outcome_unknown') { archiveTombstones.clear(); updateArchiveDisplay() }
+      if (data.state === 'outcome_unknown') {
+        archiveTombstones.fail((data.affected || []).flatMap(ref => ref.messageId ? [ref.messageId] : []))
+        updateArchiveDisplay()
+      }
       archiveTombstones.reconciled((data.affected || []).flatMap(ref => ref.messageId ? [ref.messageId] : []))
       for (const ref of data.affected || []) {
         const relevant = (isUnifiedView && isUnifiedSpecialFolder(ref.accountId, ref.folderId)) ||
