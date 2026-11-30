@@ -208,7 +208,6 @@
     "opening": "開啟中...",
     "attachFiles": "附加檔案",
     "filesAttached": "已附加 {count} 個檔案",
-    "ctrlEnterToSend": "Ctrl+Enter 傳送",
     "dropToAttach": "拖放檔案以插入或附加",
     "flatpakDndTitle": "無法使用拖放功能",
     "flatpakDndDescription": "除非您手動授予 Postilaatikko 存取檔案系統的權限，否則 Flatpak 版本無法使用拖放功能。",
@@ -874,9 +873,9 @@
     "yesterdayAt": "昨天 {time}"
   },
   "editor": {
-    "bold": "粗體（Ctrl+B）",
-    "italic": "斜體（Ctrl+I）",
-    "underline": "底線（Ctrl+U）",
+    "bold": "粗體",
+    "italic": "斜體",
+    "underline": "底線",
     "strikethrough": "刪除線",
     "textColor": "文字顏色",
     "customColor": "自訂顏色",

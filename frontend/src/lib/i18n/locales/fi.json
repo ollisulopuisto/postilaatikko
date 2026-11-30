@@ -542,7 +542,6 @@
     "emailTemplateSaveFailed": "Viestipohjan tallennus epäonnistui",
     "emailTemplateDeleteFailed": "Viestipohjan poisto epäonnistui",
     "filesAttached": "{count} tiedosto(a) liitetty",
-    "ctrlEnterToSend": "Lähetä painamalla Ctrl+Enter",
     "dropToAttach": "Pudota tiedostot tähän lisätäksesi tai liittääksesi ne",
     "flatpakDndTitle": "Vetäminen ja pudottaminen ei ole käytettävissä",
     "flatpakDndDescription": "Vetäminen ja pudottaminen ei ole käytettävissä Postilaatikon Flatpak-versiossa, ellet anna sille manuaalisesti lupaa käyttää tiedostojärjestelmääsi.",
@@ -1330,9 +1329,9 @@
     "yesterdayAt": "Eilen klo {time}"
   },
   "editor": {
-    "bold": "Lihavointi (Ctrl+B)",
-    "italic": "Kursivointi (Ctrl+I)",
-    "underline": "Alleviivaus (Ctrl+U)",
+    "bold": "Lihavointi",
+    "italic": "Kursivointi",
+    "underline": "Alleviivaus",
     "strikethrough": "Yliviivaus",
     "textColor": "Tekstin väri",
     "customColor": "Mukautettu väri",

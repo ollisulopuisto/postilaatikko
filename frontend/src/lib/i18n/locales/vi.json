@@ -208,7 +208,6 @@
     "opening": "Đang mở...",
     "attachFiles": "Đính kèm tệp",
     "filesAttached": "Đã đính kèm {count} tệp",
-    "ctrlEnterToSend": "Ctrl+Enter để gửi",
     "dropToAttach": "Thả tệp để chèn hoặc đính kèm",
     "flatpakDndTitle": "Kéo và thả không khả dụng",
     "flatpakDndDescription": "Kéo và thả không khả dụng trên phiên bản Flatpak của Postilaatikko trừ khi bạn cấp quyền truy cập hệ thống tệp theo cách thủ công.",
@@ -874,9 +873,9 @@
     "yesterdayAt": "Hôm qua lúc {time}"
   },
   "editor": {
-    "bold": "In đậm (Ctrl+B)",
-    "italic": "In nghiêng (Ctrl+I)",
-    "underline": "Gạch chân (Ctrl+U)",
+    "bold": "In đậm",
+    "italic": "In nghiêng",
+    "underline": "Gạch chân",
     "strikethrough": "Gạch ngang",
     "textColor": "Màu chữ",
     "customColor": "Màu tùy chỉnh",

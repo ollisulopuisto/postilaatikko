@@ -2,6 +2,7 @@
   import Icon from '@iconify/svelte'
   import type { Editor } from '@tiptap/core'
   import { _ } from '$lib/i18n'
+  import { withShortcut } from '$lib/keyboard/format'
 
   interface Props {
     editor: Editor | null
@@ -251,7 +252,7 @@
       class:opacity-50={isPlainTextMode}
       disabled={isPlainTextMode}
       tabindex="-1"
-      data-native-action="format.bold" title={$_('editor.bold')}
+      data-native-action="format.bold" title={withShortcut($_('editor.bold'), 'composer.bold')}
     >
       <Icon icon="mdi:format-bold" class="w-5 h-5" />
     </button>
@@ -267,7 +268,7 @@
       class:opacity-50={isPlainTextMode}
       disabled={isPlainTextMode}
       tabindex="-1"
-      data-native-action="format.italic" title={$_('editor.italic')}
+      data-native-action="format.italic" title={withShortcut($_('editor.italic'), 'composer.italic')}
     >
       <Icon icon="mdi:format-italic" class="w-5 h-5" />
     </button>
@@ -283,7 +284,7 @@
       class:opacity-50={isPlainTextMode}
       disabled={isPlainTextMode}
       tabindex="-1"
-      data-native-action="format.underline" title={$_('editor.underline')}
+      data-native-action="format.underline" title={withShortcut($_('editor.underline'), 'composer.underline')}
     >
       <Icon icon="mdi:format-underline" class="w-5 h-5" />
     </button>

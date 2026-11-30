@@ -210,7 +210,6 @@
     "opening": "Apertura...",
     "attachFiles": "Allega file",
     "filesAttached": "{count} file allegati",
-    "ctrlEnterToSend": "Ctrl+Enter per inviare",
     "dropToAttach": "Trascina i file per inserirli o allegarli",
     "flatpakDndTitle": "Trascinamento e rilascio non disponibili",
     "flatpakDndDescription": "Il trascinamento e il rilascio non sono disponibili nella versione Flatpak di Postilaatikko a meno che tu non conceda manualmente il permesso di accedere al filesystem.",
@@ -886,9 +885,9 @@
     "yesterdayAt": "Ieri alle {time}"
   },
   "editor": {
-    "bold": "Grassetto (Ctrl+B)",
-    "italic": "Corsivo (Ctrl+I)",
-    "underline": "Sottolineato (Ctrl+U)",
+    "bold": "Grassetto",
+    "italic": "Corsivo",
+    "underline": "Sottolineato",
     "strikethrough": "Barrato",
     "textColor": "Colore del testo",
     "customColor": "Colore personalizzato",

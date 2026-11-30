@@ -208,7 +208,6 @@
     "opening": "Otwieranie...",
     "attachFiles": "Dołącz pliki",
     "filesAttached": "{count} plik(ów) dołączony(ch)",
-    "ctrlEnterToSend": "Ctrl+Enter aby wysłać",
     "dropToAttach": "Upuść pliki aby wstawić lub dołączyć",
     "flatpakDndTitle": "Przeciąganie i upuszczanie niedostępne",
     "flatpakDndDescription": "Przeciąganie i upuszczanie nie jest dostępne w wersji Flatpak aplikacji Postilaatikko, chyba że ręcznie przyznasz jej uprawnienia dostępu do systemu plików.",
@@ -876,9 +875,9 @@
     "yesterdayAt": "Wczoraj o {time}"
   },
   "editor": {
-    "bold": "Pogrubienie (Ctrl+B)",
-    "italic": "Kursywa (Ctrl+I)",
-    "underline": "Podkreślenie (Ctrl+U)",
+    "bold": "Pogrubienie",
+    "italic": "Kursywa",
+    "underline": "Podkreślenie",
     "strikethrough": "Przekreślenie",
     "textColor": "Kolor tekstu",
     "customColor": "Kolor niestandardowy",

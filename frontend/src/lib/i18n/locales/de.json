@@ -210,7 +210,6 @@
     "opening": "Wird geöffnet...",
     "attachFiles": "Dateien anhängen",
     "filesAttached": "{count} Datei(en) angehängt",
-    "ctrlEnterToSend": "Strg+Eingabe zum Senden",
     "dropToAttach": "Dateien hier ablegen zum Einfügen oder Anhängen",
     "flatpakDndTitle": "Drag & Drop nicht verfügbar",
     "flatpakDndDescription": "Drag & Drop ist in der Flatpak-Version von Postilaatikko nicht verfügbar, es sei denn, du erteilst manuell die Berechtigung zum Zugriff auf dein Dateisystem.",
@@ -886,9 +885,9 @@
     "yesterdayAt": "Gestern um {time}"
   },
   "editor": {
-    "bold": "Fett (Strg+B)",
-    "italic": "Kursiv (Strg+I)",
-    "underline": "Unterstrichen (Strg+U)",
+    "bold": "Fett",
+    "italic": "Kursiv",
+    "underline": "Unterstrichen",
     "strikethrough": "Durchgestrichen",
     "textColor": "Textfarbe",
     "customColor": "Benutzerdefinierte Farbe",

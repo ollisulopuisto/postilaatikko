@@ -11,6 +11,7 @@
   import { getCached, setCache, getCacheGeneration } from '../../stores/inlineAttachmentCache'
   import { isImageAllowedSync, refreshImageAllowlist } from '$lib/stores/imageAllowlist.svelte'
   import { setFocusedPane, focusPreviousPane, focusNextPane } from '$lib/stores/keyboard.svelte'
+  import { withShortcut } from '$lib/keyboard/format'
   import * as DropdownMenu from '$lib/components/ui/dropdown-menu'
   import * as Dialog from '$lib/components/ui/dialog'
   import { _ } from '$lib/i18n'
@@ -926,6 +927,7 @@ ${processedHtml}
           <!-- Load Images button -->
           <button
             class="px-2 py-1 text-xs font-medium rounded bg-yellow-600 text-white hover:bg-yellow-700 transition-colors"
+            title={withShortcut($_('viewer.loadImages'), 'viewer.loadImages')}
             onclick={loadImages}
           >
             {$_('viewer.loadImages')}
@@ -935,6 +937,7 @@ ${processedHtml}
           <DropdownMenu.Root bind:open={alwaysLoadDropdownOpen}>
             <DropdownMenu.Trigger
               class="px-2 py-1 text-xs font-medium rounded bg-yellow-600 text-white hover:bg-yellow-700 transition-colors flex items-center gap-1"
+              title={withShortcut($_('viewer.alwaysLoad'), 'viewer.alwaysLoadImages')}
             >
               {$_('viewer.alwaysLoad')}
               <Icon icon="mdi:chevron-down" class="w-3 h-3" />

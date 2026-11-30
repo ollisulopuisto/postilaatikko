@@ -208,7 +208,6 @@
     "opening": "Åpner…",
     "attachFiles": "Legg ved filer",
     "filesAttached": "{count} filer attached",
-    "ctrlEnterToSend": "Ctrl+Enter for å sende",
     "dropToAttach": "Slipp filer for å sette inn eller legge ved",
     "flatpakDndTitle": "Dra og Slipp ikke tilgjengelig",
     "flatpakDndDescription": "Dra og slipp er ikke tilgjengelig for Flatpak-versjonen av Postilaatikko med mindre du manuelt gir den tilgang til filsystemet ditt.",
@@ -876,9 +875,9 @@
     "yesterdayAt": "I går, kl. {time}"
   },
   "editor": {
-    "bold": "Fet (Ctrl+B)",
-    "italic": "Kursiv (Ctrl+I)",
-    "underline": "Understrek (Ctrl+U)",
+    "bold": "Fet",
+    "italic": "Kursiv",
+    "underline": "Understrek",
     "strikethrough": "Strek gjennom",
     "textColor": "Tekstfarge",
     "customColor": "Egendefinert farge",

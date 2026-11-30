@@ -208,7 +208,6 @@
     "opening": "Otevírání...",
     "attachFiles": "Přiložit soubory",
     "filesAttached": "Přiloženo souborů: {count}",
-    "ctrlEnterToSend": "Ctrl+Enter pro odeslání",
     "dropToAttach": "Přetáhněte soubory pro vložení nebo přiložení",
     "flatpakDndTitle": "Přetahování není dostupné",
     "flatpakDndDescription": "Přetahování není ve verzi Flatpak Postilaatikkou dostupné, pokud ručně nepovolíte přístup k souborovému systému.",
@@ -874,9 +873,9 @@
     "yesterdayAt": "Včera v {time}"
   },
   "editor": {
-    "bold": "Tučné (Ctrl+B)",
-    "italic": "Kurzíva (Ctrl+I)",
-    "underline": "Podtržené (Ctrl+U)",
+    "bold": "Tučné",
+    "italic": "Kurzíva",
+    "underline": "Podtržené",
     "strikethrough": "Přeškrtnuté",
     "textColor": "Barva textu",
     "customColor": "Vlastní barva",

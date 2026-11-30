@@ -208,7 +208,6 @@
     "opening": "Ouverture...",
     "attachFiles": "Joindre des fichiers",
     "filesAttached": "{count} fichier(s) joint(s)",
-    "ctrlEnterToSend": "Ctrl+Entrée pour envoyer",
     "dropToAttach": "Déposez des fichiers pour les insérer ou les joindre",
     "flatpakDndTitle": "Glisser-déposer non disponible",
     "flatpakDndDescription": "Le glisser-déposer n'est pas disponible sur la version Flatpak d'Postilaatikko à moins d'accorder manuellement la permission d'accéder à votre système de fichiers.",
@@ -867,9 +866,9 @@
     "yesterdayAt": "Hier à {time}"
   },
   "editor": {
-    "bold": "Gras (Ctrl+B)",
-    "italic": "Italique (Ctrl+I)",
-    "underline": "Souligné (Ctrl+U)",
+    "bold": "Gras",
+    "italic": "Italique",
+    "underline": "Souligné",
     "strikethrough": "Barré",
     "textColor": "Couleur du texte",
     "customColor": "Couleur personnalisée",

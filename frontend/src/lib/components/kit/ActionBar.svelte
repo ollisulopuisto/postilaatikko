@@ -2,7 +2,7 @@
   import Icon from '@iconify/svelte'
   import { DropdownMenu } from 'bits-ui'
   import { _ } from '$lib/i18n'
-  import { ariaKeyshortcuts, formatShortcut } from '$lib/keyboard/format'
+  import { ariaKeyshortcuts, formatShortcut, withShortcut } from '$lib/keyboard/format'
 
   interface Action {
     id: string
@@ -58,7 +58,7 @@
     <button
       type="button"
       class="inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-md px-2 text-xs text-muted-foreground transition-colors {attached ? 'hover:bg-amber-500/20 hover:text-amber-700 focus-visible:bg-amber-500/20' : 'hover:bg-muted hover:text-foreground'} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-sm"
-      title={action.shortcut ? `${action.label} (${formatShortcut(action.shortcut)})` : action.label}
+      title={action.shortcut ? withShortcut(action.label, action.shortcut) : action.label}
       aria-label={action.label}
       aria-keyshortcuts={action.shortcut ? ariaKeyshortcuts(action.shortcut) : undefined}
       tabindex={index === activeIndex ? 0 : -1}
