@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { toasts } from '$lib/stores/toast'
+  import { formatLastSyncTime, manualSyncOutcome } from '$lib/sidebar/syncFeedback'
   import Icon from '@iconify/svelte'
   import NavigationCards from './NavigationCards.svelte'
   import { laterQueue as replyLaterQueue } from '$lib/stores/later.svelte'
@@ -461,18 +463,50 @@
     showDeleteDialog = true
   }
 
+  // Tooltip for the sync-all button: action plus the last successful sync time.
+  const syncAllTitle = $derived.by(() => {
+    const last = accountStore.lastSyncTime
+    const label = $_('sidebar.syncAllAccounts')
+    return last
+      ? `${label} (${$_('sidebar.synced', { values: { time: formatLastSyncTime(last) } })})`
+      : `${label} (${$_('sidebar.notSynced')})`
+  })
+
+  // A manual sync-all is "watched" until every account stops syncing. The call
+  // itself returns before background body downloads finish, so the toast waits
+  // for the real end instead of claiming completion early.
+  let watchingManualSync = $state(false)
+
+  $effect(() => {
+    if (!watchingManualSync) return
+    const outcome = manualSyncOutcome(
+      accountStore.accounts.map(a => ({ id: a.account.id, syncing: a.syncing, error: a.error })),
+      accountStore.syncErrors,
+    )
+    if (outcome.kind === 'pending') return
+    watchingManualSync = false
+    if (outcome.kind === 'success') toasts.success($_('sidebar.syncComplete'))
+    else toasts.error(`${$_('sidebar.syncFailed')}: ${outcome.message}`)
+  })
+
   // Sync all accounts (comprehensive sync)
   export async function syncAllAccounts() {
+    // Drop errors from earlier runs so only failures of this sync are reported.
+    for (const a of accountStore.accounts) accountStore.clearSyncError(a.account.id)
     try {
       await accountStore.syncAllComplete()
+      watchingManualSync = true
     } catch (err) {
       console.error('Sync failed:', err)
-      // Error is already stored in account store
+      watchingManualSync = false
+      // Error is already stored in account store; also tell the user at the point of action.
+      toasts.error(`${$_('sidebar.syncFailed')}: ${err instanceof Error ? err.message : String(err)}`)
     }
   }
 
   // Cancel all running syncs
   export async function cancelSync() {
+    watchingManualSync = false
     try {
       await accountStore.cancelAllSyncs()
     } catch (err) {
@@ -748,7 +782,7 @@
 
   <div class="sidebar-bottom-actions">
     <div class="sidebar-bottom-row" role="toolbar" aria-label={$_('sidebar.bottomActions')}>
-      <button type="button" class="sidebar-bottom-button" onclick={toggleSync} title={withShortcut(accountStore.isAnySyncing ? $_('sidebar.clickToCancel') : $_('sidebar.syncAllAccounts'), 'app.syncAll')} aria-label={accountStore.isAnySyncing ? $_('sidebar.clickToCancel') : $_('sidebar.syncAllAccounts')}>
+      <button type="button" class="sidebar-bottom-button" onclick={toggleSync} title={withShortcut(accountStore.isAnySyncing ? $_('sidebar.clickToCancel') : syncAllTitle, 'app.syncAll')} aria-label={accountStore.isAnySyncing ? $_('sidebar.clickToCancel') : $_('sidebar.syncAllAccounts')}>
         <Icon icon={accountStore.isAnySyncing ? 'mdi:sync' : 'mdi:refresh'} class="h-5 w-5 {accountStore.isAnySyncing ? 'animate-spin' : ''}" />
       </button>
 

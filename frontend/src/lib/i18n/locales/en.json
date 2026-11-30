@@ -165,6 +165,8 @@
     "syncing": "Syncing...",
     "offline": "Offline",
     "notSynced": "Not synced",
+    "syncComplete": "Sync complete",
+    "syncFailed": "Sync failed",
     "synced": "Synced {time}",
     "clickToCancel": "Click to cancel sync",
     "syncAllAccounts": "Sync all accounts",

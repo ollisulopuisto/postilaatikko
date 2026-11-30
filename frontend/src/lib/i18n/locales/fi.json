@@ -165,6 +165,8 @@
     "syncing": "Synkronoidaan...",
     "offline": "Ei verkkoyhteyttä",
     "notSynced": "Ei synkronoitu",
+    "syncComplete": "Synkronointi valmis",
+    "syncFailed": "Synkronointi epäonnistui",
     "synced": "Synkronoitu {time}",
     "clickToCancel": "Peruuta synkronointi napsauttamalla",
     "syncAllAccounts": "Synkronoi kaikki tilit",
