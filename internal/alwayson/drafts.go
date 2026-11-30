@@ -18,6 +18,7 @@ import (
 	"github.com/ollisulopuisto/postilaatikko/internal/automation/v1"
 	"github.com/ollisulopuisto/postilaatikko/internal/draft"
 	"github.com/ollisulopuisto/postilaatikko/internal/email"
+	"github.com/ollisulopuisto/postilaatikko/internal/logging"
 	"github.com/ollisulopuisto/postilaatikko/internal/message"
 	"github.com/ollisulopuisto/postilaatikko/internal/scheduledsend"
 	"github.com/ollisulopuisto/postilaatikko/internal/smtp"
@@ -608,16 +609,26 @@ func (r *SyncRuntime) draftDocument(item *draft.Draft) (*v1.DraftDocument, error
 	if err != nil {
 		return nil, err
 	}
-	from := smtp.Address{Name: acc.Name, Address: acc.Email}
+	var from smtp.Address
+	if acc != nil {
+		from = smtp.Address{Name: acc.Name, Address: acc.Email}
+	}
 	if item.IdentityID != "" {
-		identity, err := r.accounts.GetIdentity(item.IdentityID)
-		if err != nil {
-			return nil, err
+		// A draft whose stored identity was removed or belongs to another
+		// account must not take the whole draft service down: the desktop
+		// lists all drafts before every remote save, so one unreadable
+		// document would block every create, update, and send queue. Fall
+		// back to the account sender for the read; saving the draft again
+		// revalidates the sender anyway.
+		identity, identityErr := r.accounts.GetIdentity(item.IdentityID)
+		log := logging.WithComponent("alwayson.drafts")
+		if identityErr != nil {
+			log.Warn().Err(identityErr).Str("draftID", item.ID).Msg("draft identity unavailable; using account sender")
+		} else if identity == nil || identity.AccountID != item.AccountID {
+			log.Warn().Str("draftID", item.ID).Msg("draft identity belongs to another account; using account sender")
+		} else {
+			from = smtp.Address{Name: identity.Name, Address: identity.Email}
 		}
-		if identity == nil || identity.AccountID != item.AccountID {
-			return nil, errors.New("draft identity is unavailable for its account")
-		}
-		from = smtp.Address{Name: identity.Name, Address: identity.Email}
 	}
 	return &v1.DraftDocument{ID: item.ID, AccountID: item.AccountID, Revision: item.StorageVersion, UpdatedAt: item.UpdatedAt.Format(time.RFC3339Nano),
 		Encrypted: item.Encrypted, EncryptedBody: item.EncryptedBody, PGPEncrypted: item.PGPEncrypted,

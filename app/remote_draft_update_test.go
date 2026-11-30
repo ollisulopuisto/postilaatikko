@@ -185,3 +185,42 @@ func TestRemoteDraftUpdateMutationLeavesIDEmpty(t *testing.T) {
 		t.Fatalf("update mutation carried request ID %q; helper rejects any ID != draft ID in URL", seen.ID)
 	}
 }
+
+// A create must not depend on listing the helper's drafts: when the list
+// read fails (one unreadable stored draft, a transient helper error), saving
+// a brand-new draft has to go straight to the create call.
+func TestRemoteDraftCreateSkipsListPreRead(t *testing.T) {
+	var listed bool
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if r.Method == http.MethodGet && r.URL.Path == "/v1/drafts" {
+			listed = true
+			http.Error(w, `{"error":{"code":"internal","message":"Could not list drafts"}}`, http.StatusInternalServerError)
+			return
+		}
+		if r.Method == http.MethodPost && r.URL.Path == "/v1/drafts" {
+			_ = json.NewEncoder(w).Encode(v1.Response[v1.DraftDocument]{Data: v1.DraftDocument{ID: "d1", AccountID: "a", Revision: "1", UpdatedAt: time.Now().UTC().Format(time.RFC3339Nano)}})
+			return
+		}
+		t.Errorf("unexpected %s %s", r.Method, r.URL.Path)
+	}))
+	defer server.Close()
+	a := &App{ctx: context.Background(), remoteServiceMode: true, remoteServiceEndpoint: server.URL,
+		mailboxService: &mailboxServiceConnector{
+			statusFunc: func(context.Context) MailboxServiceStatus {
+				return MailboxServiceStatus{Connected: true, Capabilities: []string{"draft.read", "draft.write"}}
+			},
+			client: automationclient.New(automationclient.Config{Endpoint: server.URL, Token: "test"}),
+		}}
+	msg := smtp.ComposeMessage{From: smtp.Address{Address: "me@example.com"}, To: []smtp.Address{{Address: "rcpt@example.com"}}, Subject: "s"}
+	created, err := a.SaveDraft("a", msg, "")
+	if err != nil {
+		t.Fatalf("create must not depend on listing drafts: %v", err)
+	}
+	if created == nil || created.Draft == nil || created.Draft.ID != "d1" {
+		t.Fatalf("create returned %+v", created)
+	}
+	if listed {
+		t.Fatal("create listed drafts first")
+	}
+}
