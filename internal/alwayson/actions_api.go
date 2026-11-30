@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 
 	goimap "github.com/emersion/go-imap/v2"
@@ -552,6 +553,16 @@ func (o *mailboxActionOperations) moveToFolder(messages []*message.Message, dest
 	for _, accountID := range sortedMessageGroupKeys(byAccount) {
 		group := messagesForAccount(byAccount, accountID)
 		if accountID != destination.AccountID {
+			destClient, destGmail, err := o.gmailClient(destination.AccountID)
+			if err != nil {
+				return err
+			}
+			if destGmail {
+				if err := o.moveCrossAccountToGmail(destClient, group, destination); err != nil {
+					return err
+				}
+				continue
+			}
 			for _, msg := range group {
 				if err := o.runtime.filterer.MoveFilterMessage(o.operationContext(), msg, destination.ID); err != nil {
 					return err
@@ -585,6 +596,163 @@ func (o *mailboxActionOperations) moveToFolder(messages []*message.Message, dest
 				return err
 			}
 		}
+	}
+	return nil
+}
+
+// moveCrossAccountToGmail moves messages into a different account's Gmail
+// mailbox: insert into the destination with its label, confirm the copy via
+// metadata, and only then move the source into its own account's Trash.
+// Mirrors the desktop's Gmail path in copyMessagesAcrossAccounts
+// (app/actions.go); IMAP destinations stay on the IMAP filter mover.
+func (o *mailboxActionOperations) moveCrossAccountToGmail(destClient *gmail.Client, messages []*message.Message, destination *folder.Folder) error {
+	ctx := o.operationContext()
+	addLabel, err := o.runtime.syncEngine.GmailLabelID(ctx, destClient, destination)
+	if err != nil {
+		return fmt.Errorf("resolve destination Gmail label: %w", err)
+	}
+	for _, msg := range messages {
+		if msg == nil {
+			continue
+		}
+		if err := o.moveOneCrossAccountToGmail(ctx, destClient, msg, addLabel); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (o *mailboxActionOperations) moveOneCrossAccountToGmail(ctx context.Context, destClient *gmail.Client, msg *message.Message, addLabel string) error {
+	source, err := o.runtime.folders.Get(msg.FolderID)
+	if err != nil {
+		return err
+	}
+	if source == nil || source.AccountID != msg.AccountID {
+		return fmt.Errorf("source folder %s is unavailable for cross-account move", msg.FolderID)
+	}
+	trash, err := o.runtime.folders.GetByType(msg.AccountID, folder.TypeTrash)
+	if err != nil {
+		return err
+	}
+	sourceInTrash := source.Type == folder.TypeTrash || (trash != nil && trash.ID == source.ID)
+	if !sourceInTrash && trash == nil {
+		return fmt.Errorf("source account %s has no Trash folder; source preserved", msg.AccountID)
+	}
+	return mailmove.CopyBeforeCleanup(func() error {
+		raw, err := o.rawMessageForCrossAccountCopy(ctx, msg)
+		if err != nil {
+			return err
+		}
+		labels := []string{}
+		if addLabel != "" {
+			labels = append(labels, addLabel)
+		}
+		if !msg.IsRead {
+			labels = append(labels, "UNREAD")
+		}
+		if msg.IsStarred {
+			labels = append(labels, "STARRED")
+		}
+		id, err := destClient.Insert(ctx, raw, labels)
+		if err != nil {
+			return fmt.Errorf("insert destination copy: %w", err)
+		}
+		confirmed, err := destClient.Metadata(ctx, []string{id})
+		if err != nil {
+			return fmt.Errorf("confirm destination copy: %w", err)
+		}
+		if len(confirmed) != 1 || (addLabel != "" && !slices.Contains(confirmed[0].LabelIDs, addLabel)) || (msg.MessageID != "" && confirmed[0].RFCMessageID != msg.MessageID) {
+			return fmt.Errorf("destination copy not confirmed; source preserved")
+		}
+		return nil
+	}, func() error {
+		return o.trashSourceAfterCrossAccountCopy(ctx, msg, source, trash, sourceInTrash)
+	})
+}
+
+// rawMessageForCrossAccountCopy fetches the full RFC822 source through the
+// provider the source account actually uses: the Gmail API for Gmail
+// accounts, IMAP otherwise.
+func (o *mailboxActionOperations) rawMessageForCrossAccountCopy(ctx context.Context, msg *message.Message) ([]byte, error) {
+	srcClient, srcGmail, err := o.gmailClient(msg.AccountID)
+	if err != nil {
+		return nil, err
+	}
+	if srcGmail {
+		providerID, err := o.runtime.syncEngine.GmailProviderID(ctx, srcClient, msg)
+		if err != nil {
+			return nil, fmt.Errorf("resolve source Gmail id: %w", err)
+		}
+		raw, err := srcClient.Raw(ctx, providerID)
+		if err != nil {
+			return nil, fmt.Errorf("fetch source message for destination copy: %w", err)
+		}
+		return raw, nil
+	}
+	raw, err := o.runtime.syncEngine.FetchRawMessage(ctx, msg.AccountID, msg.FolderID, msg.UID)
+	if err != nil {
+		return nil, fmt.Errorf("fetch source message for destination copy: %w", err)
+	}
+	return raw, nil
+}
+
+// trashSourceAfterCrossAccountCopy removes the source only after the
+// destination confirmed its copy: a move into the source account's own
+// Trash, or a permanent delete when the source already sat in Trash,
+// matching the IMAP filter mover's semantics.
+func (o *mailboxActionOperations) trashSourceAfterCrossAccountCopy(ctx context.Context, msg *message.Message, source, trash *folder.Folder, sourceInTrash bool) error {
+	if sourceInTrash {
+		return o.deleteSourceAfterCrossAccountCopy(ctx, msg, source)
+	}
+	srcClient, srcGmail, err := o.gmailClient(msg.AccountID)
+	if err != nil {
+		return err
+	}
+	if srcGmail {
+		if err := o.moveGmailMessages(srcClient, []*message.Message{msg}, trash); err != nil {
+			return fmt.Errorf("move source to Trash after confirmed destination copy: %w", err)
+		}
+		return nil
+	}
+	if err := o.moveIMAPMessages([]*message.Message{msg}, source, trash); err != nil {
+		return fmt.Errorf("move source to Trash after confirmed destination copy: %w", err)
+	}
+	return nil
+}
+
+func (o *mailboxActionOperations) deleteSourceAfterCrossAccountCopy(ctx context.Context, msg *message.Message, source *folder.Folder) error {
+	srcClient, srcGmail, err := o.gmailClient(msg.AccountID)
+	if err != nil {
+		return err
+	}
+	if srcGmail {
+		providerID, err := o.runtime.syncEngine.GmailProviderID(ctx, srcClient, msg)
+		if err != nil {
+			return err
+		}
+		if err := srcClient.Delete(ctx, providerID); err != nil {
+			return fmt.Errorf("delete trashed source after confirmed destination copy: %w", err)
+		}
+	} else {
+		if msg.UID == 0 || int32(msg.UID) < 0 {
+			return fmt.Errorf("trashed source %s has no stable IMAP UID; source preserved", msg.ID)
+		}
+		conn, err := o.runtime.pool.GetConnection(ctx, msg.AccountID)
+		if err != nil {
+			return err
+		}
+		if _, err := conn.Client().SelectMailbox(ctx, source.Path); err != nil {
+			o.runtime.pool.Discard(conn)
+			return fmt.Errorf("select trashed source folder: %w", err)
+		}
+		if err := mailmove.DeleteCopiedSource(conn.Client(), goimap.UID(msg.UID)); err != nil {
+			o.runtime.pool.Discard(conn)
+			return fmt.Errorf("delete trashed source after confirmed destination copy: %w", err)
+		}
+		o.runtime.pool.Release(conn)
+	}
+	if err := o.runtime.messages.DeleteBatch([]string{msg.ID}); err != nil {
+		return fmt.Errorf("remove trashed source from local cache: %w", err)
 	}
 	return nil
 }

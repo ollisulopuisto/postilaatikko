@@ -643,6 +643,9 @@ func (c *mailboxServiceConnector) mutateAction(ctx context.Context, req v1.Actio
 	defer c.mu.Unlock()
 	if err == nil && response != nil && (response.Receipt.State == v1.OperationUnknown || response.Receipt.State == v1.OperationSending) && !response.Partial {
 		c.actionKeys[requestHash] = idempotencyKey
+		if providerErr := actionGroupErrorSummary(response.Groups); providerErr != "" {
+			return response, fmt.Errorf("action outcome is ambiguous: %s: %s", response.Receipt.State, providerErr)
+		}
 		return response, fmt.Errorf("action outcome is ambiguous: %s", response.Receipt.State)
 	}
 	if err == nil || !isAmbiguousActionError(ctx, err) {
@@ -651,6 +654,18 @@ func (c *mailboxServiceConnector) mutateAction(ctx context.Context, req v1.Actio
 	}
 	c.actionKeys[requestHash] = idempotencyKey
 	return response, err
+}
+
+// actionGroupErrorSummary surfaces the provider's own failure text from the
+// first failed group so the caller's error carries the real cause instead of
+// only the ambiguity state.
+func actionGroupErrorSummary(groups []v1.ActionGroupOutcome) string {
+	for _, group := range groups {
+		if group.Error != "" {
+			return group.Error
+		}
+	}
+	return ""
 }
 
 func (c *mailboxServiceConnector) undoHistory(ctx context.Context, limit int) ([]v1.ActionUndoSummary, error) {

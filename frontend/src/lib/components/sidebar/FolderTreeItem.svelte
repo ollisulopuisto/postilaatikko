@@ -161,7 +161,7 @@
       })
     } catch (err) {
       console.error('Drag-drop move failed:', err)
-      toasts.error($_('toast.failedToMove'))
+      toasts.error(`${$_('toast.failedToMove')}: ${String(err)}`)
     }
   }
 </script>
