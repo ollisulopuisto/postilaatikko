@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## Postilaatikko 2026.11.30.2
+
+- Moving a message to a different account in remote mode works between Gmail accounts again: the helper now copies through the Gmail API, confirms the destination copy, and only then trashes the source. A failed move also shows the real error instead of only a generic toast.
+
 ## Postilaatikko 2026.11.30.1
 
 - The Postilaatikko menu on macOS now starts with "About Postilaatikko", showing the app name, icon and version.
