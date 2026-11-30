@@ -2030,4 +2030,7 @@ var migrations = []Migration{
    cleanup_complete INTEGER NOT NULL DEFAULT 1
  );
  `},
+	{Version: 87, SQL: `
+		ALTER TABLE mail_action_groups ADD COLUMN error TEXT NOT NULL DEFAULT '';
+	`},
 }
