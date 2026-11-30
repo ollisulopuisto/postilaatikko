@@ -9,6 +9,7 @@ import (
 	"mime"
 	"mime/multipart"
 	"mime/quotedprintable"
+	netmail "net/mail"
 	"net/textproto"
 	"path/filepath"
 	"strings"
@@ -23,14 +24,15 @@ type Address struct {
 	Address string `json:"address"`
 }
 
-// String returns the RFC 5322 formatted address
+// String returns the RFC 5322 formatted address. net/mail handles quoting
+// for display names containing specials (comma, @, angle brackets) and
+// encoding for non-ASCII names; a hand-rolled format produced headers that
+// net/mail itself could not parse back, which the mailbox helper rejects.
 func (a Address) String() string {
 	if a.Name == "" {
 		return a.Address
 	}
-	// Encode the name if it contains non-ASCII characters
-	encodedName := mime.QEncoding.Encode("utf-8", a.Name)
-	return fmt.Sprintf("%s <%s>", encodedName, a.Address)
+	return (&netmail.Address{Name: a.Name, Address: a.Address}).String()
 }
 
 // Attachment represents a file attachment
