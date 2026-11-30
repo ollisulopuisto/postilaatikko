@@ -40,3 +40,33 @@ test('dark text over a CSS background image or gradient keeps its color',()=>{
   assert.equal(adaptEmailDarkMode(doc),'adapted')
   assert.deepEqual(writes.find(row=>row[0]==='P'), ['P','color','rgb(17, 17, 17)','important'])
 })
+
+test('authored dark CSS without a painted surface gets the app dark surface',()=>{
+  const media={conditionText:'(prefers-color-scheme: dark)',media:{mediaText:''}}
+  const writes=[]
+  const style=()=>({setProperty:(...args)=>writes.push(args)})
+  const doc={
+    querySelectorAll:()=>[{textContent:'@media (prefers-color-scheme: dark){.t{color:#e8eaed}}'}],
+    documentElement:{style:style()},
+    body:{style:style()},
+    styleSheets:[{cssRules:[media]}],
+    defaultView:{getComputedStyle:()=>({backgroundColor:'rgba(0, 0, 0, 0)'})},
+  }
+  assert.equal(adaptEmailDarkMode(doc),'authored')
+  assert.equal(writes.filter(row=>row[0]==='background-color'&&row[1]==='#20242b').length,2)
+})
+
+test('authored dark CSS with a painted surface keeps the sender background',()=>{
+  const media={conditionText:'(prefers-color-scheme: dark)',media:{mediaText:''}}
+  const writes=[]
+  const style=()=>({setProperty:(...args)=>writes.push(args)})
+  const doc={
+    querySelectorAll:()=>[{textContent:'@media (prefers-color-scheme: dark){body{background:#111;color:#eee}}'}],
+    documentElement:{style:style()},
+    body:{style:style()},
+    styleSheets:[{cssRules:[media]}],
+    defaultView:{getComputedStyle:()=>({backgroundColor:'rgb(17, 17, 17)'})},
+  }
+  assert.equal(adaptEmailDarkMode(doc),'authored')
+  assert.equal(writes.length,0)
+})
