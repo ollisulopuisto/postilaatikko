@@ -153,6 +153,10 @@ type ActionGroupOutcome struct {
 	DestinationFolderID  string `json:"destinationFolderId,omitempty"`
 	State                string `json:"state"`
 	MessageCount         int    `json:"messageCount"`
+	// Error carries the provider's failure text when the group did not
+	// confirm, so callers can show the real cause instead of only the
+	// ambiguity state.
+	Error string `json:"error,omitempty"`
 }
 
 const (
@@ -572,6 +576,7 @@ func (h *ActionsHandler) handleGroupedDurableAction(w http.ResponseWriter, r *ht
 
 	confirmed := 0
 	unknown := 0
+	groupErrors := make(map[string]string, len(groups))
 	for i := range groups {
 		if err := receipts.SetActionGroupState(r.Context(), operationID, groups[i].ID, ActionGroupProcessing); err != nil {
 			h.writeError(w, r, http.StatusInternalServerError, CodeInternal, "Could not checkpoint provider action start", true)
@@ -580,6 +585,7 @@ func (h *ActionsHandler) handleGroupedDurableAction(w http.ResponseWriter, r *ht
 		groups[i].State = ActionGroupProcessing
 		if err := operations.ExecuteActionGroup(r.Context(), req, groups[i]); err != nil {
 			groups[i].State = ActionGroupOutcomeUnknown
+			groupErrors[groups[i].ID] = err.Error()
 			unknown++
 			if checkpointErr := receipts.SetActionGroupState(r.Context(), operationID, groups[i].ID, ActionGroupOutcomeUnknown); checkpointErr != nil {
 				h.writeError(w, r, http.StatusInternalServerError, CodeInternal, "Provider result is uncertain and could not be checkpointed", true)
@@ -621,6 +627,7 @@ func (h *ActionsHandler) handleGroupedDurableAction(w http.ResponseWriter, r *ht
 			DestinationFolderID:  group.DestinationFolderID,
 			State:                group.State,
 			MessageCount:         len(group.MessageIDs),
+			Error:                groupErrors[group.ID],
 		})
 		if group.State == ActionGroupConfirmed && len(group.UndoPayload) > 0 {
 			confirmedSnapshots = append(confirmedSnapshots, group.UndoPayload)

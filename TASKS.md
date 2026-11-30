@@ -11,6 +11,15 @@
 5. Update `ROADMAP.md` when product scope, priority, or durable decisions change. Do not rewrite its priorities just to claim a task.
 6. A task may be split into smaller tasks when investigation reveals separate backend, UI, and migration work. Record dependencies before another model claims a dependent task.
 
+## Cross-account move fails in remote mode between Gmail accounts
+
+- Status: Review. Owner: Instinct. Branch: `agent/helper-cross-account-gmail-move`.
+- Olli report 2026-11-30: moving a message to a different account fails with a generic "Siirtäminen epäonnistui" toast; both accounts are Gmail API, Mac app connected to the Cubi helper over Tailscale.
+- Cause: the helper's cross-account branch only knew the IMAP filter mover (`internal/mailmove/filter_imap.go`), which cannot reach a Gmail API-only account, while same-account Gmail moves already used the Gmail API. The helper now inserts into the destination via the Gmail API with the target label, confirms the copy via metadata, and only then moves the source into its own Trash (permanent delete when the source already sat in Trash), mirroring the desktop's `copyMessagesAcrossAccounts` Gmail path. IMAP destinations stay on the IMAP filter mover; an IMAP source fetches raw via IMAP and cleans up through the existing same-account move helpers.
+- The failure toast now shows the real error: grouped action outcomes carry the provider's error text (v1 API `ActionGroupOutcome.Error`), the desktop's ambiguous-outcome error includes it, and all six move-failure toasts print the underlying message.
+- Tests: helper Gmail→Gmail move end-to-end against a fake Gmail API (insert + metadata confirm + source trash + local cache), source preserved when the destination copy cannot be confirmed, grouped-action outcome carries the provider error, desktop connector surfaces it. Go suites alwayson/automation/mailmove/app pass with CGO disabled plus a local uncommitted Linux startup shim; frontend lint, check and 1157 tests pass (36 browser-gated skips). No native macOS run; no live Gmail acceptance run.
+- No schema, provider migration or workflow change.
+
 ## Test DMG tags fail the production release workflows
 
 - Status: In progress. Owner: Instinct. Branch: `agent/release-test-tag-separation`.

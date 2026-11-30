@@ -2789,7 +2789,7 @@
       })
     } catch (err) {
       console.error('Move to inbox failed:', err)
-      toasts.error($_('toast.failedToMove'))
+      toasts.error(`${$_('toast.failedToMove')}: ${String(err)}`)
     }
   }
 
