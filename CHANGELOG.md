@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## Postilaatikko 2026.11.30.1
+
+- The Postilaatikko menu on macOS now starts with "About Postilaatikko", showing the app name, icon and version.
+
 ## Postilaatikko 2026.11.29.3
 
 - Mail you already archived elsewhere (e-archived) no longer pops back into dynamic unread views while the mailbox reconciles (#364).
