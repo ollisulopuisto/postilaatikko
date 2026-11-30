@@ -1173,11 +1173,15 @@ func (a *App) SaveComposerDraft(accountID string, msg smtp.ComposeMessage, draft
 	if enc.encrypted || enc.pgpEncrypted {
 		message.Attachments = nil
 	}
-	mutation := v1.DraftMutation{ID: requestID, AccountID: accountID, Revision: revision, Message: message,
+	mutation := v1.DraftMutation{AccountID: accountID, Revision: revision, Message: message,
 		Encrypted: enc.encrypted, EncryptedBody: enc.encryptedBody, PGPEncrypted: enc.pgpEncrypted,
 		PGPEncryptedBody: enc.pgpEncryptedBody, AttachmentsData: enc.attachmentsData}
 	var saved *v1.DraftDocument
 	if draftID == "" {
+		// The request ID is the client-chosen draft ID for an idempotent create.
+		// On updates it must stay empty: the helper rejects any mutation ID that
+		// differs from the draft ID in the request URL.
+		mutation.ID = requestID
 		saved, err = client.CreateDraft(ctx, mutation)
 	} else {
 		saved, err = client.UpdateDraft(ctx, draftID, mutation)
