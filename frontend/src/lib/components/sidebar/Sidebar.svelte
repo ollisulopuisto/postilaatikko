@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { toasts } from '$lib/stores/toast'
   import Icon from '@iconify/svelte'
   import NavigationCards from './NavigationCards.svelte'
   import { laterQueue as replyLaterQueue } from '$lib/stores/later.svelte'
@@ -461,13 +462,24 @@
     showDeleteDialog = true
   }
 
+  // Tooltip for the sync-all button: action plus the last successful sync time.
+  const syncAllTitle = $derived.by(() => {
+    const last = accountStore.lastSyncTime
+    const label = $_('sidebar.syncAllAccounts')
+    return last
+      ? `${label} (${$_('sidebar.synced', { values: { time: last.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) } })})`
+      : `${label} (${$_('sidebar.notSynced')})`
+  })
+
   // Sync all accounts (comprehensive sync)
   export async function syncAllAccounts() {
     try {
       await accountStore.syncAllComplete()
+      toasts.success($_('sidebar.syncComplete'))
     } catch (err) {
       console.error('Sync failed:', err)
-      // Error is already stored in account store
+      // Error is already stored in account store; also tell the user at the point of action.
+      toasts.error(`${$_('sidebar.syncFailed')}: ${err instanceof Error ? err.message : String(err)}`)
     }
   }
 
@@ -748,7 +760,7 @@
 
   <div class="sidebar-bottom-actions">
     <div class="sidebar-bottom-row" role="toolbar" aria-label={$_('sidebar.bottomActions')}>
-      <button type="button" class="sidebar-bottom-button" onclick={toggleSync} title={withShortcut(accountStore.isAnySyncing ? $_('sidebar.clickToCancel') : $_('sidebar.syncAllAccounts'), 'app.syncAll')} aria-label={accountStore.isAnySyncing ? $_('sidebar.clickToCancel') : $_('sidebar.syncAllAccounts')}>
+      <button type="button" class="sidebar-bottom-button" onclick={toggleSync} title={withShortcut(accountStore.isAnySyncing ? $_('sidebar.clickToCancel') : syncAllTitle, 'app.syncAll')} aria-label={accountStore.isAnySyncing ? $_('sidebar.clickToCancel') : $_('sidebar.syncAllAccounts')}>
         <Icon icon={accountStore.isAnySyncing ? 'mdi:sync' : 'mdi:refresh'} class="h-5 w-5 {accountStore.isAnySyncing ? 'animate-spin' : ''}" />
       </button>
 
