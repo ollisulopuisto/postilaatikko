@@ -235,7 +235,9 @@ func (a *App) searchRemoteUnifiedFolder(folderType, query string, offset, limit 
 // synthetic navigation ID to the sync engine.
 func (a *App) SyncUnifiedFolder(folderType string) error {
 	if a.remoteServiceMode {
-		return errors.New("mailbox sync is owned by the configured remote helper")
+		// The remote helper owns mailbox sync, so a manual refresh only
+		// reloads what the helper already has: nothing to do here.
+		return nil
 	}
 	if folderType == "replyLater" || folderType == "readLater" || folderType == "snoozed" {
 		if folderType == "snoozed" {
