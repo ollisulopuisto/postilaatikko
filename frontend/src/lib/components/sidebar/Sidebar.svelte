@@ -479,7 +479,10 @@
 
   $effect(() => {
     if (!watchingManualSync) return
-    const outcome = manualSyncOutcome(accountStore.accounts)
+    const outcome = manualSyncOutcome(
+      accountStore.accounts.map(a => ({ id: a.account.id, syncing: a.syncing, error: a.error })),
+      accountStore.syncErrors,
+    )
     if (outcome.kind === 'pending') return
     watchingManualSync = false
     if (outcome.kind === 'success') toasts.success($_('sidebar.syncComplete'))
@@ -488,6 +491,8 @@
 
   // Sync all accounts (comprehensive sync)
   export async function syncAllAccounts() {
+    // Drop errors from earlier runs so only failures of this sync are reported.
+    for (const a of accountStore.accounts) accountStore.clearSyncError(a.account.id)
     try {
       await accountStore.syncAllComplete()
       watchingManualSync = true

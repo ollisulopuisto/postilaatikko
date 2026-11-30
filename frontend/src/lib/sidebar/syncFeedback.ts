@@ -5,19 +5,27 @@
 // returned.
 
 export interface SyncStateLike {
+  id: string
   syncing: boolean
   error: string | null
 }
+
+// Background folder failures arrive as folder:syncError events. The store keeps
+// them in syncErrors (keyed by account id) and clears `syncing` without setting
+// the account's own `error`, so both places count as failures.
+export type SyncErrorsLike = Record<string, { error: string } | undefined>
 
 export type ManualSyncOutcome =
   | { kind: 'pending' }
   | { kind: 'success' }
   | { kind: 'error'; message: string }
 
-export function manualSyncOutcome(accounts: readonly SyncStateLike[]): ManualSyncOutcome {
+export function manualSyncOutcome(accounts: readonly SyncStateLike[], syncErrors: SyncErrorsLike = {}): ManualSyncOutcome {
   if (accounts.some(a => a.syncing)) return { kind: 'pending' }
-  const failed = accounts.find(a => a.error)
-  if (failed) return { kind: 'error', message: failed.error as string }
+  for (const a of accounts) {
+    const message = a.error || syncErrors[a.id]?.error
+    if (message) return { kind: 'error', message }
+  }
   return { kind: 'success' }
 }
 
