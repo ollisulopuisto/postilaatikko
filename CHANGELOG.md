@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## Postilaatikko 2026.11.30.3
+
+- Remote mode: sending a message no longer fails with "RFC822 sender must match the authorized envelope sender" when the sender display name contains a comma or equals the address; names are now quoted per RFC 5322. Recipient headers with such names are fixed the same way. (#372)
+- Remote mode: saving edits to an existing draft works again; the update request no longer carries an ID the helper must reject. (#372)
+- A retried action (for example archive) now shows the real provider error instead of only "action outcome is ambiguous: outcome_unknown"; the failure text is kept in the stored action receipt. (#374)
+
 ## Postilaatikko 2026.11.30.2
 
 - Moving a message to a different account in remote mode works between Gmail accounts again: the helper now copies through the Gmail API, confirms the destination copy, and only then trashes the source. A failed move also shows the real error instead of only a generic toast.
