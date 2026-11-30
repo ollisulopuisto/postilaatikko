@@ -340,16 +340,19 @@ func (l *actionReceiptLedger) reserve(ctx context.Context, keyHash, requestHash,
 	return record, owner, nil
 }
 
-func (l *actionReceiptLedger) SetActionGroupState(ctx context.Context, operationID, groupID, state string) error {
+func (l *actionReceiptLedger) SetActionGroupState(ctx context.Context, operationID, groupID, state, errorText string) error {
 	if state != v1.ActionGroupProcessing && state != v1.ActionGroupConfirmed && state != v1.ActionGroupOutcomeUnknown {
 		return fmt.Errorf("invalid action provider group state %q", state)
+	}
+	if state != v1.ActionGroupOutcomeUnknown {
+		errorText = ""
 	}
 	from := v1.ActionGroupPlanned
 	if state != v1.ActionGroupProcessing {
 		from = v1.ActionGroupProcessing
 	}
-	result, err := l.db.ExecContext(ctx, `UPDATE mail_action_groups SET state = ?, undo_payload = CASE WHEN ? = 'outcome_unknown' THEN NULL ELSE undo_payload END, updated_at = datetime('now')
-		WHERE operation_id = ? AND group_id = ? AND state = ?`, state, state, operationID, groupID, from)
+	result, err := l.db.ExecContext(ctx, `UPDATE mail_action_groups SET state = ?, error = ?, undo_payload = CASE WHEN ? = 'outcome_unknown' THEN NULL ELSE undo_payload END, updated_at = datetime('now')
+		WHERE operation_id = ? AND group_id = ? AND state = ?`, state, errorText, state, operationID, groupID, from)
 	if err != nil {
 		return err
 	}
@@ -368,7 +371,7 @@ type actionGroupQueryer interface {
 }
 
 func loadActionGroupOutcomes(ctx context.Context, queryer actionGroupQueryer, operationID string) ([]v1.ActionGroupOutcome, error) {
-	rows, err := queryer.QueryContext(ctx, `SELECT group_id, account_id, source_folder_id, destination_account_id, destination_folder_id, state, message_ids_json
+	rows, err := queryer.QueryContext(ctx, `SELECT group_id, account_id, source_folder_id, destination_account_id, destination_folder_id, state, error, message_ids_json
 		FROM mail_action_groups WHERE operation_id = ? ORDER BY account_id, source_folder_id, group_id`, operationID)
 	if err != nil {
 		return nil, err
@@ -378,7 +381,7 @@ func loadActionGroupOutcomes(ctx context.Context, queryer actionGroupQueryer, op
 	for rows.Next() {
 		var outcome v1.ActionGroupOutcome
 		var idsJSON []byte
-		if err := rows.Scan(&outcome.ID, &outcome.AccountID, &outcome.SourceFolderID, &outcome.DestinationAccountID, &outcome.DestinationFolderID, &outcome.State, &idsJSON); err != nil {
+		if err := rows.Scan(&outcome.ID, &outcome.AccountID, &outcome.SourceFolderID, &outcome.DestinationAccountID, &outcome.DestinationFolderID, &outcome.State, &outcome.Error, &idsJSON); err != nil {
 			return nil, err
 		}
 		var ids []string

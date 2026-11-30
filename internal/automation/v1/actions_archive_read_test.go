@@ -191,7 +191,7 @@ func (s *fakeGroupReceipts) ReserveActionGroups(ctx context.Context, keyHash, re
 	return v1.ActionReceiptRecord{OperationID: operationID, RequestHash: requestHash}, true, nil
 }
 
-func (s *fakeGroupReceipts) SetActionGroupState(ctx context.Context, operationID, groupID, state string) error {
+func (s *fakeGroupReceipts) SetActionGroupState(ctx context.Context, operationID, groupID, state, errorText string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.groupStates = append(s.groupStates, state)

@@ -176,7 +176,7 @@ type ActionProviderGroupOperations interface {
 // ActionProviderGroupReceiptStore reserves group intents and checkpoints each provider result.
 type ActionProviderGroupReceiptStore interface {
 	ReserveActionGroups(context.Context, string, string, string, ActionKind, int, []AffectedMessageRef, []ActionProviderGroup) (ActionReceiptRecord, bool, error)
-	SetActionGroupState(context.Context, string, string, string) error
+	SetActionGroupState(context.Context, string, string, string, string) error
 }
 
 // ActionGroupUndoSnapshotCombiner joins confirmed per-group snapshots into the
@@ -578,7 +578,7 @@ func (h *ActionsHandler) handleGroupedDurableAction(w http.ResponseWriter, r *ht
 	unknown := 0
 	groupErrors := make(map[string]string, len(groups))
 	for i := range groups {
-		if err := receipts.SetActionGroupState(r.Context(), operationID, groups[i].ID, ActionGroupProcessing); err != nil {
+		if err := receipts.SetActionGroupState(r.Context(), operationID, groups[i].ID, ActionGroupProcessing, ""); err != nil {
 			h.writeError(w, r, http.StatusInternalServerError, CodeInternal, "Could not checkpoint provider action start", true)
 			return
 		}
@@ -587,7 +587,7 @@ func (h *ActionsHandler) handleGroupedDurableAction(w http.ResponseWriter, r *ht
 			groups[i].State = ActionGroupOutcomeUnknown
 			groupErrors[groups[i].ID] = err.Error()
 			unknown++
-			if checkpointErr := receipts.SetActionGroupState(r.Context(), operationID, groups[i].ID, ActionGroupOutcomeUnknown); checkpointErr != nil {
+			if checkpointErr := receipts.SetActionGroupState(r.Context(), operationID, groups[i].ID, ActionGroupOutcomeUnknown, err.Error()); checkpointErr != nil {
 				h.writeError(w, r, http.StatusInternalServerError, CodeInternal, "Provider result is uncertain and could not be checkpointed", true)
 				return
 			}
@@ -595,7 +595,7 @@ func (h *ActionsHandler) handleGroupedDurableAction(w http.ResponseWriter, r *ht
 		}
 		groups[i].State = ActionGroupConfirmed
 		confirmed++
-		if err := receipts.SetActionGroupState(r.Context(), operationID, groups[i].ID, ActionGroupConfirmed); err != nil {
+		if err := receipts.SetActionGroupState(r.Context(), operationID, groups[i].ID, ActionGroupConfirmed, ""); err != nil {
 			h.writeError(w, r, http.StatusInternalServerError, CodeInternal, "Provider success could not be checkpointed", true)
 			return
 		}
