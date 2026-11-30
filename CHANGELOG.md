@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## Postilaatikko 2026.11.30.4
+
+- Action tooltips now show the shortcuts bound in the keymap. (#381)
+
 ## Postilaatikko 2026.11.30.3
 
 - Remote mode: sending a message no longer fails with "RFC822 sender must match the authorized envelope sender" when the sender display name contains a comma or equals the address; names are now quoted per RFC 5322. Recipient headers with such names are fixed the same way. (#372)
