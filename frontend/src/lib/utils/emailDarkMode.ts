@@ -14,6 +14,18 @@ export function adaptEmailDarkMode(doc: Document): 'authored' | 'adapted' {
         }
       }
     }
+    // Sender dark CSS restyles text but often paints no surface, and the
+    // webview keeps an unpainted srcdoc canvas white: light dark-mode text
+    // on white. Paint the app's dark surface only when the sender painted
+    // neither the document nor the body.
+    const win = doc.defaultView
+    if (win && doc.body) {
+      const unpainted = (value: string) => value === 'transparent' || /^rgba\(\s*0\s*,\s*0\s*,\s*0\s*,\s*0(\s*|\.0+\s*)\)$/.test(value)
+      if (unpainted(win.getComputedStyle(doc.documentElement).backgroundColor) && unpainted(win.getComputedStyle(doc.body).backgroundColor)) {
+        doc.documentElement.style.setProperty('background-color', '#20242b', 'important')
+        doc.body.style.setProperty('background-color', '#20242b', 'important')
+      }
+    }
     doc.documentElement.style.colorScheme = 'dark'
     return 'authored'
   }
