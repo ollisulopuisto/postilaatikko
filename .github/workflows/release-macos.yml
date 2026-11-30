@@ -43,7 +43,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v6
         with:
-          go-version: '1.26'
+          go-version-file: go.mod
           cache: true
 
       - name: Set up Node.js
@@ -195,7 +195,17 @@ jobs:
             done
             gh release view "$TAG_NAME" >/dev/null
           fi
-          gh release upload "$TAG_NAME" \
-            "build/bin/Postilaatikko-${TAG_NAME}-darwin-${GOARCH}.dmg" \
-            "build/bin/Postilaatikko-darwin-${GOARCH}.zip" \
-            --clobber
+          for attempt in 1 2 3 4 5; do
+            if gh release upload "$TAG_NAME" \
+              "build/bin/Postilaatikko-${TAG_NAME}-darwin-${GOARCH}.dmg" \
+              "build/bin/Postilaatikko-darwin-${GOARCH}.zip" \
+              --clobber; then
+              break
+            fi
+            if (( attempt == 5 )); then
+              echo "Release asset upload failed after $attempt attempts" >&2
+              exit 1
+            fi
+            echo "Upload attempt $attempt failed; retrying" >&2
+            sleep $((attempt * 5))
+          done
