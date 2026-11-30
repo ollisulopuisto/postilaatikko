@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+## Postilaatikko 2026.11.30.5
+
+- Remote mode: the composer now shows the actual send or draft-save error instead of a generic failure toast, and a failed pre-send draft save aborts cleanly. (#383)
+- Remote mode: the helper no longer fails an entire draft list when one draft's sender identity is missing, and creating a draft no longer pre-reads the whole list. (#384)
+
 ## Postilaatikko 2026.11.30.4
 
 - Action tooltips now show the shortcuts bound in the keymap. (#381)
