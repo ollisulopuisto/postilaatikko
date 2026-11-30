@@ -803,13 +803,18 @@ func (a *App) cancelDraftSync(draftID string) {
 // If existingDraftID is provided and exists, updates that draft; otherwise creates a new one.
 func (a *App) SaveDraft(accountID string, msg smtp.ComposeMessage, existingDraftID string) (*DraftResult, error) {
 	if a.remoteServiceMode {
-		current, err := a.GetComposerDraftForEdit(accountID, existingDraftID)
-		if err != nil {
-			return nil, err
-		}
 		revision := ""
-		if current != nil {
-			revision = current.Revision
+		if existingDraftID != "" {
+			// Only updates need the current revision; a create must not list
+			// every draft first, or one unreadable stored draft would block
+			// saving a new one.
+			current, err := a.GetComposerDraftForEdit(accountID, existingDraftID)
+			if err != nil {
+				return nil, err
+			}
+			if current != nil {
+				revision = current.Revision
+			}
 		}
 		return a.SaveComposerDraft(accountID, msg, existingDraftID, revision, uuid.NewString())
 	}

@@ -250,6 +250,9 @@
     untrack(() => syncContextualSignature())
   })
   let saveStatus = $state<'idle' | 'saving' | 'saved' | 'error'>('idle')
+  // The real reason the last save failed, kept so the send path can surface
+  // it instead of a generic failure toast.
+  let lastSaveError = $state<unknown>(null)
 
   // Initialize currentDraftId from prop (runs once on mount)
   $effect(() => {
@@ -884,6 +887,14 @@
 
     await retryIdentitiesIfMissing()
 
+    // Without a sender identity the helper rejects the save anyway; fail
+    // here so the visible error names the real problem.
+    if (!identities.some(i => i.id === selectedIdentityId)) {
+      lastSaveError = new Error($_('composer.selectSenderIdentity'))
+      saveStatus = 'error'
+      return 'failed'
+    }
+
     let resolveSaving!: (result: DraftSaveResult) => void
     savingComplete = new Promise<DraftSaveResult>(resolve => { resolveSaving = resolve })
 
@@ -897,12 +908,14 @@
       currentDraftId = result.id
       if (hadNoDraftId && result.id) historyCtl?.moveKey(historyDraftKey())
       lastContent = currentHash
+      lastSaveError = null
       saveStatus = 'saved'
       syncStatus = result.syncStatus as 'pending' | 'synced' | 'failed'
       lastSavedAt = new Date()
       saveResult = 'saved'
     } catch (err) {
       console.error('Failed to save draft:', err)
+      lastSaveError = err
       saveStatus = 'error'
     } finally {
       isSaving = false
@@ -1779,7 +1792,7 @@
       if (due) {
         const saved = await saveDraft()
         if (saved === 'failed' || saved === 'discarding' || !currentDraftId) {
-          throw new Error($_('sendLater.saveDraftFirst'))
+          throw lastSaveError instanceof Error ? lastSaveError : new Error(String(lastSaveError ?? '') || $_('sendLater.saveDraftFirst'))
         }
         let scheduled = buildMessage()
         if (scheduledListMode !== 'off') {
@@ -1806,7 +1819,7 @@
       if (api.queuePendingSend) {
         const saved = await saveDraft()
         if (saved === 'failed' || saved === 'discarding' || !currentDraftId) {
-          throw new Error($_('composer.failedToSaveDraft'))
+          throw lastSaveError instanceof Error ? lastSaveError : new Error(String(lastSaveError ?? '') || $_('composer.failedToSaveDraft'))
         }
         await api.queuePendingSend(activeAccountId, currentDraftId, JSON.stringify(message))
         addToast({
@@ -1834,7 +1847,9 @@
       console.error('Failed to send message:', err)
       addToast({
         type: 'error',
-        message: due || String(err).includes('Send Later') ? String(err) : $_('composer.failedToSend'),
+        // The cause belongs in the toast: a generic "send failed" hides
+        // helper rejections and connection errors from remote-mode users.
+        message: String(err ?? '') || $_('composer.failedToSend'),
       })
     } finally {
       sending = false
