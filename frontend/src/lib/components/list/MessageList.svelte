@@ -3114,7 +3114,7 @@
       {#if isVirtualFolderView && !isSearchMode}
         <button
           class="p-2 rounded-md hover:bg-muted transition-colors disabled:opacity-50"
-          data-native-action="list.refresh" title={$_('messageList.refreshVirtualFolder')}
+          data-native-action="list.refresh" title={withShortcut($_('messageList.refreshVirtualFolder'), 'app.syncFolder')}
           aria-label={$_('messageList.refreshVirtualFolder')}
           aria-busy={manualSyncing}
           disabled={manualSyncing || loading}

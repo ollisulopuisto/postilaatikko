@@ -542,7 +542,6 @@
     "emailTemplateSaveFailed": "Failed to save email template",
     "emailTemplateDeleteFailed": "Failed to delete email template",
     "filesAttached": "{count} file(s) attached",
-    "ctrlEnterToSend": "Ctrl+Enter to send",
     "dropToAttach": "Drop files to insert or attach",
     "flatpakDndTitle": "Drag and Drop Not Available",
     "flatpakDndDescription": "Drag and drop is not available on the Flatpak version of Postilaatikko unless you manually grant it permission to access your filesystem.",
@@ -1330,9 +1329,9 @@
     "yesterdayAt": "Yesterday at {time}"
   },
   "editor": {
-    "bold": "Bold (Ctrl+B)",
-    "italic": "Italic (Ctrl+I)",
-    "underline": "Underline (Ctrl+U)",
+    "bold": "Bold",
+    "italic": "Italic",
+    "underline": "Underline",
     "strikethrough": "Strikethrough",
     "textColor": "Text Color",
     "customColor": "Custom color",

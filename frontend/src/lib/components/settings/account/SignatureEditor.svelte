@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount, onDestroy } from 'svelte'
   import Icon from '@iconify/svelte'
+  import { withShortcut } from '$lib/keyboard/format'
   import { Editor, Extension } from '@tiptap/core'
   import StarterKit from '@tiptap/starter-kit'
   import Link from '@tiptap/extension-link'
@@ -533,7 +534,7 @@
         onclick={toggleBold}
         class="p-1.5 rounded hover:bg-muted transition-colors"
         class:bg-muted={activeStates.bold}
-        title={$_('editor.bold')}
+        title={withShortcut($_('editor.bold'), 'composer.bold')}
       >
         <Icon icon="mdi:format-bold" class="w-4 h-4" />
       </button>
@@ -542,7 +543,7 @@
         onclick={toggleItalic}
         class="p-1.5 rounded hover:bg-muted transition-colors"
         class:bg-muted={activeStates.italic}
-        title={$_('editor.italic')}
+        title={withShortcut($_('editor.italic'), 'composer.italic')}
       >
         <Icon icon="mdi:format-italic" class="w-4 h-4" />
       </button>
@@ -551,7 +552,7 @@
         onclick={toggleUnderline}
         class="p-1.5 rounded hover:bg-muted transition-colors"
         class:bg-muted={activeStates.underline}
-        title={$_('editor.underline')}
+        title={withShortcut($_('editor.underline'), 'composer.underline')}
       >
         <Icon icon="mdi:format-underline" class="w-4 h-4" />
       </button>

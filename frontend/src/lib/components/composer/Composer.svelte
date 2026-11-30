@@ -62,7 +62,7 @@
   import { addToast } from '$lib/stores/toast'
   import { getComposerFormat, getDarkComposerBody } from '$lib/stores/settings.svelte'
   import { getIsDarkActive } from '$lib/stores/theme.svelte'
-  import { withShortcut, ariaKeyshortcuts } from '$lib/keyboard/format'
+  import { withShortcut, ariaKeyshortcuts, formatShortcut } from '$lib/keyboard/format'
   import { _ } from '$lib/i18n'
 
   // Keep the composer message body white in dark mode unless the user opted into
@@ -2518,7 +2518,7 @@
         data-native-action="edit.undo" onclick={() => void historyUndo()}
         disabled={!historyCanUndo}
         class="p-1.5 text-muted-foreground hover:text-foreground hover:bg-muted rounded-md transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-        title={$_('composer.undo')}
+        title={withShortcut($_('composer.undo'), 'composer.undo')}
         aria-label={$_('composer.undo')}
       >
         <Icon icon="mdi:undo" class="w-4 h-4" />
@@ -2527,7 +2527,7 @@
         data-native-action="composer.redo" onclick={() => void historyRedo()}
         disabled={!historyCanRedo}
         class="p-1.5 text-muted-foreground hover:text-foreground hover:bg-muted rounded-md transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-        title={$_('composer.redo')}
+        title={withShortcut($_('composer.redo'), 'composer.redo')}
         aria-label={$_('composer.redo')}
       >
         <Icon icon="mdi:redo" class="w-4 h-4" />
@@ -2943,7 +2943,7 @@
           {$_('composer.requestReadReceipt')}
         </label>
       {/if}
-      {#if !isCompact}<span class="text-xs">{$_('composer.ctrlEnterToSend')}</span>{/if}
+      {#if !isCompact}<span class="text-xs">{formatShortcut('composer.send')}</span>{/if}
       {#if isCompact}
         <button type="button" data-native-action="composer.sendLater" onclick={() => showSendLaterDialog = true} disabled={sending || poppingOut}
           class="w-9 h-9 shrink-0 inline-flex items-center justify-center rounded-full hover:bg-muted disabled:opacity-50"
@@ -2954,7 +2954,7 @@
           data-native-action="composer.send" onclick={handleSend}
           disabled={sending || poppingOut || toRecipients.length === 0}
           class="w-9 h-9 shrink-0 inline-flex items-center justify-center rounded-full bg-primary text-primary-foreground hover:bg-primary/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-          title={`${$_('composer.send')} — ${$_('composer.ctrlEnterToSend')}`}
+          title={withShortcut($_('composer.send'), 'composer.send')}
           aria-label={$_('composer.send')}
         >
           <Icon icon={sending || poppingOut ? 'mdi:loading' : 'mdi:send'} class="w-4 h-4 {sending || poppingOut ? 'animate-spin' : ''}" />
