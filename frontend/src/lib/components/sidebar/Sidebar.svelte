@@ -1,5 +1,6 @@
 <script lang="ts">
   import { toasts } from '$lib/stores/toast'
+  import { formatLastSyncTime, manualSyncOutcome } from '$lib/sidebar/syncFeedback'
   import Icon from '@iconify/svelte'
   import NavigationCards from './NavigationCards.svelte'
   import { laterQueue as replyLaterQueue } from '$lib/stores/later.svelte'
@@ -467,17 +468,32 @@
     const last = accountStore.lastSyncTime
     const label = $_('sidebar.syncAllAccounts')
     return last
-      ? `${label} (${$_('sidebar.synced', { values: { time: last.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) } })})`
+      ? `${label} (${$_('sidebar.synced', { values: { time: formatLastSyncTime(last) } })})`
       : `${label} (${$_('sidebar.notSynced')})`
+  })
+
+  // A manual sync-all is "watched" until every account stops syncing. The call
+  // itself returns before background body downloads finish, so the toast waits
+  // for the real end instead of claiming completion early.
+  let watchingManualSync = $state(false)
+
+  $effect(() => {
+    if (!watchingManualSync) return
+    const outcome = manualSyncOutcome(accountStore.accounts)
+    if (outcome.kind === 'pending') return
+    watchingManualSync = false
+    if (outcome.kind === 'success') toasts.success($_('sidebar.syncComplete'))
+    else toasts.error(`${$_('sidebar.syncFailed')}: ${outcome.message}`)
   })
 
   // Sync all accounts (comprehensive sync)
   export async function syncAllAccounts() {
     try {
       await accountStore.syncAllComplete()
-      toasts.success($_('sidebar.syncComplete'))
+      watchingManualSync = true
     } catch (err) {
       console.error('Sync failed:', err)
+      watchingManualSync = false
       // Error is already stored in account store; also tell the user at the point of action.
       toasts.error(`${$_('sidebar.syncFailed')}: ${err instanceof Error ? err.message : String(err)}`)
     }
@@ -485,6 +501,7 @@
 
   // Cancel all running syncs
   export async function cancelSync() {
+    watchingManualSync = false
     try {
       await accountStore.cancelAllSyncs()
     } catch (err) {
