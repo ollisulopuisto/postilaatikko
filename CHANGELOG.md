@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+## Postilaatikko 2026.12.01.1
+
+- Sending surfaces the real compose error as a toast instead of failing silently, and remote draft reads are hardened against malformed responses. (#385)
+- Manual sync shows a completion or error toast, and the sync action tooltip shows when the mailbox was last synced. (#388)
+
 ## Postilaatikko 2026.11.30.4
 
 - Action tooltips now show the shortcuts bound in the keymap. (#381)
