@@ -219,6 +219,7 @@ func runMainMode(mailtoData *app.MailtoData, rawMailtoArg string) {
 		// URL scheme registers it), so argv never carries them.
 		Mac: &mac.Options{
 			OnUrlOpen: application.HandleOpenURL,
+			About:     macAbout(),
 		},
 		Linux: &linux.Options{
 			WebviewGpuPolicy: linux.WebviewGpuPolicyOnDemand,
