@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- An account's Sent and Drafts folders open and scroll quickly on large mailboxes: they now page like other folders while still showing whom you wrote to (owner's largest Sent: 2.8 s cold first page -> about 0.1 s per page at any depth).
+
 - Pair a desktop with a helper on another computer from a one-time code: `postilaatikko-helper setup --address HOST` installs and starts the helper (systemd on Linux, launchd on macOS) with a self-signed certificate and prints the code; paste it in Settings → General → Mailbox service. Paired desktops can add accounts from the GUI. No token copying or `api-client create`. Pending external crypto review before a stable release.
 - Helper listeners now require TLS 1.3.
 
