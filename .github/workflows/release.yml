@@ -50,7 +50,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v6
         with:
-          go-version: '1.26'
+          go-version-file: go.mod
           cache: true
 
       - name: Set up Node.js
@@ -167,7 +167,17 @@ jobs:
             echo "No release assets were downloaded" >&2
             exit 1
           fi
-          gh release upload "$TAG_NAME" "${RELEASE_ASSETS[@]}" --clobber
+          for attempt in 1 2 3 4 5; do
+            if gh release upload "$TAG_NAME" "${RELEASE_ASSETS[@]}" --clobber; then
+              break
+            fi
+            if (( attempt == 5 )); then
+              echo "Release asset upload failed after $attempt attempts" >&2
+              exit 1
+            fi
+            echo "Upload attempt $attempt failed; retrying" >&2
+            sleep $((attempt * 5))
+          done
 
   update-manifest:
     # The Flatpak source tag and hosting belong to the upstream repository.
