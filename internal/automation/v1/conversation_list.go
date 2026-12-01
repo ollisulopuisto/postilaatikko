@@ -2,9 +2,11 @@ package v1
 
 import (
 	"encoding/json"
+	"log/slog"
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/ollisulopuisto/postilaatikko/internal/folder"
 	"github.com/ollisulopuisto/postilaatikko/internal/message"
@@ -173,13 +175,20 @@ func executeConversationList(ops ConversationListOperations, req ConversationLis
 		if f == nil || f.AccountID != req.Scope.AccountID {
 			return ConversationListPage{}, &requestError{http.StatusNotFound, CodeNotFound, "Folder not found for account", false}
 		}
-		items, listErr = ops.ListConversationsByFolder(req.Scope.FolderID, offset, pageRequest.Limit+1, req.SortOrder, req.Filter)
+		items, listErr = retryTransientListRead(func() ([]*message.Conversation, error) {
+			return ops.ListConversationsByFolder(req.Scope.FolderID, offset, pageRequest.Limit+1, req.SortOrder, req.Filter)
+		})
 	} else if req.Scope.Kind == views.ScopeAllInboxes {
-		items, listErr = ops.ListConversationsUnifiedInbox(offset, pageRequest.Limit+1, req.SortOrder, req.Filter)
+		items, listErr = retryTransientListRead(func() ([]*message.Conversation, error) {
+			return ops.ListConversationsUnifiedInbox(offset, pageRequest.Limit+1, req.SortOrder, req.Filter)
+		})
 	} else {
-		items, listErr = ops.ListConversationsUnifiedFolder(req.Scope.FolderType, offset, pageRequest.Limit+1, req.SortOrder, req.Filter)
+		items, listErr = retryTransientListRead(func() ([]*message.Conversation, error) {
+			return ops.ListConversationsUnifiedFolder(req.Scope.FolderType, offset, pageRequest.Limit+1, req.SortOrder, req.Filter)
+		})
 	}
 	if listErr != nil {
+		logConversationListError(req, listErr)
 		return ConversationListPage{}, &requestError{http.StatusInternalServerError, CodeInternal, "Failed to load conversations", true}
 	}
 
@@ -223,18 +232,25 @@ func executeConversationListKeyset(kop ConversationListKeysetOperations, ops Con
 		if f == nil || f.AccountID != req.Scope.AccountID {
 			return ConversationListPage{}, false, &requestError{http.StatusNotFound, CodeNotFound, "Folder not found for account", false}
 		}
-		items, next, listErr = kop.ListConversationsByFolderKeyset(req.Scope.FolderID, cursor, limit)
+		items, next, listErr = retryTransientKeysetRead(func() ([]*message.Conversation, string, error) {
+			return kop.ListConversationsByFolderKeyset(req.Scope.FolderID, cursor, limit)
+		})
 	case views.ScopeAllInboxes:
-		items, next, listErr = kop.ListConversationsUnifiedInboxKeyset(cursor, limit)
+		items, next, listErr = retryTransientKeysetRead(func() ([]*message.Conversation, string, error) {
+			return kop.ListConversationsUnifiedInboxKeyset(cursor, limit)
+		})
 	case views.ScopeUnifiedFolder:
 		if !keysetUnifiedFolderType(req.Scope.FolderType) {
 			return ConversationListPage{}, false, nil
 		}
-		items, next, listErr = kop.ListConversationsUnifiedFolderKeyset(req.Scope.FolderType, cursor, limit)
+		items, next, listErr = retryTransientKeysetRead(func() ([]*message.Conversation, string, error) {
+			return kop.ListConversationsUnifiedFolderKeyset(req.Scope.FolderType, cursor, limit)
+		})
 	default:
 		return ConversationListPage{}, false, nil
 	}
 	if listErr != nil {
+		logConversationListError(req, listErr)
 		status := http.StatusInternalServerError
 		code := ErrorCode(CodeInternal)
 		if strings.Contains(listErr.Error(), "keyset cursor") {
@@ -294,4 +310,53 @@ func validConversationListFilter(filter string) bool {
 		seen[part] = true
 	}
 	return true
+}
+
+// listRetryBackoff spaces retries of a conversation read that hit a transient
+// SQLite lock, for example while the launch sync holds the writer. Tests
+// shorten it.
+var listRetryBackoff = []time.Duration{100 * time.Millisecond, 300 * time.Millisecond, 700 * time.Millisecond}
+
+func isTransientListError(err error) bool {
+	if err == nil {
+		return false
+	}
+	text := strings.ToLower(err.Error())
+	for _, marker := range []string{"database is locked", "database table is locked", "sqlite_busy", "sqlite_locked", "database is busy"} {
+		if strings.Contains(text, marker) {
+			return true
+		}
+	}
+	return false
+}
+
+func retryTransientListRead(read func() ([]*message.Conversation, error)) ([]*message.Conversation, error) {
+	items, _, err := retryTransientKeysetRead(func() ([]*message.Conversation, string, error) {
+		items, err := read()
+		return items, "", err
+	})
+	return items, err
+}
+
+func retryTransientKeysetRead(read func() ([]*message.Conversation, string, error)) ([]*message.Conversation, string, error) {
+	items, next, err := read()
+	for _, wait := range listRetryBackoff {
+		if !isTransientListError(err) {
+			break
+		}
+		time.Sleep(wait)
+		items, next, err = read()
+	}
+	return items, next, err
+}
+
+// logConversationListError records the underlying cause of a failed list read.
+// The client only ever receives the generic "Failed to load conversations".
+func logConversationListError(req ConversationListRequest, err error) {
+	slog.Warn("conversation list read failed",
+		"scopeKind", string(req.Scope.Kind),
+		"filter", req.Filter,
+		"sort", req.SortOrder,
+		"transient", isTransientListError(err),
+		"error", err)
 }

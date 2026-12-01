@@ -15,6 +15,7 @@
 
 <script lang="ts">
   import { ArchiveTombstones } from './archiveTombstones'
+  import { isTransientLoadError, MAX_TRANSIENT_LOAD_RETRIES, TRANSIENT_LOAD_RETRY_DELAY_MS } from '$lib/list/loadFailure'
   import { ARCHIVE_DISPLAY_EVENT, type ArchiveDisplayDetail } from './mutationInFlight'
   import { refreshVirtualView, isExpectedSearchCancellation } from './virtualFolderRefresh'
   import { freezeOrder, updateFrozenOrder, frozenRows, appendFrozenRows, type FrozenOrder } from './frozenOrder'
@@ -1145,10 +1146,10 @@
   // loading state: surface a retryable error instead.
   // Surface the underlying cause next to the generic text: a wedged backend,
   // a timeout and a bad query used to be indistinguishable in the banner.
-  const loadFailureText = (err: unknown) =>
-    $_('viewer.failedToLoadMessagesWithReason', {
-      values: { message: (err as Error)?.message ?? String(err) },
-    })
+  // The banner never shows raw internal error chains (#392); the full error is
+  // logged to the console by each catch, and the helper logs its own cause.
+  const loadFailureText = (_err: unknown) => $_('viewer.failedToLoadMessagesFriendly')
+  let transientLoadRetries = 0
 
   async function withLoadTimeout<T>(operation: Promise<T>, label: string, timeoutMs = 12_000): Promise<T> {
     let timeoutID: ReturnType<typeof setTimeout> | undefined
@@ -1164,7 +1165,8 @@
     }
   }
 
-  async function loadConversations(customLimit?: number, mode: LoadMode = 'passive') {
+  async function loadConversations(customLimit?: number, mode: LoadMode = 'passive', isTransientRetry = false) {
+    if (!isTransientRetry) transientLoadRetries = 0
     // For unified view, we don't need accountId/folderId
     if (!isUnifiedView && !isVirtualFolderView && (!accountId || !folderId)) return
 
@@ -1191,6 +1193,9 @@
     const limit = customLimit ?? PAGE_SIZE
     const generation = loadGeneration
     const countRequest = ++countRequestSequence
+    // A quiet transient retry keeps the loading state so the list does not flash
+    // an empty state while it waits.
+    let keepLoadingForRetry = false
 
     try {
 
@@ -1339,9 +1344,20 @@
       }
       if (isExpectedSearchCancellation(err)) return
       console.error('Failed to load messages:', err)
-      listError = loadFailureText(err)
+      if (isTransientLoadError(err) && transientLoadRetries < MAX_TRANSIENT_LOAD_RETRIES) {
+        // Quiet retry: a brief lock usually clears. Keep showing the loading state.
+        transientLoadRetries += 1
+        keepLoadingForRetry = true
+        const retryGeneration = loadGeneration
+        setTimeout(() => {
+          loading = false
+          if (retryGeneration === loadGeneration && !isSearchMode) void loadConversations(customLimit, mode, true)
+        }, TRANSIENT_LOAD_RETRY_DELAY_MS * transientLoadRetries)
+      } else {
+        listError = loadFailureText(err)
+      }
     } finally {
-      loading = false
+      if (!keepLoadingForRetry) loading = false
       if (deferredLoad) {
         const request = deferredLoad
         deferredLoad = null
