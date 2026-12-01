@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## Postilaatikko 2026.12.01.3
+
+- Action receipts settle on a detached context and stale processing rows expire. (#395)
+
 ## Postilaatikko 2026.12.01.2
 
 - Security: cross-spawn updated to 7.1.2 in the frontend (GHSA-ghv9-86vm-4v8m). (#390)
