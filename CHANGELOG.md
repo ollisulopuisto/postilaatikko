@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- A failed conversation list shows a friendly message and retries quietly instead of the raw internal error; the helper retries transient database locks and logs the real cause. (#393)
+
 ## Postilaatikko 2026.12.01.3
 
 - Action receipts settle on a detached context and stale processing rows expire. (#395)
