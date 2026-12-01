@@ -18,8 +18,8 @@ func TestGmailSyncStatementsUseSelectiveIndexes(t *testing.T) {
 		args []any
 		want string
 	}{
-		"prune memberships": {gmailPruneMembershipsSQL(2), []any{"a", "a", "p", "f1", "f2"}, "sqlite_autoindex_messages_1"},
-		"delete provider copies": {gmailDeleteProviderCopiesSQL, []any{"a", "a", "p"}, "sqlite_autoindex_messages_1"},
+		"prune memberships":              {gmailPruneMembershipsSQL(2), []any{"a", "a", "p", "f1", "f2"}, "sqlite_autoindex_messages_1"},
+		"delete provider copies":         {gmailDeleteProviderCopiesSQL, []any{"a", "a", "p"}, "sqlite_autoindex_messages_1"},
 		"adopt legacy row by Message-ID": {gmailAdoptByMessageIDSQL, []any{"a", "f", "<x>", "x", "<x>"}, "idx_messages_message_id"},
 	}
 	for name, c := range cases {

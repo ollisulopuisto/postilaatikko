@@ -10,6 +10,7 @@ func (s *Store) GmailLabel(accountID, folderID string) (string, error) {
 	}
 	return label, err
 }
+
 // GmailLabels returns every folder→label mapping of an account in one query.
 func (s *Store) GmailLabels(accountID string) (map[string]string, error) {
 	rows, err := s.db.Query(`SELECT folder_id,label_id FROM gmail_folder_refs WHERE account_id=?`, accountID)
