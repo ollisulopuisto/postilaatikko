@@ -197,7 +197,7 @@ func settleInterruptedOperation(ctx context.Context, tx *sql.Tx, operationID str
 		for _, group := range groups {
 			if group.State == v1.ActionGroupConfirmed {
 				hasConfirmed = true
-				return nil
+				continue
 			}
 			hasUnconfirmed = true
 		}
@@ -440,6 +440,11 @@ func (l *actionReceiptLedger) SetActionGroupState(ctx context.Context, operation
 	}
 	if rows != 1 {
 		return errors.New("action provider group is no longer in the expected state")
+	}
+	// A group checkpoint is activity: keep the operation's own clock fresh so
+	// the stale-processing window measures inactivity, not total age.
+	if _, err := l.db.ExecContext(ctx, `UPDATE mail_action_operations SET updated_at = datetime('now') WHERE operation_id = ? AND state = 'processing'`, operationID); err != nil {
+		return err
 	}
 	return nil
 }

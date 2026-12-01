@@ -650,7 +650,10 @@ func (h *ActionsHandler) handleGroupedDurableAction(w http.ResponseWriter, r *ht
 		}
 	}
 	if reader, ok := h.ops.(ActionAffectedRefReader); ok {
-		if affectedAfter, readErr := reader.ActionAffectedRefs(settleBase, messageIDs); readErr == nil && len(affectedAfter) == len(messageIDs) {
+		readCtx, readCancel := context.WithTimeout(settleBase, 20*time.Second)
+		affectedAfter, readErr := reader.ActionAffectedRefs(readCtx, messageIDs)
+		readCancel()
+		if readErr == nil && len(affectedAfter) == len(messageIDs) {
 			response.Affected = append(response.Affected, affectedAfter...)
 		}
 	}
@@ -668,7 +671,9 @@ func (h *ActionsHandler) handleGroupedDurableAction(w http.ResponseWriter, r *ht
 	var undoSnapshot []byte
 	if response.UndoAvailable {
 		if combiner, ok := h.ops.(ActionGroupUndoSnapshotCombiner); ok {
-			undoSnapshot, err = combiner.CombineActionUndoSnapshots(settleBase, confirmedSnapshots)
+			combineCtx, combineCancel := context.WithTimeout(settleBase, 20*time.Second)
+			undoSnapshot, err = combiner.CombineActionUndoSnapshots(combineCtx, confirmedSnapshots)
+			combineCancel()
 			if err != nil {
 				h.writeError(w, r, http.StatusInternalServerError, CodeInternal, "Could not combine confirmed Undo state", true)
 				return

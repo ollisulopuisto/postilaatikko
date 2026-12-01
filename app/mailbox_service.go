@@ -642,11 +642,29 @@ func (c *mailboxServiceConnector) mutateAction(ctx context.Context, req v1.Actio
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if err == nil && response != nil && (response.Receipt.State == v1.OperationUnknown || response.Receipt.State == v1.OperationSending) && !response.Partial {
-		c.actionKeys[requestHash] = idempotencyKey
-		if providerErr := actionGroupErrorSummary(response.Groups); providerErr != "" {
-			return response, fmt.Errorf("action outcome is ambiguous: %s: %s", response.Receipt.State, providerErr)
+		// A settled unknown outcome the helper replays is finished: the attempt
+		// is over and will not change. Drop its key so the user's next attempt
+		// runs fresh. Every action sent through here sets a state (move, archive,
+		// flags), so running it again is safe. A first unknown outcome, or a
+		// receipt still sending, keeps its key: the helper may still be running
+		// it and a retry must replay it, not duplicate it.
+		settled := response.Receipt.Replayed && response.Receipt.State == v1.OperationUnknown
+		if settled {
+			delete(c.actionKeys, requestHash)
+		} else {
+			c.actionKeys[requestHash] = idempotencyKey
 		}
-		return response, fmt.Errorf("action outcome is ambiguous: %s", response.Receipt.State)
+		hint := ""
+		switch {
+		case settled:
+			hint = " (the earlier attempt did not finish; try the action again)"
+		case response.Receipt.State == v1.OperationSending:
+			hint = " (an earlier attempt for this action has not finished; try again in a few minutes)"
+		}
+		if providerErr := actionGroupErrorSummary(response.Groups); providerErr != "" {
+			return response, fmt.Errorf("action outcome is ambiguous: %s: %s%s", response.Receipt.State, providerErr, hint)
+		}
+		return response, fmt.Errorf("action outcome is ambiguous: %s%s", response.Receipt.State, hint)
 	}
 	if err == nil || !isAmbiguousActionError(ctx, err) {
 		delete(c.actionKeys, requestHash)

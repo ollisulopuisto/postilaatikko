@@ -98,3 +98,44 @@ func TestActionReceiptStaleProcessingSettlesOnRetry(t *testing.T) {
 		t.Fatalf("stale group must be outcome unknown, got %+v", retried.Groups)
 	}
 }
+
+// A stale operation with a confirmed group and an unfinished one must still
+// settle (the confirmed group must not end settling early).
+func TestActionReceiptStaleSettleKeepsConfirmedGroup(t *testing.T) {
+	db, err := database.Open(filepath.Join(t.TempDir(), "r.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	if err := db.Migrate(); err != nil {
+		t.Fatal(err)
+	}
+	l := newActionReceiptLedger(db)
+	ctx := context.Background()
+	groups := []v1.ActionProviderGroup{
+		{ID: "g1", AccountID: "a", SourceFolderID: "inbox", DestinationFolderID: "archive", MessageIDs: []string{"m1"}},
+		{ID: "g2", AccountID: "b", SourceFolderID: "inbox", DestinationFolderID: "archive", MessageIDs: []string{"m2"}},
+	}
+	rec, owner, err := l.ReserveActionGroups(ctx, "k", "r", "op1", v1.ActionMove, 2, nil, groups)
+	if err != nil || !owner {
+		t.Fatal(err)
+	}
+	for _, s := range []string{v1.ActionGroupProcessing, v1.ActionGroupConfirmed} {
+		if err := l.SetActionGroupState(ctx, rec.OperationID, "g1", s, ""); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := l.SetActionGroupState(ctx, rec.OperationID, "g2", v1.ActionGroupProcessing, ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.ExecContext(ctx, `UPDATE mail_action_operations SET updated_at = datetime('now','-10 minutes') WHERE operation_id=?`, rec.OperationID); err != nil {
+		t.Fatal(err)
+	}
+	got, found, err := l.Lookup(ctx, "k")
+	if err != nil || !found {
+		t.Fatal(err)
+	}
+	if got.State == "processing" {
+		t.Fatalf("stale operation with a confirmed group stayed processing: %+v", got)
+	}
+}
