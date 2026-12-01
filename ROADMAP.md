@@ -98,7 +98,21 @@ Owner decision: the helper may lag Gmail's live state (new mail ~30 s late is fi
 
 Done: Gmail sync no longer walks the whole account per message (#415: 29 s -> ~2 ms per 25-message batch on a 117k-message account; lists/counts went from p95 8 s / 4 s to 4-30 ms on the owner's helper). Calm, self-retrying list fail state (#413).
 
-Owner approved all steps 2026-12-02. Status: step 1 in review as #417 (planner statistics; cold Sent/All Mail lists 2-3x faster); steps 2-6 deferred to a later session because the 5-hour usage window was behind pace. Measured on a copy of the owner's DB after step 1: inbox lists/counts 1-10 ms, but Sent and All Mail lists still take 0.4-1.1 s because each page aggregates the whole folder (~100k rows); step 4 should therefore maintain per-folder conversation summaries (indexed by folder and latest date), not only counters. Steps: (1) planner statistics, plus EXPLAIN-QUERY-PLAN regression tests for hot statements (the three Gmail sync statements are covered in #415; list/count SQL is built dynamically, so its guard is the benchmark above); (2) one prioritized writer (user actions > sync > backfill/maintenance) with short batched sync transactions; (3) concurrent Gmail fetches, batch metadata requests and a parse worker pool, writes still through the single writer; (4) maintained unread/conversation counters instead of `COUNT(*)`; (5) delta list updates over the event stream and ETag/304 list responses so the desktop holds and re-renders less.
+Owner approved the plan below on 2026-12-02 (supersedes the earlier step list). Step 1, planner statistics, is in review as #417 (cold Sent/All Mail lists 2-3x faster on a copy of the owner's DB).
+
+Execution order, one PR each (TASKS.md rows PERF-LIST-*):
+
+1. **Keyset paging everywhere newest-first** (PERF-LIST-KEYSET-001): unified All Mail and Archive and the unread filter join the keyset path (first check why `keysetUnifiedFolderType` excludes all/archive: label copies of one message). "Load more" continues from the keyset cursor instead of a numeric offset, so page 10 costs what page 1 does.
+2. **One prioritized writer** (PERF-WRITER-001): user actions > sync > summarizer/backfill/maintenance; sync writes in short batched transactions.
+3. **Conversation summaries** (PERF-SUMMARY-001, schema 88): one row per conversation per folder (latest date, counts, unread, flags, participants), indexed by folder and date in both directions. Lists, counts, unread/Needs me filters and oldest-first read summaries; exact totals stay (no "many").
+   - Sync only marks conversations dirty (tiny insert); a low-priority summarizer rebuilds dirty rows in batches, a few seconds behind, which the eventual-consistency decision allows.
+   - User actions (archive, read, move, Later) update their summary row synchronously in the same top-priority transaction, so the UI never shows a stale row for something the user just did.
+   - Drift: no periodic full rebuild (it would cost ~60 s of a core and long locks every run). Every 10 min recompute 200 random conversations plus everything changed in the last hour; on a mismatch fix those rows, log a warning naming the code path, and mark the account dirty for a chunked sweep. Full rebuild only via `postilaatikko-helper repair-summaries` or after detected drift, in ~1000-conversation transactions with pauses. Tests compare summaries with today's computed conversations after every write kind.
+   - Migration builds summaries once at helper startup (estimate 30-60 s on 190k messages), before serving, like planner statistics. Update the helper before desktops.
+4. **Full-text search keeps the computed path** (no summary needed).
+5. **Concurrent Gmail fetches** (PERF-SYNC-PARALLEL-001): batch metadata requests and a parse worker pool; writes still through the single writer.
+6. **Delta list updates and ETag/304** (PERF-DELTA-001), built on summary row changes.
+7. **Optimistic UI** (OPTIMISTIC-UI-001), parked until the triggers below.
 
 **Parked: optimistic UI for actions** (archive, read/unread, move, Later). Show the result at click time and reconcile with the helper's receipt, rolling back like Undo does. Parked 2026-12-02 because the measured lag came from lock contention, which #415 removed; actions should now return in milliseconds. Come back to it when any of these holds: the owner still feels click lag after #415 ships; helper timing logs show `/v1/actions` p95 above ~300 ms; or the desktop is used over a high-latency link (mobile tether, travel). Task: OPTIMISTIC-UI-001 in TASKS.md.
 
