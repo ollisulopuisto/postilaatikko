@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url'
 
 const browserModule = process.env.POSTI_PLAYWRIGHT_PATH
 
-test('a helper pairing code previews the helper, reports failures and pairs', { skip: !browserModule, timeout: 60000 }, async () => {
+test('a helper pairing code previews the helper, reports failures and pairs', { skip: !browserModule, timeout: 120000 }, async () => {
   const { chromium } = await import(browserModule)
   const root = fileURLToPath(new URL('..', import.meta.url))
   const harness = new URL('../.pairing-test.html', import.meta.url)
@@ -49,7 +49,8 @@ test('a helper pairing code previews the helper, reports failures and pairs', { 
     })
     await page.goto('http://127.0.0.1:5189/.pairing-test.html')
     const pair = page.getByRole('button', { name: 'Pair', exact: true })
-    await pair.waitFor()
+    // First render waits on a cold Vite start; the shared CI runner can take over 30 s.
+    await pair.waitFor({ timeout: 60000 })
     assert.ok(await pair.isDisabled(), 'Pair is disabled until a code is entered')
     await page.getByLabel('Pairing code').fill('PLK-ABCDE-FGHJK')
     await page.getByText(/Helper helper\.example:8029, certificate AB12 CD34 EF56 7890/).waitFor()

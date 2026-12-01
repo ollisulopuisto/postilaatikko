@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url'
 
 const browserModule = process.env.POSTI_PLAYWRIGHT_PATH
 
-test('draft settings disclose attachment reads and upgrade legacy reply authorization', { skip: !browserModule, timeout: 60000 }, async () => {
+test('draft settings disclose attachment reads and upgrade legacy reply authorization', { skip: !browserModule, timeout: 120000 }, async () => {
   const { chromium } = await import(browserModule)
   const root = fileURLToPath(new URL('..', import.meta.url))
   const harness = new URL('../.draft-access-test.html', import.meta.url)
@@ -42,7 +42,8 @@ test('draft settings disclose attachment reads and upgrade legacy reply authoriz
     })
     await page.goto('http://127.0.0.1:5188/.draft-access-test.html')
     const button = page.getByRole('button', { name: 'Enable draft and reply access', exact: true })
-    await button.waitFor()
+    // First render waits on a cold Vite start; the shared CI runner can take over 30 s.
+    await button.waitFor({ timeout: 60000 })
     assert.ok(await page.getByText(/read original attachments to prepare replies and forwards/).isVisible())
     if (process.env.POSTI_DRAFT_SCREENSHOT) await page.screenshot({ path: process.env.POSTI_DRAFT_SCREENSHOT, fullPage: true })
     await button.click()
