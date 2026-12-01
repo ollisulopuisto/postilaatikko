@@ -272,7 +272,7 @@ func ensureLinger(out io.Writer) {
 	if output, err := exec.Command("loginctl", "show-user", user, "-p", "Linger", "--value").Output(); err == nil && strings.TrimSpace(string(output)) == "yes" {
 		return
 	}
-	if err := exec.Command("loginctl", "enable-linger", user).Run(); err == nil {
+	if err := exec.Command("loginctl", "--no-ask-password", "enable-linger", user).Run(); err == nil {
 		fmt.Fprintln(out, "     Enabled lingering so the service keeps running after logout and starts at boot.")
 		return
 	}
