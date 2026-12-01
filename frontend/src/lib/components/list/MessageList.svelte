@@ -15,9 +15,10 @@
 
 <script lang="ts">
   import { ArchiveTombstones } from './archiveTombstones'
-  import { isTransientLoadError, MAX_TRANSIENT_LOAD_RETRIES, TRANSIENT_LOAD_RETRY_DELAY_MS } from '$lib/list/loadFailure'
+  import { isTransientLoadError, MAX_TRANSIENT_LOAD_RETRIES, TRANSIENT_LOAD_RETRY_DELAY_MS, loadFailureKind, autoRetryDelaySeconds, type LoadFailureKind } from '$lib/list/loadFailure'
   import { ARCHIVE_DISPLAY_EVENT, type ArchiveDisplayDetail } from './mutationInFlight'
-  import { refreshVirtualView, isExpectedSearchCancellation, searchFailureKind } from './virtualFolderRefresh'
+  import { refreshVirtualView, isExpectedSearchCancellation } from './virtualFolderRefresh'
+  import ListLoadError from './ListLoadError.svelte'
   import { freezeOrder, updateFrozenOrder, frozenRows, appendFrozenRows, type FrozenOrder } from './frozenOrder'
   import { focusedRowKey, findFocusedRow } from './focusedRow'
   import { selectionAfterFolderSwitch, selectionSurvivesRefresh } from './selectionReconcile'
@@ -139,6 +140,12 @@
   let listError = $state<string | null>(null)
   let localSearchError = $state<string | null>(null)
   let serverSearchError = $state<string | null>(null)
+  let listErrorKind = $state<LoadFailureKind>('other')
+  let searchErrorKind = $state<LoadFailureKind>('other')
+  // Automatic retry after a failed list load: counts down in the fail state.
+  let autoRetryIn = $state<number | null>(null)
+  let autoRetryAttempt = 0
+  let autoRetryTimer: ReturnType<typeof setInterval> | undefined
   // Immediate UI lock for manual syncs. Backend progress events may arrive
   // slightly later, especially for unified folders.
   let manualSyncing = $state(false)
@@ -869,6 +876,7 @@
   let stopReplyLaterListener: (() => void) | null = null
 
   onDestroy(() => {
+    stopAutoRetry()
     void CancelMailSearch(virtualSearchSession)
     EventsOff('folder:synced')
     EventsOff('mail:reconciled')
@@ -1150,10 +1158,41 @@
   // logged to the console by each catch, and the helper logs its own cause.
   const loadFailureText = (_err: unknown) => $_('viewer.failedToLoadMessagesFriendly')
   const searchFailureText = (err: unknown) => {
-    const kind = searchFailureKind(err)
-    if (kind === 'timeout') return $_('viewer.searchTimedOut')
-    if (kind === 'unreachable') return $_('viewer.searchHelperUnreachable')
+    searchErrorKind = loadFailureKind(err)
+    if (searchErrorKind === 'timeout') return $_('viewer.searchTimedOut')
+    if (searchErrorKind === 'unreachable') return $_('viewer.searchHelperUnreachable')
     return loadFailureText(err)
+  }
+
+  function stopAutoRetry() {
+    if (autoRetryTimer !== undefined) clearInterval(autoRetryTimer)
+    autoRetryTimer = undefined
+    autoRetryIn = null
+  }
+
+  // The list keeps trying on its own after a failure (10 s, 30 s, then every
+  // minute). A folder switch, search or manual retry cancels the countdown.
+  function scheduleAutoRetry(customLimit: number | undefined, mode: LoadMode) {
+    stopAutoRetry()
+    const generation = loadGeneration
+    autoRetryIn = autoRetryDelaySeconds(autoRetryAttempt)
+    autoRetryAttempt += 1
+    autoRetryTimer = setInterval(() => {
+      if (generation !== loadGeneration || isSearchMode || !listError) {
+        stopAutoRetry()
+        return
+      }
+      autoRetryIn = (autoRetryIn ?? 1) - 1
+      if (autoRetryIn <= 0) {
+        stopAutoRetry()
+        void loadConversations(customLimit, mode === 'replace' ? 'passive' : mode)
+      }
+    }, 1000)
+  }
+
+  function retryListNow() {
+    stopAutoRetry()
+    void loadConversations(undefined, 'replace')
   }
   let transientLoadRetries = 0
 
@@ -1361,8 +1400,14 @@
         }, TRANSIENT_LOAD_RETRY_DELAY_MS * transientLoadRetries)
       } else {
         listError = loadFailureText(err)
+        listErrorKind = loadFailureKind(err)
+        scheduleAutoRetry(customLimit, mode)
       }
     } finally {
+      if (generation === loadGeneration && listError === null && !keepLoadingForRetry) {
+        autoRetryAttempt = 0
+        stopAutoRetry()
+      }
       if (!keepLoadingForRetry) loading = false
       if (deferredLoad) {
         const request = deferredLoad
@@ -1827,6 +1872,7 @@
       ? (searchSource === 'server' ? serverSearchError : localSearchError)
       : listError
   )
+  const visibleErrorKind = $derived(isSearchMode ? searchErrorKind : listErrorKind)
   const canUseInboxDisplay = $derived(folderType === 'inbox' && !isSearchMode && !filterMode)
 
   // The list shared by rendering, keyboard navigation and action follow-up.
@@ -3466,6 +3512,15 @@
       class:inbox-category-list={canUseInboxDisplay && conversations.length > 0 && inboxDisplayMode === 'categories'}
       class:inbox-chronological-list={canUseInboxDisplay && conversations.length > 0 && inboxDisplayMode === 'chronological'}
     >
+    {#if visibleError && !isSearchMode && activeList.length > 0}
+      <ListLoadError
+        compact
+        kind={visibleErrorKind}
+        retryInSeconds={autoRetryIn}
+        retrying={loading}
+        onRetry={retryListNow}
+      />
+    {/if}
     {#if unavailableReplyLaterRefs.length > 0}
       <section class="py-1" aria-label={$_('replyLater.unavailable')}>
         {#each unavailableReplyLaterRefs as entry (`${entry.accountId}:${entry.conversationId}`)}
@@ -3477,17 +3532,14 @@
       <div class="flex items-center justify-center h-32">
         <Icon icon="mdi:loading" class="w-6 h-6 animate-spin text-muted-foreground" />
       </div>
-    {:else if visibleError}
-      <div class="flex flex-col items-center justify-center h-32 text-center px-4">
-        <Icon icon="mdi:alert-circle-outline" class="w-8 h-8 text-destructive mb-2" />
-        <p class="text-sm text-destructive">{visibleError}</p>
-        <button
-          class="mt-2 text-sm text-primary hover:underline"
-          onclick={() => isSearchMode ? refreshActiveSearch() : loadConversations(undefined, 'replace')}
-        >
-          {$_('messageList.tryAgain')}
-        </button>
-      </div>
+    {:else if visibleError && activeList.length === 0}
+      <ListLoadError
+        kind={visibleErrorKind}
+        context={isSearchMode ? 'search' : 'list'}
+        retryInSeconds={isSearchMode ? null : autoRetryIn}
+        retrying={loading || isSearching || isServerSearching}
+        onRetry={() => isSearchMode ? refreshActiveSearch() : retryListNow()}
+      />
     {:else if !allMailSearch && !isUnifiedView && !isVirtualFolderView && (!accountId || !folderId)}
       <div class="flex flex-col items-center justify-center h-full text-muted-foreground">
         <Icon icon="mdi:email-outline" class="w-12 h-12 mb-2" />
