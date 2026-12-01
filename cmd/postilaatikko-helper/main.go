@@ -474,7 +474,7 @@ func serve(ctx context.Context, store *scheduledsend.Store, transport scheduleds
 		return errors.Join(fmt.Errorf("start authenticated mailbox API: %w", err), listener.Close())
 	}
 	server := &http.Server{Handler: helperHandler(store, withSync, allowedHosts), ReadHeaderTimeout: 5 * time.Second,
-		TLSConfig: &tls.Config{MinVersion: tls.VersionTLS13},
+		TLSConfig:   &tls.Config{MinVersion: tls.VersionTLS13},
 		ReadTimeout: 30 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 8192}
 	workerContext, cancel := context.WithCancel(ctx)
 	defer cancel()
