@@ -127,6 +127,9 @@ func uninstallAgent(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	if err := removeUpdateTimer(ctx); err != nil {
+		return err
+	}
 	return uninstallSystemdUnit(ctx, path)
 }
 func uninstallSystemdUnit(ctx context.Context, path string) error {
