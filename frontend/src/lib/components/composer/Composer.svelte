@@ -1055,6 +1055,12 @@
     // every call below is an IPC round trip to the main app (and, in remote
     // mode, to the helper); if one stalls, the body must still be usable.
     ensureEditor()
+    // A prepared reply/forward already holds its recipients, subject and quote.
+    // Show them before any awaited startup call so a slow or stalled helper
+    // never leaves the reply composer blank. A reopened draft (draftId) still
+    // takes its restored history state first, below.
+    const prefilledEarly = Boolean(initialMessage) && !draftId
+    if (prefilledEarly) initializeFromMessage()
     // Reopened draft: resume at the last committed node (survives restarts).
     // Its state is at least as fresh as the drafts-folder row, so it wins.
     try {
@@ -1099,7 +1105,7 @@
     ensureEditor()
 
     // Initialize from initialMessage if provided (reply/forward)
-    if (initialMessage) {
+    if (initialMessage && !prefilledEarly) {
       initializeFromMessage()
     }
 
