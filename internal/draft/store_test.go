@@ -232,3 +232,36 @@ func TestGetByIMAPUIDFindsCanonicalDraft(t *testing.T) {
 		t.Fatalf("GetByIMAPUID returned unexpected draft %+v", missing)
 	}
 }
+
+// Listed drafts must carry the same storage revision as Get. The remote
+// composer reads the revision from the helper's list endpoint before updating
+// a draft; an empty revision made every update fail with
+// "accountId and revision are required".
+func TestListedDraftsCarryStorageVersion(t *testing.T) {
+	db := openTestDB(t)
+	accountID := insertTestAccount(t, db)
+	store := NewStore(db)
+
+	d := &Draft{AccountID: accountID, ToList: `["alice@example.com"]`, Subject: "Rev", BodyText: "x"}
+	if err := store.Create(d); err != nil {
+		t.Fatalf("Create failed: %v", err)
+	}
+	got, err := store.Get(d.ID)
+	if err != nil || got == nil || got.StorageVersion == "" {
+		t.Fatalf("Get revision missing: %v %+v", err, got)
+	}
+	listed, err := store.ListByAccount(accountID)
+	if err != nil || len(listed) != 1 {
+		t.Fatalf("ListByAccount: %v %d", err, len(listed))
+	}
+	if listed[0].StorageVersion != got.StorageVersion {
+		t.Errorf("ListByAccount revision = %q, want %q", listed[0].StorageVersion, got.StorageVersion)
+	}
+	pending, err := store.ListPendingSync(accountID)
+	if err != nil || len(pending) != 1 {
+		t.Fatalf("ListPendingSync: %v %d", err, len(pending))
+	}
+	if pending[0].StorageVersion != got.StorageVersion {
+		t.Errorf("ListPendingSync revision = %q, want %q", pending[0].StorageVersion, got.StorageVersion)
+	}
+}
