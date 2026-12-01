@@ -2,7 +2,10 @@
 
 ## [Unreleased]
 
+## Postilaatikko 2026.12.01.4
+
 - A failed conversation list shows a friendly message and retries quietly instead of the raw internal error; the helper retries transient database locks and logs the real cause. (#393)
+- Replying or forwarding no longer opens a blank composer when the helper is slow: recipients, subject and quote appear first. (#398)
 
 ## Postilaatikko 2026.12.01.3
 
