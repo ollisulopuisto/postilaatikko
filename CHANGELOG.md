@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Scrolling further down a long folder (All Mail, Inbox) loads the next page in milliseconds instead of re-reading the whole folder: "load more" continues from where the last page ended. On the owner's 100k-message All Mail, page 3 went from 727 ms to 13-30 ms.
 - Gmail background sync on a large mailbox no longer pins a CPU core and locks the database: per-message lookups used the account index and walked every message (about 29 s per 25-message batch on a 117k-message account, now about 1 ms). This also removes the "database is locked" failures of actions, filters and folder lists while sync ran. (#407)
 - The favorite star in the folder list stays in the same column on every row; the unread count now sits to its left instead of pushing it.
 
