@@ -1,14 +1,23 @@
 package app
 
 import (
+	"context"
+	"encoding/json"
 	"errors"
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/ollisulopuisto/postilaatikko/internal/account"
+	automationclient "github.com/ollisulopuisto/postilaatikko/internal/automation/client"
+	v1 "github.com/ollisulopuisto/postilaatikko/internal/automation/v1"
 	"github.com/ollisulopuisto/postilaatikko/internal/credentials"
 	"github.com/ollisulopuisto/postilaatikko/internal/database"
+	"github.com/ollisulopuisto/postilaatikko/internal/folder"
 	gokeyring "github.com/zalando/go-keyring"
 )
 
@@ -266,5 +275,50 @@ func assertAccountCredentials(t *testing.T, a *App, id, wantIMAP, wantSMTP strin
 	smtpPassword, err := a.credStore.GetSMTPPassword(id)
 	if err != nil || smtpPassword != wantSMTP {
 		t.Fatalf("SMTP password changed unexpectedly: %v", err)
+	}
+}
+
+// Renaming an account through a remote helper used to fail because the desktop
+// checked the account's folder mappings against its own local folder store,
+// which does not hold the helper's folders. The helper validates them itself.
+func TestUpdateAccountThroughHelperSkipsLocalFolderCheck(t *testing.T) {
+	var mu sync.Mutex
+	var putBody string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		summary := v1.AccountSummary{ID: "remote-acc", Email: "account@example.test", Name: "Old name", IMAPHost: "imap.test", IMAPPort: 993, SentFolderPath: "Sent"}
+		if r.Method == http.MethodPut {
+			body, _ := io.ReadAll(r.Body)
+			mu.Lock()
+			putBody = string(body)
+			mu.Unlock()
+			summary.Name = "New name"
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(v1.Response[v1.AccountSummary]{Data: summary})
+	}))
+	defer server.Close()
+
+	a, db, _, config := accountUpdateFixture(t, false)
+	a.folderStore = folder.NewStore(db)
+	a.mailboxService = &mailboxServiceConnector{
+		client: automationclient.New(automationclient.Config{Endpoint: server.URL, Token: "t"}),
+		statusFunc: func(context.Context) MailboxServiceStatus {
+			return MailboxServiceStatus{Connected: true, AccountManagementAuthorized: true}
+		},
+	}
+	config.Name = "New name"
+	config.SentFolderPath = "Sent"
+
+	updated, err := a.UpdateAccount("remote-acc", config)
+	if err != nil {
+		t.Fatalf("UpdateAccount through helper = %v, want success", err)
+	}
+	if updated.Name != "New name" {
+		t.Fatalf("updated name = %q, want New name", updated.Name)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if !strings.Contains(putBody, "New name") {
+		t.Fatalf("helper did not receive the rename: %q", putBody)
 	}
 }
