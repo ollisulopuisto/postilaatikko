@@ -16,6 +16,10 @@ import (
 
 type actionReceiptLedger struct{ db *database.DB }
 
+// staleProcessingWindow is how long an operation may stay processing before a
+// retry treats it as interrupted. SQLite datetime modifier.
+const staleProcessingWindow = "-3 minutes"
+
 func newActionReceiptLedger(db *database.DB) *actionReceiptLedger {
 	return &actionReceiptLedger{db: db}
 }
@@ -80,95 +84,8 @@ func (l *actionReceiptLedger) RecoverInterrupted(ctx context.Context) error {
 		return err
 	}
 	for _, item := range interrupted {
-		groups, err := loadActionGroupOutcomes(ctx, tx, item.operationID)
-		if err != nil {
-			return fmt.Errorf("load interrupted provider groups: %w", err)
-		}
-		if len(groups) > 0 {
-			if _, err := tx.ExecContext(ctx, `UPDATE mail_action_groups SET state='outcome_unknown', undo_payload=NULL, updated_at=datetime('now') WHERE operation_id=? AND state='processing'`, item.operationID); err != nil {
-				return fmt.Errorf("mark interrupted provider groups uncertain: %w", err)
-			}
-			if _, err := tx.ExecContext(ctx, `UPDATE mail_action_groups SET state='not_started', undo_payload=NULL, updated_at=datetime('now') WHERE operation_id=? AND state='planned'`, item.operationID); err != nil {
-				return fmt.Errorf("mark unstarted provider groups: %w", err)
-			}
-			groups, err = loadActionGroupOutcomes(ctx, tx, item.operationID)
-			if err != nil {
-				return fmt.Errorf("reload interrupted provider groups: %w", err)
-			}
-			payloads, err := loadConfirmedActionGroupUndoPayloads(ctx, tx, item.operationID)
-			if err != nil {
-				return fmt.Errorf("load confirmed provider group Undo state: %w", err)
-			}
-			undoPayload, err := combineActionUndoSnapshots(payloads)
-			if err != nil {
-				return fmt.Errorf("combine confirmed provider group Undo state: %w", err)
-			}
-			var expiresAt string
-			if len(undoPayload) > 0 {
-				if err := tx.QueryRowContext(ctx, `SELECT strftime('%Y-%m-%dT%H:%M:%SZ', created_at, '+24 hours')
-					FROM mail_action_operations WHERE operation_id=? AND datetime(created_at, '+24 hours') > datetime('now')`, item.operationID).Scan(&expiresAt); err != nil && !errors.Is(err, sql.ErrNoRows) {
-					return fmt.Errorf("load recovered Undo expiry: %w", err)
-				}
-			}
-			undoAvailable := len(undoPayload) > 0 && expiresAt != ""
-			if !undoAvailable {
-				undoPayload = nil
-				if _, err := tx.ExecContext(ctx, `UPDATE mail_action_groups SET undo_payload = NULL WHERE operation_id=?`, item.operationID); err != nil {
-					return fmt.Errorf("discard unavailable provider group Undo state: %w", err)
-				}
-			}
-			undoState := "unavailable"
-			var undoExpiry any
-			if undoAvailable {
-				undoState = "available"
-				undoExpiry = expiresAt
-			}
-			hasConfirmed, hasUnconfirmed := false, false
-			for _, group := range groups {
-				if group.State == v1.ActionGroupConfirmed {
-					hasConfirmed = true
-					continue
-				}
-				hasUnconfirmed = true
-			}
-			actionState := v1.OperationUnknown
-			eventState := "outcome_unknown"
-			if hasConfirmed && !hasUnconfirmed {
-				actionState = v1.OperationSent
-				eventState = "sent"
-			}
-			response := v1.ActionResponse{
-				Receipt:       v1.OperationReceipt{OperationID: item.operationID, State: actionState},
-				MessageIDs:    []string{},
-				Affected:      item.affectedMessages,
-				Partial:       hasConfirmed && hasUnconfirmed,
-				Groups:        groups,
-				UndoAvailable: undoAvailable,
-				UndoExpiresAt: expiresAt,
-			}
-			response.Affected, err = loadActionGroupDestinationRefs(ctx, tx, item.operationID, response.Affected)
-			if err != nil {
-				return fmt.Errorf("load provider group reconciliation refs: %w", err)
-			}
-			responseJSON, err := json.Marshal(response)
-			if err != nil {
-				return fmt.Errorf("encode recovered provider group receipt: %w", err)
-			}
-			if _, err := tx.ExecContext(ctx, `UPDATE mail_action_operations SET state=?, response_status=200, response_json=?,
-				undo_payload=?, undo_state=?, undo_expires_at=?, undo_message_count=?, updated_at=datetime('now')
-				WHERE operation_id=? AND state='processing'`, eventState, responseJSON, undoPayload, undoState, undoExpiry, undoMessageCount(undoPayload), item.operationID); err != nil {
-				return fmt.Errorf("recover interrupted provider group action: %w", err)
-			}
-			if err := insertActionEventWithGroups(ctx, tx, item.operationID, eventState, response.Affected, item.affected, groups, response.Partial, response.UndoAvailable); err != nil {
-				return fmt.Errorf("record interrupted provider group event: %w", err)
-			}
-			continue
-		}
-		if _, err := tx.ExecContext(ctx, `UPDATE mail_action_operations SET state='outcome_unknown', updated_at=datetime('now') WHERE operation_id=? AND state='processing'`, item.operationID); err != nil {
-			return fmt.Errorf("recover interrupted mail action: %w", err)
-		}
-		if err := insertActionEvent(ctx, tx, item.operationID, "outcome_unknown", item.affectedMessages, item.affected); err != nil {
-			return fmt.Errorf("record interrupted mail action event: %w", err)
+		if err := settleInterruptedOperation(ctx, tx, item.operationID, item.affectedMessages, item.affected); err != nil {
+			return err
 		}
 	}
 	if _, err := tx.ExecContext(ctx, `UPDATE mail_action_operations
@@ -224,11 +141,156 @@ func (l *actionReceiptLedger) RecoverInterrupted(ctx context.Context) error {
 	return tx.Commit()
 }
 
+// settleInterruptedOperation turns one operation still marked processing into
+// a durable outcome_unknown (or sent, when every provider group confirmed)
+// receipt and records its event. Callers hold the transaction.
+func settleInterruptedOperation(ctx context.Context, tx *sql.Tx, operationID string, affectedMessages []v1.AffectedMessageRef, affectedTriage []v1.AffectedTriageRef) error {
+	item := struct {
+		operationID      string
+		affectedMessages []v1.AffectedMessageRef
+		affected         []v1.AffectedTriageRef
+	}{operationID, affectedMessages, affectedTriage}
+	groups, err := loadActionGroupOutcomes(ctx, tx, item.operationID)
+	if err != nil {
+		return fmt.Errorf("load interrupted provider groups: %w", err)
+	}
+	if len(groups) > 0 {
+		if _, err := tx.ExecContext(ctx, `UPDATE mail_action_groups SET state='outcome_unknown', undo_payload=NULL, updated_at=datetime('now') WHERE operation_id=? AND state='processing'`, item.operationID); err != nil {
+			return fmt.Errorf("mark interrupted provider groups uncertain: %w", err)
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE mail_action_groups SET state='not_started', undo_payload=NULL, updated_at=datetime('now') WHERE operation_id=? AND state='planned'`, item.operationID); err != nil {
+			return fmt.Errorf("mark unstarted provider groups: %w", err)
+		}
+		groups, err = loadActionGroupOutcomes(ctx, tx, item.operationID)
+		if err != nil {
+			return fmt.Errorf("reload interrupted provider groups: %w", err)
+		}
+		payloads, err := loadConfirmedActionGroupUndoPayloads(ctx, tx, item.operationID)
+		if err != nil {
+			return fmt.Errorf("load confirmed provider group Undo state: %w", err)
+		}
+		undoPayload, err := combineActionUndoSnapshots(payloads)
+		if err != nil {
+			return fmt.Errorf("combine confirmed provider group Undo state: %w", err)
+		}
+		var expiresAt string
+		if len(undoPayload) > 0 {
+			if err := tx.QueryRowContext(ctx, `SELECT strftime('%Y-%m-%dT%H:%M:%SZ', created_at, '+24 hours')
+				FROM mail_action_operations WHERE operation_id=? AND datetime(created_at, '+24 hours') > datetime('now')`, item.operationID).Scan(&expiresAt); err != nil && !errors.Is(err, sql.ErrNoRows) {
+				return fmt.Errorf("load recovered Undo expiry: %w", err)
+			}
+		}
+		undoAvailable := len(undoPayload) > 0 && expiresAt != ""
+		if !undoAvailable {
+			undoPayload = nil
+			if _, err := tx.ExecContext(ctx, `UPDATE mail_action_groups SET undo_payload = NULL WHERE operation_id=?`, item.operationID); err != nil {
+				return fmt.Errorf("discard unavailable provider group Undo state: %w", err)
+			}
+		}
+		undoState := "unavailable"
+		var undoExpiry any
+		if undoAvailable {
+			undoState = "available"
+			undoExpiry = expiresAt
+		}
+		hasConfirmed, hasUnconfirmed := false, false
+		for _, group := range groups {
+			if group.State == v1.ActionGroupConfirmed {
+				hasConfirmed = true
+				return nil
+			}
+			hasUnconfirmed = true
+		}
+		actionState := v1.OperationUnknown
+		eventState := "outcome_unknown"
+		if hasConfirmed && !hasUnconfirmed {
+			actionState = v1.OperationSent
+			eventState = "sent"
+		}
+		response := v1.ActionResponse{
+			Receipt:       v1.OperationReceipt{OperationID: item.operationID, State: actionState},
+			MessageIDs:    []string{},
+			Affected:      item.affectedMessages,
+			Partial:       hasConfirmed && hasUnconfirmed,
+			Groups:        groups,
+			UndoAvailable: undoAvailable,
+			UndoExpiresAt: expiresAt,
+		}
+		response.Affected, err = loadActionGroupDestinationRefs(ctx, tx, item.operationID, response.Affected)
+		if err != nil {
+			return fmt.Errorf("load provider group reconciliation refs: %w", err)
+		}
+		responseJSON, err := json.Marshal(response)
+		if err != nil {
+			return fmt.Errorf("encode recovered provider group receipt: %w", err)
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE mail_action_operations SET state=?, response_status=200, response_json=?,
+			undo_payload=?, undo_state=?, undo_expires_at=?, undo_message_count=?, updated_at=datetime('now')
+			WHERE operation_id=? AND state='processing'`, eventState, responseJSON, undoPayload, undoState, undoExpiry, undoMessageCount(undoPayload), item.operationID); err != nil {
+			return fmt.Errorf("recover interrupted provider group action: %w", err)
+		}
+		if err := insertActionEventWithGroups(ctx, tx, item.operationID, eventState, response.Affected, item.affected, groups, response.Partial, response.UndoAvailable); err != nil {
+			return fmt.Errorf("record interrupted provider group event: %w", err)
+		}
+		return nil
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE mail_action_operations SET state='outcome_unknown', updated_at=datetime('now') WHERE operation_id=? AND state='processing'`, item.operationID); err != nil {
+		return fmt.Errorf("recover interrupted mail action: %w", err)
+	}
+	if err := insertActionEvent(ctx, tx, item.operationID, "outcome_unknown", item.affectedMessages, item.affected); err != nil {
+		return fmt.Errorf("record interrupted mail action event: %w", err)
+	}
+	return nil
+}
+
+// settleStaleProcessing settles the operation stored under keyHash when it has
+// been processing longer than staleProcessingWindow. It reports whether it did.
+func settleStaleProcessing(ctx context.Context, tx *sql.Tx, keyHash string) (bool, error) {
+	var operationID string
+	var stale bool
+	var messagesPayload, triagePayload []byte
+	err := tx.QueryRowContext(ctx, `SELECT operation_id, updated_at < datetime('now', ?), affected_messages_json, affected_triage_json
+		FROM mail_action_operations WHERE idempotency_key_hash = ? AND state = 'processing'`, staleProcessingWindow, keyHash).
+		Scan(&operationID, &stale, &messagesPayload, &triagePayload)
+	if errors.Is(err, sql.ErrNoRows) || (err == nil && !stale) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	var affectedMessages []v1.AffectedMessageRef
+	var affectedTriage []v1.AffectedTriageRef
+	if err := json.Unmarshal(messagesPayload, &affectedMessages); err != nil {
+		return false, err
+	}
+	if err := json.Unmarshal(triagePayload, &affectedTriage); err != nil {
+		return false, err
+	}
+	for i := range affectedTriage {
+		affectedTriage[i].Known = false
+	}
+	if err := settleInterruptedOperation(ctx, tx, operationID, affectedMessages, affectedTriage); err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
 func (l *actionReceiptLedger) Lookup(ctx context.Context, keyHash string) (v1.ActionReceiptRecord, bool, error) {
+	tx, err := l.db.BeginTx(ctx, nil)
+	if err != nil {
+		return v1.ActionReceiptRecord{}, false, err
+	}
+	defer func() { _ = tx.Rollback() }() // A committed transaction has nothing left to roll back.
+	if _, err := settleStaleProcessing(ctx, tx, keyHash); err != nil {
+		return v1.ActionReceiptRecord{}, false, err
+	}
+	if err := tx.Commit(); err != nil {
+		return v1.ActionReceiptRecord{}, false, err
+	}
 	var record v1.ActionReceiptRecord
 	var state string
 	var affectedJSON []byte
-	err := l.db.QueryRowContext(ctx, `SELECT operation_id, request_hash, state, response_status, response_json, affected_messages_json
+	err = l.db.QueryRowContext(ctx, `SELECT operation_id, request_hash, state, response_status, response_json, affected_messages_json
 		FROM mail_action_operations WHERE idempotency_key_hash = ?`, keyHash).
 		Scan(&record.OperationID, &record.RequestHash, &state, &record.Status, &record.Response, &affectedJSON)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -313,6 +375,22 @@ func (l *actionReceiptLedger) reserve(ctx context.Context, keyHash, requestHash,
 	}
 	record.State = v1.OperationState(state)
 	owner := record.OperationID == operationID && record.State == "processing"
+	if !owner && record.State == "processing" {
+		// A retry met an operation whose handler never settled it, for example
+		// because its client disconnected mid-action. Settle it in this
+		// transaction so the retry reads a durable result.
+		settled, err := settleStaleProcessing(ctx, tx, keyHash)
+		if err != nil {
+			return v1.ActionReceiptRecord{}, false, err
+		}
+		if settled {
+			if err := tx.QueryRowContext(ctx, `SELECT state, response_status, response_json FROM mail_action_operations WHERE idempotency_key_hash = ?`, keyHash).
+				Scan(&state, &record.Status, &record.Response); err != nil {
+				return v1.ActionReceiptRecord{}, false, err
+			}
+			record.State = v1.OperationState(state)
+		}
+	}
 	if owner {
 		for _, group := range groups {
 			if group.ID == "" || group.AccountID == "" || group.SourceFolderID == "" || len(group.MessageIDs) == 0 {

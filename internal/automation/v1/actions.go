@@ -574,11 +574,23 @@ func (h *ActionsHandler) handleGroupedDurableAction(w http.ResponseWriter, r *ht
 		return
 	}
 
+	// Bookkeeping must outlive the request: a client that gives up first (its own
+	// timeout) would otherwise cancel these writes and strand the receipt in
+	// processing, and every retry with the same key would replay that state.
+	// Each write gets its own deadline, so a slow provider call cannot use it up.
+	settleBase := context.WithoutCancel(r.Context())
+	settle := func(fn func(ctx context.Context) error) error {
+		ctx, cancel := context.WithTimeout(settleBase, 20*time.Second)
+		defer cancel()
+		return fn(ctx)
+	}
 	confirmed := 0
 	unknown := 0
 	groupErrors := make(map[string]string, len(groups))
 	for i := range groups {
-		if err := receipts.SetActionGroupState(r.Context(), operationID, groups[i].ID, ActionGroupProcessing, ""); err != nil {
+		if err := settle(func(ctx context.Context) error {
+			return receipts.SetActionGroupState(ctx, operationID, groups[i].ID, ActionGroupProcessing, "")
+		}); err != nil {
 			h.writeError(w, r, http.StatusInternalServerError, CodeInternal, "Could not checkpoint provider action start", true)
 			return
 		}
@@ -587,7 +599,9 @@ func (h *ActionsHandler) handleGroupedDurableAction(w http.ResponseWriter, r *ht
 			groups[i].State = ActionGroupOutcomeUnknown
 			groupErrors[groups[i].ID] = err.Error()
 			unknown++
-			if checkpointErr := receipts.SetActionGroupState(r.Context(), operationID, groups[i].ID, ActionGroupOutcomeUnknown, err.Error()); checkpointErr != nil {
+			if checkpointErr := settle(func(ctx context.Context) error {
+				return receipts.SetActionGroupState(ctx, operationID, groups[i].ID, ActionGroupOutcomeUnknown, err.Error())
+			}); checkpointErr != nil {
 				h.writeError(w, r, http.StatusInternalServerError, CodeInternal, "Provider result is uncertain and could not be checkpointed", true)
 				return
 			}
@@ -595,7 +609,9 @@ func (h *ActionsHandler) handleGroupedDurableAction(w http.ResponseWriter, r *ht
 		}
 		groups[i].State = ActionGroupConfirmed
 		confirmed++
-		if err := receipts.SetActionGroupState(r.Context(), operationID, groups[i].ID, ActionGroupConfirmed, ""); err != nil {
+		if err := settle(func(ctx context.Context) error {
+			return receipts.SetActionGroupState(ctx, operationID, groups[i].ID, ActionGroupConfirmed, "")
+		}); err != nil {
 			h.writeError(w, r, http.StatusInternalServerError, CodeInternal, "Provider success could not be checkpointed", true)
 			return
 		}
@@ -634,7 +650,7 @@ func (h *ActionsHandler) handleGroupedDurableAction(w http.ResponseWriter, r *ht
 		}
 	}
 	if reader, ok := h.ops.(ActionAffectedRefReader); ok {
-		if affectedAfter, readErr := reader.ActionAffectedRefs(r.Context(), messageIDs); readErr == nil && len(affectedAfter) == len(messageIDs) {
+		if affectedAfter, readErr := reader.ActionAffectedRefs(settleBase, messageIDs); readErr == nil && len(affectedAfter) == len(messageIDs) {
 			response.Affected = append(response.Affected, affectedAfter...)
 		}
 	}
@@ -652,7 +668,7 @@ func (h *ActionsHandler) handleGroupedDurableAction(w http.ResponseWriter, r *ht
 	var undoSnapshot []byte
 	if response.UndoAvailable {
 		if combiner, ok := h.ops.(ActionGroupUndoSnapshotCombiner); ok {
-			undoSnapshot, err = combiner.CombineActionUndoSnapshots(r.Context(), confirmedSnapshots)
+			undoSnapshot, err = combiner.CombineActionUndoSnapshots(settleBase, confirmedSnapshots)
 			if err != nil {
 				h.writeError(w, r, http.StatusInternalServerError, CodeInternal, "Could not combine confirmed Undo state", true)
 				return
