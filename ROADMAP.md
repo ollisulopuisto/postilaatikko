@@ -92,6 +92,16 @@ Private-key custody for S/MIME and PGP in remote mode (decided 2026-11-13): keys
 
 For Gmail, `users.watch` notifications require a Cloud Pub/Sub receiver and periodic watch renewal; maintain a bounded polling fallback. An in-app send should add the accepted message to its conversation immediately rather than waiting for the hosted sync cycle. See [the always-on service plan](docs/plans/2026-11-06-always-on-mail-service.md).
 
+### Helper responsiveness and eventual consistency (2026-12-02)
+
+Owner decision: the helper may lag Gmail's live state (new mail ~30 s late is fine) as long as the helper itself behaves coherently; the list header's refresh button is the "sync now". The desktop shows the helper's state immediately and never waits on sync.
+
+Done: Gmail sync no longer walks the whole account per message (#415: 29 s -> ~2 ms per 25-message batch on a 117k-message account; lists/counts went from p95 8 s / 4 s to 4-30 ms on the owner's helper). Calm, self-retrying list fail state (#413).
+
+Proposed next, in order, not yet approved: (1) EXPLAIN-QUERY-PLAN regression tests for every hot statement plus `PRAGMA optimize`; (2) one prioritized writer (user actions > sync > backfill/maintenance) with short batched sync transactions; (3) concurrent Gmail fetches, batch metadata requests and a parse worker pool, writes still through the single writer; (4) maintained unread/conversation counters instead of `COUNT(*)`; (5) delta list updates over the event stream and ETag/304 list responses so the desktop holds and re-renders less.
+
+**Parked: optimistic UI for actions** (archive, read/unread, move, Later). Show the result at click time and reconcile with the helper's receipt, rolling back like Undo does. Parked 2026-12-02 because the measured lag came from lock contention, which #415 removed; actions should now return in milliseconds. Come back to it when any of these holds: the owner still feels click lag after #415 ships; helper timing logs show `/v1/actions` p95 above ~300 ms; or the desktop is used over a high-latency link (mobile tether, travel). Task: OPTIMISTIC-UI-001 in TASKS.md.
+
 ### Compose as a bubble (2026-11-09)
 
 The composer becomes a bubble docked at the bottom of the conversation view. Owner decisions across three sketch rounds; the consolidated build spec is [docs/plans/2026-11-09-compose-bubble-build-spec.md](docs/plans/2026-11-09-compose-bubble-build-spec.md).
