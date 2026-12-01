@@ -78,7 +78,7 @@ jobs:
           # second and hide its results); the step still fails if either did.
           status=0
           POSTI_PLAYWRIGHT_PATH="$RUNNER_TEMP/posti-browser/node_modules/playwright/index.mjs" POSTI_CHROMIUM_BUNDLED=1 POSTI_FROZEN_SCREENSHOT_DIR="$RUNNER_TEMP" node --test --test-concurrency=2 tests/nativeMenu.browser.test.mjs tests/attachmentLayout.browser.test.mjs tests/searchWorkspace.browser.test.mjs tests/searchFailure.browser.test.mjs || status=1
-          POSTI_PLAYWRIGHT_PATH="$RUNNER_TEMP/posti-browser/node_modules/playwright/index.mjs" POSTI_CHROMIUM_BUNDLED=1 POSTI_FROZEN_SCREENSHOT_DIR="$RUNNER_TEMP" node --test --test-concurrency=2 tests/listLoadError.browser.test.mjs tests/frozenOrder.browser.test.mjs tests/smartNotifications.browser.test.mjs tests/emailTemplates.browser.test.mjs tests/aboutBuild.browser.test.mjs tests/filterChip.browser.test.mjs tests/needsMe.browser.test.mjs tests/extensionsFailure.browser.test.mjs tests/imagesFailure.browser.test.mjs tests/contactSourcesFailure.browser.test.mjs tests/nativeGmailFilter.browser.test.mjs tests/repairSnapshot.browser.test.mjs tests/mailboxDraftAccess.browser.test.mjs tests/o6SelectionActions.browser.test.mjs tests/emailBodyMenu.browser.test.mjs tests/mailtoComposer.browser.test.mjs || status=1
+          POSTI_PLAYWRIGHT_PATH="$RUNNER_TEMP/posti-browser/node_modules/playwright/index.mjs" POSTI_CHROMIUM_BUNDLED=1 POSTI_FROZEN_SCREENSHOT_DIR="$RUNNER_TEMP" node --test --test-concurrency=2 tests/listLoadError.browser.test.mjs tests/frozenOrder.browser.test.mjs tests/smartNotifications.browser.test.mjs tests/emailTemplates.browser.test.mjs tests/aboutBuild.browser.test.mjs tests/filterChip.browser.test.mjs tests/needsMe.browser.test.mjs tests/extensionsFailure.browser.test.mjs tests/imagesFailure.browser.test.mjs tests/contactSourcesFailure.browser.test.mjs tests/nativeGmailFilter.browser.test.mjs tests/repairSnapshot.browser.test.mjs tests/mailboxDraftAccess.browser.test.mjs tests/mailboxPairing.browser.test.mjs tests/o6SelectionActions.browser.test.mjs tests/emailBodyMenu.browser.test.mjs tests/mailtoComposer.browser.test.mjs || status=1
           exit $status
       - name: Preserve frozen-index browser evidence
         if: always()
@@ -120,6 +120,43 @@ jobs:
       - name: Run Go tests
         run: make test
 
+  linux-helper:
+    # A real systemd user manager on Ubuntu: one `setup` command installs the
+    # helper service, a client pairs with the printed code and adds an account
+    # through the API the desktop GUI uses.
+    name: Linux helper (systemd)
+    needs: version
+    if: needs.version.outputs.backend == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Build a static helper
+        run: CGO_ENABLED=0 go build -trimpath -o "$RUNNER_TEMP/postilaatikko-helper" ./cmd/postilaatikko-helper
+      - name: Start the runner's systemd user manager
+        run: |
+          sudo loginctl enable-linger "$USER"
+          uid=$(id -u)
+          for i in $(seq 1 30); do
+            [ -S "/run/user/$uid/bus" ] && break
+            sleep 1
+          done
+          echo "XDG_RUNTIME_DIR=/run/user/$uid" >> "$GITHUB_ENV"
+          echo "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$uid/bus" >> "$GITHUB_ENV"
+      - name: Setup, pair and add an account
+        env:
+          POSTI_HELPER_E2E_BINARY: ${{ runner.temp }}/postilaatikko-helper
+        run: |
+          systemctl --user show-environment >/dev/null
+          CGO_ENABLED=0 go test -count=1 -v -run TestLinuxSetupPairAndAddAccount ./cmd/postilaatikko-helper
+      - name: Service log on failure
+        if: failure()
+        run: journalctl --user -u postilaatikko-helper.service --no-pager | tail -100
+
   native-menu-macos:
     name: Native menu (macOS)
     needs: version
@@ -149,7 +186,7 @@ jobs:
     # Preserve the old required status and fail even when a dependency failed
     # before a selected job could start. Never accept skipped selected work.
     name: Lint
-    needs: [version, check, test, native-menu-macos]
+    needs: [version, check, test, native-menu-macos, linux-helper]
     if: always()
     runs-on: ubuntu-22.04
     timeout-minutes: 5
@@ -162,6 +199,7 @@ jobs:
           BACKEND_REQUIRED: ${{ needs.version.outputs.backend }}
           BACKEND_RESULT: ${{ needs.test.result }}
           NATIVE_MENU_RESULT: ${{ needs.native-menu-macos.result }}
+          LINUX_HELPER_RESULT: ${{ needs.linux-helper.result }}
         run: |
           if [[ "$VERSION_RESULT" != 'success' ]]; then
             echo 'Version/policy checks did not succeed' >&2
@@ -177,6 +215,10 @@ jobs:
           fi
           if [[ "$BACKEND_REQUIRED" == 'true' && "$BACKEND_RESULT" != 'success' ]]; then
             echo "Required backend checks: $BACKEND_RESULT" >&2
+            exit 1
+          fi
+          if [[ "$BACKEND_REQUIRED" == 'true' && "$LINUX_HELPER_RESULT" != 'success' ]]; then
+            echo "Required Linux helper checks: $LINUX_HELPER_RESULT" >&2
             exit 1
           fi
           if [[ "$BACKEND_REQUIRED" == 'true' && "$NATIVE_MENU_RESULT" != 'success' ]]; then

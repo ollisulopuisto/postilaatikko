@@ -6,9 +6,9 @@ This guide describes the Linux systemd user-service implementation. It is not a 
 
 Use a Linux build of `postilaatikko-helper`, systemd with a working user manager, and an already configured helper-local account profile. Keep the executable at a stable absolute path. Do not run the user service as root. The helper does not install itself or create mail accounts through `install-agent`.
 
-The built-in installer currently supports **keyring identities only**. The user's Secret Service must be available and unlocked when the service starts. Enabling linger does not unlock a keyring after reboot. Headless boot operation is therefore not promised by this installer.
+**Easiest path:** `postilaatikko-helper setup --address HOST` does everything below in one step (database, identity, self-signed API certificate, service, linger, pairing code). See [remote service setup](REMOTE_MAILBOX_SERVICE.md#quick-start-pair-with-a-code-recommended). On Linux, `setup` uses the `encrypted-file` identity store by default, so it works on a headless server without a Secret Service.
 
-The explicit `--identity-store encrypted-file` backend exists for manual helper commands, but `install-agent` rejects it before changing anything. Service flag forwarding is a separate pending change. For that backend's setup, limitations and threat boundary, read [HEADLESS_IDENTITY.md](HEADLESS_IDENTITY.md). Do not omit the backend flag or assume a same-named keyring identity is the same identity.
+`install-agent` forwards `--identity-store encrypted-file` into the unit's `serve` command; the default remains the keyring. With a keyring identity, the user's Secret Service must be available and unlocked when the service starts, and enabling linger does not unlock it after reboot. For the encrypted-file backend's limitations and threat boundary, read [HEADLESS_IDENTITY.md](HEADLESS_IDENTITY.md). Do not omit the backend flag or assume a same-named keyring identity is the same identity.
 
 ## Prepare the profile
 
@@ -66,7 +66,7 @@ loginctl enable-linger "$USER"
 loginctl show-user "$USER" -p Linger
 ```
 
-This may require administrator permission. It does not keep an offline/sleeping computer sending, unlock a keyring, guarantee network availability, or prove successful service startup. Verify logs and health after logout and a reboot before relying on it. Encrypted-file service installation is not supported by this slice.
+This may require administrator permission. It does not keep an offline/sleeping computer sending, unlock a keyring, guarantee network availability, or prove successful service startup. Verify logs and health after logout and a reboot before relying on it. 
 
 ## Uninstall
 
@@ -78,4 +78,4 @@ This disables and stops the user unit before removing its file, then reloads sys
 
 ## Manual VM smoke
 
-Read `scripts/linux-helper-smoke.sh --help` before running it in a disposable Ubuntu LTS VM. It requires an existing throwaway keyring identity and an unlocked Secret Service, refuses an existing service unit or profile, bootstraps a new isolated database, installs without sync, restarts, probes health and uninstalls. It retains the profile for inspection. It is not wired into CI and does not initialize/delete identities, enable linger, reboot, pair devices or send mail. It cannot validate a headless encrypted-file deployment while service forwarding is unsupported.
+Read `scripts/linux-helper-smoke.sh --help` before running it in a disposable Ubuntu LTS VM. It requires an existing throwaway keyring identity and an unlocked Secret Service, refuses an existing service unit or profile, bootstraps a new isolated database, installs without sync, restarts, probes health and uninstalls. It retains the profile for inspection. It is not wired into CI and does not initialize/delete identities, enable linger, reboot, pair devices or send mail. CI's `Linux helper (systemd)` job covers the headless path instead: `setup` with an encrypted-file identity under a real systemd user manager, pairing and account creation.

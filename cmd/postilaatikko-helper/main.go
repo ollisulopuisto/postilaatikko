@@ -53,7 +53,7 @@ func main() {
 
 func run(args []string) error {
 	if len(args) == 0 {
-		return errors.New("usage: postilaatikko-helper bootstrap|init|public-key|accounts|pair|revoke|serve|install-agent|agent-status|start-agent|stop-agent|uninstall-agent|schedule|submit|status|cancel|list|resolve|api-client [flags]")
+		return errors.New("usage: postilaatikko-helper setup|pair-code|bootstrap|init|public-key|accounts|pair|revoke|serve|install-agent|agent-status|start-agent|stop-agent|uninstall-agent|schedule|submit|status|cancel|list|resolve|api-client [flags]")
 	}
 	command := args[0]
 	dataDefault, err := defaultDataDirectory()
@@ -65,6 +65,15 @@ func run(args []string) error {
 			return err
 		}
 		return runAPIClientCommand(args[1:], dataDefault)
+	}
+	if command == "pair-code" || command == "setup" {
+		if err := logging.Init(logging.Config{Level: helperLogLevel(), Console: true}); err != nil {
+			return err
+		}
+		if command == "setup" {
+			return runSetup(args[1:], dataDefault, os.Stdout)
+		}
+		return runPairCode(args[1:], dataDefault, os.Stdout)
 	}
 	if command == "accounts" && len(args) > 1 && args[1] == "add" {
 		return runAccountsAdd(args[2:], dataDefault, os.Stdin, os.Stdout, os.Stderr)
@@ -333,6 +342,7 @@ func run(args []string) error {
 				return err
 			}
 		}
+		apiConfig.pairing = newPairingHandler(*data, syncRuntime)
 		return serve(ctx, store, transport, syncRuntime, *listen, *cert, *key, helperAllowedHosts, effectiveSync, apiConfig)
 	case "install-agent":
 		transport, err := scheduledsend.OpenSMTPTransport(*data)
@@ -464,6 +474,7 @@ func serve(ctx context.Context, store *scheduledsend.Store, transport scheduleds
 		return errors.Join(fmt.Errorf("start authenticated mailbox API: %w", err), listener.Close())
 	}
 	server := &http.Server{Handler: helperHandler(store, withSync, allowedHosts), ReadHeaderTimeout: 5 * time.Second,
+		TLSConfig: &tls.Config{MinVersion: tls.VersionTLS13},
 		ReadTimeout: 30 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 8192}
 	workerContext, cancel := context.WithCancel(ctx)
 	defer cancel()
@@ -473,6 +484,9 @@ func serve(ctx context.Context, store *scheduledsend.Store, transport scheduleds
 	worker := &scheduledsend.Worker{Store: store, Transport: transport}
 	if withSync {
 		syncRuntime.Start(workerContext)
+	}
+	if apiConfig.pairing != nil {
+		go sweepPairingCodes(workerContext, apiConfig.pairing)
 	}
 	workerError := make(chan error, 1)
 	serverError := make(chan error, 1)

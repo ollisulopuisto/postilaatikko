@@ -1131,6 +1131,22 @@ export namespace app {
 		    return a;
 		}
 	}
+	export class PairingCodePreview {
+	    address: string;
+	    fingerprint: string;
+	    expiresAt: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new PairingCodePreview(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.address = source["address"];
+	        this.fingerprint = source["fingerprint"];
+	        this.expiresAt = source["expiresAt"];
+	    }
+	}
 	export class PendingSend {
 	    id: string;
 	    accountId: string;

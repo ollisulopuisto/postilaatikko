@@ -721,6 +721,8 @@ export function OpenReaderWindow(arg1:string,arg2:string,arg3:string,arg4:string
 
 export function OpenURL(arg1:string):Promise<void>;
 
+export function PairRemoteMailboxService(arg1:string,arg2:string):Promise<app.MailboxServiceStatus>;
+
 export function PickAttachmentFiles():Promise<Array<app.ComposerAttachment>>;
 
 export function PickPGPKeyFile():Promise<string>;
@@ -742,6 +744,8 @@ export function PrepareComposerSend(arg1:string,arg2:smtp.ComposeMessage,arg3:st
 export function PrepareReply(arg1:string,arg2:string):Promise<smtp.ComposeMessage>;
 
 export function PreviewFilterRule(arg1:mailfilter.Rule):Promise<number>;
+
+export function PreviewMailboxPairingCode(arg1:string):Promise<app.PairingCodePreview>;
 
 export function ProcessPGPMessage(arg1:string):Promise<app.PGPViewResult>;
 

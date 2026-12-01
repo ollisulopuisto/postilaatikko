@@ -14,6 +14,8 @@
     GetMailboxServiceLifecycleStatus,
     GetMailboxServiceStatus,
     InstallMailboxService,
+    PairRemoteMailboxService,
+    PreviewMailboxPairingCode,
     StartMailboxService,
     StopMailboxService,
   } from '../../../../wailsjs/go/app/App.js'
@@ -50,6 +52,46 @@
   let deviceToken = $state('')
   let remoteSaving = $state(false)
   let remoteError = $state(false)
+  let pairingCode = $state('')
+  let pairingDeviceName = $state('')
+  let pairingPreview = $state<{ address: string; fingerprint: string } | null>(null)
+  let pairing = $state(false)
+  let pairingError = $state('')
+  let paired = $state(false)
+
+  function errorText(err: unknown): string {
+    return String(err instanceof Error ? err.message : err).replace(/^Error:\s*/, '').trim()
+  }
+
+  async function previewPairingCode() {
+    pairingError = ''
+    paired = false
+    pairingPreview = null
+    if (!pairingCode.trim()) return
+    try {
+      pairingPreview = await PreviewMailboxPairingCode(pairingCode)
+    } catch (err) {
+      pairingError = errorText(err)
+    }
+  }
+
+  async function pairWithHelper() {
+    if (pairing || !pairingCode.trim()) return
+    pairing = true
+    pairingError = ''
+    paired = false
+    try {
+      status = await PairRemoteMailboxService(pairingCode, pairingDeviceName)
+      pairingCode = ''
+      pairingPreview = null
+      paired = true
+      await refreshStatus()
+    } catch (err) {
+      pairingError = errorText(err)
+    } finally {
+      pairing = false
+    }
+  }
 
   let isRemote = $derived((endpoint !== '' && endpoint !== 'http://127.0.0.1:8029') || configuredEndpoint !== 'http://127.0.0.1:8029')
   let endpointPending = $derived(endpoint.trim() !== configuredEndpoint)
@@ -163,6 +205,31 @@
   <div class="space-y-1">
     <h3 class="text-sm font-medium">{$_('settingsGeneral.mailboxService')}</h3>
     <p class="text-xs text-muted-foreground">{$_('settingsGeneral.mailboxServiceHelp')}</p>
+  </div>
+
+  <div class="space-y-2 border-t border-border pt-3">
+    <h4 class="text-sm font-medium">{$_('settingsGeneral.mailboxServicePairTitle')}</h4>
+    <p class="text-xs text-muted-foreground">{$_('settingsGeneral.mailboxServicePairHelp')}</p>
+    <label class="block space-y-1 text-xs" for="mailbox-service-pairing-code">
+      <span>{$_('settingsGeneral.mailboxServicePairCode')}</span>
+      <textarea id="mailbox-service-pairing-code" bind:value={pairingCode} oninput={previewPairingCode} rows="3" autocomplete="off" spellcheck="false" class="w-full rounded border border-border bg-background px-2 py-1.5 font-mono text-xs break-all"></textarea>
+    </label>
+    <label class="block space-y-1 text-xs" for="mailbox-service-pairing-name">
+      <span>{$_('settingsGeneral.mailboxServicePairDeviceName')}</span>
+      <input id="mailbox-service-pairing-name" bind:value={pairingDeviceName} maxlength="64" autocomplete="off" class="w-full rounded border border-border bg-background px-2 py-1.5 text-sm" />
+    </label>
+    {#if pairingPreview}
+      <p class="text-xs text-muted-foreground">{$_('settingsGeneral.mailboxServicePairPreview', { values: { address: pairingPreview.address, fingerprint: pairingPreview.fingerprint } })}</p>
+    {/if}
+    <Button onclick={pairWithHelper} disabled={pairing || !pairingCode.trim()}>
+      {pairing ? $_('settingsGeneral.mailboxServicePairing') : $_('settingsGeneral.mailboxServicePair')}
+    </Button>
+    {#if pairingError}
+      <p class="text-sm text-destructive" role="alert">{$_('settingsGeneral.mailboxServicePairFailed', { values: { error: pairingError } })}</p>
+    {/if}
+    {#if paired}
+      <p class="text-sm text-muted-foreground" role="status">{$_('settingsGeneral.mailboxServicePaired')}</p>
+    {/if}
   </div>
 
   <div class="space-y-2 border-t border-border pt-3">

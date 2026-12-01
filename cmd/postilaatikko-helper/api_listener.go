@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/ollisulopuisto/postilaatikko/internal/automation"
+	"github.com/ollisulopuisto/postilaatikko/internal/pairing"
 )
 
 type apiListenerConfig struct {
@@ -16,6 +17,8 @@ type apiListenerConfig struct {
 	cert        string
 	key         string
 	allowedHost []string
+	// pairing serves one-time desktop pairing; only mounted behind TLS.
+	pairing *pairing.Handler
 }
 
 func (c apiListenerConfig) validate() error {
@@ -48,7 +51,7 @@ func (c apiListenerConfig) validate() error {
 }
 
 func (c apiListenerConfig) serverConfig() automation.ServerConfig {
-	return automation.ServerConfig{
+	config := automation.ServerConfig{
 		Addr:         c.address,
 		TLSCertFile:  c.cert,
 		TLSKeyFile:   c.key,
@@ -57,6 +60,10 @@ func (c apiListenerConfig) serverConfig() automation.ServerConfig {
 		// default so production listeners carry no per-request log overhead.
 		RequestTiming: (os.Getenv("POSTILAATIKKO_API_TIMING") == "1" || os.Getenv("ETERNOMAIL_API_TIMING") == "1"),
 	}
+	if c.pairing != nil && c.cert != "" {
+		config.Pairing = c.pairing
+	}
+	return config
 }
 
 func isLoopbackHost(host string) bool {

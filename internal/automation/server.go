@@ -16,6 +16,7 @@ import (
 
 	v1 "github.com/ollisulopuisto/postilaatikko/internal/automation/v1"
 	"github.com/ollisulopuisto/postilaatikko/internal/logging"
+	"github.com/ollisulopuisto/postilaatikko/internal/pairing"
 	"github.com/ollisulopuisto/postilaatikko/internal/perflog"
 )
 
@@ -52,6 +53,16 @@ type ServerConfig struct {
 	// default; it never applies to mutations and keys flights by method,
 	// path, query, body, and Authorization header.
 	DisableReadCoalescing bool
+	// Pairing, when set, serves the unauthenticated pairing claim route
+	// (pairing.ClaimPath) while it reports a live code. Without a live code
+	// the route falls through to bearer authentication like any unknown route.
+	Pairing PairingEndpoint
+}
+
+// PairingEndpoint is the helper's one-time pairing claim handler.
+type PairingEndpoint interface {
+	http.Handler
+	Live() bool
 }
 
 // Server hosts the authenticated automation API.
@@ -80,6 +91,7 @@ func NewServer(config ServerConfig) *Server {
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("/v1/capabilities", s.handleCapabilities)
+	mux.HandleFunc(pairing.SelfRevokePath, s.handleSelfRevoke)
 	if config.V1Handler != nil {
 		v1 := config.V1Handler
 		if !config.DisableReadCoalescing {
@@ -191,7 +203,7 @@ func (s *Server) listenerTLSConfig() (*tls.Config, error) {
 	if err != nil {
 		return nil, fmt.Errorf("automation: load TLS certificate: %w", err)
 	}
-	return &tls.Config{Certificates: []tls.Certificate{certificate}, MinVersion: tls.VersionTLS12}, nil
+	return &tls.Config{Certificates: []tls.Certificate{certificate}, MinVersion: tls.VersionTLS13}, nil
 }
 
 func hasAllowedHosts(hosts []string) bool {
@@ -291,6 +303,13 @@ func (s *Server) wrapMiddleware(next http.Handler) http.Handler {
 		// 3. Reject credentials in URLs or query strings
 		if r.URL.User != nil || r.URL.Query().Get("token") != "" || r.URL.Query().Get("access_token") != "" || r.URL.Query().Get("authorization") != "" {
 			writeError(w, reqID, http.StatusBadRequest, v1.CodeInvalidRequest, "Credentials in URLs or query strings are strictly prohibited", false)
+			return
+		}
+
+		// Pairing claims authenticate with the one-time code, not a bearer
+		// token, and exist only while a code is live.
+		if r.URL.Path == pairing.ClaimPath && s.config.Pairing != nil && s.config.Pairing.Live() {
+			s.config.Pairing.ServeHTTP(w, r)
 			return
 		}
 
@@ -433,6 +452,26 @@ func (s *Server) handleCapabilities(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, resp)
 }
 
+// handleSelfRevoke lets a grant revoke itself, for a desktop that discards a
+// grant it could not verify during pairing.
+func (s *Server) handleSelfRevoke(w http.ResponseWriter, r *http.Request) {
+	reqID := GetRequestID(r.Context())
+	if r.Method != http.MethodPost {
+		writeError(w, reqID, http.StatusMethodNotAllowed, v1.CodeInvalidRequest, "Method not allowed", false)
+		return
+	}
+	grant := GetClientGrant(r.Context())
+	if grant == nil {
+		writeError(w, reqID, http.StatusUnauthorized, v1.CodeUnauthenticated, "Not authenticated", false)
+		return
+	}
+	if err := s.config.TokenStore.RevokeClient(grant.ClientID); err != nil {
+		writeError(w, reqID, http.StatusInternalServerError, v1.CodeInternal, "Could not revoke this client", true)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
 // GetClientGrant retrieves the authorized client grant from the request context.
 func GetClientGrant(ctx context.Context) *ClientGrant {
 	g, _ := ctx.Value(clientGrantKey).(*ClientGrant)
@@ -499,3 +538,6 @@ func generateRequestID() string {
 	_, _ = rand.Read(b)
 	return "req-" + hex.EncodeToString(b)
 }
+
+// Handler returns the server's full middleware chain, for in-process tests.
+func (s *Server) Handler() http.Handler { return s.httpServer.Handler }
