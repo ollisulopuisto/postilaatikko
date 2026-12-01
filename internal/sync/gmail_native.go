@@ -340,8 +340,9 @@ func (e *Engine) CacheGmailResults(ctx context.Context, accountID string, items 
 	if err != nil {
 		return nil, err
 	}
+	saved, _ := e.folderStore.GmailLabels(accountID)
 	for _, f := range folders {
-		label, _ := e.folderStore.GmailLabel(accountID, f.ID)
+		label := saved[f.ID]
 		if label == "" {
 			for _, r := range remoteLabels {
 				if r.Name == f.Path {
@@ -566,12 +567,9 @@ func (e *Engine) reconcileGmailMemberships(accountID string, items []gmail.Messa
 	if err != nil {
 		return err
 	}
-	labels := map[string]string{}
-	for _, f := range fs {
-		labels[f.ID], err = e.folderStore.GmailLabel(accountID, f.ID)
-		if err != nil {
-			return err
-		}
+	labels, err := e.folderStore.GmailLabels(accountID)
+	if err != nil {
+		return err
 	}
 	for _, item := range items {
 		valid := []string{}

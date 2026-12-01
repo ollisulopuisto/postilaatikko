@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Gmail background sync on a large mailbox no longer pins a CPU core and locks the database: per-message lookups used the account index and walked every message (about 29 s per 25-message batch on a 117k-message account, now about 1 ms). This also removes the "database is locked" failures of actions, filters and folder lists while sync ran. (#407)
 - The favorite star in the folder list stays in the same column on every row; the unread count now sits to its left instead of pushing it.
 
 - Pair a desktop with a helper on another computer from a one-time code: `postilaatikko-helper setup --address HOST` installs and starts the helper (systemd on Linux, launchd on macOS) with a self-signed certificate and prints the code; paste it in Settings → General → Mailbox service. Paired desktops can add accounts from the GUI. No token copying or `api-client create`. Pending external crypto review before a stable release.

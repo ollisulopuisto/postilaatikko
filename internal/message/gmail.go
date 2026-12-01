@@ -42,7 +42,7 @@ func (s *Store) UpsertGmail(m *Message, providerID string) error {
 	}
 	if id == "" && m.MessageID != "" {
 		var count int
-		if err = tx.QueryRow(`SELECT COUNT(*),COALESCE(MIN(id),'') FROM messages WHERE account_id=? AND folder_id=? AND message_id IN (?,?,?) AND NOT EXISTS (SELECT 1 FROM gmail_message_refs bound WHERE bound.message_id=messages.id)`, m.AccountID, m.FolderID, m.MessageID, strings.Trim(m.MessageID, "<>"), "<"+strings.Trim(m.MessageID, "<>")+">").Scan(&count, &id); err != nil {
+		if err = tx.QueryRow(gmailAdoptByMessageIDSQL, m.AccountID, m.FolderID, m.MessageID, strings.Trim(m.MessageID, "<>"), "<"+strings.Trim(m.MessageID, "<>")+">").Scan(&count, &id); err != nil {
 			return err
 		}
 		if count != 1 {
@@ -103,7 +103,7 @@ func (s *Store) GmailMessageByCacheKey(accountID, folderID string, key uint32) (
 }
 
 func (s *Store) DeleteGmailProviderCopies(accountID, providerID string) error {
-	_, err := s.db.Exec(`DELETE FROM messages WHERE account_id=? AND id IN (SELECT message_id FROM gmail_message_refs WHERE account_id=? AND provider_id=?)`, accountID, accountID, providerID)
+	_, err := s.db.Exec(gmailDeleteProviderCopiesSQL, accountID, accountID, providerID)
 	return err
 }
 func (s *Store) PruneGmailMemberships(accountID, providerID string, folderIDs []string) error {
@@ -116,7 +116,7 @@ func (s *Store) PruneGmailMemberships(accountID, providerID string, folderIDs []
 	if len(folderIDs) == 0 {
 		return nil
 	}
-	_, err := s.db.Exec(`DELETE FROM messages WHERE account_id=? AND id IN (SELECT message_id FROM gmail_message_refs WHERE account_id=? AND provider_id=?) AND folder_id NOT IN (`+strings.Join(placeholders, ",")+`)`, args...)
+	_, err := s.db.Exec(gmailPruneMembershipsSQL(len(folderIDs)), args...)
 	return err
 }
 
@@ -200,4 +200,16 @@ func (s *Store) ValidateRawContentTarget(m *Message) error {
 		return fmt.Errorf("snapshot attachment has no exact cached payload")
 	}
 	return nil
+}
+
+// Per-message Gmail sync statements (see TestGmailSyncStatementsUseSelectiveIndexes).
+// The unary + keeps account_id/folder_id as filters but stops SQLite, which has
+// no ANALYZE statistics, from choosing their low-selectivity indexes and
+// walking the whole account for every message.
+const gmailAdoptByMessageIDSQL = `SELECT COUNT(*),COALESCE(MIN(id),'') FROM messages WHERE +account_id=? AND +folder_id=? AND message_id IN (?,?,?) AND NOT EXISTS (SELECT 1 FROM gmail_message_refs bound WHERE bound.message_id=messages.id)`
+
+const gmailDeleteProviderCopiesSQL = `DELETE FROM messages WHERE +account_id=? AND id IN (SELECT message_id FROM gmail_message_refs WHERE account_id=? AND provider_id=?)`
+
+func gmailPruneMembershipsSQL(folders int) string {
+	return `DELETE FROM messages WHERE +account_id=? AND id IN (SELECT message_id FROM gmail_message_refs WHERE account_id=? AND provider_id=?) AND folder_id NOT IN (` + strings.TrimSuffix(strings.Repeat("?,", folders), ",") + `)`
 }
