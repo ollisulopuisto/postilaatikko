@@ -291,7 +291,7 @@ func (s *Store) ListByAccount(accountID string) ([]*Draft, error) {
 			pgp_sign_message, pgp_encrypted, pgp_encrypted_body,
 			attachments_data,
 			sync_status, imap_uid, folder_id,
-			last_sync_attempt, sync_error, created_at, updated_at
+			last_sync_attempt, sync_error, created_at, updated_at, quote(updated_at)
 		FROM drafts
 		WHERE account_id = ?
 		ORDER BY updated_at DESC
@@ -315,7 +315,7 @@ func (s *Store) ListPendingSync(accountID string) ([]*Draft, error) {
 			pgp_sign_message, pgp_encrypted, pgp_encrypted_body,
 			attachments_data,
 			sync_status, imap_uid, folder_id,
-			last_sync_attempt, sync_error, created_at, updated_at
+			last_sync_attempt, sync_error, created_at, updated_at, quote(updated_at)
 		FROM drafts
 		WHERE account_id = ? AND sync_status IN ('pending', 'failed')
 		ORDER BY updated_at ASC
@@ -385,7 +385,7 @@ func (s *Store) scanDrafts(rows *sql.Rows) ([]*Draft, error) {
 			&d.PGPSignMessage, &d.PGPEncrypted, &pgpEncryptedBody,
 			&attachmentsData,
 			&d.SyncStatus, &imapUID, &folderID,
-			&lastSyncAttempt, &syncError, &d.CreatedAt, &d.UpdatedAt,
+			&lastSyncAttempt, &syncError, &d.CreatedAt, &d.UpdatedAt, &d.StorageVersion,
 		)
 		if err != nil {
 			return nil, fmt.Errorf("failed to scan draft: %w", err)
