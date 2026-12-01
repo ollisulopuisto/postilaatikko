@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 - Slow remote searches (30–90 s, e.g. all accounts) now return their results instead of failing when the helper's API cut the reply off after 30 seconds. (#408)
+- A failed search now says whether it ran out of time (try a narrower search) or could not reach the mailbox service, instead of the generic load error. (#408)
 
 - Pair a desktop with a helper on another computer from a one-time code: `postilaatikko-helper setup --address HOST` installs and starts the helper (systemd on Linux, launchd on macOS) with a self-signed certificate and prints the code; paste it in Settings → General → Mailbox service. Paired desktops can add accounts from the GUI. No token copying or `api-client create`. Pending external crypto review before a stable release.
 - Helper listeners now require TLS 1.3.

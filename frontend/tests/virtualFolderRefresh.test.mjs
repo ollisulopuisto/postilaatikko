@@ -109,3 +109,13 @@ test('Svelte refresh entry point keeps cancellation and superseded-view errors q
     assert.deepEqual(h.calls, [])
   }
 })
+
+test('search failures name a timeout or an unreachable helper instead of a raw URL (#408)', async () => {
+  const { searchFailureKind } = await import(`data:text/javascript;base64,${Buffer.from(outputText).toString('base64')}`)
+  assert.equal(searchFailureKind(new Error('execute request: Post https://h.example/v1/search: context deadline exceeded')), 'timeout')
+  assert.equal(searchFailureKind('Client.Timeout exceeded while awaiting headers'), 'timeout')
+  assert.equal(searchFailureKind(new Error('execute request: Post https://h.example/v1/search: EOF')), 'unreachable')
+  assert.equal(searchFailureKind('dial tcp: lookup h.example: no such host'), 'unreachable')
+  assert.equal(searchFailureKind('connection refused'), 'unreachable')
+  assert.equal(searchFailureKind(new Error('api error (internal_error): database is locked')), 'other')
+})

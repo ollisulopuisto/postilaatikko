@@ -443,6 +443,8 @@
     "failedToLoadSource": "Failed to load message source",
     "failedToLoadMessages": "Failed to load messages.",
     "failedToLoadMessagesFriendly": "Couldn't load messages right now. Try again in a moment.",
+    "searchTimedOut": "Search took too long and was stopped. Try a narrower search, such as one account or folder.",
+    "searchHelperUnreachable": "Couldn't reach the mailbox service for this search. Check the connection and try again.",
     "failedToLoadMessagesWithReason": "Failed to load messages: {message}",
     "noContent": "No content available",
     "downloadingContent": "Downloading message content...",

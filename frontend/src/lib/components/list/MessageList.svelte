@@ -17,7 +17,7 @@
   import { ArchiveTombstones } from './archiveTombstones'
   import { isTransientLoadError, MAX_TRANSIENT_LOAD_RETRIES, TRANSIENT_LOAD_RETRY_DELAY_MS } from '$lib/list/loadFailure'
   import { ARCHIVE_DISPLAY_EVENT, type ArchiveDisplayDetail } from './mutationInFlight'
-  import { refreshVirtualView, isExpectedSearchCancellation } from './virtualFolderRefresh'
+  import { refreshVirtualView, isExpectedSearchCancellation, searchFailureKind } from './virtualFolderRefresh'
   import { freezeOrder, updateFrozenOrder, frozenRows, appendFrozenRows, type FrozenOrder } from './frozenOrder'
   import { focusedRowKey, findFocusedRow } from './focusedRow'
   import { selectionAfterFolderSwitch, selectionSurvivesRefresh } from './selectionReconcile'
@@ -1149,6 +1149,12 @@
   // The banner never shows raw internal error chains (#392); the full error is
   // logged to the console by each catch, and the helper logs its own cause.
   const loadFailureText = (_err: unknown) => $_('viewer.failedToLoadMessagesFriendly')
+  const searchFailureText = (err: unknown) => {
+    const kind = searchFailureKind(err)
+    if (kind === 'timeout') return $_('viewer.searchTimedOut')
+    if (kind === 'unreachable') return $_('viewer.searchHelperUnreachable')
+    return loadFailureText(err)
+  }
   let transientLoadRetries = 0
 
   async function withLoadTimeout<T>(operation: Promise<T>, label: string, timeoutMs = 12_000): Promise<T> {
@@ -1594,7 +1600,7 @@
       }
       if (isExpectedSearchCancellation(err)) return
       console.error('Search failed:', err)
-      localSearchError = loadFailureText(err)
+      localSearchError = searchFailureText(err)
     } finally {
       if (generation === localSearchGeneration) isSearching = false
     }
@@ -1642,7 +1648,7 @@
       if (generation !== localSearchGeneration || query !== searchQuery.trim()) return
       if (isExpectedSearchCancellation(err)) return
       console.error('Load more search results failed:', err)
-      localSearchError = loadFailureText(err)
+      localSearchError = searchFailureText(err)
     } finally {
       if (generation === localSearchGeneration) isSearching = false
     }
@@ -1769,7 +1775,7 @@
         return
       }
       console.error('Server search failed:', err)
-      serverSearchError = loadFailureText(err)
+      serverSearchError = searchFailureText(err)
     } finally {
       if (serverSearchRequestState.accepts(requestGeneration, query)) isServerSearching = false
     }

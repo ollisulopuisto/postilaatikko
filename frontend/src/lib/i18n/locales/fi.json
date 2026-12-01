@@ -443,6 +443,8 @@
     "failedToLoadSource": "Viestin lähdekoodin lataaminen epäonnistui",
     "failedToLoadMessages": "Viestien lataaminen epäonnistui.",
     "failedToLoadMessagesFriendly": "Viestien lataaminen ei onnistunut juuri nyt. Yritä hetken kuluttua uudelleen.",
+    "searchTimedOut": "Haku kesti liian kauan ja keskeytettiin. Kokeile rajatumpaa hakua, esimerkiksi yhdestä tilistä tai kansiosta.",
+    "searchHelperUnreachable": "Postipalveluun ei saatu yhteyttä tätä hakua varten. Tarkista yhteys ja yritä uudelleen.",
     "failedToLoadMessagesWithReason": "Viestien lataaminen epäonnistui: {message}",
     "noContent": "Sisältöä ei ole saatavilla",
     "downloadingContent": "Ladataan viestin sisältöä...",
