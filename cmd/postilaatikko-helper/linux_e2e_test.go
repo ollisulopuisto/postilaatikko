@@ -95,7 +95,8 @@ func TestLinuxSetupPairAndAddAccount(t *testing.T) {
 		t.Fatalf("paired grant lacks account.manage: %v", capabilities.Capabilities)
 	}
 	created, err := client.CreateAccount(ctx, v1.AccountMutationFromConfig(account.AccountConfig{
-		Name: "CI", Email: "ci@example.test", Username: "ci@example.test",
+		Name: "CI", DisplayName: "CI Tester", Email: "ci@example.test", Username: "ci@example.test",
+		IMAPAuthMechanism: account.AuthMechAuto, SMTPAuthMechanism: account.AuthMechAuto,
 		IMAPHost: "imap.example.test", IMAPPort: 993, IMAPSecurity: account.SecurityTLS,
 		SMTPHost: "smtp.example.test", SMTPPort: 587, SMTPSecurity: account.SecurityStartTLS,
 		AuthType: account.AuthPassword,
