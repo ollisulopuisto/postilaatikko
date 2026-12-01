@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"slices"
 	"sort"
+	"time"
 
 	goimap "github.com/emersion/go-imap/v2"
 	"github.com/ollisulopuisto/postilaatikko/internal/automation/v1"
@@ -757,12 +758,30 @@ func (o *mailboxActionOperations) deleteSourceAfterCrossAccountCopy(ctx context.
 	return nil
 }
 
+// gmailMoveTimeout bounds one Gmail move, including the wait for the account
+// lock behind a long sync. It sits under the desktop's 30s mutation timeout so
+// the helper answers with a clear error instead of being cut off mid-call.
+const gmailMoveTimeout = 25 * time.Second
+
+func gmailMoveError(err error) error {
+	if errors.Is(err, context.DeadlineExceeded) {
+		return fmt.Errorf("Gmail account busy or slow, the move did not complete: %w", err)
+	}
+	return err
+}
+
 func (o *mailboxActionOperations) moveGmailMessages(client *gmail.Client, messages []*message.Message, destination *folder.Folder) error {
+	ctx, cancel := context.WithTimeout(o.operationContext(), gmailMoveTimeout)
+	defer cancel()
+	return gmailMoveError(o.moveGmailMessagesWithin(ctx, client, messages, destination))
+}
+
+func (o *mailboxActionOperations) moveGmailMessagesWithin(ctx context.Context, client *gmail.Client, messages []*message.Message, destination *folder.Folder) error {
 	if len(messages) == 0 {
 		return nil
 	}
 	accountID := messages[0].AccountID
-	unlock, err := o.runtime.syncEngine.LockGmailAccount(o.operationContext(), accountID)
+	unlock, err := o.runtime.syncEngine.LockGmailAccount(ctx, accountID)
 	if err != nil {
 		return err
 	}
@@ -782,17 +801,17 @@ func (o *mailboxActionOperations) moveGmailMessages(client *gmail.Client, messag
 		}
 		providerIDs := make([]string, 0, len(group))
 		for _, msg := range group {
-			providerID, err := o.runtime.syncEngine.GmailProviderID(o.operationContext(), client, msg)
+			providerID, err := o.runtime.syncEngine.GmailProviderID(ctx, client, msg)
 			if err != nil {
 				return err
 			}
 			providerIDs = append(providerIDs, providerID)
 		}
-		addLabel, err := o.runtime.syncEngine.GmailLabelID(o.operationContext(), client, destination)
+		addLabel, err := o.runtime.syncEngine.GmailLabelID(ctx, client, destination)
 		if err != nil {
 			return err
 		}
-		removeLabel, err := o.runtime.syncEngine.GmailLabelID(o.operationContext(), client, source)
+		removeLabel, err := o.runtime.syncEngine.GmailLabelID(ctx, client, source)
 		if err != nil {
 			return err
 		}
@@ -809,7 +828,7 @@ func (o *mailboxActionOperations) moveGmailMessages(client *gmail.Client, messag
 		if destination.Type == folder.TypeInbox {
 			removes = append(removes, "SPAM", "TRASH")
 		}
-		if err := client.Modify(o.operationContext(), providerIDs, adds, removes); err != nil {
+		if err := client.Modify(ctx, providerIDs, adds, removes); err != nil {
 			return err
 		}
 		ids := make([]string, 0, len(group))
