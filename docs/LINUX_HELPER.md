@@ -2,6 +2,23 @@
 
 This guide describes the Linux systemd user-service implementation. It is not a claim that deployment, logout, reboot or real-mail delivery has been tested on a clean Ubuntu VM.
 
+## Install and keep it updated (quick path)
+
+Releases made after this change carry a static helper per architecture plus `SHA256SUMS`. As the user that should own the mail data (not root):
+
+```sh
+ARCH=amd64   # or arm64, e.g. Oracle Ampere / Raspberry Pi
+BASE=https://github.com/ollisulopuisto/postilaatikko/releases/latest/download
+curl -fLO "$BASE/postilaatikko-helper-linux-$ARCH" && curl -fLO "$BASE/SHA256SUMS"
+sha256sum --ignore-missing -c SHA256SUMS
+install -D -m 755 "postilaatikko-helper-linux-$ARCH" ~/.local/bin/postilaatikko-helper
+~/.local/bin/postilaatikko-helper setup --address HOST
+```
+
+`setup` prints a pairing code; everything else, including adding accounts, happens in the desktop app. It also installs `postilaatikko-helper-update.timer`, which once a day runs `postilaatikko-helper update --restart`: it downloads the latest stable release's binary for this architecture, checks it against that release's `SHA256SUMS`, runs it once to confirm it starts and reports the expected version, replaces the binary in place and restarts the service. Keep the binary in a directory your user can write (such as `~/.local/bin`). Pass `--no-auto-update` to `setup` to turn this off, and run `postilaatikko-helper update` (or `update --check`) by hand instead. `postilaatikko-helper version` shows the installed version.
+
+Limit: the checksum comes from the same GitHub release as the binary, so it protects against a corrupted download, not against a compromised release or repository. Signed releases are a follow-up.
+
 ## Requirements and scope
 
 Use a Linux build of `postilaatikko-helper`, systemd with a working user manager, and an already configured helper-local account profile. Keep the executable at a stable absolute path. Do not run the user service as root. The helper does not install itself or create mail accounts through `install-agent`.

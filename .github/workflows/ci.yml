@@ -136,7 +136,7 @@ jobs:
           go-version-file: go.mod
           cache: true
       - name: Build a static helper
-        run: CGO_ENABLED=0 go build -trimpath -o "$RUNNER_TEMP/postilaatikko-helper" ./cmd/postilaatikko-helper
+        run: CGO_ENABLED=0 go build -trimpath -ldflags "-X main.version=v0.0.0.ci" -o "$RUNNER_TEMP/postilaatikko-helper" ./cmd/postilaatikko-helper
       - name: Start the runner's systemd user manager
         run: |
           sudo loginctl enable-linger "$USER"
@@ -150,6 +150,7 @@ jobs:
       - name: Setup, pair and add an account
         env:
           POSTI_HELPER_E2E_BINARY: ${{ runner.temp }}/postilaatikko-helper
+          POSTI_HELPER_E2E_VERSION: v0.0.0.ci
         run: |
           systemctl --user show-environment >/dev/null
           CGO_ENABLED=0 go test -count=1 -v -run TestLinuxSetupPairAndAddAccount ./cmd/postilaatikko-helper
