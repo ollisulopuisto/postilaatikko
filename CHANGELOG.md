@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+## Postilaatikko 2026.12.01.2
+
+- Security: cross-spawn updated to 7.1.2 in the frontend (GHSA-ghv9-86vm-4v8m). (#390)
+- CI: release asset upload retries and Go pinned to go.mod. (#387)
+
 ## Postilaatikko 2026.12.01.1
 
 - Sending surfaces the real compose error as a toast instead of failing silently; a draft with a missing or foreign sender identity no longer breaks the whole draft list, and creating a remote draft no longer lists every draft first. (#385)
