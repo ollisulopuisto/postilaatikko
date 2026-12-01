@@ -1,6 +1,6 @@
 # Helper pairing handshake: protocol design for review
 
-Status: design for review (HELPER-PAIRING-PROTOCOL-001). No code yet. The
+Status: implemented (HELPER-PAIRING-001, see "Implementation notes" at the end); the owner approved implementing this design on 2026-12-01. The
 handshake must pass external cryptographic review before release
 (HELPER-PAIRING-001). The code format is a separate task
 (HELPER-PAIRING-CODE-001); this design uses only fields that format already
@@ -204,3 +204,17 @@ issued would close this; it is a reviewer question whether v1 needs it.
 - Constant-time comparisons and the uniform failure response.
 - Storage of the raw secret in the helper database for its lifetime.
 - Whether five failures per code and the global rate limit are sufficient.
+
+## Implementation notes (2026-12-01)
+
+Deviations from the design above, for the reviewer:
+
+- **Code storage:** the live code is a 0600 JSON file (`<data>/helper-pairing/pairing-code.json`), not a database row, so the helper schema does not change. `pair-code` writes it; the running helper is its only consumer and serializes claims with a mutex. The code is deleted before the grant is created, so a code yields at most one grant even if creating the grant fails. The failure count is rewritten into the file; at five failures the file is deleted.
+- **No helper identity fingerprint in the code.** v1 codes carry version, expiry, certificate SHA-256, secret and address only. The claim response carries no Send Later public key. Send Later device pairing keeps its existing verification; binding it to this handshake is a follow-up.
+- **Certificate:** `setup` generates a self-signed ECDSA P-256 certificate (20-year validity) in `<data>/api-tls/` and never replaces it. The desktop stores the pin (`certSha256`) with the token in the OS keychain and uses a pinned TLS 1.3 transport for every later request; a corrupt pin fails closed and never falls back to WebPKI.
+- **TLS 1.3** is now the minimum on both helper listeners (HELPER-TLS13-001).
+- **Route visibility:** without a live code, `/v1/pairing/claim` gets the normal bearer-token check (401), the same as any unknown route. Host and Origin checks apply before it.
+- **Grant:** all current non-crypto capabilities (`mail.*`, `draft.*`, `account.manage`, `schedule.*`, `contacts.*`, `calendar.*`). `api-client list` shows the device name as the client name and the creation time.
+- **Self-revoke:** `POST /v1/clients/self/revoke` revokes the calling grant.
+- **Code text:** `PLK-` followed by Crockford base32 in groups of five, with a 4-byte SHA-256 checksum; tolerant of case, whitespace and I/L/O look-alikes. No QR yet.
+- **Open:** the helper-host confirm step (residual risk section), external review.

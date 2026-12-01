@@ -43,8 +43,16 @@ class GateTests(unittest.TestCase):
             with self.subTest(values=values):
                 result = subprocess.run(
                     ['bash', '--noprofile', '--norc', '-e', '-o', 'pipefail', '-c', shell],
-                    env={**os.environ, **dict(zip(keys, values)), 'NATIVE_MENU_RESULT': 'failure' if tuple(values) == ('success', 'true', 'success', 'true', 'success') and not expected else ('success' if values[3] == 'true' else 'skipped')}, capture_output=True,
+                    env={**os.environ, **dict(zip(keys, values)), 'NATIVE_MENU_RESULT': 'failure' if tuple(values) == ('success', 'true', 'success', 'true', 'success') and not expected else ('success' if values[3] == 'true' else 'skipped'),
+                         'LINUX_HELPER_RESULT': 'success' if values[3] == 'true' else 'skipped'}, capture_output=True,
                 )
+                self.assertEqual(result.returncode == 0, expected, result.stderr)
+        # The real-systemd Linux helper job is required whenever backend checks are.
+        for linux_result, expected in [('failure', False), ('skipped', False), ('cancelled', False), ('success', True)]:
+            with self.subTest(linux_helper=linux_result):
+                env = {**os.environ, **dict(zip(keys, ['success', 'false', 'skipped', 'true', 'success'])),
+                       'NATIVE_MENU_RESULT': 'success', 'LINUX_HELPER_RESULT': linux_result}
+                result = subprocess.run(['bash', '--noprofile', '--norc', '-e', '-o', 'pipefail', '-c', shell], env=env, capture_output=True)
                 self.assertEqual(result.returncode == 0, expected, result.stderr)
 
 

@@ -54,14 +54,15 @@ dependencies in TASKS.md):
 
 - Linux helper: `HELPER-LINUX-UNIT-001` (systemd unit renderer),
   `-INSTALL-001`, `-CONTROL-001`, `-MIGRATION-001`, `-DOCS-001`, `-SMOKE-001`.
-- Pairing groundwork: `HELPER-TLS13-001`, `HELPER-PAIRING-CODE-001` (code
-  format only), `HELPER-PAIRING-UI-001` (decode and confirm only).
+- Pairing: implemented in `HELPER-PAIRING-001` (Review, 2026-12-01):
+  `postilaatikko-helper setup` + desktop "Pair with a helper". Open:
+  external crypto review, QR code, certificate rotation, revoke button.
 - Parity: `HELPER-PARITY-DOCS-001`, `-INVENTORY-001`, `-TEST-001`,
   `-SNOOZED-001`, `-GUARDS-001`.
 - Always-helper: `HELPER-ALWAYS-AUTOINSTALL-001`.
 
-Keep for a stronger model and review: the pairing handshake and its
-crypto, per-account archive and S/MIME/PGP in remote mode, the
+Keep for a stronger model and review: the pairing handshake's external
+crypto review, per-account archive and S/MIME/PGP in remote mode, the
 localhost-as-remote cutover and removing the desktop's mailbox-database
 paths.
 

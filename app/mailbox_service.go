@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -29,6 +30,7 @@ import (
 	"github.com/ollisulopuisto/postilaatikko/internal/mailfilter"
 	"github.com/ollisulopuisto/postilaatikko/internal/message"
 	"github.com/ollisulopuisto/postilaatikko/internal/operations"
+	"github.com/ollisulopuisto/postilaatikko/internal/pairing"
 	"github.com/ollisulopuisto/postilaatikko/internal/replylater"
 	"github.com/ollisulopuisto/postilaatikko/internal/servicebootstrap"
 	"github.com/ollisulopuisto/postilaatikko/internal/settings"
@@ -66,6 +68,9 @@ var (
 type desktopMailboxCredential struct {
 	ClientID string `json:"clientId,omitempty"`
 	Token    string `json:"token"`
+	// CertSHA256 pins a paired helper's self-signed TLS certificate (hex).
+	// Empty means normal WebPKI verification (token-based remote setup).
+	CertSHA256 string `json:"certSha256,omitempty"`
 }
 
 type mailboxSecretStore interface {
@@ -126,7 +131,34 @@ type mailboxServiceConnector struct {
 	undoOperationFunc  func(context.Context, string, string) (*v1.ActionUndoResult, error)
 	endpoint           string
 	transport          http.RoundTripper
+	pinnedTransport    http.RoundTripper
+	pinnedFingerprint  string
 }
+
+// transportForLocked returns the round tripper for a credential: an injected
+// test transport, a transport pinned to a paired helper's certificate, or nil
+// for the default WebPKI transport. Callers hold c.mu.
+func (c *mailboxServiceConnector) transportForLocked(credential *desktopMailboxCredential) http.RoundTripper {
+	if c.transport != nil || credential == nil || credential.CertSHA256 == "" {
+		return c.transport
+	}
+	if c.pinnedTransport != nil && c.pinnedFingerprint == credential.CertSHA256 {
+		return c.pinnedTransport
+	}
+	raw, err := hex.DecodeString(credential.CertSHA256)
+	if err != nil || len(raw) != 32 {
+		// A corrupt pin must never fall back to WebPKI: fail every request.
+		return failingTransport{err: errors.New("stored helper certificate pin is invalid; pair this desktop again")}
+	}
+	var fingerprint [32]byte
+	copy(fingerprint[:], raw)
+	c.pinnedTransport, c.pinnedFingerprint = pairing.PinnedTransport(fingerprint), credential.CertSHA256
+	return c.pinnedTransport
+}
+
+type failingTransport struct{ err error }
+
+func (t failingTransport) RoundTrip(*http.Request) (*http.Response, error) { return nil, t.err }
 
 type activeMailboxSearch struct {
 	ctx    context.Context
@@ -191,7 +223,7 @@ func (c *mailboxServiceConnector) getClient() (*automationclient.Client, error) 
 			}
 		}
 		c.credential = &credential
-		c.client = newMailboxAPIClientAtWithTimeout(endpoint, credential.Token, mailboxRequestTimeoutFor(endpoint), c.transport)
+		c.client = newMailboxAPIClientAtWithTimeout(endpoint, credential.Token, mailboxRequestTimeoutFor(endpoint), c.transportForLocked(&credential))
 		return c.client, nil
 	} else if !errors.Is(err, keyring.ErrCredentialNotFound) {
 		return nil, err
@@ -250,12 +282,12 @@ func validateMailboxServiceEndpoint(endpoint string) (string, error) {
 	return strings.TrimRight(parsed.String(), "/"), nil
 }
 
-func (c *mailboxServiceConnector) setRemoteCredential(endpoint, token string) {
+func (c *mailboxServiceConnector) setRemoteCredential(endpoint string, credential desktopMailboxCredential) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.endpoint = endpoint
-	c.credential = &desktopMailboxCredential{Token: token}
-	c.client = newMailboxAPIClientAt(endpoint, token)
+	c.credential = &credential
+	c.client = newMailboxAPIClientAtWithTimeout(endpoint, credential.Token, mailboxRemoteAPIRequestTimeout, c.transportForLocked(&credential))
 }
 
 func (c *mailboxServiceConnector) setEndpoint(endpoint string) {
@@ -626,7 +658,7 @@ func (c *mailboxServiceConnector) mutateAction(ctx context.Context, req v1.Actio
 		c.mu.Lock()
 		credential := c.credential
 		endpoint := c.endpoint
-		transport := c.transport
+		transport := c.transportForLocked(credential)
 		c.mu.Unlock()
 		if credential == nil || credential.Token == "" {
 			return nil, errDesktopMailboxAuthorizationRequired
@@ -1359,7 +1391,7 @@ func (a *App) ConfigureRemoteMailboxService(endpoint, token string) (MailboxServ
 		_ = a.settingsStore.Set(settings.KeyMailboxServiceEndpoint, oldEndpoint)
 		return MailboxServiceStatus{ErrorCode: "credential_storage_failed"}, errors.New("could not store remote device credential in the OS keyring")
 	}
-	a.mailboxService.setRemoteCredential(validated, token)
+	a.mailboxService.setRemoteCredential(validated, desktopMailboxCredential{Token: token})
 	return a.GetMailboxServiceStatus(), nil
 }
 

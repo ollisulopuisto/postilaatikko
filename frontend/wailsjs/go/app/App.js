@@ -1382,6 +1382,10 @@ export function OpenURL(arg1) {
   return window['go']['app']['App']['OpenURL'](arg1);
 }
 
+export function PairRemoteMailboxService(arg1, arg2) {
+  return window['go']['app']['App']['PairRemoteMailboxService'](arg1, arg2);
+}
+
 export function PickAttachmentFiles() {
   return window['go']['app']['App']['PickAttachmentFiles']();
 }
@@ -1424,6 +1428,10 @@ export function PrepareReply(arg1, arg2) {
 
 export function PreviewFilterRule(arg1) {
   return window['go']['app']['App']['PreviewFilterRule'](arg1);
+}
+
+export function PreviewMailboxPairingCode(arg1) {
+  return window['go']['app']['App']['PreviewMailboxPairingCode'](arg1);
 }
 
 export function ProcessPGPMessage(arg1) {

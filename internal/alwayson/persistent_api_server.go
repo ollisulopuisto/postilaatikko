@@ -4,6 +4,7 @@ import (
 	"errors"
 
 	"github.com/ollisulopuisto/postilaatikko/internal/automation"
+	v1 "github.com/ollisulopuisto/postilaatikko/internal/automation/v1"
 )
 
 // NewPersistentMailboxAPIServer composes the API with grants stored in the
@@ -17,4 +18,13 @@ func (r *SyncRuntime) NewPersistentMailboxAPIServer(config automation.ServerConf
 	}
 	config.TokenStore = automation.NewSQLiteTokenStore(r.db)
 	return r.NewMailboxAPIServer(config)
+}
+
+// RegisterAPIClient creates a device grant in the helper's persistent token
+// store. Pairing uses it to issue a desktop's grant after a valid claim.
+func (r *SyncRuntime) RegisterAPIClient(name string, capabilities []v1.Capability) (*automation.ClientGrant, error) {
+	if r == nil || r.db == nil {
+		return nil, errors.New("always-on runtime is not open")
+	}
+	return automation.NewSQLiteTokenStore(r.db).RegisterClient(name, capabilities)
 }

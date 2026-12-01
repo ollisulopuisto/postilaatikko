@@ -2,6 +2,25 @@
 
 The desktop can connect to a user-operated Postilaatikko helper on another computer. The service host owns account credentials and mailbox data. Remote access uses the same authenticated API as localhost, with HTTPS and per-device revocable API grants.
 
+## Quick start: pair with a code (recommended)
+
+On the computer that will run the helper (for example a Linux server reachable over Tailscale), run one command as the user that should own the mail data:
+
+```sh
+postilaatikko-helper setup --address HOST
+```
+
+`HOST` is the name or IP address your desktops use to reach that computer; add `:PORT` to use a port other than 8029. `setup` creates the mailbox database, the helper identity and a self-signed certificate for the mailbox API, installs and starts the per-user background service (systemd on Linux, launchd on macOS), and prints a one-time pairing code. On Linux it also tries to enable lingering so the service runs without a login session; if that needs an administrator it prints the single `sudo loginctl enable-linger` command to run.
+
+In Postilaatikko open **Settings → General → Mailbox service → Pair with a helper on another computer**, paste the code and choose **Pair**. The desktop pins the helper's certificate, proves it knows the code over that TLS connection, verifies the helper's reply and stores the resulting device grant in the OS keychain. Then add mail accounts in **Settings → Accounts** as usual: they are created on the helper.
+
+- A code works once and expires after 15 minutes. Five wrong attempts delete it. Run `postilaatikko-helper pair-code` for a new code, for example for a second desktop.
+- The helper prints each pairing (`Paired: <device> …`). `postilaatikko-helper api-client list` shows paired devices and `api-client revoke --client ID` removes one.
+- Re-running `setup` keeps the data, identity and certificate and reinstalls the service. Replacing the certificate would require re-pairing every desktop.
+- The pairing protocol (`docs/plans/2026-11-25-helper-pairing-protocol.md`) has not yet had the external cryptographic review that is required before a stable release.
+
+The manual setup below (your own WebPKI certificate and a hand-copied token) still works.
+
 ## Prepare the helper
 
 Configure a trusted TLS certificate whose names match the service URL, then start the helper's API listener on the intended network interface. Set the exact accepted host name with `--api-allowed-host`; non-loopback API binds require both TLS files and an allowlist. For example:
