@@ -358,7 +358,30 @@ func (a *App) UpdateAccount(id string, config account.AccountConfig) (*account.A
 		return nil, err
 	}
 
-	// Validate folder mappings if any are set
+	// Check if sync period changed
+	syncPeriodChanged := existingAcc.SyncPeriodDays != config.SyncPeriodDays
+	if useService {
+		passwords := v1.PasswordCredentialMutation{IMAPAction: v1.PasswordKeep, SMTPAction: v1.PasswordKeep}
+		if config.Password != "" {
+			passwords.IMAPAction, passwords.IMAPPassword = v1.PasswordReplace, config.Password
+		}
+		switch {
+		case existingAcc.SMTPUsername != "" && config.SMTPUsername == "":
+			passwords.SMTPAction = v1.PasswordClear
+		case config.SMTPUsername != "" && config.SMTPPassword != "":
+			passwords.SMTPAction, passwords.SMTPPassword = v1.PasswordReplace, config.SMTPPassword
+		}
+		updated, updateErr := serviceClient.UpdateAccount(ctx, id, v1.AccountMutationFromConfig(config), passwords, accountMutationKey())
+		if updateErr != nil {
+			log.Error().Err(updateErr).Str("account_id", id).Msg("Failed to update account through mailbox service")
+			return nil, updateErr
+		}
+		return updated.ToAccount(), nil
+	}
+
+	// Validate folder mappings against the local folder store. The helper path
+	// above skips this: the desktop store does not hold the helper's folders, and
+	// the helper validates the mappings itself.
 	folderPaths := map[string]string{
 		"sent":    config.SentFolderPath,
 		"drafts":  config.DraftsFolderPath,
@@ -379,27 +402,6 @@ func (a *App) UpdateAccount(id string, config account.AccountConfig) (*account.A
 				return nil, fmt.Errorf("%s folder not found: %s", folderType, path)
 			}
 		}
-	}
-
-	// Check if sync period changed
-	syncPeriodChanged := existingAcc.SyncPeriodDays != config.SyncPeriodDays
-	if useService {
-		passwords := v1.PasswordCredentialMutation{IMAPAction: v1.PasswordKeep, SMTPAction: v1.PasswordKeep}
-		if config.Password != "" {
-			passwords.IMAPAction, passwords.IMAPPassword = v1.PasswordReplace, config.Password
-		}
-		switch {
-		case existingAcc.SMTPUsername != "" && config.SMTPUsername == "":
-			passwords.SMTPAction = v1.PasswordClear
-		case config.SMTPUsername != "" && config.SMTPPassword != "":
-			passwords.SMTPAction, passwords.SMTPPassword = v1.PasswordReplace, config.SMTPPassword
-		}
-		updated, updateErr := serviceClient.UpdateAccount(ctx, id, v1.AccountMutationFromConfig(config), passwords, accountMutationKey())
-		if updateErr != nil {
-			log.Error().Err(updateErr).Str("account_id", id).Msg("Failed to update account through mailbox service")
-			return nil, updateErr
-		}
-		return updated.ToAccount(), nil
 	}
 
 	updatePassword := config.Password != ""

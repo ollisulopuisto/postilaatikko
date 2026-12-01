@@ -264,11 +264,16 @@
       onClose?.()
     } catch (err) {
       console.error('Failed to save account:', err)
+      const detail = String(err instanceof Error ? err.message : err)
+        .replace(/^Error:\s*/, '')
+        .trim()
       addToast({
         type: 'error',
-        message: String(err).toLowerCase().includes('already exists')
+        message: detail.toLowerCase().includes('already exists')
           ? $_('toast.accountEmailExists')
-          : $_('toast.failedToSaveAccount'),
+          : detail
+            ? `${$_('toast.failedToSaveAccount')} ${detail}`
+            : $_('toast.failedToSaveAccount'),
       })
     } finally {
       saving = false
