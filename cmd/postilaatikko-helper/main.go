@@ -473,6 +473,10 @@ func serve(ctx context.Context, store *scheduledsend.Store, transport scheduleds
 	if err != nil {
 		return err
 	}
+	// Planner statistics first: without them hot queries walked whole
+	// accounts. The first run can take seconds and holds the write lock, so it
+	// runs before the API and sync start; daily refreshes are cheap.
+	optimizeQueryPlanner(syncRuntime)
 	apiServer, err := syncRuntime.NewPersistentMailboxAPIServer(apiConfig.serverConfig())
 	if err != nil {
 		return errors.Join(err, listener.Close())
@@ -492,6 +496,18 @@ func serve(ctx context.Context, store *scheduledsend.Store, transport scheduleds
 	if withSync {
 		syncRuntime.Start(workerContext)
 	}
+	go func() {
+		ticker := time.NewTicker(24 * time.Hour)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-workerContext.Done():
+				return
+			case <-ticker.C:
+				optimizeQueryPlanner(syncRuntime)
+			}
+		}
+	}()
 	if apiConfig.pairing != nil {
 		go sweepPairingCodes(workerContext, apiConfig.pairing)
 	}
@@ -580,5 +596,18 @@ func helperLogLevel() string {
 func finishPerformanceCapture() {
 	if session := perflog.Active(); session != nil {
 		session.Close()
+	}
+}
+
+func optimizeQueryPlanner(runtime *alwayson.SyncRuntime) {
+	log := logging.WithComponent("helper")
+	start := time.Now()
+	full, err := runtime.OptimizeQueryPlanner()
+	if err != nil {
+		log.Warn().Err(err).Msg("Refreshing query planner statistics failed")
+		return
+	}
+	if full {
+		log.Warn().Dur("took", time.Since(start)).Msg("Analyzed the mailbox database for the query planner")
 	}
 }
