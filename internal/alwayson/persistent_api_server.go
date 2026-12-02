@@ -1,10 +1,12 @@
 package alwayson
 
 import (
+	"context"
 	"errors"
 
 	"github.com/ollisulopuisto/postilaatikko/internal/automation"
 	v1 "github.com/ollisulopuisto/postilaatikko/internal/automation/v1"
+	"github.com/ollisulopuisto/postilaatikko/internal/message"
 )
 
 // NewPersistentMailboxAPIServer composes the API with grants stored in the
@@ -36,4 +38,22 @@ func (r *SyncRuntime) OptimizeQueryPlanner() (bool, error) {
 		return false, errors.New("always-on runtime is not open")
 	}
 	return r.db.OptimizeQueryPlanner()
+}
+
+// RebuildDirtySummaries refreshes up to max dirty conversation summaries
+// (message.Store.RebuildDirtySummaries).
+func (r *SyncRuntime) RebuildDirtySummaries(ctx context.Context, max int) (int, error) {
+	if r == nil || r.db == nil {
+		return 0, errors.New("always-on runtime is not open")
+	}
+	return message.NewStore(r.db).RebuildDirtySummaries(ctx, max)
+}
+
+// CheckSummaryDrift samples conversation summaries against their messages
+// (message.Store.CheckSummaryDrift).
+func (r *SyncRuntime) CheckSummaryDrift(ctx context.Context, sample, folderSample int) (message.SummaryDriftReport, error) {
+	if r == nil || r.db == nil {
+		return message.SummaryDriftReport{}, errors.New("always-on runtime is not open")
+	}
+	return message.NewStore(r.db).CheckSummaryDrift(ctx, sample, folderSample)
 }

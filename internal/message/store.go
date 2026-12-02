@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/google/uuid"
@@ -32,6 +33,12 @@ type Store struct {
 	// findThreadStmt is the fixed-shape FindThreadID lookup, prepared lazily
 	// on first use. Preparing once avoids a full SQLite parse/codegen per
 	// synced message; the statement lives as long as the store's DB.
+	// summariesBuilt caches that conversation summaries were built once.
+	summariesBuilt atomic.Bool
+	// computedReads forces list/count reads onto the computed queries; the
+	// drift check and tests use it to compare against summaries.
+	computedReads atomic.Bool
+
 	findThreadStmtOnce sync.Once
 	findThreadStmt     *sql.Stmt
 	findThreadStmtErr  error
@@ -516,6 +523,11 @@ func (s *Store) listConversationsByFolderIDs(folderIDs []string, offset, limit i
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 	defer cancel()
+	if !excludeInboxCopies {
+		if rows, ok, err := s.listFromSummaries(ctx, folderIDs, offset, limit, sortOrder, filter, true); ok || err != nil {
+			return rows, err
+		}
+	}
 
 	query := buildConversationListQuery(len(folderIDs), sortOrder, filter, excludeInboxCopies)
 
@@ -646,6 +658,11 @@ func (s *Store) countConversationsByFolderIDs(folderIDs []string, filter string,
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Second)
 	defer cancel()
+	if !excludeInboxCopies {
+		if n, ok, err := s.countFromSummaries(ctx, folderIDs, filter, true); ok || err != nil {
+			return n, err
+		}
+	}
 
 	filterCond := filterWhereClause(filter, "m.")
 
@@ -2006,6 +2023,9 @@ func parseTimeString(s string) time.Time {
 func (s *Store) ListConversationsByFolder(folderID string, offset, limit int, sortOrder, filter string) ([]*Conversation, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 	defer cancel()
+	if rows, ok, err := s.listFromSummaries(ctx, []string{folderID}, offset, limit, sortOrder, filter, false); ok || err != nil {
+		return rows, err
+	}
 
 	// Determine sort direction
 	orderClause := "ORDER BY latest_date DESC, conv_thread_id ASC"
@@ -2180,6 +2200,9 @@ func parseAggregatedToListJSON(s string) []Address {
 func (s *Store) CountConversationsByFolder(folderID, filter string) (int, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Second)
 	defer cancel()
+	if n, ok, err := s.countFromSummaries(ctx, []string{folderID}, filter, false); ok || err != nil {
+		return n, err
+	}
 
 	query := `
 		SELECT COUNT(DISTINCT COALESCE(thread_id, id))

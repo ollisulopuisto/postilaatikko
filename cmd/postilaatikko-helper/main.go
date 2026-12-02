@@ -53,7 +53,7 @@ func main() {
 
 func run(args []string) error {
 	if len(args) == 0 {
-		return errors.New("usage: postilaatikko-helper setup|pair-code|update|version|bootstrap|init|public-key|accounts|pair|revoke|serve|install-agent|agent-status|start-agent|stop-agent|uninstall-agent|schedule|submit|status|cancel|list|resolve|api-client [flags]")
+		return errors.New("usage: postilaatikko-helper setup|pair-code|update|version|repair-summaries|bootstrap|init|public-key|accounts|pair|revoke|serve|install-agent|agent-status|start-agent|stop-agent|uninstall-agent|schedule|submit|status|cancel|list|resolve|api-client [flags]")
 	}
 	command := args[0]
 	dataDefault, err := defaultDataDirectory()
@@ -72,6 +72,9 @@ func run(args []string) error {
 	}
 	if command == "update" {
 		return runUpdate(args[1:], os.Stdout)
+	}
+	if command == "repair-summaries" {
+		return runRepairSummaries(args[1:], dataDefault, os.Stdout)
 	}
 	if command == "pair-code" || command == "setup" {
 		if err := logging.Init(logging.Config{Level: helperLogLevel(), Console: true}); err != nil {
@@ -508,6 +511,8 @@ func serve(ctx context.Context, store *scheduledsend.Store, transport scheduleds
 			}
 		}
 	}()
+	go runSummarizer(workerContext, syncRuntime)
+	go runSummaryDriftCheck(workerContext, syncRuntime)
 	if apiConfig.pairing != nil {
 		go sweepPairingCodes(workerContext, apiConfig.pairing)
 	}
@@ -609,5 +614,59 @@ func optimizeQueryPlanner(runtime *alwayson.SyncRuntime) {
 	}
 	if full {
 		log.Warn().Dur("took", time.Since(start)).Msg("Analyzed the mailbox database for the query planner")
+	}
+}
+
+// runSummarizer keeps conversation summaries current in the background
+// (PERF-SUMMARY-001): short batches with a pause between them so other
+// writers get the lock, and a longer sleep when nothing is dirty.
+func runSummarizer(ctx context.Context, runtime *alwayson.SyncRuntime) {
+	log := logging.WithComponent("summaries")
+	for {
+		n, err := runtime.RebuildDirtySummaries(ctx, 100)
+		wait := 20 * time.Millisecond
+		switch {
+		case err != nil:
+			if ctx.Err() != nil {
+				return
+			}
+			log.Warn().Err(err).Msg("Refreshing conversation summaries failed; retrying")
+			wait = 10 * time.Second
+		case n == 0:
+			wait = 2 * time.Second
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(wait):
+		}
+	}
+}
+
+// runSummaryDriftCheck samples summaries every 10 minutes. Mismatches are
+// fixed and logged with the fields that differed, so a missed write path
+// shows up in the log instead of being papered over by full rebuilds.
+func runSummaryDriftCheck(ctx context.Context, runtime *alwayson.SyncRuntime) {
+	log := logging.WithComponent("summaries")
+	ticker := time.NewTicker(10 * time.Minute)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+		}
+		report, err := runtime.CheckSummaryDrift(ctx, 200, 5)
+		if err != nil {
+			if ctx.Err() == nil {
+				log.Warn().Err(err).Msg("Conversation summary drift check failed")
+			}
+			continue
+		}
+		if report.Mismatched > 0 || report.CountsFixed > 0 {
+			log.Warn().Int("checked", report.Checked).Int("mismatched", report.Mismatched).Int("counters_fixed", report.CountsFixed).
+				Interface("fields", report.Fields).Strs("accounts", report.Accounts).
+				Msg("Conversation summaries drifted; fixed and queued the accounts for a rebuild")
+		}
 	}
 }
