@@ -3,7 +3,9 @@ name: Helper edge build
 # Every push to main publishes the Linux helper to the rolling pre-release
 # `helper-edge`. Servers that run `postilaatikko-helper auto-update --channel
 # edge` install it within 15 minutes, keep the previous binary and roll back
-# if the restarted service does not stay up.
+# if the restarted service does not stay up. Each build carries a signed
+# build provenance attestation; the updater installs only binaries whose
+# provenance shows this workflow built them from main.
 on:
   push:
     branches: [main]
@@ -17,6 +19,8 @@ on:
 
 permissions:
   contents: write
+  id-token: write      # sign the build provenance (Sigstore)
+  attestations: write  # store it as a GitHub artifact attestation
 
 concurrency:
   group: helper-edge
@@ -50,6 +54,13 @@ jobs:
           test "$(dist/postilaatikko-helper-linux-amd64 version)" = "$VERSION"
           (cd dist && sha256sum postilaatikko-helper-linux-* > SHA256SUMS)
           cat dist/SHA256SUMS
+      - name: Attest build provenance
+        id: attest
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: dist/postilaatikko-helper-linux-*
+      - name: Publish the provenance bundle with the binaries
+        run: cp "${{ steps.attest.outputs.bundle-path }}" dist/provenance.sigstore.json
       - name: Replace the helper-edge pre-release
         run: |
           set -euo pipefail

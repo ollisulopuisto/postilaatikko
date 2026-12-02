@@ -19,7 +19,7 @@ install -D -m 755 "postilaatikko-helper-linux-$ARCH" ~/.local/bin/postilaatikko-
 
 If the restarted service is not running 20 seconds after an update, the updater puts the previous binary back (kept as `postilaatikko-helper.prev`) and restarts it. A rollback restores the binary only: a database the new version already migrated stays migrated, so take a copy of `aerion.db` before updating across a schema change if you need to go back.
 
-To follow every build of `main` instead of stable releases, run `postilaatikko-helper auto-update --channel edge`: it checks the rolling `helper-edge` pre-release every 15 minutes. `auto-update --channel stable` returns to daily stable checks, and `auto-update --off` turns updates off. Edge builds are versioned `vVERSION.RUN` (for example `v2026.12.02.1.57`).
+To follow every build of `main` instead of stable releases, run `postilaatikko-helper auto-update --channel edge`: it checks the rolling `helper-edge` pre-release every 15 minutes. Edge builds are installed only when `gh attestation verify` confirms their signed build provenance: built by this repository's `helper-edge.yml` workflow from `main` on a GitHub-hosted runner. Install the GitHub CLI (`apt install gh`) first; without it, edge updates fail closed. `auto-update --channel stable` returns to daily stable checks, and `auto-update --off` turns updates off. Edge builds are versioned `vVERSION.RUN` (for example `v2026.12.02.1.57`).
 
 Limit: the checksum comes from the same GitHub release as the binary, so it protects against a corrupted download, not against a compromised release or repository. Signed releases are a follow-up.
 

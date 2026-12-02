@@ -34,10 +34,11 @@ func TestCompareVersions(t *testing.T) {
 }
 
 type fakeRelease struct {
-	tag     string
-	name    string
-	binary  []byte
-	sumsFor []byte
+	tag        string
+	name       string
+	binary     []byte
+	sumsFor    []byte
+	provenance string // provenance bundle served when not empty
 }
 
 func serveRelease(t *testing.T, release fakeRelease) {
@@ -47,8 +48,14 @@ func serveRelease(t *testing.T, release fakeRelease) {
 	server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/latest", "/edge":
-			fmt.Fprintf(w, `{"tag_name":%q,"name":%q,"assets":[{"name":%q,"browser_download_url":%q},{"name":"SHA256SUMS","browser_download_url":%q}]}`,
-				release.tag, release.name, helperAssetName(), server.URL+"/asset", server.URL+"/sums")
+			provenance := ""
+			if release.provenance != "" {
+				provenance = fmt.Sprintf(`,{"name":"provenance.sigstore.json","browser_download_url":%q}`, server.URL+"/provenance")
+			}
+			fmt.Fprintf(w, `{"tag_name":%q,"name":%q,"assets":[{"name":%q,"browser_download_url":%q},{"name":"SHA256SUMS","browser_download_url":%q}%s]}`,
+				release.tag, release.name, helperAssetName(), server.URL+"/asset", server.URL+"/sums", provenance)
+		case "/provenance":
+			_, _ = w.Write([]byte(release.provenance))
 		case "/asset":
 			_, _ = w.Write(release.binary)
 		case "/sums":
@@ -58,10 +65,17 @@ func serveRelease(t *testing.T, release fakeRelease) {
 		}
 	}))
 	t.Cleanup(server.Close)
-	oldURL, oldEdge, oldExe, oldVerify, oldRestart, oldHealthy, oldVersion := latestReleaseURL, edgeReleaseURL, executablePath, verifyDownloadedHelper, restartInstalledAgent, helperServiceHealthy, version
+	oldURL, oldEdge, oldExe, oldVerify, oldRestart, oldHealthy, oldProvenance, oldVersion := latestReleaseURL, edgeReleaseURL, executablePath, verifyDownloadedHelper, restartInstalledAgent, helperServiceHealthy, verifyProvenance, version
 	t.Cleanup(func() {
-		latestReleaseURL, edgeReleaseURL, executablePath, verifyDownloadedHelper, restartInstalledAgent, helperServiceHealthy, version = oldURL, oldEdge, oldExe, oldVerify, oldRestart, oldHealthy, oldVersion
+		latestReleaseURL, edgeReleaseURL, executablePath, verifyDownloadedHelper, restartInstalledAgent, helperServiceHealthy, verifyProvenance, version = oldURL, oldEdge, oldExe, oldVerify, oldRestart, oldHealthy, oldProvenance, oldVersion
 	})
+	verifyProvenance = func(_ context.Context, _, bundle string) error {
+		data, err := os.ReadFile(bundle)
+		if err != nil || string(data) != "signed-by-ci" {
+			return fmt.Errorf("provenance rejected")
+		}
+		return nil
+	}
 	latestReleaseURL = server.URL + "/latest"
 	edgeReleaseURL = server.URL + "/edge"
 	helperServiceHealthy = func(context.Context) (bool, error) { return true, nil }
@@ -146,7 +160,7 @@ func TestUpdateCheckOnlyReports(t *testing.T) {
 // The edge channel follows the rolling helper-edge pre-release built from
 // main; its version is the release name (the tag stays "helper-edge").
 func TestUpdateEdgeChannelUsesReleaseName(t *testing.T) {
-	serveRelease(t, fakeRelease{tag: "helper-edge", name: "v2026.12.02.1.57", binary: []byte("edge"), sumsFor: []byte("edge")})
+	serveRelease(t, fakeRelease{tag: "helper-edge", name: "v2026.12.02.1.57", binary: []byte("edge"), sumsFor: []byte("edge"), provenance: "signed-by-ci"})
 	path := installFakeHelper(t)
 	version = "v2026.12.02.1"
 	restartInstalledAgent = func(context.Context) (bool, error) { return true, nil }
@@ -179,5 +193,23 @@ func TestUpdateRollsBackWhenServiceDoesNotComeBack(t *testing.T) {
 	}
 	if data, _ := os.ReadFile(path); string(data) != "old" || restarts != 2 {
 		t.Fatalf("binary=%q restarts=%d, want old binary restored and restarted twice", data, restarts)
+	}
+}
+
+// An edge build is installed only with build provenance that verifies; a
+// missing or rejected bundle leaves the installed binary alone.
+func TestUpdateEdgeRequiresVerifiedProvenance(t *testing.T) {
+	for _, provenance := range []string{"", "forged"} {
+		serveRelease(t, fakeRelease{tag: "helper-edge", name: "v2026.12.02.1.58", binary: []byte("evil"), sumsFor: []byte("evil"), provenance: provenance})
+		path := installFakeHelper(t)
+		version = "v2026.12.02.1"
+		restartInstalledAgent = func(context.Context) (bool, error) { t.Fatal("restarted after unverified download"); return false, nil }
+		var out bytes.Buffer
+		if err := updateHelper(context.Background(), "edge", false, false, true, &out); err == nil {
+			t.Fatalf("provenance %q: update succeeded", provenance)
+		}
+		if data, _ := os.ReadFile(path); string(data) != "old" {
+			t.Fatalf("provenance %q: binary replaced with %q", provenance, data)
+		}
 	}
 }

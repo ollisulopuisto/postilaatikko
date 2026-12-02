@@ -2,7 +2,7 @@
 
 ## [Unreleased]
 
-- Linux helper: `postilaatikko-helper auto-update --channel edge` installs every build of `main` within 15 minutes from the rolling `helper-edge` pre-release (published by CI on each push), and any update now rolls back to the previous binary if the service does not come back. `auto-update --channel stable` / `--off` switch back or turn it off.
+- Linux helper: `postilaatikko-helper auto-update --channel edge` installs every build of `main` within 15 minutes from the rolling `helper-edge` pre-release (published by CI on each push), and any update now rolls back to the previous binary if the service does not come back. Edge builds carry signed build provenance and are installed only when `gh attestation verify` confirms they were built by the repository's workflow from `main`. `auto-update --channel stable` / `--off` switch back or turn it off.
 
 - CI: macOS jobs (Native menu, draft DMG release, credential transport) run on `macos-latest`; `macos-15` runners never started on 2026-12-01/02, which cancelled those jobs after 15 minutes and failed the Lint gate.
 

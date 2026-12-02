@@ -27,11 +27,68 @@ var version = "dev"
 
 const maxHelperDownload = 256 << 20
 
+// provenanceAssetName is the Sigstore bundle of the edge build's GitHub
+// artifact attestation.
+const provenanceAssetName = "provenance.sigstore.json"
+
+// downloadBundle saves the provenance bundle (at most 4 MiB) next to the
+// helper and returns its path.
+func downloadBundle(ctx context.Context, url, directory string) (string, error) {
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	if err != nil {
+		return "", err
+	}
+	response, err := updateHTTPClient.Do(request)
+	if err != nil {
+		return "", fmt.Errorf("download build provenance: %w", err)
+	}
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		return "", fmt.Errorf("download build provenance: %s", response.Status)
+	}
+	file, err := os.CreateTemp(directory, ".postilaatikko-helper-provenance-*.json")
+	if err != nil {
+		return "", err
+	}
+	if _, err := io.Copy(file, io.LimitReader(response.Body, 4<<20)); err != nil {
+		file.Close()
+		os.Remove(file.Name())
+		return "", err
+	}
+	if err := file.Close(); err != nil {
+		os.Remove(file.Name())
+		return "", err
+	}
+	return file.Name(), nil
+}
+
 var (
 	latestReleaseURL = "https://api.github.com/repos/ollisulopuisto/postilaatikko/releases/latest"
 	// edgeReleaseURL is the rolling pre-release CI rebuilds from every push to
 	// main (helper-edge.yml). Its name carries the build's version.
 	edgeReleaseURL = "https://api.github.com/repos/ollisulopuisto/postilaatikko/releases/tags/helper-edge"
+	// verifyProvenance checks that binary was built by this repository's
+	// helper-edge workflow from main, using the Sigstore bundle CI published
+	// next to it. It needs the GitHub CLI and fails closed without it.
+	verifyProvenance = func(ctx context.Context, binary, bundle string) error {
+		gh, err := exec.LookPath("gh")
+		if err != nil {
+			return errors.New("the GitHub CLI (gh) is required to verify edge builds; install it (apt install gh)")
+		}
+		ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
+		defer cancel()
+		output, err := exec.CommandContext(ctx, gh, "attestation", "verify", binary,
+			"--bundle", bundle,
+			"--repo", "ollisulopuisto/postilaatikko",
+			"--signer-workflow", "ollisulopuisto/postilaatikko/.github/workflows/helper-edge.yml",
+			"--source-ref", "refs/heads/main",
+			"--deny-self-hosted-runners",
+		).CombinedOutput()
+		if err != nil {
+			return fmt.Errorf("%w: %s", err, strings.TrimSpace(string(output)))
+		}
+		return nil
+	}
 	// helperServiceHealthy reports whether the restarted service stayed up.
 	helperServiceHealthy = func(ctx context.Context) (bool, error) {
 		select {
@@ -212,14 +269,19 @@ func updateHelper(ctx context.Context, channel string, check, force, restart boo
 		fmt.Fprintln(out, "An update is available. Run `postilaatikko-helper update` to install it.")
 		return nil
 	}
-	assetURL, sumsURL := "", ""
+	assetURL, sumsURL, provenanceURL := "", "", ""
 	for _, asset := range release.Assets {
 		switch asset.Name {
 		case helperAssetName():
 			assetURL = asset.URL
 		case "SHA256SUMS":
 			sumsURL = asset.URL
+		case provenanceAssetName:
+			provenanceURL = asset.URL
 		}
+	}
+	if channel == "edge" && provenanceURL == "" {
+		return fmt.Errorf("edge build %s has no %s; refusing to install it without build provenance", target, provenanceAssetName)
 	}
 	if assetURL == "" || sumsURL == "" {
 		return fmt.Errorf("release %s has no %s with SHA256SUMS", target, helperAssetName())
@@ -240,6 +302,17 @@ func updateHelper(ctx context.Context, channel string, check, force, restart boo
 		return err
 	}
 	defer os.Remove(temp)
+	if channel == "edge" {
+		bundle, err := downloadBundle(ctx, provenanceURL, filepath.Dir(current))
+		if err != nil {
+			return err
+		}
+		defer os.Remove(bundle)
+		if err := verifyProvenance(ctx, temp, bundle); err != nil {
+			return fmt.Errorf("edge build %s failed build provenance verification; not installed: %w", target, err)
+		}
+		fmt.Fprintln(out, "Build provenance verified: built by helper-edge.yml from main.")
+	}
 	if err := verifyDownloadedHelper(ctx, temp, target); err != nil {
 		return err
 	}
