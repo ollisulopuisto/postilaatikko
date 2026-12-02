@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"github.com/ollisulopuisto/postilaatikko/internal/logging"
 	"slices"
 	"sort"
 	"time"
@@ -759,9 +760,10 @@ func (o *mailboxActionOperations) deleteSourceAfterCrossAccountCopy(ctx context.
 }
 
 // gmailMoveTimeout bounds one Gmail move, including the wait for the account
-// lock behind a long sync. It sits under the desktop's 30s mutation timeout so
-// the helper answers with a clear error instead of being cut off mid-call.
-const gmailMoveTimeout = 25 * time.Second
+// lock. The desktop no longer waits for it: after 20 s the action is answered
+// as queued and finishes in the background, so this only has to stay under
+// the action background limit (2 minutes).
+const gmailMoveTimeout = 90 * time.Second
 
 func gmailMoveError(err error) error {
 	if errors.Is(err, context.DeadlineExceeded) {
@@ -770,18 +772,43 @@ func gmailMoveError(err error) error {
 	return err
 }
 
+// moveGmailMessages runs a user's Gmail move ahead of background sync: it
+// takes the account lock before queued sync rounds and its Gmail calls skip
+// the background quota backlog. Each move logs where its time went.
 func (o *mailboxActionOperations) moveGmailMessages(client *gmail.Client, messages []*message.Message, destination *folder.Folder) error {
-	ctx, cancel := context.WithTimeout(o.operationContext(), gmailMoveTimeout)
+	stats := &gmail.WaitStats{}
+	ctx, cancel := context.WithTimeout(gmail.WithWaitStats(gmail.WithForeground(o.operationContext()), stats), gmailMoveTimeout)
 	defer cancel()
-	return gmailMoveError(o.moveGmailMessagesWithin(ctx, client, messages, destination))
+	timing := &gmailMoveTiming{}
+	started := time.Now()
+	err := gmailMoveError(o.moveGmailMessagesWithin(context.WithValue(ctx, gmailMoveTimingKey{}, timing), client, messages, destination))
+	log := logging.WithComponent("alwayson.actions")
+	event := log.Info()
+	if err != nil || time.Since(started) > 5*time.Second {
+		event = log.Warn()
+	}
+	event.Err(err).Int("messages", len(messages)).
+		Int64("lock_wait_ms", timing.lockWait.Milliseconds()).
+		Int("gmail_calls", stats.Calls()).Int64("quota_wait_ms", stats.Waited().Milliseconds()).
+		Int64("duration_ms", time.Since(started).Milliseconds()).
+		Msg("Gmail move")
+	return err
 }
+
+type gmailMoveTimingKey struct{}
+
+type gmailMoveTiming struct{ lockWait time.Duration }
 
 func (o *mailboxActionOperations) moveGmailMessagesWithin(ctx context.Context, client *gmail.Client, messages []*message.Message, destination *folder.Folder) error {
 	if len(messages) == 0 {
 		return nil
 	}
 	accountID := messages[0].AccountID
-	unlock, err := o.runtime.syncEngine.LockGmailAccount(ctx, accountID)
+	lockStarted := time.Now()
+	unlock, err := o.runtime.syncEngine.LockGmailAccountForeground(ctx, accountID)
+	if timing, ok := ctx.Value(gmailMoveTimingKey{}).(*gmailMoveTiming); ok {
+		timing.lockWait = time.Since(lockStarted)
+	}
 	if err != nil {
 		return err
 	}

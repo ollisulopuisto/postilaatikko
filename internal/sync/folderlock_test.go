@@ -99,3 +99,38 @@ func TestFolderLocks_WaiterCancellation(t *testing.T) {
 	}
 	unlock2()
 }
+
+// A user action waiting for an account lock goes ahead of background sync
+// that queued earlier, so sync cannot keep the action waiting round after
+// round.
+func TestForegroundLockGoesAheadOfQueuedBackground(t *testing.T) {
+	locks := &folderLocks{locks: map[string]chan struct{}{}}
+	release, err := locks.lock(context.Background(), "gmail-account:a")
+	if err != nil {
+		t.Fatal(err)
+	}
+	order := make(chan string, 2)
+	go func() {
+		unlock, err := locks.lock(context.Background(), "gmail-account:a")
+		if err == nil {
+			order <- "background"
+			time.Sleep(20 * time.Millisecond)
+			unlock()
+		}
+	}()
+	time.Sleep(20 * time.Millisecond)
+	go func() {
+		unlock, err := locks.lockForeground(context.Background(), "gmail-account:a")
+		if err == nil {
+			order <- "foreground"
+			time.Sleep(20 * time.Millisecond)
+			unlock()
+		}
+	}()
+	time.Sleep(20 * time.Millisecond)
+	release()
+	if first := <-order; first != "foreground" {
+		t.Fatalf("%s got the lock first", first)
+	}
+	<-order
+}

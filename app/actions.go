@@ -1744,12 +1744,15 @@ func (a *App) ArchiveAndMarkReadWithUndo(messageIDs []string) (UndoableActionRes
 			if response == nil || response.Receipt.OperationID == "" {
 				return UndoableActionResult{}, errors.New("mailbox service returned no action receipt")
 			}
-			if response.Partial || response.Receipt.State != v1.OperationSent {
+			queued := response.Receipt.State == v1.OperationQueued
+			if response.Partial || (response.Receipt.State != v1.OperationSent && !queued) {
 				// Only confirmed groups carry Undo; never announce an atomic
 				// success the Undo cannot cover. Reconciliation events for the
 				// confirmed groups were already published from the receipt.
 				return UndoableActionResult{}, errors.New("archive and mark read did not complete for every account; check Undo history for the confirmed part")
 			}
+			// Queued: the helper accepted it and finishes in the background;
+			// its final state arrives as a reconciliation event.
 			a.publishRemoteMove(messageIDs, "")
 			return UndoableActionResult{OperationID: response.Receipt.OperationID, Atomic: response.UndoAvailable}, nil
 		}

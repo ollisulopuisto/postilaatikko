@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Moving or archiving Gmail messages while the helper syncs no longer fails with "outcome unknown": your action goes ahead of background sync (account lock and Gmail quota queue), and one that still takes longer than 20 s is answered as queued and finishes in the background; the list updates when it lands. Each Gmail move logs its lock and quota waits. Update the helper; older desktops treat queued as done, archive-and-mark-read needs this desktop.
+
 - CI: macOS jobs (Native menu, draft DMG release, credential transport) run on `macos-latest`; `macos-15` runners never started on 2026-12-01/02, which cancelled those jobs after 15 minutes and failed the Lint gate.
 
 ## Postilaatikko 2026.12.02.1

@@ -88,3 +88,29 @@ func TestMetadataBatchStopsOnQuotaAndPreservesCause(t *testing.T) {
 		t.Fatalf("batch did not stop on quota: %v requests %d elapsed %s", err, calls.Load(), time.Since(start))
 	}
 }
+
+// A user action's Gmail call does not queue behind background reservations;
+// it only respects a server cooldown. Its waits are reported to the caller.
+func TestForegroundCallsSkipBackgroundBacklog(t *testing.T) {
+	b := NewBudget()
+	now := time.Now()
+	for range 10 {
+		b.reserve(now, 700) // 100 s of background work queued
+	}
+	stats := &WaitStats{}
+	ctx, cancel := context.WithTimeout(WithWaitStats(WithForeground(context.Background()), stats), time.Second)
+	defer cancel()
+	start := time.Now()
+	if err := b.Wait(ctx, http.MethodPost, "/messages/batchModify", nil); err != nil {
+		t.Fatalf("foreground call waited behind background: %v", err)
+	}
+	if time.Since(start) > 200*time.Millisecond {
+		t.Fatalf("foreground call took %v", time.Since(start))
+	}
+	if stats.Calls() != 1 {
+		t.Fatalf("wait stats calls = %d", stats.Calls())
+	}
+	if next := b.reserve(time.Now(), 0); next.Before(now.Add(99 * time.Second)) {
+		t.Fatalf("background backlog lost: next %s", next.Sub(now))
+	}
+}
