@@ -171,6 +171,7 @@ type fakeGroupReceipts struct {
 	groups        []v1.ActionProviderGroup
 	groupStates   []string
 	completed     bool
+	state         v1.OperationState
 	undoPayload   []byte
 }
 
@@ -202,6 +203,7 @@ func (s *fakeGroupReceipts) Complete(ctx context.Context, keyHash, requestHash s
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.completed = true
+	s.state = state
 	s.undoPayload = append([]byte(nil), undoSnapshot...)
 	return nil
 }

@@ -565,6 +565,12 @@ func (e *Engine) LockGmailAccount(ctx context.Context, accountID string) (func()
 	return e.folderLocks.lock(ctx, "gmail-account:"+accountID)
 }
 
+// LockGmailAccountForeground takes the account lock for a user action, ahead
+// of background sync waiting for it.
+func (e *Engine) LockGmailAccountForeground(ctx context.Context, accountID string) (func(), error) {
+	return e.folderLocks.lockForeground(ctx, "gmail-account:"+accountID)
+}
+
 func (e *Engine) reconcileGmailMemberships(accountID string, items []gmail.Message) error {
 	fs, err := e.folderStore.List(accountID)
 	if err != nil {
