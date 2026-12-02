@@ -39,3 +39,12 @@ func (r *SyncRuntime) RebuildDirtySummaries(ctx context.Context, max int) (int, 
 	}
 	return message.NewStore(r.db).RebuildDirtySummaries(ctx, max)
 }
+
+// CheckSummaryDrift samples conversation summaries against their messages
+// (message.Store.CheckSummaryDrift).
+func (r *SyncRuntime) CheckSummaryDrift(ctx context.Context, sample, folderSample int) (message.SummaryDriftReport, error) {
+	if r == nil || r.db == nil {
+		return message.SummaryDriftReport{}, errors.New("always-on runtime is not open")
+	}
+	return message.NewStore(r.db).CheckSummaryDrift(ctx, sample, folderSample)
+}

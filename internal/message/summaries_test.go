@@ -233,3 +233,50 @@ func TestListsAndCountsReadSummariesAndStayExact(t *testing.T) {
 		}
 	}
 }
+
+// The periodic drift check finds a summary or counter that no longer matches
+// the messages, fixes it, and marks the account for a full sweep.
+func TestDriftCheckFindsAndRepairsWrongSummaries(t *testing.T) {
+	s, inbox, sent := summaryFixture(t)
+	rebuildAllSummaries(t, s)
+	if _, err := s.db.Exec(`UPDATE conversation_summaries SET unread_count = 99, subject = 'wrong' WHERE folder_id = ? AND thread_key = 'ta'`, inbox); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.db.Exec(`UPDATE folder_conversation_counts SET conversations = conversations + 7 WHERE folder_id = ?`, sent); err != nil {
+		t.Fatal(err)
+	}
+	report, err := s.CheckSummaryDrift(context.Background(), 1000, 1000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if report.Checked == 0 || report.Mismatched != 1 || report.CountsFixed != 1 {
+		t.Fatalf("drift report %+v, want 1 mismatched summary and 1 fixed counter", report)
+	}
+	if len(report.Fields) == 0 {
+		t.Fatal("drift report does not name the fields that differed")
+	}
+	var dirty int
+	if err := s.db.QueryRow(`SELECT COUNT(*) FROM conversation_summary_dirty`).Scan(&dirty); err != nil || dirty == 0 {
+		t.Fatalf("account not marked for a sweep: %d %v", dirty, err)
+	}
+	rebuildAllSummaries(t, s)
+	assertSummaryParity(t, s, inbox)
+	assertSummaryParity(t, s, sent)
+	clean, err := s.CheckSummaryDrift(context.Background(), 1000, 1000)
+	if err != nil || clean.Mismatched != 0 || clean.CountsFixed != 0 {
+		t.Fatalf("second check %+v %v, want clean", clean, err)
+	}
+}
+
+func TestMarkAllSummariesDirtyRebuildsEverything(t *testing.T) {
+	s, inbox, _ := summaryFixture(t)
+	rebuildAllSummaries(t, s)
+	if _, err := s.db.Exec(`DELETE FROM conversation_summaries WHERE folder_id = ?`, inbox); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.MarkAllSummariesDirty(context.Background(), ""); err != nil {
+		t.Fatal(err)
+	}
+	rebuildAllSummaries(t, s)
+	assertSummaryParity(t, s, inbox)
+}

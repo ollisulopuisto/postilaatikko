@@ -53,7 +53,7 @@ func main() {
 
 func run(args []string) error {
 	if len(args) == 0 {
-		return errors.New("usage: postilaatikko-helper setup|pair-code|bootstrap|init|public-key|accounts|pair|revoke|serve|install-agent|agent-status|start-agent|stop-agent|uninstall-agent|schedule|submit|status|cancel|list|resolve|api-client [flags]")
+		return errors.New("usage: postilaatikko-helper setup|pair-code|repair-summaries|bootstrap|init|public-key|accounts|pair|revoke|serve|install-agent|agent-status|start-agent|stop-agent|uninstall-agent|schedule|submit|status|cancel|list|resolve|api-client [flags]")
 	}
 	command := args[0]
 	dataDefault, err := defaultDataDirectory()
@@ -65,6 +65,9 @@ func run(args []string) error {
 			return err
 		}
 		return runAPIClientCommand(args[1:], dataDefault)
+	}
+	if command == "repair-summaries" {
+		return runRepairSummaries(args[1:], dataDefault, os.Stdout)
 	}
 	if command == "pair-code" || command == "setup" {
 		if err := logging.Init(logging.Config{Level: helperLogLevel(), Console: true}); err != nil {
@@ -486,6 +489,7 @@ func serve(ctx context.Context, store *scheduledsend.Store, transport scheduleds
 		syncRuntime.Start(workerContext)
 	}
 	go runSummarizer(workerContext, syncRuntime)
+	go runSummaryDriftCheck(workerContext, syncRuntime)
 	if apiConfig.pairing != nil {
 		go sweepPairingCodes(workerContext, apiConfig.pairing)
 	}
@@ -599,6 +603,34 @@ func runSummarizer(ctx context.Context, runtime *alwayson.SyncRuntime) {
 		case <-ctx.Done():
 			return
 		case <-time.After(wait):
+		}
+	}
+}
+
+// runSummaryDriftCheck samples summaries every 10 minutes. Mismatches are
+// fixed and logged with the fields that differed, so a missed write path
+// shows up in the log instead of being papered over by full rebuilds.
+func runSummaryDriftCheck(ctx context.Context, runtime *alwayson.SyncRuntime) {
+	log := logging.WithComponent("summaries")
+	ticker := time.NewTicker(10 * time.Minute)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+		}
+		report, err := runtime.CheckSummaryDrift(ctx, 200, 5)
+		if err != nil {
+			if ctx.Err() == nil {
+				log.Warn().Err(err).Msg("Conversation summary drift check failed")
+			}
+			continue
+		}
+		if report.Mismatched > 0 || report.CountsFixed > 0 {
+			log.Warn().Int("checked", report.Checked).Int("mismatched", report.Mismatched).Int("counters_fixed", report.CountsFixed).
+				Interface("fields", report.Fields).Strs("accounts", report.Accounts).
+				Msg("Conversation summaries drifted; fixed and queued the accounts for a rebuild")
 		}
 	}
 }

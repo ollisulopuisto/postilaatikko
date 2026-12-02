@@ -400,3 +400,169 @@ func (s *Store) countFromSummaries(ctx context.Context, folderIDs []string, filt
 	err = s.rdb.QueryRowContext(ctx, `SELECT COUNT(*) FROM conversation_summaries cs`+accounts+` WHERE cs.folder_id IN (`+in+`)`+clause+summarySnoozeClause, args...).Scan(&n)
 	return n, err == nil, err
 }
+
+// SummaryDriftReport describes one drift check.
+type SummaryDriftReport struct {
+	Checked     int
+	Mismatched  int
+	CountsFixed int
+	// Fields counts which summary fields differed, for the log.
+	Fields   map[string]int
+	Accounts []string
+}
+
+// CheckSummaryDrift recomputes a random sample of summaries (skipping keys
+// already pending) and compares them with the stored rows, and checks the
+// counters of a sample of folders against their summaries. Wrong summaries
+// are queued for rebuilding together with every summary of their account;
+// wrong counters are recomputed. A full rebuild is never run here.
+func (s *Store) CheckSummaryDrift(ctx context.Context, sample, folderSample int) (SummaryDriftReport, error) {
+	report := SummaryDriftReport{Fields: map[string]int{}}
+	rows, err := s.rdb.QueryContext(ctx, `SELECT cs.folder_id, cs.account_id, cs.thread_key, cs.subject, cs.snippet, cs.message_count, cs.unread_count,
+		cs.has_attachments, cs.is_starred, cs.latest_date, cs.message_ids, cs.is_encrypted, cs.inbox_category, cs.participants_json, f.folder_type
+		FROM conversation_summaries cs JOIN folders f ON f.id = cs.folder_id
+		WHERE NOT EXISTS (SELECT 1 FROM conversation_summary_dirty d WHERE d.folder_id = cs.folder_id AND d.thread_key = cs.thread_key)
+		ORDER BY random() LIMIT ?`, sample)
+	if err != nil {
+		return report, err
+	}
+	type stored struct {
+		folder, account, thread, subject, snippet, latest, ids, category, participants, kind string
+		count, unread, attachments, starred, encrypted                                       int
+	}
+	var sampled []stored
+	for rows.Next() {
+		var r stored
+		if err := rows.Scan(&r.folder, &r.account, &r.thread, &r.subject, &r.snippet, &r.count, &r.unread, &r.attachments, &r.starred,
+			&r.latest, &r.ids, &r.encrypted, &r.category, &r.participants, &r.kind); err != nil {
+			rows.Close()
+			return report, err
+		}
+		sampled = append(sampled, r)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return report, err
+	}
+	type key struct{ folder, thread string }
+	var wrong []key
+	accounts := map[string]bool{}
+	for _, r := range sampled {
+		report.Checked++
+		recipients := r.kind == "sent" || r.kind == "drafts"
+		var (
+			count, unread, attachments, starred, encrypted int
+			subject, snippet, latest, ids, category        string
+			raw                                            sql.NullString
+		)
+		if err := s.rdb.QueryRowContext(ctx, summaryAggregateSQL(recipients), r.account, r.thread, r.folder).Scan(
+			&count, &subject, &snippet, &unread, &attachments, &starred, &latest, &ids, &encrypted, &category, &raw); err != nil {
+			return report, err
+		}
+		var participants []Address
+		if recipients {
+			participants = parseAggregatedToListJSON(raw.String)
+		} else {
+			participants = parseParticipantsJSON(raw.String)
+		}
+		encoded, _ := json.Marshal(participants)
+		diffs := map[string]bool{
+			"exists": count == 0, "subject": subject != r.subject, "snippet": snippet != r.snippet, "message_count": count != r.count,
+			"unread_count": unread != r.unread, "has_attachments": attachments != r.attachments, "is_starred": starred != r.starred,
+			"latest_date": latest != r.latest, "message_ids": ids != r.ids, "is_encrypted": encrypted != r.encrypted,
+			"inbox_category": category != r.category, "participants": string(encoded) != r.participants,
+		}
+		mismatch := false
+		for field, differs := range diffs {
+			if differs {
+				report.Fields[field]++
+				mismatch = true
+			}
+		}
+		if mismatch {
+			report.Mismatched++
+			wrong = append(wrong, key{r.folder, r.thread})
+			accounts[r.account] = true
+		}
+	}
+
+	type counter struct {
+		folder                       string
+		total, unread, want, wantUnr int
+	}
+	var badCounters []counter
+	crow, err := s.rdb.QueryContext(ctx, `SELECT c.folder_id, c.conversations, c.unread_conversations,
+		(SELECT COUNT(*) FROM conversation_summaries cs WHERE cs.folder_id = c.folder_id),
+		(SELECT COUNT(*) FROM conversation_summaries cs WHERE cs.folder_id = c.folder_id AND cs.unread_count > 0)
+		FROM folder_conversation_counts c ORDER BY random() LIMIT ?`, folderSample)
+	if err != nil {
+		return report, err
+	}
+	for crow.Next() {
+		var c counter
+		if err := crow.Scan(&c.folder, &c.total, &c.unread, &c.want, &c.wantUnr); err != nil {
+			crow.Close()
+			return report, err
+		}
+		if c.total != c.want || c.unread != c.wantUnr {
+			badCounters = append(badCounters, c)
+		}
+	}
+	crow.Close()
+	if len(wrong) == 0 && len(badCounters) == 0 {
+		return report, nil
+	}
+
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return report, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	for _, k := range wrong {
+		if _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO conversation_summary_dirty (folder_id, thread_key) VALUES (?, ?)`, k.folder, k.thread); err != nil {
+			return report, err
+		}
+	}
+	for account := range accounts {
+		report.Accounts = append(report.Accounts, account)
+		if _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO conversation_summary_dirty (folder_id, thread_key)
+			SELECT folder_id, COALESCE(thread_id, id) FROM messages WHERE account_id = ?`, account); err != nil {
+			return report, err
+		}
+	}
+	for _, c := range badCounters {
+		if _, err := tx.ExecContext(ctx, `UPDATE folder_conversation_counts SET conversations = ?, unread_conversations = ? WHERE folder_id = ?`, c.want, c.wantUnr, c.folder); err != nil {
+			return report, err
+		}
+		report.CountsFixed++
+	}
+	return report, tx.Commit()
+}
+
+// MarkAllSummariesDirty queues every conversation (of one account, or all
+// when accountID is empty) for rebuilding and resets folder counters to match
+// the stored summaries, so counter deltas stay consistent while the
+// background summarizer works through the queue in short batches.
+func (s *Store) MarkAllSummariesDirty(ctx context.Context, accountID string) error {
+	where, args := "", []any{}
+	if accountID != "" {
+		where, args = " WHERE account_id = ?", []any{accountID}
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	for _, query := range []string{
+		`INSERT OR IGNORE INTO conversation_summary_dirty (folder_id, thread_key) SELECT folder_id, COALESCE(thread_id, id) FROM messages` + where,
+		`INSERT OR IGNORE INTO conversation_summary_dirty (folder_id, thread_key) SELECT folder_id, thread_key FROM conversation_summaries` + where,
+		`DELETE FROM folder_conversation_counts WHERE folder_id IN (SELECT id FROM folders` + where + `)`,
+		`INSERT INTO folder_conversation_counts (folder_id, conversations, unread_conversations)
+		 SELECT folder_id, COUNT(*), SUM(CASE WHEN unread_count > 0 THEN 1 ELSE 0 END) FROM conversation_summaries` + where + ` GROUP BY folder_id`,
+	} {
+		if _, err := tx.ExecContext(ctx, query, args...); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
