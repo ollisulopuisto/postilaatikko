@@ -104,7 +104,7 @@ func TestLocalModeMatchesHelperConversationRoutes(t *testing.T) {
 			var page v1.ConversationListPage
 			post("/v1/conversations", req, &page)
 			return &page, nil
-		}, scope, offset, limit, sortOrder, filter)
+		}, scope, offset, limit, sortOrder, filter, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
