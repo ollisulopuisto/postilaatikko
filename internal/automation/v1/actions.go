@@ -103,6 +103,7 @@ type ActionsHandler struct {
 	keyDigest       func(string) string
 	mu              sync.Mutex
 	idempotencyKeys map[IdempotencyKey]*actionIdempotencyRecord
+	responseWait    time.Duration
 }
 
 // ActionReceiptRecord is the durable replay state for one helper-owned action.
@@ -584,125 +585,181 @@ func (h *ActionsHandler) handleGroupedDurableAction(w http.ResponseWriter, r *ht
 		defer cancel()
 		return fn(ctx)
 	}
-	confirmed := 0
-	unknown := 0
-	groupErrors := make(map[string]string, len(groups))
-	for i := range groups {
-		if err := settle(func(ctx context.Context) error {
-			return receipts.SetActionGroupState(ctx, operationID, groups[i].ID, ActionGroupProcessing, "")
-		}); err != nil {
-			h.writeError(w, r, http.StatusInternalServerError, CodeInternal, "Could not checkpoint provider action start", true)
-			return
-		}
-		groups[i].State = ActionGroupProcessing
-		if err := operations.ExecuteActionGroup(r.Context(), req, groups[i]); err != nil {
-			groups[i].State = ActionGroupOutcomeUnknown
-			groupErrors[groups[i].ID] = err.Error()
-			unknown++
-			if checkpointErr := settle(func(ctx context.Context) error {
-				return receipts.SetActionGroupState(ctx, operationID, groups[i].ID, ActionGroupOutcomeUnknown, err.Error())
-			}); checkpointErr != nil {
-				h.writeError(w, r, http.StatusInternalServerError, CodeInternal, "Provider result is uncertain and could not be checkpointed", true)
-				return
+	// The provider work runs detached from the request, bounded by
+	// actionBackgroundLimit. The client gets the final receipt when it lands
+	// within responseWait; otherwise a queued receipt, and the final state
+	// arrives later through the action event stream (Complete writes it).
+	run := func(ctx context.Context) actionRunResult {
+		confirmed := 0
+		unknown := 0
+		groupErrors := make(map[string]string, len(groups))
+		for i := range groups {
+			if err := settle(func(ctx context.Context) error {
+				return receipts.SetActionGroupState(ctx, operationID, groups[i].ID, ActionGroupProcessing, "")
+			}); err != nil {
+				return actionRunResult{status: http.StatusInternalServerError, code: CodeInternal, message: "Could not checkpoint provider action start", retryable: true}
 			}
-			continue
-		}
-		groups[i].State = ActionGroupConfirmed
-		confirmed++
-		if err := settle(func(ctx context.Context) error {
-			return receipts.SetActionGroupState(ctx, operationID, groups[i].ID, ActionGroupConfirmed, "")
-		}); err != nil {
-			h.writeError(w, r, http.StatusInternalServerError, CodeInternal, "Provider success could not be checkpointed", true)
-			return
-		}
-	}
-
-	state := OperationSent
-	if unknown > 0 {
-		state = OperationUnknown
-	}
-	response := ActionResponse{
-		Receipt:       OperationReceipt{OperationID: operationID, State: state},
-		MessageIDs:    messageIDs,
-		Affected:      affectedBefore,
-		Partial:       confirmed > 0 && unknown > 0,
-		UndoAvailable: confirmed > 0 && hasSnapshotter,
-	}
-	response.Groups = make([]ActionGroupOutcome, 0, len(groups))
-	moveAction := req.Action == ActionArchive || req.Action == ActionArchiveMarkRead || req.Action == ActionTrash || req.Action == ActionMove || req.Action == ActionMoveToInbox || req.Action == ActionMoveToSpam
-	if moveAction {
-		response.Affected = append([]AffectedMessageRef(nil), affectedBefore...)
-	}
-	confirmedSnapshots := make([][]byte, 0, confirmed)
-	for _, group := range groups {
-		response.Groups = append(response.Groups, ActionGroupOutcome{
-			ID:                   group.ID,
-			AccountID:            group.AccountID,
-			SourceFolderID:       group.SourceFolderID,
-			DestinationAccountID: group.DestinationAccountID,
-			DestinationFolderID:  group.DestinationFolderID,
-			State:                group.State,
-			MessageCount:         len(group.MessageIDs),
-			Error:                groupErrors[group.ID],
-		})
-		if group.State == ActionGroupConfirmed && len(group.UndoPayload) > 0 {
-			confirmedSnapshots = append(confirmedSnapshots, group.UndoPayload)
-		}
-	}
-	if reader, ok := h.ops.(ActionAffectedRefReader); ok {
-		readCtx, readCancel := context.WithTimeout(settleBase, 20*time.Second)
-		affectedAfter, readErr := reader.ActionAffectedRefs(readCtx, messageIDs)
-		readCancel()
-		if readErr == nil && len(affectedAfter) == len(messageIDs) {
-			response.Affected = append(response.Affected, affectedAfter...)
-		}
-	}
-	if moveAction {
-		for _, group := range groups {
-			if group.DestinationAccountID == "" || group.DestinationFolderID == "" {
+			groups[i].State = ActionGroupProcessing
+			if err := operations.ExecuteActionGroup(ctx, req, groups[i]); err != nil {
+				groups[i].State = ActionGroupOutcomeUnknown
+				groupErrors[groups[i].ID] = err.Error()
+				unknown++
+				if checkpointErr := settle(func(ctx context.Context) error {
+					return receipts.SetActionGroupState(ctx, operationID, groups[i].ID, ActionGroupOutcomeUnknown, err.Error())
+				}); checkpointErr != nil {
+					return actionRunResult{status: http.StatusInternalServerError, code: CodeInternal, message: "Provider result is uncertain and could not be checkpointed", retryable: true}
+				}
 				continue
 			}
-			for _, messageID := range group.MessageIDs {
-				response.Affected = append(response.Affected, AffectedMessageRef{AccountID: group.DestinationAccountID, MessageID: messageID, FolderID: group.DestinationFolderID})
+			groups[i].State = ActionGroupConfirmed
+			confirmed++
+			if err := settle(func(ctx context.Context) error {
+				return receipts.SetActionGroupState(ctx, operationID, groups[i].ID, ActionGroupConfirmed, "")
+			}); err != nil {
+				return actionRunResult{status: http.StatusInternalServerError, code: CodeInternal, message: "Provider success could not be checkpointed", retryable: true}
 			}
 		}
-	}
-	response.Affected = uniqueAffectedMessageRefs(response.Affected)
-	var undoSnapshot []byte
-	if response.UndoAvailable {
-		if combiner, ok := h.ops.(ActionGroupUndoSnapshotCombiner); ok {
-			combineCtx, combineCancel := context.WithTimeout(settleBase, 20*time.Second)
-			undoSnapshot, err = combiner.CombineActionUndoSnapshots(combineCtx, confirmedSnapshots)
-			combineCancel()
-			if err != nil {
-				h.writeError(w, r, http.StatusInternalServerError, CodeInternal, "Could not combine confirmed Undo state", true)
-				return
+
+		state := OperationSent
+		if unknown > 0 {
+			state = OperationUnknown
+		}
+		response := ActionResponse{
+			Receipt:       OperationReceipt{OperationID: operationID, State: state},
+			MessageIDs:    messageIDs,
+			Affected:      affectedBefore,
+			Partial:       confirmed > 0 && unknown > 0,
+			UndoAvailable: confirmed > 0 && hasSnapshotter,
+		}
+		response.Groups = make([]ActionGroupOutcome, 0, len(groups))
+		moveAction := req.Action == ActionArchive || req.Action == ActionArchiveMarkRead || req.Action == ActionTrash || req.Action == ActionMove || req.Action == ActionMoveToInbox || req.Action == ActionMoveToSpam
+		if moveAction {
+			response.Affected = append([]AffectedMessageRef(nil), affectedBefore...)
+		}
+		confirmedSnapshots := make([][]byte, 0, confirmed)
+		for _, group := range groups {
+			response.Groups = append(response.Groups, ActionGroupOutcome{
+				ID:                   group.ID,
+				AccountID:            group.AccountID,
+				SourceFolderID:       group.SourceFolderID,
+				DestinationAccountID: group.DestinationAccountID,
+				DestinationFolderID:  group.DestinationFolderID,
+				State:                group.State,
+				MessageCount:         len(group.MessageIDs),
+				Error:                groupErrors[group.ID],
+			})
+			if group.State == ActionGroupConfirmed && len(group.UndoPayload) > 0 {
+				confirmedSnapshots = append(confirmedSnapshots, group.UndoPayload)
 			}
-		} else if len(confirmedSnapshots) == 1 {
-			undoSnapshot = confirmedSnapshots[0]
-		} else {
-			response.UndoAvailable = false
 		}
-		if len(undoSnapshot) == 0 {
-			response.UndoAvailable = false
+		if reader, ok := h.ops.(ActionAffectedRefReader); ok {
+			readCtx, readCancel := context.WithTimeout(settleBase, 20*time.Second)
+			affectedAfter, readErr := reader.ActionAffectedRefs(readCtx, messageIDs)
+			readCancel()
+			if readErr == nil && len(affectedAfter) == len(messageIDs) {
+				response.Affected = append(response.Affected, affectedAfter...)
+			}
 		}
+		if moveAction {
+			for _, group := range groups {
+				if group.DestinationAccountID == "" || group.DestinationFolderID == "" {
+					continue
+				}
+				for _, messageID := range group.MessageIDs {
+					response.Affected = append(response.Affected, AffectedMessageRef{AccountID: group.DestinationAccountID, MessageID: messageID, FolderID: group.DestinationFolderID})
+				}
+			}
+		}
+		response.Affected = uniqueAffectedMessageRefs(response.Affected)
+		var undoSnapshot []byte
+		if response.UndoAvailable {
+			if combiner, ok := h.ops.(ActionGroupUndoSnapshotCombiner); ok {
+				combineCtx, combineCancel := context.WithTimeout(settleBase, 20*time.Second)
+				undoSnapshot, err = combiner.CombineActionUndoSnapshots(combineCtx, confirmedSnapshots)
+				combineCancel()
+				if err != nil {
+					return actionRunResult{status: http.StatusInternalServerError, code: CodeInternal, message: "Could not combine confirmed Undo state", retryable: true}
+				}
+			} else if len(confirmedSnapshots) == 1 {
+				undoSnapshot = confirmedSnapshots[0]
+			} else {
+				response.UndoAvailable = false
+			}
+			if len(undoSnapshot) == 0 {
+				response.UndoAvailable = false
+			}
+		}
+		if response.UndoAvailable {
+			response.UndoExpiresAt = time.Now().Add(24 * time.Hour).UTC().Format(time.RFC3339)
+		}
+		payload, err := json.Marshal(response)
+		if err != nil {
+			return actionRunResult{status: http.StatusInternalServerError, code: CodeInternal, message: "Could not encode action receipt", retryable: false}
+		}
+		completeCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		if err := h.receipts.Complete(completeCtx, keyHash, requestHash, req.Action, state, http.StatusOK, payload, undoSnapshot); err != nil {
+			return actionRunResult{status: http.StatusInternalServerError, code: CodeInternal, message: "Action completed but its receipt could not be saved", retryable: true}
+		}
+		return actionRunResult{status: http.StatusOK, response: &response}
 	}
-	if response.UndoAvailable {
-		response.UndoExpiresAt = time.Now().Add(24 * time.Hour).UTC().Format(time.RFC3339)
+	queuedGroups := make([]ActionGroupOutcome, 0, len(groups))
+	for _, group := range groups {
+		queuedGroups = append(queuedGroups, ActionGroupOutcome{ID: group.ID, AccountID: group.AccountID, SourceFolderID: group.SourceFolderID,
+			DestinationAccountID: group.DestinationAccountID, DestinationFolderID: group.DestinationFolderID,
+			State: ActionGroupProcessing, MessageCount: len(group.MessageIDs)})
 	}
-	payload, err := json.Marshal(response)
-	if err != nil {
-		h.writeError(w, r, http.StatusInternalServerError, CodeInternal, "Could not encode action receipt", false)
-		return
+	execCtx, execCancel := context.WithTimeout(settleBase, actionBackgroundLimit)
+	done := make(chan actionRunResult, 1)
+	go func() {
+		defer execCancel()
+		done <- run(execCtx)
+	}()
+	wait := h.responseWait
+	if wait <= 0 {
+		wait = defaultActionResponseWait
 	}
-	completeCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	if err := h.receipts.Complete(completeCtx, keyHash, requestHash, req.Action, state, http.StatusOK, payload, undoSnapshot); err != nil {
-		h.writeError(w, r, http.StatusInternalServerError, CodeInternal, "Action completed but its receipt could not be saved", true)
-		return
+	timer := time.NewTimer(wait)
+	defer timer.Stop()
+	select {
+	case result := <-done:
+		if result.response == nil {
+			h.writeError(w, r, result.status, result.code, result.message, result.retryable)
+			return
+		}
+		h.writeResponse(w, r, result.status, *result.response)
+	case <-timer.C:
+		h.writeResponse(w, r, http.StatusOK, ActionResponse{
+			Receipt:    OperationReceipt{OperationID: operationID, State: OperationQueued},
+			MessageIDs: messageIDs,
+			Affected:   affectedBefore,
+			Groups:     queuedGroups,
+		})
 	}
-	h.writeResponse(w, r, http.StatusOK, response)
 }
+
+// actionRunResult is the outcome of an action's provider work: a response,
+// or the error to report when the client is still waiting.
+type actionRunResult struct {
+	status    int
+	code      ErrorCode
+	message   string
+	retryable bool
+	response  *ActionResponse
+}
+
+const (
+	// defaultActionResponseWait answers before the desktop's 30 s mutation
+	// timeout, so a slow provider never surfaces as a cut-off request.
+	defaultActionResponseWait = 20 * time.Second
+	// actionBackgroundLimit bounds provider work after a queued answer. It
+	// stays under the ledger's 3-minute stale-processing window.
+	actionBackgroundLimit = 2 * time.Minute
+)
+
+// SetResponseWait changes how long a request waits for its provider work
+// before answering with a queued receipt (tests use a short wait).
+func (h *ActionsHandler) SetResponseWait(wait time.Duration) { h.responseWait = wait }
 
 func uniqueAffectedMessageRefs(refs []AffectedMessageRef) []AffectedMessageRef {
 	seen := make(map[AffectedMessageRef]struct{}, len(refs))

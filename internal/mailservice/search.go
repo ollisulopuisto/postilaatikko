@@ -532,7 +532,7 @@ func (s *Service) Search(parent context.Context, req MailSearchRequest) (*MailSe
 				issue(err)
 				return
 			}
-			unlock, lockErr := s.syncEngine.LockGmailAccount(ctx, acc.ID)
+			unlock, lockErr := s.syncEngine.LockGmailAccountForeground(ctx, acc.ID)
 			if lockErr != nil {
 				issue(lockErr)
 				return
