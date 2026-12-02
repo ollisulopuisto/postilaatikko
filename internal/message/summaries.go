@@ -263,6 +263,20 @@ func (s *Store) summariesReady() bool {
 // summaryFilter maps a list filter onto summary columns. Filters that need
 // the Later queues stay on the computed path for now.
 func summaryFilter(filter string) (string, bool) {
+	if strings.Contains(filter, "+") {
+		clause := ""
+		for _, part := range strings.Split(filter, "+") {
+			if part == "" {
+				continue
+			}
+			c, ok := summaryFilter(part)
+			if !ok {
+				return "", false
+			}
+			clause += c
+		}
+		return clause, true
+	}
 	switch filter {
 	case "":
 		return "", true
@@ -272,9 +286,17 @@ func summaryFilter(filter string) (string, bool) {
 		return " AND cs.is_starred = 1", true
 	case "attachments":
 		return " AND cs.has_attachments = 1", true
+	case "readLater", "replyLater":
+		// Both names select either queue, as filterHavingClause does.
+		return " AND " + summaryLaterCondition, true
+	case "needsMe":
+		return " AND (cs.unread_count > 0 OR " + summaryLaterCondition + ")", true
 	}
 	return "", false
 }
+
+const summaryLaterCondition = `(EXISTS (SELECT 1 FROM read_later_queue rl WHERE rl.account_id = cs.account_id AND rl.conversation_id = cs.thread_key)
+	OR EXISTS (SELECT 1 FROM reply_later_queue rp WHERE rp.account_id = cs.account_id AND rp.conversation_id = cs.thread_key))`
 
 const summarySnoozeClause = ` AND NOT EXISTS (SELECT 1 FROM snoozed_conversations sz WHERE sz.account_id = cs.account_id
 	AND sz.conversation_id = cs.thread_key AND julianday(sz.wake_at) > julianday('now'))`

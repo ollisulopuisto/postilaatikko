@@ -177,13 +177,20 @@ func TestSummariesFollowEveryKindOfWrite(t *testing.T) {
 // at is never stale (an archived conversation must not reappear).
 func TestListsAndCountsReadSummariesAndStayExact(t *testing.T) {
 	s, inbox, sent := summaryFixture(t)
-	if _, err := s.db.Exec(`INSERT INTO snoozed_conversations (account_id, conversation_id, wake_at) VALUES ('acct-1', 'tb', '2099-01-01T00:00:00Z')`); err != nil {
-		t.Fatal(err)
+	for _, q := range []string{
+		`INSERT INTO snoozed_conversations (account_id, conversation_id, wake_at) VALUES ('acct-1', 'tb', '2099-01-01T00:00:00Z')`,
+		`INSERT INTO read_later_queue (account_id, conversation_id) VALUES ('acct-1', 'td')`,
+		`INSERT INTO reply_later_queue (account_id, conversation_id) VALUES ('acct-1', 'c1')`,
+	} {
+		if _, err := s.db.Exec(q); err != nil {
+			t.Fatal(err)
+		}
 	}
 	type view struct {
 		folder, sort, filter string
 	}
-	views := []view{{inbox, "newest", ""}, {inbox, "oldest", ""}, {inbox, "newest", "unread"}, {inbox, "newest", "starred"}, {sent, "newest", ""}}
+	views := []view{{inbox, "newest", ""}, {inbox, "oldest", ""}, {inbox, "newest", "unread"}, {inbox, "newest", "starred"}, {sent, "newest", ""},
+		{inbox, "newest", "readLater"}, {inbox, "newest", "replyLater"}, {inbox, "newest", "needsMe"}, {inbox, "oldest", "unread+readLater"}}
 	computed := map[view][]*Conversation{}
 	computedCount := map[view]int{}
 	for _, v := range views {
