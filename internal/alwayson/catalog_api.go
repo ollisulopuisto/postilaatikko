@@ -794,6 +794,10 @@ func (r *SyncRuntime) MailboxReadAPIHandler() (http.Handler, error) {
 	}
 	// The remote contacts surface shares this authenticated /v1 router; without
 	// this mount every desktop contacts call in remote service mode 404s.
+	// Typed nil guard: only a configured queue mounts Send later routes.
+	if r.scheduledSends != nil {
+		deps.scheduledSends = r.scheduledSends
+	}
 	if r.contacts != nil {
 		deps.contacts = &contactsOperations{runtime: r.contacts}
 		deps.contactsLedger = newContactsMutationLedger(r.db)
@@ -860,6 +864,7 @@ type mailboxRouteDeps struct {
 	calendar           v1.CalendarReadOperations
 	events             v1.MailboxEventSource
 	grantChecker       v1.GrantRevocationChecker
+	scheduledSends     v1.ScheduledSendOperations
 }
 
 // mountMailboxV1Routes mounts the entire mailbox v1 route surface. Every
@@ -902,6 +907,9 @@ func mountMailboxV1Routes(mux v1.RouteMux, d *mailboxRouteDeps) {
 	}
 	if d.contacts != nil {
 		v1.MountContactsRoutes(mux, d.contacts, d.contactsLedger, d.fingerprint, requireCap)
+	}
+	if d.scheduledSends != nil {
+		v1.MountScheduledSendRoutes(mux, d.scheduledSends, requireCap)
 	}
 	if d.calendar != nil {
 		v1.MountCalendarReadRoutes(mux, d.calendar, requireCap)

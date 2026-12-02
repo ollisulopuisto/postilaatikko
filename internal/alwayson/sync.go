@@ -54,6 +54,7 @@ type SyncRuntime struct {
 	pool                        *imap.Pool
 	scheduler                   *mailSync.Scheduler
 	events                      *mailboxevents.Broker
+	scheduledSends              v1.ScheduledSendOperations
 	grantChecker                v1.GrantRevocationChecker
 	mailService                 *mailservice.Service
 	syncEngine                  *mailSync.Engine

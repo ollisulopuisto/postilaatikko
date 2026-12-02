@@ -249,6 +249,9 @@ func (c Command) validate() error {
 	}
 }
 
+// Validate checks a prepared delivery before it is queued.
+func (d Delivery) Validate() error { return d.validate() }
+
 func (d Delivery) validate() error {
 	if d.AccountID == "" || len(d.AccountID) > 256 || d.DueAt.IsZero() || len(d.To) == 0 || len(d.To) > 1000 {
 		return errors.New("scheduled delivery requires an account, due time, and recipients")
