@@ -1,0 +1,10 @@
+//go:build !linux
+
+package main
+
+import "context"
+
+// Automatic helper updates use a systemd timer on Linux. On macOS the helper
+// is updated with the app; elsewhere run `postilaatikko-helper update`.
+func installUpdateTimer(context.Context) error { return nil }
+func removeUpdateTimer(context.Context) error  { return nil }
