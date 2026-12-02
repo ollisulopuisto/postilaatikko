@@ -306,6 +306,7 @@ func (r *SyncRuntime) PrepareReply(req v1.ReplyPreparationRequest) (*smtp.Compos
 	} else if !strings.HasPrefix(strings.ToLower(subject), "re:") {
 		subject = "Re: " + subject
 	}
+	original.RepairDisplayText()
 	quotedHTML := original.BodyHTML
 	if quotedHTML == "" && original.BodyText != "" {
 		quotedHTML = "<p>" + strings.ReplaceAll(html.EscapeString(original.BodyText), "\n", "<br>") + "</p>"
