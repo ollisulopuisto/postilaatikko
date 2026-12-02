@@ -47,13 +47,26 @@ type summaryFolder struct {
 // are adjusted by the difference each summary makes, so they never need a
 // full recount.
 func (s *Store) RebuildDirtySummaries(ctx context.Context, max int) (int, error) {
+	return s.rebuildDirtySummaries(ctx, max, nil)
+}
+
+// rebuildDirtySummaries limits the batch to folderIDs when given. Draining
+// the whole queue for the first time marks the summaries built.
+func (s *Store) rebuildDirtySummaries(ctx context.Context, max int, folderIDs []string) (int, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return 0, err
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	rows, err := tx.QueryContext(ctx, `SELECT folder_id, thread_key FROM conversation_summary_dirty LIMIT ?`, max)
+	query, args := `SELECT folder_id, thread_key FROM conversation_summary_dirty`, []any{}
+	if len(folderIDs) > 0 {
+		query += ` WHERE folder_id IN (` + strings.TrimSuffix(strings.Repeat("?,", len(folderIDs)), ",") + `)`
+		for _, id := range folderIDs {
+			args = append(args, id)
+		}
+	}
+	rows, err := tx.QueryContext(ctx, query+` LIMIT ?`, append(args, max)...)
 	if err != nil {
 		return 0, err
 	}
@@ -72,6 +85,15 @@ func (s *Store) RebuildDirtySummaries(ctx context.Context, max int) (int, error)
 		return 0, err
 	}
 	if len(keys) == 0 {
+		if folderIDs == nil && !s.summariesBuilt.Load() {
+			if _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO summary_state (key, value) VALUES ('built', strftime('%Y-%m-%dT%H:%M:%SZ','now'))`); err != nil {
+				return 0, err
+			}
+			if err := tx.Commit(); err != nil {
+				return 0, err
+			}
+			s.summariesBuilt.Store(true)
+		}
 		return 0, nil
 	}
 
@@ -212,4 +234,169 @@ func (s *Store) FolderConversationCounts(folderID string) (total, unread int, er
 		return 0, 0, nil
 	}
 	return total, unread, err
+}
+
+// maxReadRebuild bounds how many pending conversations a read brings up to
+// date before serving summaries; more than this (the first build) falls back
+// to the computed queries.
+const maxReadRebuild = 200
+
+// summariesReady reports whether summaries have been fully built once.
+func (s *Store) summariesReady() bool {
+	if s.summariesBuilt.Load() {
+		return true
+	}
+	var n int
+	if err := s.rdb.QueryRow(`SELECT COUNT(*) FROM summary_state WHERE key = 'built'`).Scan(&n); err != nil || n == 0 {
+		return false
+	}
+	s.summariesBuilt.Store(true)
+	return true
+}
+
+// summaryFilter maps a list filter onto summary columns. Filters that need
+// the Later queues stay on the computed path for now.
+func summaryFilter(filter string) (string, bool) {
+	switch filter {
+	case "":
+		return "", true
+	case "unread":
+		return " AND cs.unread_count > 0", true
+	case "starred":
+		return " AND cs.is_starred = 1", true
+	case "attachments":
+		return " AND cs.has_attachments = 1", true
+	}
+	return "", false
+}
+
+const summarySnoozeClause = ` AND NOT EXISTS (SELECT 1 FROM snoozed_conversations sz WHERE sz.account_id = cs.account_id
+	AND sz.conversation_id = cs.thread_key AND julianday(sz.wake_at) > julianday('now'))`
+
+// prepareSummaryRead decides whether a read of folderIDs can be served from
+// summaries and brings their pending changes up to date first. multi requires
+// at most one folder per account, which keeps one conversation per row.
+func (s *Store) prepareSummaryRead(ctx context.Context, folderIDs []string, filter string, multi bool) (string, bool, error) {
+	clause, supported := summaryFilter(filter)
+	if !supported || len(folderIDs) == 0 || s.computedReads.Load() || !s.summariesReady() {
+		return "", false, nil
+	}
+	in := strings.TrimSuffix(strings.Repeat("?,", len(folderIDs)), ",")
+	args := make([]any, len(folderIDs))
+	for i, id := range folderIDs {
+		args[i] = id
+	}
+	if multi {
+		var shared int
+		if err := s.rdb.QueryRowContext(ctx, `SELECT COUNT(*) FROM (SELECT account_id FROM folders WHERE id IN (`+in+`) GROUP BY account_id HAVING COUNT(*) > 1)`, args...).Scan(&shared); err != nil || shared > 0 {
+			return "", false, err
+		}
+	}
+	var dirty int
+	if err := s.rdb.QueryRowContext(ctx, `SELECT COUNT(*) FROM conversation_summary_dirty WHERE folder_id IN (`+in+`)`, args...).Scan(&dirty); err != nil {
+		return "", false, err
+	}
+	if dirty > maxReadRebuild {
+		return "", false, nil
+	}
+	if dirty > 0 {
+		if _, err := s.rebuildDirtySummaries(ctx, maxReadRebuild, folderIDs); err != nil {
+			return "", false, err
+		}
+	}
+	return clause, true, nil
+}
+
+// listFromSummaries serves a conversation list from summaries when possible.
+func (s *Store) listFromSummaries(ctx context.Context, folderIDs []string, offset, limit int, sortOrder, filter string, multi bool) ([]*Conversation, bool, error) {
+	clause, ok, err := s.prepareSummaryRead(ctx, folderIDs, filter, multi)
+	if err != nil || !ok {
+		return nil, false, err
+	}
+	direction := "DESC"
+	if sortOrder == "oldest" {
+		direction = "ASC"
+	}
+	order := ` ORDER BY cs.latest_date ` + direction + `, cs.thread_key ASC`
+	accounts := ` LEFT JOIN accounts a ON a.id = cs.account_id`
+	if multi {
+		order = ` ORDER BY cs.latest_date ` + direction + `, cs.account_id ASC, cs.thread_key ASC`
+		accounts = ` JOIN accounts a ON a.id = cs.account_id AND a.enabled = 1`
+	}
+	in := strings.TrimSuffix(strings.Repeat("?,", len(folderIDs)), ",")
+	args := make([]any, 0, len(folderIDs)+2)
+	for _, id := range folderIDs {
+		args = append(args, id)
+	}
+	rows, err := s.rdb.QueryContext(ctx, `SELECT cs.thread_key, cs.subject, cs.snippet, cs.message_count, cs.unread_count, cs.has_attachments,
+		cs.is_starred, cs.latest_date, cs.message_ids, cs.is_encrypted, cs.inbox_category, cs.participants_json, cs.account_id, cs.folder_id,
+		COALESCE(a.name, ''), COALESCE(a.color, '')
+		FROM conversation_summaries cs`+accounts+` WHERE cs.folder_id IN (`+in+`)`+clause+summarySnoozeClause+order+` LIMIT ? OFFSET ?`,
+		append(args, limit, offset)...)
+	if err != nil {
+		return nil, false, err
+	}
+	defer rows.Close()
+	out := []*Conversation{}
+	for rows.Next() {
+		c := &Conversation{}
+		var latest, ids, participants string
+		var attachments, starred, encrypted int
+		if err := rows.Scan(&c.ThreadID, &c.Subject, &c.Snippet, &c.MessageCount, &c.UnreadCount, &attachments, &starred,
+			&latest, &ids, &encrypted, &c.InboxCategory, &participants, &c.AccountID, &c.FolderID, &c.AccountName, &c.AccountColor); err != nil {
+			return nil, false, err
+		}
+		c.HasAttachments, c.IsStarred, c.IsEncrypted = attachments == 1, starred == 1, encrypted == 1
+		c.LatestDate = parseTimeString(latest)
+		if ids != "" {
+			c.MessageIDs = strings.Split(ids, ",")
+		}
+		if err := json.Unmarshal([]byte(participants), &c.Participants); err != nil {
+			return nil, false, err
+		}
+		out = append(out, c)
+	}
+	return out, true, rows.Err()
+}
+
+// countFromSummaries serves a conversation count from summaries when possible.
+func (s *Store) countFromSummaries(ctx context.Context, folderIDs []string, filter string, multi bool) (int, bool, error) {
+	clause, ok, err := s.prepareSummaryRead(ctx, folderIDs, filter, multi)
+	if err != nil || !ok {
+		return 0, false, err
+	}
+	accounts := ""
+	if multi {
+		accounts = ` JOIN accounts a ON a.id = cs.account_id AND a.enabled = 1`
+	}
+	in := strings.TrimSuffix(strings.Repeat("?,", len(folderIDs)), ",")
+	args := make([]any, len(folderIDs))
+	for i, id := range folderIDs {
+		args[i] = id
+	}
+	var n int
+	if filter == "" || filter == "unread" {
+		// Maintained folder counters minus active snoozes: constant time
+		// instead of walking the folder's summaries.
+		column, unreadOnly := "conversations", ""
+		if filter == "unread" {
+			column, unreadOnly = "unread_conversations", " AND cs.unread_count > 0"
+		}
+		countAccounts := ""
+		if multi {
+			countAccounts = ` JOIN folders f ON f.id = c.folder_id JOIN accounts a ON a.id = f.account_id AND a.enabled = 1`
+		}
+		var total, snoozed int
+		if err := s.rdb.QueryRowContext(ctx, `SELECT COALESCE(SUM(c.`+column+`), 0) FROM folder_conversation_counts c`+countAccounts+` WHERE c.folder_id IN (`+in+`)`, args...).Scan(&total); err != nil {
+			return 0, false, err
+		}
+		if err := s.rdb.QueryRowContext(ctx, `SELECT COUNT(*) FROM snoozed_conversations sz JOIN conversation_summaries cs
+			ON cs.account_id = sz.account_id AND cs.thread_key = sz.conversation_id`+accounts+`
+			WHERE cs.folder_id IN (`+in+`) AND julianday(sz.wake_at) > julianday('now')`+unreadOnly, args...).Scan(&snoozed); err != nil {
+			return 0, false, err
+		}
+		return total - snoozed, true, nil
+	}
+	err = s.rdb.QueryRowContext(ctx, `SELECT COUNT(*) FROM conversation_summaries cs`+accounts+` WHERE cs.folder_id IN (`+in+`)`+clause+summarySnoozeClause, args...).Scan(&n)
+	return n, err == nil, err
 }

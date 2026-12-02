@@ -2,7 +2,7 @@
 
 ## [Unreleased]
 
-- Schema 88: the helper now keeps a precomputed summary row per conversation per folder, plus folder counts, updated in the background a few seconds behind mail changes. Lists do not read it yet; this release builds and verifies it (owner's mailbox: 3 s migration, about 2 minutes of background building, identical rows and counts in all large folders). Update the helper before desktops.
+- Schema 88: the helper now keeps a precomputed summary row per conversation per folder, plus folder counts, updated in the background a few seconds behind mail changes. Once built (owner's mailbox: 3 s migration, about 2 minutes in the background), folder lists and counts read it: 0.25-1.6 s lists in large folders now take 1-3 ms, including the unread filter and oldest-first. A folder with pending changes is brought up to date before it is shown, so what you look at is never stale. Update the helper before desktops.
 
 - An account's Sent and Drafts folders open and scroll quickly on large mailboxes: they now page like other folders while still showing whom you wrote to (owner's largest Sent: 2.8 s cold first page -> about 0.1 s per page at any depth).
 

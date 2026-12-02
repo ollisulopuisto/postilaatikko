@@ -64,6 +64,8 @@ func rebuildAllSummaries(t *testing.T, s *Store) {
 // rows and counts today's computed queries return for the same folder.
 func assertSummaryParity(t *testing.T, s *Store, folderID string) {
 	t.Helper()
+	s.computedReads.Store(true)
+	defer s.computedReads.Store(false)
 	want, err := s.ListConversationsByFolder(folderID, 0, 1000, "newest", "")
 	if err != nil {
 		t.Fatal(err)
@@ -165,5 +167,69 @@ func TestSummariesFollowEveryKindOfWrite(t *testing.T) {
 			assertSummaryParity(t, s, inbox)
 			assertSummaryParity(t, s, sent)
 		})
+	}
+}
+
+// Once summaries are built, folder lists and counts read them, and a folder
+// with pending changes is brought up to date first, so what the user looks
+// at is never stale (an archived conversation must not reappear).
+func TestListsAndCountsReadSummariesAndStayExact(t *testing.T) {
+	s, inbox, sent := summaryFixture(t)
+	if _, err := s.db.Exec(`INSERT INTO snoozed_conversations (account_id, conversation_id, wake_at) VALUES ('acct-1', 'tb', '2099-01-01T00:00:00Z')`); err != nil {
+		t.Fatal(err)
+	}
+	type view struct {
+		folder, sort, filter string
+	}
+	views := []view{{inbox, "newest", ""}, {inbox, "oldest", ""}, {inbox, "newest", "unread"}, {inbox, "newest", "starred"}, {sent, "newest", ""}}
+	computed := map[view][]*Conversation{}
+	computedCount := map[view]int{}
+	for _, v := range views {
+		rows, err := s.ListConversationsByFolder(v.folder, 0, 100, v.sort, v.filter)
+		if err != nil {
+			t.Fatal(err)
+		}
+		computed[v] = rows
+		computedCount[v], _ = s.CountConversationsByFolder(v.folder, v.filter)
+	}
+	rebuildAllSummaries(t, s)
+	if !s.summariesReady() {
+		t.Fatal("summaries not marked built after the queue drained")
+	}
+	if _, err := s.db.Exec(`UPDATE conversation_summaries SET subject='from summary' WHERE folder_id=?`, inbox); err != nil {
+		t.Fatal(err)
+	}
+	for _, v := range views {
+		rows, err := s.ListConversationsByFolder(v.folder, 0, 100, v.sort, v.filter)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(rows) != len(computed[v]) {
+			t.Fatalf("%v: %d rows, computed %d", v, len(rows), len(computed[v]))
+		}
+		for i := range rows {
+			if rows[i].ThreadID != computed[v][i].ThreadID || rows[i].UnreadCount != computed[v][i].UnreadCount {
+				t.Fatalf("%v row %d: %s/%d, computed %s/%d", v, i, rows[i].ThreadID, rows[i].UnreadCount, computed[v][i].ThreadID, computed[v][i].UnreadCount)
+			}
+		}
+		if v.folder == inbox && len(rows) > 0 && rows[0].Subject != "from summary" {
+			t.Fatalf("%v was not served from summaries", v)
+		}
+		if n, err := s.CountConversationsByFolder(v.folder, v.filter); err != nil || n != computedCount[v] {
+			t.Fatalf("%v count %d (%v), computed %d", v, n, err, computedCount[v])
+		}
+	}
+	// A pending change in the viewed folder is applied before reading.
+	if _, err := s.db.Exec(`UPDATE messages SET folder_id=? WHERE id='c1'`, sent); err != nil {
+		t.Fatal(err)
+	}
+	rows, err := s.ListConversationsByFolder(inbox, 0, 100, "newest", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, row := range rows {
+		if row.ThreadID == "c1" {
+			t.Fatal("moved conversation still listed in its old folder")
+		}
 	}
 }

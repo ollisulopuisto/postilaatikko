@@ -2062,6 +2062,9 @@ var migrations = []Migration{
    thread_key TEXT NOT NULL,
    PRIMARY KEY (folder_id, thread_key)
  ) WITHOUT ROWID;
+ -- 'built' is set once the summarizer first drains the queue; readers use
+ -- summaries only after that (the desktop's local mode never builds them).
+ CREATE TABLE summary_state (key TEXT PRIMARY KEY, value TEXT NOT NULL);
  CREATE TABLE folder_conversation_counts (
    folder_id TEXT PRIMARY KEY REFERENCES folders(id) ON DELETE CASCADE,
    conversations INTEGER NOT NULL DEFAULT 0,
