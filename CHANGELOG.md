@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- The helper keeps SQLite's query planner statistics current: a full analysis once at startup when missing (about 13 s on a 500 MB mailbox, before it serves requests), then a cheap refresh daily. On the owner's mailbox this made cold All Mail and Sent lists 2-3x faster with no query slower.
+- Slow remote searches (30–90 s, e.g. all accounts) now return their results instead of failing when the helper's API cut the reply off after 30 seconds. (#408)
+- A failed message list no longer shows a red error. With messages already on screen it keeps them and shows a slim "couldn't refresh" banner; with nothing loaded it shows a calm state that says whether the mailbox service is slow or unreachable. Either way it keeps retrying on its own (10 s, 30 s, then every minute) and timeouts or dropped connections are first retried quietly.
+- A failed search now says whether it ran out of time (try a narrower search) or could not reach the mailbox service, instead of the generic load error. (#408)
 - Your own actions (archive, read, move, drafts, send, settings) now go ahead of background sync on the helper: sync pauses its database writes, at most 2 s each, while one of your changes is being saved.
 - Schema 88: the helper now keeps a precomputed summary row per conversation per folder, plus folder counts, updated in the background a few seconds behind mail changes. Once built (owner's mailbox: 3 s migration, about 2 minutes in the background), folder lists and counts read it: 0.25-1.6 s lists in large folders now take 1-3 ms, including the unread, Needs me and Later filters and oldest-first. A folder with pending changes is brought up to date before it is shown, so what you look at is never stale. Update the helper before desktops.
 - An account's Sent and Drafts folders open and scroll quickly on large mailboxes: they now page like other folders while still showing whom you wrote to (owner's largest Sent: 2.8 s cold first page -> about 0.1 s per page at any depth).
@@ -11,6 +15,8 @@
 
 - Pair a desktop with a helper on another computer from a one-time code: `postilaatikko-helper setup --address HOST` installs and starts the helper (systemd on Linux, launchd on macOS) with a self-signed certificate and prints the code; paste it in Settings → General → Mailbox service. Paired desktops can add accounts from the GUI. No token copying or `api-client create`. Pending external crypto review before a stable release.
 - Helper listeners now require TLS 1.3.
+- Linux releases ship a static helper per architecture (`postilaatikko-helper-linux-amd64`/`-arm64`, Windows likewise) plus `SHA256SUMS`; previously one unnamed `postilaatikko-helper` asset was overwritten by whichever architecture uploaded last.
+- `postilaatikko-helper update` installs the latest release after checking its checksum and that it runs, then restarts the service; `setup` on Linux adds a daily update timer (`--no-auto-update` to opt out). `postilaatikko-helper version` prints the build.
 
 ## Postilaatikko 2026.12.01.4
 

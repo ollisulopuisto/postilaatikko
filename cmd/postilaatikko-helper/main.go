@@ -53,7 +53,7 @@ func main() {
 
 func run(args []string) error {
 	if len(args) == 0 {
-		return errors.New("usage: postilaatikko-helper setup|pair-code|repair-summaries|bootstrap|init|public-key|accounts|pair|revoke|serve|install-agent|agent-status|start-agent|stop-agent|uninstall-agent|schedule|submit|status|cancel|list|resolve|api-client [flags]")
+		return errors.New("usage: postilaatikko-helper setup|pair-code|update|version|repair-summaries|bootstrap|init|public-key|accounts|pair|revoke|serve|install-agent|agent-status|start-agent|stop-agent|uninstall-agent|schedule|submit|status|cancel|list|resolve|api-client [flags]")
 	}
 	command := args[0]
 	dataDefault, err := defaultDataDirectory()
@@ -65,6 +65,13 @@ func run(args []string) error {
 			return err
 		}
 		return runAPIClientCommand(args[1:], dataDefault)
+	}
+	if command == "version" || command == "--version" {
+		fmt.Println(version)
+		return nil
+	}
+	if command == "update" {
+		return runUpdate(args[1:], os.Stdout)
 	}
 	if command == "repair-summaries" {
 		return runRepairSummaries(args[1:], dataDefault, os.Stdout)
@@ -469,6 +476,10 @@ func serve(ctx context.Context, store *scheduledsend.Store, transport scheduleds
 	if err != nil {
 		return err
 	}
+	// Planner statistics first: without them hot queries walked whole
+	// accounts. The first run can take seconds and holds the write lock, so it
+	// runs before the API and sync start; daily refreshes are cheap.
+	optimizeQueryPlanner(syncRuntime)
 	apiServer, err := syncRuntime.NewPersistentMailboxAPIServer(apiConfig.serverConfig())
 	if err != nil {
 		return errors.Join(err, listener.Close())
@@ -488,6 +499,18 @@ func serve(ctx context.Context, store *scheduledsend.Store, transport scheduleds
 	if withSync {
 		syncRuntime.Start(workerContext)
 	}
+	go func() {
+		ticker := time.NewTicker(24 * time.Hour)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-workerContext.Done():
+				return
+			case <-ticker.C:
+				optimizeQueryPlanner(syncRuntime)
+			}
+		}
+	}()
 	go runSummarizer(workerContext, syncRuntime)
 	go runSummaryDriftCheck(workerContext, syncRuntime)
 	if apiConfig.pairing != nil {
@@ -578,6 +601,19 @@ func helperLogLevel() string {
 func finishPerformanceCapture() {
 	if session := perflog.Active(); session != nil {
 		session.Close()
+	}
+}
+
+func optimizeQueryPlanner(runtime *alwayson.SyncRuntime) {
+	log := logging.WithComponent("helper")
+	start := time.Now()
+	full, err := runtime.OptimizeQueryPlanner()
+	if err != nil {
+		log.Warn().Err(err).Msg("Refreshing query planner statistics failed")
+		return
+	}
+	if full {
+		log.Warn().Dur("took", time.Since(start)).Msg("Analyzed the mailbox database for the query planner")
 	}
 }
 

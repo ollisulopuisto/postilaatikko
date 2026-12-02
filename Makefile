@@ -75,15 +75,15 @@ build:
 	wails build -tags $(BUILD_TAGS) -ldflags "-X github.com/ollisulopuisto/postilaatikko/app.Build=$(BUILD_ID)"
 ifeq ($(UNAME_S),Darwin)
 	@echo "Building the Send Later helper..."
-	go build -trimpath -ldflags="-s -w" -o build/bin/postilaatikko.app/Contents/MacOS/postilaatikko-helper ./cmd/postilaatikko-helper
+	go build -trimpath -ldflags="-s -w -X main.version=v$(shell cat VERSION)" -o build/bin/postilaatikko.app/Contents/MacOS/postilaatikko-helper ./cmd/postilaatikko-helper
 	@echo "Ad-hoc signing postilaatikko.app (required for macOS notifications)..."
 	codesign --force --deep --sign - build/bin/postilaatikko.app
 else ifeq ($(UNAME_S),Linux)
 	@echo "Building the headless helper..."
-	go build -trimpath -ldflags="-s -w" -o build/bin/postilaatikko-helper ./cmd/postilaatikko-helper
+	go build -trimpath -ldflags="-s -w -X main.version=v$(shell cat VERSION)" -o build/bin/postilaatikko-helper ./cmd/postilaatikko-helper
 else ifeq ($(OS),Windows_NT)
 	@echo "Building the headless helper..."
-	go build -trimpath -ldflags="-s -w" -o build/bin/postilaatikko-helper.exe ./cmd/postilaatikko-helper
+	go build -trimpath -ldflags="-s -w -X main.version=v$(shell cat VERSION)" -o build/bin/postilaatikko-helper.exe ./cmd/postilaatikko-helper
 endif
 
 # Build for Linux specifically
@@ -91,7 +91,7 @@ build-linux:
 	@echo "Building Postilaatikko for Linux..."
 	wails build -tags $(BUILD_TAGS),linux,production
 	@echo "Building the headless helper..."
-	go build -trimpath -ldflags="-s -w" -o build/bin/postilaatikko-helper ./cmd/postilaatikko-helper
+	go build -trimpath -ldflags="-s -w -X main.version=v$(shell cat VERSION)" -o build/bin/postilaatikko-helper ./cmd/postilaatikko-helper
 
 # Build Flatpak (recommended for Linux distribution)
 flatpak:
@@ -259,7 +259,7 @@ uninstall-darwin:
 # Build Windows installer (requires NSIS)
 build-windows-installer:
 	@echo "Building headless helper..."
-	go build -trimpath -ldflags="-s -w" -o build/bin/postilaatikko-helper.exe ./cmd/postilaatikko-helper
+	go build -trimpath -ldflags="-s -w -X main.version=v$(shell cat VERSION)" -o build/bin/postilaatikko-helper.exe ./cmd/postilaatikko-helper
 	@echo "Building Windows installer..."
 	wails build -tags $(BUILD_TAGS) -nsis
 	@echo ""

@@ -92,6 +92,13 @@ jobs:
             mv build/bin/postilaatikko build/bin/postilaatikko-${{ github.ref_name }}-linux-aarch64
           fi
 
+          # Static, version-stamped helper: runs on any glibc/musl Linux of this
+          # architecture without GTK, and `postilaatikko-helper update` finds
+          # it by this per-architecture name (never a bare, colliding name).
+          CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -X main.version=${{ github.ref_name }}" \
+            -o build/bin/postilaatikko-helper ./cmd/postilaatikko-helper
+          test "$(build/bin/postilaatikko-helper version)" = "${{ github.ref_name }}"
+
           # Create distribution tarball (complete package for manual installation)
           mkdir -p dist-package
           cp build/bin/postilaatikko-${{ github.ref_name }}-linux-* dist-package/postilaatikko
@@ -108,6 +115,7 @@ jobs:
           fi
 
           rm -rf dist-package
+          mv build/bin/postilaatikko-helper build/bin/postilaatikko-helper-linux-${{ matrix.arch }}
 
       - name: Build (Windows)
         if: matrix.platform == 'windows'
@@ -117,6 +125,10 @@ jobs:
         run: |
           make build-windows-installer
           Move-Item build/bin/postilaatikko.exe build/bin/Postilaatikko-windows-${{ matrix.arch }}.exe
+          # Per-architecture, version-stamped helper (the bare name collided between arm64 and amd64).
+          Remove-Item build/bin/postilaatikko-helper.exe -ErrorAction SilentlyContinue
+          $env:CGO_ENABLED = '0'
+          go build -trimpath -ldflags "-s -w -X main.version=${{ github.ref_name }}" -o build/bin/postilaatikko-helper-windows-${{ matrix.arch }}.exe ./cmd/postilaatikko-helper
 
       - uses: actions/upload-artifact@v7
         with:
@@ -167,6 +179,20 @@ jobs:
             echo "No release assets were downloaded" >&2
             exit 1
           fi
+          # Refuse duplicate basenames: --clobber would silently keep one of them.
+          dupes=$(for f in "${RELEASE_ASSETS[@]}"; do basename "$f"; done | sort | uniq -d)
+          if [[ -n "$dupes" ]]; then
+            echo "Duplicate release asset names: $dupes" >&2
+            exit 1
+          fi
+          # Checksums for every asset; `postilaatikko-helper update` verifies against this.
+          for f in "${RELEASE_ASSETS[@]}"; do
+            printf '%s  %s\n' "$(sha256sum "$f" | cut -d' ' -f1)" "$(basename "$f")"
+          done > SHA256SUMS
+          for arch in amd64 arm64; do
+            grep -q "  postilaatikko-helper-linux-$arch\$" SHA256SUMS || { echo "Missing Linux $arch helper" >&2; exit 1; }
+          done
+          RELEASE_ASSETS+=(SHA256SUMS)
           for attempt in 1 2 3 4 5; do
             if gh release upload "$TAG_NAME" "${RELEASE_ASSETS[@]}" --clobber; then
               break

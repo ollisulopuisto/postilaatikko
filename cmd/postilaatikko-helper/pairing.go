@@ -163,6 +163,7 @@ func runSetup(args []string, defaultData string, out io.Writer) error {
 	identityStore := flags.String("identity-store", defaultStore, "keyring or encrypted-file (Linux)")
 	noSync := flags.Bool("no-sync", false, "do not run mailbox sync")
 	noPair := flags.Bool("no-pair", false, "do not print a pairing code")
+	noAutoUpdate := flags.Bool("no-auto-update", false, "do not install the daily update timer (Linux)")
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
@@ -228,6 +229,15 @@ func runSetup(args []string, defaultData string, out io.Writer) error {
 	fmt.Fprintf(out, "     Service is running. Mailbox API: %s (certificate SHA-256 %x)\n", net.JoinHostPort(host, port), fingerprint)
 	if runtime.GOOS == "linux" {
 		ensureLinger(out)
+		if *noAutoUpdate {
+			if err := removeUpdateTimer(ctx); err != nil {
+				return err
+			}
+		} else if err := installUpdateTimer(ctx); err != nil {
+			fmt.Fprintf(out, "     Could not install the daily update timer: %v\n", err)
+		} else {
+			fmt.Fprintln(out, "     Installed a daily update check (postilaatikko-helper-update.timer).")
+		}
 	}
 	if *noPair {
 		fmt.Fprintln(out, "5/5 Skipped pairing. Run `postilaatikko-helper pair-code` when ready.")

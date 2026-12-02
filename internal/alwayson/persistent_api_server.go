@@ -5,8 +5,8 @@ import (
 	"errors"
 
 	"github.com/ollisulopuisto/postilaatikko/internal/automation"
-	"github.com/ollisulopuisto/postilaatikko/internal/message"
 	v1 "github.com/ollisulopuisto/postilaatikko/internal/automation/v1"
+	"github.com/ollisulopuisto/postilaatikko/internal/message"
 )
 
 // NewPersistentMailboxAPIServer composes the API with grants stored in the
@@ -29,6 +29,15 @@ func (r *SyncRuntime) RegisterAPIClient(name string, capabilities []v1.Capabilit
 		return nil, errors.New("always-on runtime is not open")
 	}
 	return automation.NewSQLiteTokenStore(r.db).RegisterClient(name, capabilities)
+}
+
+// OptimizeQueryPlanner refreshes SQLite planner statistics for the helper's
+// database (see database.DB.OptimizeQueryPlanner).
+func (r *SyncRuntime) OptimizeQueryPlanner() (bool, error) {
+	if r == nil || r.db == nil {
+		return false, errors.New("always-on runtime is not open")
+	}
+	return r.db.OptimizeQueryPlanner()
 }
 
 // RebuildDirtySummaries refreshes up to max dirty conversation summaries
