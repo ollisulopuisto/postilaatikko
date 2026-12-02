@@ -285,7 +285,7 @@ func (a *App) listServiceConversations(scope views.Scope, offset, limit int, sor
 	}
 	items, err := pageConversationWindow(func(req v1.ConversationListRequest) (*v1.ConversationListPage, error) {
 		return a.mailboxService.listConversations(ctx, req)
-	}, scope, offset, limit, sortOrder, filter)
+	}, scope, offset, limit, sortOrder, filter, a.conversationCursors())
 	if err != nil {
 		return nil, true, fmt.Errorf("failed to list conversations through local mailbox service: %w", err)
 	}
@@ -299,7 +299,7 @@ func (a *App) listServiceConversations(scope views.Scope, offset, limit int, sor
 // and bounds; there is no second desktop-only query path to drift.
 func (a *App) listLocalConversations(scope views.Scope, offset, limit int, sortOrder, filter string) ([]*message.Conversation, error) {
 	reader := a.localConversationReader()
-	return pageConversationWindow(reader.ListConversations, scope, offset, limit, sortOrder, filter)
+	return pageConversationWindow(reader.ListConversations, scope, offset, limit, sortOrder, filter, a.conversationCursors())
 }
 
 func (a *App) countLocalConversations(scope views.Scope, filter string) (int, error) {
@@ -314,7 +314,27 @@ func (a *App) localConversationReader() *alwayson.LocalConversationReader {
 // window into bounded v1 pages. An offset-zero window starts with an empty
 // cursor so eligible scopes use keyset pages; nonzero windows keep numeric
 // offset semantics.
-func pageConversationWindow(fetch func(v1.ConversationListRequest) (*v1.ConversationListPage, error), scope views.Scope, offset, limit int, sortOrder, filter string) ([]*message.Conversation, error) {
+func pageConversationWindow(fetch func(v1.ConversationListRequest) (*v1.ConversationListPage, error), scope views.Scope, offset, limit int, sortOrder, filter string, memo *conversationCursorMemo) ([]*message.Conversation, error) {
+	if offset > 0 {
+		if remembered := memo.get(scope, sortOrder, filter, offset); remembered != "" {
+			items, err := pageConversationWindowFrom(fetch, scope, offset, limit, sortOrder, filter, memo, remembered)
+			if err == nil {
+				return items, nil
+			}
+			// A cursor the helper no longer accepts is not an error for the
+			// user: serve the same window by offset instead.
+		}
+	}
+	cursor := strconv.Itoa(offset)
+	// Empty cursor opts the first bounded window into keyset paging.
+	// Arbitrary nonzero windows keep legacy random-access offset semantics.
+	if offset == 0 {
+		cursor = ""
+	}
+	return pageConversationWindowFrom(fetch, scope, offset, limit, sortOrder, filter, memo, cursor)
+}
+
+func pageConversationWindowFrom(fetch func(v1.ConversationListRequest) (*v1.ConversationListPage, error), scope views.Scope, offset, limit int, sortOrder, filter string, memo *conversationCursorMemo, cursor string) ([]*message.Conversation, error) {
 	if limit == 0 {
 		return []*message.Conversation{}, nil
 	}
@@ -327,12 +347,6 @@ func pageConversationWindow(fetch func(v1.ConversationListRequest) (*v1.Conversa
 
 	items := make([]*message.Conversation, 0, min(limit, v1.MaximumPageSize))
 	remaining := limit
-	cursor := strconv.Itoa(offset)
-	// Empty cursor opts the first bounded window into keyset paging.
-	// Arbitrary nonzero windows keep legacy random-access offset semantics.
-	if offset == 0 {
-		cursor = ""
-	}
 	seenCursors := map[string]struct{}{cursor: {}}
 	for remaining > 0 {
 		pageLimit := min(remaining, v1.MaximumPageSize)
@@ -356,6 +370,9 @@ func pageConversationWindow(fetch func(v1.ConversationListRequest) (*v1.Conversa
 		}
 		items = append(items, page.Items...)
 		remaining -= len(page.Items)
+		if !page.Complete {
+			memo.put(scope, sortOrder, filter, offset+len(items), page.NextCursor)
+		}
 		if remaining == 0 || page.Complete || len(page.Items) == 0 {
 			break
 		}
