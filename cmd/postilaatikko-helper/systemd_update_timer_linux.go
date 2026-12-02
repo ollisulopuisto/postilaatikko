@@ -15,18 +15,25 @@ const (
 	updateTimerName   = "postilaatikko-helper-update.timer"
 )
 
-func renderUpdateUnits(binary string) (service, timer string) {
-	service = "[Unit]\nDescription=Update the Postilaatikko helper from GitHub releases\nWants=network-online.target\nAfter=network-online.target\n\n" +
-		"[Service]\nType=oneshot\nExecStart=" + quoteSystemdArg(binary) + " update --restart\n"
-	timer = "[Unit]\nDescription=Daily Postilaatikko helper update check\n\n" +
-		"[Timer]\nOnCalendar=daily\nRandomizedDelaySec=4h\nPersistent=true\n\n[Install]\nWantedBy=timers.target\n"
+// renderUpdateUnits checks the stable channel daily and the edge channel
+// (every build of main) every 15 minutes.
+func renderUpdateUnits(binary, channel string) (service, timer string) {
+	service = "[Unit]\nDescription=Update the Postilaatikko helper from GitHub releases (" + channel + ")\nWants=network-online.target\nAfter=network-online.target\n\n" +
+		"[Service]\nType=oneshot\nExecStart=" + quoteSystemdArg(binary) + " update --channel " + channel + " --restart\n"
+	schedule := "OnCalendar=daily\nRandomizedDelaySec=4h"
+	if channel == "edge" {
+		schedule = "OnCalendar=*:0/15\nRandomizedDelaySec=2m"
+	}
+	timer = "[Unit]\nDescription=Postilaatikko helper update check (" + channel + ")\n\n" +
+		"[Timer]\n" + schedule + "\nPersistent=true\n\n[Install]\nWantedBy=timers.target\n"
 	return service, timer
 }
 
-// installUpdateTimer installs a daily user timer that runs `update --restart`,
-// replacing an earlier copy. It only ever installs the latest stable release
-// whose binary matches SHA256SUMS and runs on this computer.
-func installUpdateTimer(ctx context.Context) error {
+// installUpdateTimer installs a user timer that runs `update --restart` on
+// channel, replacing an earlier copy. It only installs a build whose binary
+// matches SHA256SUMS and runs on this computer, and rolls back when the
+// restarted service does not stay up.
+func installUpdateTimer(ctx context.Context, channel string) error {
 	unitPath, err := systemdUnitPath()
 	if err != nil {
 		return err
@@ -42,7 +49,7 @@ func installUpdateTimer(ctx context.Context) error {
 		return err
 	}
 	directory := filepath.Dir(unitPath)
-	service, timer := renderUpdateUnits(binary)
+	service, timer := renderUpdateUnits(binary, channel)
 	for name, content := range map[string]string{updateServiceName: service, updateTimerName: timer} {
 		if err := os.WriteFile(filepath.Join(directory, name), []byte(content), 0o600); err != nil {
 			return err

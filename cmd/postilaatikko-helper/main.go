@@ -53,7 +53,7 @@ func main() {
 
 func run(args []string) error {
 	if len(args) == 0 {
-		return errors.New("usage: postilaatikko-helper setup|pair-code|update|version|repair-summaries|bootstrap|init|public-key|accounts|pair|revoke|serve|install-agent|agent-status|start-agent|stop-agent|uninstall-agent|schedule|submit|status|cancel|list|resolve|api-client [flags]")
+		return errors.New("usage: postilaatikko-helper setup|pair-code|update|auto-update|version|repair-summaries|bootstrap|init|public-key|accounts|pair|revoke|serve|install-agent|agent-status|start-agent|stop-agent|uninstall-agent|schedule|submit|status|cancel|list|resolve|api-client [flags]")
 	}
 	command := args[0]
 	dataDefault, err := defaultDataDirectory()
@@ -72,6 +72,9 @@ func run(args []string) error {
 	}
 	if command == "update" {
 		return runUpdate(args[1:], os.Stdout)
+	}
+	if command == "auto-update" {
+		return runAutoUpdate(args[1:], os.Stdout)
 	}
 	if command == "repair-summaries" {
 		return runRepairSummaries(args[1:], dataDefault, os.Stdout)

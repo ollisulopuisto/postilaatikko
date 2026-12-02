@@ -17,6 +17,10 @@ install -D -m 755 "postilaatikko-helper-linux-$ARCH" ~/.local/bin/postilaatikko-
 
 `setup` prints a pairing code; everything else, including adding accounts, happens in the desktop app. It also installs `postilaatikko-helper-update.timer`, which once a day runs `postilaatikko-helper update --restart`: it downloads the latest stable release's binary for this architecture, checks it against that release's `SHA256SUMS`, runs it once to confirm it starts and reports the expected version, replaces the binary in place and restarts the service. Keep the binary in a directory your user can write (such as `~/.local/bin`). Pass `--no-auto-update` to `setup` to turn this off, and run `postilaatikko-helper update` (or `update --check`) by hand instead. `postilaatikko-helper version` shows the installed version.
 
+If the restarted service is not running 20 seconds after an update, the updater puts the previous binary back (kept as `postilaatikko-helper.prev`) and restarts it. A rollback restores the binary only: a database the new version already migrated stays migrated, so take a copy of `aerion.db` before updating across a schema change if you need to go back.
+
+To follow every build of `main` instead of stable releases, run `postilaatikko-helper auto-update --channel edge`: it checks the rolling `helper-edge` pre-release every 15 minutes. Edge builds are installed only when `gh attestation verify` confirms their signed build provenance: built by this repository's `helper-edge.yml` workflow from `main` on a GitHub-hosted runner. Install the GitHub CLI (`apt install gh`) first; without it, edge updates fail closed. `auto-update --channel stable` returns to daily stable checks, and `auto-update --off` turns updates off. Edge builds are versioned `vVERSION.RUN` (for example `v2026.12.02.1.57`).
+
 Limit: the checksum comes from the same GitHub release as the binary, so it protects against a corrupted download, not against a compromised release or repository. Signed releases are a follow-up.
 
 ## Requirements and scope
