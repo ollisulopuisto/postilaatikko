@@ -33,3 +33,29 @@ test('retries are bounded and the banner text is friendly in en and fi', async (
     assert.ok(j.viewer.failedToLoadMessagesFriendly && !/\{message\}/.test(j.viewer.failedToLoadMessagesFriendly), l)
   }
 })
+
+test('remote timeouts and dropped connections are retried quietly too', async () => {
+  const { isTransientLoadError } = await load('../src/lib/list/loadFailure.ts')
+  for (const text of [
+    'execute request: Post https://h.example/v1/conversations: context deadline exceeded',
+    'net/http: request canceled (Client.Timeout exceeded while awaiting headers)',
+    'execute request: Post https://h.example/v1/conversations: EOF',
+    'dial tcp 100.64.0.1:8029: connect: connection refused',
+    'read tcp: connection reset by peer',
+  ]) assert.equal(isTransientLoadError(new Error(text)), true, text)
+  assert.equal(isTransientLoadError(new Error('api error (invalid_request): bad folder')), false)
+})
+
+test('failures are classified as timeout, unreachable or other for the fail state', async () => {
+  const { loadFailureKind } = await load('../src/lib/list/loadFailure.ts')
+  assert.equal(loadFailureKind(new Error('Post https://h/v1/search: context deadline exceeded')), 'timeout')
+  assert.equal(loadFailureKind('Conversation list timed out'), 'timeout')
+  assert.equal(loadFailureKind(new Error('Post https://h/v1/search: EOF')), 'unreachable')
+  assert.equal(loadFailureKind('lookup h.example: no such host'), 'unreachable')
+  assert.equal(loadFailureKind(new Error('api error (internal_error): database is locked')), 'other')
+})
+
+test('automatic retries back off to once a minute', async () => {
+  const { autoRetryDelaySeconds } = await load('../src/lib/list/loadFailure.ts')
+  assert.deepEqual([0, 1, 2, 3, 10].map(autoRetryDelaySeconds), [10, 30, 60, 60, 60])
+})

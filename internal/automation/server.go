@@ -54,6 +54,12 @@ type ServerConfig struct {
 	// default; it never applies to mutations and keys flights by method,
 	// path, query, body, and Authorization header.
 	DisableReadCoalescing bool
+	// WriteTimeout bounds writing a response (default 30 s).
+	WriteTimeout time.Duration
+	// SearchWriteTimeout replaces WriteTimeout for /v1/search, whose helper
+	// side may run for up to 90 s before answering with partial results
+	// (default 120 s).
+	SearchWriteTimeout time.Duration
 	// Pairing, when set, serves the unauthenticated pairing claim route
 	// (pairing.ClaimPath) while it reports a live code. Without a live code
 	// the route falls through to bearer authentication like any unknown route.
@@ -85,6 +91,12 @@ func NewServer(config ServerConfig) *Server {
 		config.TokenStore = NewMemoryTokenStore()
 	}
 	config.AllowedHosts = append([]string(nil), config.AllowedHosts...)
+	if config.WriteTimeout <= 0 {
+		config.WriteTimeout = 30 * time.Second
+	}
+	if config.SearchWriteTimeout <= 0 {
+		config.SearchWriteTimeout = 120 * time.Second
+	}
 
 	s := &Server{
 		config: config,
@@ -106,7 +118,7 @@ func NewServer(config ServerConfig) *Server {
 	s.httpServer = &http.Server{
 		Handler:      handler,
 		ReadTimeout:  10 * time.Second,
-		WriteTimeout: 30 * time.Second,
+		WriteTimeout: config.WriteTimeout,
 		IdleTimeout:  60 * time.Second,
 	}
 
@@ -358,6 +370,11 @@ func (s *Server) wrapMiddleware(next http.Handler) http.Handler {
 				}
 				session.Write(map[string]any{"event": "helper_api_timing", "method": r.Method, "route": route, "status": status, "response_bytes": recorder.bytes, "duration_ms": time.Since(started).Milliseconds()})
 			}()
+		}
+		// Search may legitimately run until the helper's 90 s cap; give it a
+		// write deadline beyond that so its (partial) results reach the client.
+		if r.URL.Path == "/v1/search" {
+			_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(s.config.SearchWriteTimeout))
 		}
 		// User-facing writes run as foreground so background sync yields the
 		// SQLite write lock to them (database.YieldToForeground).

@@ -9,5 +9,23 @@ export const TRANSIENT_LOAD_RETRY_DELAY_MS = 1500
 
 export function isTransientLoadError(err: unknown): boolean {
   const text = (err instanceof Error ? err.message : String(err ?? '')).toLowerCase()
-  return /internal_error|database is locked|database table is locked|sqlite_busy|sqlite_locked|timed out/.test(text)
+  return /internal_error|database is locked|database table is locked|sqlite_busy|sqlite_locked|timed out|deadline exceeded|client\.timeout|\beof\b|connection (?:refused|reset)|broken pipe/.test(text)
+}
+
+export type LoadFailureKind = 'timeout' | 'unreachable' | 'other'
+
+// Classifies a failed load so the fail state can say what happened: the
+// mailbox service ran out of time, could not be reached (or dropped the
+// connection), or something else. Never shows the raw error (#408).
+export function loadFailureKind(error: unknown): LoadFailureKind {
+  const text = String(error instanceof Error ? error.message : error)
+  if (/deadline exceeded|Client\.Timeout|timed? ?out/i.test(text)) return 'timeout'
+  if (/\bEOF\b|connection (?:refused|reset)|no such host|network is unreachable|broken pipe/i.test(text)) return 'unreachable'
+  return 'other'
+}
+
+// After the quick quiet retries, the list keeps trying on its own: 10 s,
+// 30 s, then once a minute until it loads or the view changes.
+export function autoRetryDelaySeconds(attempt: number): number {
+  return [10, 30][attempt] ?? 60
 }
