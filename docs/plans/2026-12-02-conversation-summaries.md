@@ -1,7 +1,7 @@
 # Conversation summaries (PERF-SUMMARY-001)
 
 Status: design approved by the owner on 2026-12-02 (ROADMAP "Helper
-responsiveness and eventual consistency"). Not implemented. This note turns
+responsiveness and eventual consistency"). Implemented in #421 (review): background build, read path, drift check and repair. PR 3 below was replaced: a read first rebuilds up to 200 pending conversations of the viewed folders, so user actions need no synchronous summary code. This note turns
 the approved plan into a concrete schema and order of work.
 
 ## Why
