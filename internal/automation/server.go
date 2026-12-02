@@ -15,6 +15,7 @@ import (
 	"time"
 
 	v1 "github.com/ollisulopuisto/postilaatikko/internal/automation/v1"
+	"github.com/ollisulopuisto/postilaatikko/internal/database"
 	"github.com/ollisulopuisto/postilaatikko/internal/logging"
 	"github.com/ollisulopuisto/postilaatikko/internal/pairing"
 	"github.com/ollisulopuisto/postilaatikko/internal/perflog"
@@ -375,6 +376,12 @@ func (s *Server) wrapMiddleware(next http.Handler) http.Handler {
 		if r.URL.Path == "/v1/search" {
 			_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(s.config.SearchWriteTimeout))
 		}
+		// User-facing writes run as foreground so background sync yields the
+		// SQLite write lock to them (database.YieldToForeground).
+		if isForegroundWrite(r.Method, r.URL.Path) {
+			done := database.BeginForeground()
+			defer done()
+		}
 
 		// 5. Enforce MaxRequestBodyBytes
 		r.Body = http.MaxBytesReader(w, r.Body, MaxRequestBodyBytes)
@@ -388,6 +395,26 @@ func (s *Server) wrapMiddleware(next http.Handler) http.Handler {
 		r = r.WithContext(ctx)
 		next.ServeHTTP(w, r)
 	})
+}
+
+// foregroundPOSTs are POST routes that change mailbox state. Other POSTs on
+// the API are reads with a body (list, count, search, contacts lookups).
+var foregroundPOSTs = map[string]bool{
+	"/v1/actions": true, "/v1/actions/resolve": true, "/v1/action-events/ack": true,
+	"/v1/drafts": true, "/v1/replies": true, "/v1/send": true,
+	"/v1/accounts": true, "/v1/accounts/shared-mailboxes": true,
+	"/v1/folders/subscription": true, "/v1/folders/subscriptions": true, "/v1/folders/visibility": true,
+}
+
+func isForegroundWrite(method, path string) bool {
+	switch method {
+	case http.MethodPut, http.MethodPatch, http.MethodDelete:
+		return true
+	case http.MethodPost:
+		return foregroundPOSTs[path] || strings.HasSuffix(path, "/mutations") ||
+			(strings.HasPrefix(path, "/v1/accounts/") && strings.HasSuffix(path, "/oauth"))
+	}
+	return false
 }
 
 // requestTimingWriter records the response status code and byte count for

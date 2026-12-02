@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/ollisulopuisto/postilaatikko/internal/account"
+	"github.com/ollisulopuisto/postilaatikko/internal/database"
 	"github.com/ollisulopuisto/postilaatikko/internal/folder"
 	"github.com/ollisulopuisto/postilaatikko/internal/gmail"
 	"github.com/ollisulopuisto/postilaatikko/internal/message"
@@ -220,6 +221,8 @@ func (e *Engine) cacheGmailMetadata(accountID, folderID string, items []gmail.Me
 
 		refs, _ := json.Marshal(strings.Fields(item.References))
 		m.References = string(refs)
+		// Background sync gives the write lock to user actions first.
+		database.YieldToForeground(context.Background(), backgroundYieldLimit)
 		if err := e.messageStore.UpsertGmail(m, item.ID); err != nil {
 			return nil, err
 		}
@@ -340,8 +343,9 @@ func (e *Engine) CacheGmailResults(ctx context.Context, accountID string, items 
 	if err != nil {
 		return nil, err
 	}
+	saved, _ := e.folderStore.GmailLabels(accountID)
 	for _, f := range folders {
-		label, _ := e.folderStore.GmailLabel(accountID, f.ID)
+		label := saved[f.ID]
 		if label == "" {
 			for _, r := range remoteLabels {
 				if r.Name == f.Path {
@@ -566,12 +570,9 @@ func (e *Engine) reconcileGmailMemberships(accountID string, items []gmail.Messa
 	if err != nil {
 		return err
 	}
-	labels := map[string]string{}
-	for _, f := range fs {
-		labels[f.ID], err = e.folderStore.GmailLabel(accountID, f.ID)
-		if err != nil {
-			return err
-		}
+	labels, err := e.folderStore.GmailLabels(accountID)
+	if err != nil {
+		return err
 	}
 	for _, item := range items {
 		valid := []string{}
@@ -582,6 +583,7 @@ func (e *Engine) reconcileGmailMemberships(accountID string, items []gmail.Messa
 			}
 		}
 		if len(valid) > 0 {
+			database.YieldToForeground(context.Background(), backgroundYieldLimit)
 			if err = e.messageStore.PruneGmailMemberships(accountID, item.ID, valid); err != nil {
 				return err
 			}
@@ -589,3 +591,7 @@ func (e *Engine) reconcileGmailMemberships(accountID string, items []gmail.Messa
 	}
 	return nil
 }
+
+// backgroundYieldLimit bounds how long one sync write waits for user actions,
+// so a long-running foreground request cannot stall sync indefinitely.
+const backgroundYieldLimit = 2 * time.Second

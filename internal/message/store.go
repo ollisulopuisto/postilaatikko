@@ -457,6 +457,17 @@ func conversationVisibilityClauses(excludeInboxCopies bool) string {
 // Callers append their own grouping/ordering so the offset path, the keyset
 // page loader, and plan profiling all share one projection.
 func buildConversationAggregateQuery(nFolders int, excludeInboxCopies bool) string {
+	return buildConversationAggregateQueryFor(nFolders, excludeInboxCopies, false)
+}
+
+// buildConversationAggregateQueryFor selects recipients instead of senders as
+// participants when recipients is set (Sent and Drafts show who you wrote to);
+// scan such rows with scanConversationsFor(rows, true).
+func buildConversationAggregateQueryFor(nFolders int, excludeInboxCopies, recipients bool) string {
+	participants := `json_group_array(DISTINCT json_object('name', m.from_name, 'email', m.from_email))`
+	if recipients {
+		participants = `json_group_array(json(m.to_list))`
+	}
 	placeholders := strings.TrimRight(strings.Repeat("?,", nFolders), ",")
 	return fmt.Sprintf(`
 		SELECT 
@@ -475,11 +486,11 @@ func buildConversationAggregateQuery(nFolders int, excludeInboxCopies bool) stri
 			a.name as account_name,
 			a.color as account_color,
 			f.id as folder_id,
-			json_group_array(DISTINCT json_object('name', m.from_name, 'email', m.from_email)) as participants_json
+			%s as participants_json
 		FROM messages m
 		INNER JOIN folders f ON m.folder_id = f.id
 		INNER JOIN accounts a ON f.account_id = a.id AND a.enabled = 1
-		WHERE m.folder_id IN (%s)`, placeholders) + conversationVisibilityClauses(excludeInboxCopies)
+		WHERE m.folder_id IN (%s)`, participants, placeholders) + conversationVisibilityClauses(excludeInboxCopies)
 }
 
 // buildConversationListQuery constructs the unified conversation list query
@@ -523,6 +534,10 @@ func (s *Store) listConversationsByFolderIDs(folderIDs []string, offset, limit i
 }
 
 func scanConversations(rows *sql.Rows) ([]*Conversation, error) {
+	return scanConversationsFor(rows, false)
+}
+
+func scanConversationsFor(rows *sql.Rows, recipients bool) ([]*Conversation, error) {
 	var conversations []*Conversation
 	for rows.Next() {
 		c := &Conversation{}
@@ -566,7 +581,11 @@ func scanConversations(rows *sql.Rows) ([]*Conversation, error) {
 		}
 
 		if participantsJSON.Valid {
-			c.Participants = parseParticipantsJSON(participantsJSON.String)
+			if recipients {
+				c.Participants = parseAggregatedToListJSON(participantsJSON.String)
+			} else {
+				c.Participants = parseParticipantsJSON(participantsJSON.String)
+			}
 		}
 
 		conversations = append(conversations, c)
