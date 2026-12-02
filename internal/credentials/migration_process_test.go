@@ -32,7 +32,7 @@ func TestMigrationCoversEveryEncryptedSchemaColumn(t *testing.T) {
 		expected[key] = true
 	}
 	// These columns are protocol blobs or boolean flags, not device encryption.
-	excluded := map[string]bool{"drafts.encrypted": true, "drafts.encrypted_body": true, "drafts.pgp_encrypted": true, "drafts.pgp_encrypted_body": true, "messages.smime_encrypted": true, "messages.pgp_encrypted": true}
+	excluded := map[string]bool{"drafts.encrypted": true, "drafts.encrypted_body": true, "drafts.pgp_encrypted": true, "drafts.pgp_encrypted_body": true, "messages.smime_encrypted": true, "messages.pgp_encrypted": true, "conversation_summaries.is_encrypted": true}
 	count := 0
 	for rows.Next() {
 		var table, column string

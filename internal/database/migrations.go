@@ -2033,4 +2033,75 @@ var migrations = []Migration{
 	{Version: 87, SQL: `
 		ALTER TABLE mail_action_groups ADD COLUMN error TEXT NOT NULL DEFAULT '';
 	`},
+	// PERF-SUMMARY-001 (docs/plans/2026-12-02-conversation-summaries.md):
+	// one precomputed row per conversation per folder, kept current by a
+	// background summarizer from a dirty-key queue that triggers fill. Writes
+	// only mark keys; no aggregation runs inside sync transactions.
+	{Version: 88, SQL: `
+ CREATE TABLE conversation_summaries (
+   folder_id TEXT NOT NULL REFERENCES folders(id) ON DELETE CASCADE,
+   account_id TEXT NOT NULL,
+   thread_key TEXT NOT NULL,
+   latest_date TEXT NOT NULL,
+   subject TEXT NOT NULL DEFAULT '',
+   snippet TEXT NOT NULL DEFAULT '',
+   message_count INTEGER NOT NULL,
+   unread_count INTEGER NOT NULL,
+   has_attachments INTEGER NOT NULL,
+   is_starred INTEGER NOT NULL,
+   is_encrypted INTEGER NOT NULL,
+   inbox_category TEXT NOT NULL DEFAULT '',
+   message_ids TEXT NOT NULL,
+   participants_json TEXT NOT NULL,
+   PRIMARY KEY (folder_id, thread_key)
+ ) WITHOUT ROWID;
+ CREATE INDEX idx_summaries_folder_date ON conversation_summaries(folder_id, latest_date DESC, thread_key);
+ CREATE INDEX idx_summaries_folder_unread ON conversation_summaries(folder_id, latest_date DESC, thread_key) WHERE unread_count > 0;
+ CREATE TABLE conversation_summary_dirty (
+   folder_id TEXT NOT NULL,
+   thread_key TEXT NOT NULL,
+   PRIMARY KEY (folder_id, thread_key)
+ ) WITHOUT ROWID;
+ CREATE TABLE folder_conversation_counts (
+   folder_id TEXT PRIMARY KEY REFERENCES folders(id) ON DELETE CASCADE,
+   conversations INTEGER NOT NULL DEFAULT 0,
+   unread_conversations INTEGER NOT NULL DEFAULT 0
+ );
+ CREATE TRIGGER summaries_mark_insert AFTER INSERT ON messages BEGIN
+   INSERT INTO conversation_summary_dirty (folder_id, thread_key) SELECT NEW.folder_id, COALESCE(NEW.thread_id, NEW.id)
+     WHERE NOT EXISTS (SELECT 1 FROM conversation_summary_dirty WHERE folder_id = NEW.folder_id AND thread_key = COALESCE(NEW.thread_id, NEW.id));
+ END;
+ CREATE TRIGGER summaries_mark_delete AFTER DELETE ON messages BEGIN
+   INSERT INTO conversation_summary_dirty (folder_id, thread_key) SELECT OLD.folder_id, COALESCE(OLD.thread_id, OLD.id)
+     WHERE NOT EXISTS (SELECT 1 FROM conversation_summary_dirty WHERE folder_id = OLD.folder_id AND thread_key = COALESCE(OLD.thread_id, OLD.id));
+ END;
+ CREATE TRIGGER summaries_mark_update AFTER UPDATE OF folder_id, thread_id, message_id, is_read, is_starred, date, subject, snippet,
+   from_name, from_email, to_list, has_attachments, smime_encrypted, pgp_encrypted, inbox_category ON messages BEGIN
+   INSERT INTO conversation_summary_dirty (folder_id, thread_key) SELECT OLD.folder_id, COALESCE(OLD.thread_id, OLD.id)
+     WHERE NOT EXISTS (SELECT 1 FROM conversation_summary_dirty WHERE folder_id = OLD.folder_id AND thread_key = COALESCE(OLD.thread_id, OLD.id));
+   INSERT INTO conversation_summary_dirty (folder_id, thread_key) SELECT NEW.folder_id, COALESCE(NEW.thread_id, NEW.id)
+     WHERE NOT EXISTS (SELECT 1 FROM conversation_summary_dirty WHERE folder_id = NEW.folder_id AND thread_key = COALESCE(NEW.thread_id, NEW.id));
+ END;
+ -- Triggers avoid INSERT OR IGNORE: an outer UPSERT's conflict handling
+ -- overrides a trigger's, so a duplicate key would abort the user's write.
+ -- Native Gmail refs change which legacy copies are visible in a folder
+ -- (preferNativeGmailCopy), so mark every row sharing that Message-ID there.
+ CREATE TRIGGER summaries_mark_gmail_ref_insert AFTER INSERT ON gmail_message_refs BEGIN
+   INSERT INTO conversation_summary_dirty (folder_id, thread_key)
+   SELECT DISTINCT m.folder_id, COALESCE(m.thread_id, m.id) FROM messages m, messages native
+   WHERE native.id = NEW.message_id AND m.folder_id = native.folder_id AND m.account_id = native.account_id
+     AND (m.id = native.id OR (native.message_id IS NOT NULL AND native.message_id <> ''
+       AND m.message_id IN (native.message_id, trim(native.message_id,'<>'), '<' || trim(native.message_id,'<>') || '>')))
+     AND NOT EXISTS (SELECT 1 FROM conversation_summary_dirty d WHERE d.folder_id = m.folder_id AND d.thread_key = COALESCE(m.thread_id, m.id));
+ END;
+ CREATE TRIGGER summaries_mark_gmail_ref_delete AFTER DELETE ON gmail_message_refs BEGIN
+   INSERT INTO conversation_summary_dirty (folder_id, thread_key)
+   SELECT DISTINCT m.folder_id, COALESCE(m.thread_id, m.id) FROM messages m, messages native
+   WHERE native.id = OLD.message_id AND m.folder_id = native.folder_id AND m.account_id = native.account_id
+     AND (m.id = native.id OR (native.message_id IS NOT NULL AND native.message_id <> ''
+       AND m.message_id IN (native.message_id, trim(native.message_id,'<>'), '<' || trim(native.message_id,'<>') || '>')))
+     AND NOT EXISTS (SELECT 1 FROM conversation_summary_dirty d WHERE d.folder_id = m.folder_id AND d.thread_key = COALESCE(m.thread_id, m.id));
+ END;
+ INSERT OR IGNORE INTO conversation_summary_dirty SELECT folder_id, COALESCE(thread_id, id) FROM messages;
+ `},
 }

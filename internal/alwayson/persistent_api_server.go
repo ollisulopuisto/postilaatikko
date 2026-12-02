@@ -1,9 +1,11 @@
 package alwayson
 
 import (
+	"context"
 	"errors"
 
 	"github.com/ollisulopuisto/postilaatikko/internal/automation"
+	"github.com/ollisulopuisto/postilaatikko/internal/message"
 	v1 "github.com/ollisulopuisto/postilaatikko/internal/automation/v1"
 )
 
@@ -27,4 +29,13 @@ func (r *SyncRuntime) RegisterAPIClient(name string, capabilities []v1.Capabilit
 		return nil, errors.New("always-on runtime is not open")
 	}
 	return automation.NewSQLiteTokenStore(r.db).RegisterClient(name, capabilities)
+}
+
+// RebuildDirtySummaries refreshes up to max dirty conversation summaries
+// (message.Store.RebuildDirtySummaries).
+func (r *SyncRuntime) RebuildDirtySummaries(ctx context.Context, max int) (int, error) {
+	if r == nil || r.db == nil {
+		return 0, errors.New("always-on runtime is not open")
+	}
+	return message.NewStore(r.db).RebuildDirtySummaries(ctx, max)
 }

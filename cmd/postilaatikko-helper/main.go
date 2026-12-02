@@ -485,6 +485,7 @@ func serve(ctx context.Context, store *scheduledsend.Store, transport scheduleds
 	if withSync {
 		syncRuntime.Start(workerContext)
 	}
+	go runSummarizer(workerContext, syncRuntime)
 	if apiConfig.pairing != nil {
 		go sweepPairingCodes(workerContext, apiConfig.pairing)
 	}
@@ -573,5 +574,31 @@ func helperLogLevel() string {
 func finishPerformanceCapture() {
 	if session := perflog.Active(); session != nil {
 		session.Close()
+	}
+}
+
+// runSummarizer keeps conversation summaries current in the background
+// (PERF-SUMMARY-001): short batches with a pause between them so other
+// writers get the lock, and a longer sleep when nothing is dirty.
+func runSummarizer(ctx context.Context, runtime *alwayson.SyncRuntime) {
+	log := logging.WithComponent("summaries")
+	for {
+		n, err := runtime.RebuildDirtySummaries(ctx, 100)
+		wait := 20 * time.Millisecond
+		switch {
+		case err != nil:
+			if ctx.Err() != nil {
+				return
+			}
+			log.Warn().Err(err).Msg("Refreshing conversation summaries failed; retrying")
+			wait = 10 * time.Second
+		case n == 0:
+			wait = 2 * time.Second
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(wait):
+		}
 	}
 }
