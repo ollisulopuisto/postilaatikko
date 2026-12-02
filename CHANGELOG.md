@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Your own actions (archive, read, move, drafts, send, settings) now go ahead of background sync on the helper: sync pauses its database writes, at most 2 s each, while one of your changes is being saved.
 - An account's Sent and Drafts folders open and scroll quickly on large mailboxes: they now page like other folders while still showing whom you wrote to (owner's largest Sent: 2.8 s cold first page -> about 0.1 s per page at any depth).
 - Scrolling further down a long folder (All Mail, Inbox) loads the next page in milliseconds instead of re-reading the whole folder: "load more" continues from where the last page ended. On the owner's 100k-message All Mail, page 3 went from 727 ms to 13-30 ms.
 - Gmail background sync on a large mailbox no longer pins a CPU core and locks the database: per-message lookups used the account index and walked every message (about 29 s per 25-message batch on a 117k-message account, now about 1 ms). This also removes the "database is locked" failures of actions, filters and folder lists while sync ran. (#407)
