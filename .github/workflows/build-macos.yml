@@ -155,7 +155,7 @@ jobs:
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.draft_release }}
     permissions:
       contents: write
-    runs-on: macos-15
+    runs-on: macos-latest
     timeout-minutes: 45
     env:
       GOARCH: arm64

@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- CI: macOS jobs (Native menu, draft DMG release, credential transport) run on `macos-latest`; `macos-15` runners never started on 2026-12-01/02, which cancelled those jobs after 15 minutes and failed the Lint gate.
+
 ## Postilaatikko 2026.12.02.1
 
 - The helper keeps SQLite's query planner statistics current: a full analysis once at startup when missing (about 13 s on a 500 MB mailbox, before it serves requests), then a cheap refresh daily. On the owner's mailbox this made cold All Mail and Sent lists 2-3x faster with no query slower.
