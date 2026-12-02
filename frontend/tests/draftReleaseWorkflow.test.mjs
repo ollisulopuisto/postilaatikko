@@ -24,7 +24,7 @@ test('draft dispatch selects only the direct-release job; other events keep the 
 })
 
 test('draft job uses a standard arm64 runner, checks before packaging, and never caches or uploads artifacts', () => {
-  assert.equal(draft['runs-on'], 'macos-15')
+  assert.equal(draft['runs-on'], 'macos-latest')
   assert.equal(draft.env.GOARCH, 'arm64')
   for (const item of draft.steps) {
     assert.doesNotMatch(item.uses || '', /upload-artifact|actions\/cache/)
