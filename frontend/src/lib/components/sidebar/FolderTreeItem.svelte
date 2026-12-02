@@ -222,9 +222,19 @@
         <span data-sidebar-label class="min-w-0 whitespace-normal break-words leading-tight line-clamp-2 text-left">{tree.folder.type === 'inbox' ? $_('sidebar.inbox') : tree.folder.name}</span>
       </button>
 
+      <!-- Count before the star so the star stays in the same column on every row. -->
+      {#if tree.folder.unreadCount > 0}
+        <span
+          data-sidebar-badge
+          class="mr-1 px-1.5 py-0.5 text-xs font-medium rounded-full bg-primary text-primary-foreground flex-shrink-0"
+        >
+          {tree.folder.unreadCount}
+        </span>
+      {/if}
+
       <button
         type="button"
-        class="mr-1 inline-flex h-6 w-6 flex-shrink-0 items-center justify-center rounded hover:bg-muted/80 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring {starred ? 'text-amber-500' : 'text-muted-foreground/60 opacity-0 group-hover:opacity-100'}"
+        class="mr-2 inline-flex h-6 w-6 flex-shrink-0 items-center justify-center rounded hover:bg-muted/80 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring {starred ? 'text-amber-500' : 'text-muted-foreground/60 opacity-0 group-hover:opacity-100'}"
         title={$_('navigation.favorite')}
         aria-label={$_('navigation.favorite')}
         aria-pressed={starred}
@@ -236,15 +246,6 @@
       >
         <Icon icon={starred ? 'mdi:star' : 'mdi:star-outline'} class="w-4 h-4" />
       </button>
-
-      {#if tree.folder.unreadCount > 0}
-        <span
-          data-sidebar-badge
-          class="mr-2 px-1.5 py-0.5 text-xs font-medium rounded-full bg-primary text-primary-foreground flex-shrink-0"
-        >
-          {tree.folder.unreadCount}
-        </span>
-      {/if}
     </div>
   </FolderContextMenu>
 

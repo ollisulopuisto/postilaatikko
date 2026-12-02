@@ -94,6 +94,10 @@ type conversationKey struct {
 // (default) or "oldest". excludeInboxCopies selects the Archive variant that
 // hides Gmail messages still present in an Inbox folder.
 func (s *Store) ListConversationsByFolderIDsKeyset(folderIDs []string, cursor string, limit int, sortOrder string, excludeInboxCopies bool) ([]*Conversation, string, error) {
+	return s.listConversationsKeyset(folderIDs, cursor, limit, sortOrder, excludeInboxCopies, false)
+}
+
+func (s *Store) listConversationsKeyset(folderIDs []string, cursor string, limit int, sortOrder string, excludeInboxCopies, recipients bool) ([]*Conversation, string, error) {
 	// Phase 1 derives a conversation's sort key from the first message met
 	// while scanning newest-first. Oldest-first would need each thread's
 	// latest message before ranking, which is the full-folder grouping the
@@ -133,7 +137,7 @@ func (s *Store) ListConversationsByFolderIDsKeyset(folderIDs []string, cursor st
 		return []*Conversation{}, "", nil
 	}
 
-	convs, err := s.loadConversationAggregates(ctx, keys, folderAccount, excludeInboxCopies)
+	convs, err := s.loadConversationAggregates(ctx, keys, folderAccount, excludeInboxCopies, recipients)
 	if err != nil {
 		return nil, "", err
 	}
@@ -169,7 +173,14 @@ func (s *Store) ListConversationsByFolderKeyset(folderID, cursor string, limit i
 	if err != nil {
 		return nil, "", err
 	}
-	if kind == "sent" || kind == "drafts" || !enabled {
+	if kind == "sent" || kind == "drafts" {
+		// Sent and Drafts show recipients ("who you wrote to"); the keyset
+		// loader projects them like the offset path does.
+		if enabled {
+			return s.listConversationsKeyset([]string{folderID}, cursor, limit, "newest", false, true)
+		}
+	}
+	if !enabled {
 		if cursor != "" {
 			return nil, "", fmt.Errorf("physical folder requires a new pagination session")
 		}
@@ -318,7 +329,7 @@ func keyAfterCursor(k conversationKey, cur conversationCursor, newest bool) bool
 
 // loadConversationAggregates performs phase 2: the full aggregate projection
 // for only the conversations on the page, grouped per account.
-func (s *Store) loadConversationAggregates(ctx context.Context, keys []conversationKey, folderAccount map[string]string, excludeInboxCopies bool) ([]*Conversation, error) {
+func (s *Store) loadConversationAggregates(ctx context.Context, keys []conversationKey, folderAccount map[string]string, excludeInboxCopies, recipients bool) ([]*Conversation, error) {
 	byAccount := make(map[string][]string)
 	foldersByAccount := make(map[string][]string)
 	for _, k := range keys {
@@ -335,7 +346,7 @@ func (s *Store) loadConversationAggregates(ctx context.Context, keys []conversat
 		}
 		sort.Strings(folders)
 		threadPlaceholders := strings.TrimRight(strings.Repeat("?,", len(threads)), ",")
-		query := buildConversationAggregateQuery(len(folders), excludeInboxCopies) +
+		query := buildConversationAggregateQueryFor(len(folders), excludeInboxCopies, recipients) +
 			` AND m.account_id = ? AND COALESCE(m.thread_id, m.id) IN (` + threadPlaceholders + `)
 		GROUP BY COALESCE(m.thread_id, m.id), a.id` + filterHavingClause("", "m.")
 		// account_id is the first predicate after the folder IN list.
@@ -352,7 +363,7 @@ func (s *Store) loadConversationAggregates(ctx context.Context, keys []conversat
 		if err != nil {
 			return nil, fmt.Errorf("failed to load conversation page: %w", err)
 		}
-		convs, err := scanConversations(rows)
+		convs, err := scanConversationsFor(rows, recipients)
 		rows.Close()
 		if err != nil {
 			return nil, err

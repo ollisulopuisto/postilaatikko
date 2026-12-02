@@ -46,3 +46,10 @@ test('ReplyLaterButton includes focus-visible ring styles and opacity disclosure
   assert.match(tag, /focus-visible:ring-2/, 'has ring-2 on focus-visible')
   assert.match(tag, /focus-visible:ring-ring/, 'uses ring-ring color token')
 })
+
+test('FolderTreeItem keeps the favorite star in the last column, after the unread count', () => {
+  const star = folderTreeItem.search(/aria-label=\{\$_?\('navigation\.favorite'\)\}/)
+  const badge = folderTreeItem.indexOf('data-sidebar-badge')
+  assert.ok(star > 0 && badge > 0, 'star and unread badge exist')
+  assert.ok(badge < star, 'unread count comes before the star, so the star column does not move when a folder has no count')
+})

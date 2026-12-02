@@ -58,6 +58,8 @@ import (
 
 // App struct holds the application state and dependencies
 type App struct {
+	// Keyset cursors for "load more" (conversation_cursor_memo.go).
+	cursorMemo cursorMemoHolder
 	// Optional per-client network dependency, set before startup. Nil uses the
 	// normal HTTP transport; credentials and endpoint still follow bootstrap.
 	mailboxClientTransport http.RoundTripper

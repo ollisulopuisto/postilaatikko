@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+- Your own actions (archive, read, move, drafts, send, settings) now go ahead of background sync on the helper: sync pauses its database writes, at most 2 s each, while one of your changes is being saved.
+- An account's Sent and Drafts folders open and scroll quickly on large mailboxes: they now page like other folders while still showing whom you wrote to (owner's largest Sent: 2.8 s cold first page -> about 0.1 s per page at any depth).
+- Scrolling further down a long folder (All Mail, Inbox) loads the next page in milliseconds instead of re-reading the whole folder: "load more" continues from where the last page ended. On the owner's 100k-message All Mail, page 3 went from 727 ms to 13-30 ms.
+- Gmail background sync on a large mailbox no longer pins a CPU core and locks the database: per-message lookups used the account index and walked every message (about 29 s per 25-message batch on a 117k-message account, now about 1 ms). This also removes the "database is locked" failures of actions, filters and folder lists while sync ran. (#407)
+- The favorite star in the folder list stays in the same column on every row; the unread count now sits to its left instead of pushing it.
+
 - Pair a desktop with a helper on another computer from a one-time code: `postilaatikko-helper setup --address HOST` installs and starts the helper (systemd on Linux, launchd on macOS) with a self-signed certificate and prints the code; paste it in Settings → General → Mailbox service. Paired desktops can add accounts from the GUI. No token copying or `api-client create`. Pending external crypto review before a stable release.
 - Helper listeners now require TLS 1.3.
 - Linux releases ship a static helper per architecture (`postilaatikko-helper-linux-amd64`/`-arm64`, Windows likewise) plus `SHA256SUMS`; previously one unnamed `postilaatikko-helper` asset was overwritten by whichever architecture uploaded last.
