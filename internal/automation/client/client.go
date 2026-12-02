@@ -112,12 +112,18 @@ func (c *Client) doRequestWithHeaders(ctx context.Context, method, path string, 
 
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
+		if timedOut(ctx, err) {
+			return nil, &TimeoutError{Path: path, Budget: c.httpClient.Timeout, Err: err}
+		}
 		return nil, fmt.Errorf("execute request: %w", err)
 	}
 	defer resp.Body.Close()
 
 	respBytes, err := io.ReadAll(resp.Body)
 	if err != nil {
+		if timedOut(ctx, err) {
+			return nil, &TimeoutError{Path: path, Budget: c.httpClient.Timeout, Err: err}
+		}
 		return nil, fmt.Errorf("read response: %w", err)
 	}
 
@@ -130,6 +136,37 @@ func (c *Client) doRequestWithHeaders(ctx context.Context, method, path string, 
 	}
 
 	return respBytes, nil
+}
+
+// TimeoutError reports that the app stopped waiting for the helper. It says
+// so in plain words and leaves the endpoint URL out of the text, because the
+// helper may still be working: the message must not read as a helper failure.
+// It unwraps to the transport error, so errors.Is(err, context.DeadlineExceeded)
+// still matches for callers that fall back on a timeout.
+type TimeoutError struct {
+	Path   string
+	Budget time.Duration
+	Err    error
+}
+
+func (e *TimeoutError) Error() string {
+	return fmt.Sprintf("the app stopped waiting for the helper: %s did not answer within %s. "+
+		"The helper may still be working; try a narrower request or check that it is running and up to date",
+		e.Path, e.Budget)
+}
+
+func (e *TimeoutError) Unwrap() error { return e.Err }
+
+// timedOut reports a deadline or net timeout, but not a cancellation by the caller.
+func timedOut(ctx context.Context, err error) bool {
+	if errors.Is(ctx.Err(), context.Canceled) {
+		return false
+	}
+	if errors.Is(err, context.DeadlineExceeded) {
+		return true
+	}
+	var netErr interface{ Timeout() bool }
+	return errors.As(err, &netErr) && netErr.Timeout()
 }
 
 // GetCapabilities returns authorized capabilities for this token.
