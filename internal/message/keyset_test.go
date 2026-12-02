@@ -327,3 +327,49 @@ func TestKeysetFractionalSecondPageBoundary(t *testing.T) {
 		t.Fatalf("keyset %v offset %v", conversationIDs(got), conversationIDs(want))
 	}
 }
+
+// Per-account Sent and Drafts used the full-folder offset path so they could
+// show recipients; on the owner's 100k-message account that cost 817 ms for
+// the first Sent page. They now page by keyset with the same recipients.
+func TestSentAndDraftsPageByKeysetWithRecipients(t *testing.T) {
+	for _, kind := range []string{"sent", "drafts"} {
+		s, _, fid := newBodyFailedTestStore(t)
+		if _, err := s.db.Exec(`UPDATE folders SET folder_type=? WHERE id=?`, kind, fid); err != nil {
+			t.Fatal(err)
+		}
+		base := time.Now().Add(-time.Hour)
+		for i := 0; i < 3; i++ {
+			m := &Message{AccountID: "acct-1", FolderID: fid, UID: uint32(i + 1), MessageID: fmt.Sprintf("<m%d@example.test>", i), ThreadID: fmt.Sprintf("t%d", i), Subject: "hi", FromEmail: "me@example.test", Date: base.Add(time.Duration(i) * time.Minute)}
+			if err := s.Create(m); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := s.db.Exec(`UPDATE messages SET to_list=? WHERE id=?`, fmt.Sprintf(`[{"name":"R%d","email":"r%d@example.test"}]`, i, i), m.ID); err != nil {
+				t.Fatal(err)
+			}
+		}
+		want, err := s.ListConversationsByFolder(fid, 0, 10, "newest", "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		first, next, err := s.ListConversationsByFolderKeyset(fid, "", 2)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.HasPrefix(next, KeysetCursorPrefix) {
+			t.Fatalf("%s next cursor %q is not a keyset cursor", kind, next)
+		}
+		second, _, err := s.ListConversationsByFolderKeyset(fid, next, 2)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := append(first, second...)
+		if len(got) != len(want) {
+			t.Fatalf("%s rows: got %d want %d", kind, len(got), len(want))
+		}
+		for i := range want {
+			if got[i].ThreadID != want[i].ThreadID || fmt.Sprint(got[i].Participants) != fmt.Sprint(want[i].Participants) {
+				t.Fatalf("%s row %d: got %s %v want %s %v", kind, i, got[i].ThreadID, got[i].Participants, want[i].ThreadID, want[i].Participants)
+			}
+		}
+	}
+}
