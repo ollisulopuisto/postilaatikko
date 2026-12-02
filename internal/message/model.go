@@ -3,6 +3,7 @@ package message
 
 import (
 	"github.com/ollisulopuisto/postilaatikko/internal/email/reactions"
+	"github.com/ollisulopuisto/postilaatikko/internal/email/textrepair"
 	"time"
 )
 
@@ -216,4 +217,15 @@ type FTSIndexStatus struct {
 	TotalCount    int    `json:"totalCount"`
 	IsComplete    bool   `json:"isComplete"`
 	LastIndexedAt string `json:"lastIndexedAt,omitempty"` // ISO 8601 timestamp
+}
+
+// RepairDisplayText repairs UTF-8-as-Latin-1 mojibake in the plain-text and
+// HTML bodies of this in-memory copy so readers and reply quotes show the real
+// characters. It never writes to the store.
+func (m *Message) RepairDisplayText() {
+	if m == nil {
+		return
+	}
+	m.BodyText = textrepair.FinnishUTF8(m.BodyText)
+	m.BodyHTML = textrepair.FinnishUTF8(m.BodyHTML)
 }

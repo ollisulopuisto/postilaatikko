@@ -6,7 +6,6 @@ import (
 	"fmt"
 
 	"github.com/ollisulopuisto/postilaatikko/internal/email/replycontent"
-	"github.com/ollisulopuisto/postilaatikko/internal/email/textrepair"
 	"github.com/ollisulopuisto/postilaatikko/internal/message"
 )
 
@@ -81,7 +80,7 @@ func (s *Service) GetReplyContent(ctx context.Context, accountID, messageID, cha
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	msg.BodyText = textrepair.FinnishUTF8(msg.BodyText)
+	msg.RepairDisplayText()
 	reply, err := s.replyContent.Extract(ctx, channel, replycontent.RefOf(msg), replycontent.BodyFromMessage(msg))
 	if err != nil {
 		return nil, err

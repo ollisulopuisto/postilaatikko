@@ -136,11 +136,11 @@ func decodeCharset(content []byte, declaredCharset string) string {
 		return string(content)
 	}
 
-	// Some old messages declare Latin-1 while already containing UTF-8. Only
-	// override the declaration when the decoded result has repeated, reversible
-	// Finnish mojibake; correctly encoded legacy text remains untouched.
-	if utf8.Valid(content) && textrepair.FinnishUTF8(string(decoded)) == string(content) && string(decoded) != string(content) {
-		return string(content)
+	// Some messages declare Latin-1 (Windows-1252) but contain UTF-8, wholly or
+	// only in parts (for example a reply chain). Repair the mojibake sequence by
+	// sequence; correctly encoded legacy text has no valid sequences and stays as is.
+	if name, nameErr := htmlindex.Name(enc); nameErr == nil && name == "windows-1252" {
+		return textrepair.FinnishUTF8(string(decoded))
 	}
 	log.Debug().Str("declaredCharset", declaredCharset).Msg("Successfully decoded charset to UTF-8")
 	return string(decoded)

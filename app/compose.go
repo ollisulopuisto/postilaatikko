@@ -1001,6 +1001,9 @@ func (a *App) PrepareReply(messageID, mode string) (*smtp.ComposeMessage, error)
 		}
 	}
 
+	// Repair mojibake in the quoted copy (display only, nothing is stored).
+	msg.RepairDisplayText()
+
 	// Build the quoted body
 	dateStr := msg.Date.Format("Mon, Jan 2 2006 at 3:04:05 PM MST")
 	sender := msg.FromEmail

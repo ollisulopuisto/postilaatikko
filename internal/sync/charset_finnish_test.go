@@ -13,6 +13,16 @@ func TestMislabeledFinnishUTF8VersusActualLatin1(t *testing.T) {
 	}
 }
 
+func TestMixedLatin1AndUTF8ReplyChain(t *testing.T) {
+	// New text is UTF-8 sent under a Latin-1 label; the quoted part below is
+	// genuine Latin-1 (single 0xe4 bytes), so the whole is not valid UTF-8.
+	mixed := append([]byte("Kiitos pientä ja hyvää viestistä.\n> t"), 0xe4, 'm', 0xe4, ' ', 'o', 'n')
+	want := "Kiitos pientä ja hyvää viestistä.\n> tämä on"
+	if got := decodeCharset(mixed, "iso-8859-1"); got != want {
+		t.Fatalf("mixed: %q want %q", got, want)
+	}
+}
+
 func TestExtractCharsetFromHTML(t *testing.T) {
 	tests := []struct {
 		name     string

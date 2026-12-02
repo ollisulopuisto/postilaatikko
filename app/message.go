@@ -115,7 +115,7 @@ func (a *App) fetchMessageBodyWithServiceStatus(ctx context.Context, accountID, 
 				if err != nil {
 					return nil, fmt.Errorf("fetch message body through mailbox service: %w", err)
 				}
-				msg.BodyText = textrepair.FinnishUTF8(msg.BodyText)
+				msg.RepairDisplayText()
 				return msg, nil
 			}
 			msg, err := a.messageStore.Get(messageID)
@@ -466,7 +466,7 @@ func (a *App) GetConversation(threadID, folderID string) (*message.Conversation,
 				return nil, err
 			}
 			for _, m := range cached.Messages {
-				m.BodyText = textrepair.FinnishUTF8(m.BodyText)
+				m.RepairDisplayText()
 			}
 			return cached, nil
 		}
@@ -489,7 +489,7 @@ func (a *App) GetConversation(threadID, folderID string) (*message.Conversation,
 						return nil, err
 					}
 					for _, m := range cached.Messages {
-						m.BodyText = textrepair.FinnishUTF8(m.BodyText)
+						m.RepairDisplayText()
 					}
 					return cached, nil
 				}
@@ -515,7 +515,7 @@ func (a *App) GetConversation(threadID, folderID string) (*message.Conversation,
 
 	if conv != nil {
 		for _, m := range conv.Messages {
-			m.BodyText = textrepair.FinnishUTF8(m.BodyText)
+			m.RepairDisplayText()
 		}
 	}
 	if conv != nil && conv.Messages != nil {
@@ -641,7 +641,7 @@ func (a *App) conversationFromServiceThread(view *views.ThreadView, folderID str
 			}
 			if localMessage != nil && localMessage.AccountID == item.Ref.AccountID && localMessage.BodyFetched {
 				msg.BodyText = textrepair.FinnishUTF8(localMessage.BodyText)
-				msg.BodyHTML = localMessage.BodyHTML
+				msg.BodyHTML = textrepair.FinnishUTF8(localMessage.BodyHTML)
 				msg.BodyFetched = true
 				msg.CachedBodySourceID = localMessage.CachedBodySourceID
 			}
