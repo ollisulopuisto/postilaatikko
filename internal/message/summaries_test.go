@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/ollisulopuisto/postilaatikko/internal/database"
 )
 
 // summaryFixture seeds an Inbox and a Sent folder with threads that exercise
@@ -279,4 +281,20 @@ func TestMarkAllSummariesDirtyRebuildsEverything(t *testing.T) {
 	}
 	rebuildAllSummaries(t, s)
 	assertSummaryParity(t, s, inbox)
+}
+
+// The background summarizer waits while a user action is writing, so a
+// summary batch never holds the write lock ahead of the user.
+func TestBackgroundSummaryRebuildYieldsToForegroundWrites(t *testing.T) {
+	s, _, _ := summaryFixture(t)
+	done := database.BeginForeground()
+	defer done()
+	go func() { time.Sleep(150 * time.Millisecond); done() }()
+	start := time.Now()
+	if _, err := s.RebuildDirtySummaries(context.Background(), 1); err != nil {
+		t.Fatal(err)
+	}
+	if waited := time.Since(start); waited < 120*time.Millisecond {
+		t.Fatalf("rebuild ran after %v while a foreground write was in flight", waited)
+	}
 }

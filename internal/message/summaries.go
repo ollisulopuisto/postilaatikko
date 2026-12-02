@@ -6,6 +6,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+	"time"
+
+	"github.com/ollisulopuisto/postilaatikko/internal/database"
 )
 
 // Conversation summaries (PERF-SUMMARY-001,
@@ -46,7 +49,10 @@ type summaryFolder struct {
 // one short transaction and returns how many keys it processed. Folder counts
 // are adjusted by the difference each summary makes, so they never need a
 // full recount.
+// It is the background path: it first waits, at most 2 s, while a user
+// action is writing. Read-time catch-up calls rebuildDirtySummaries directly.
 func (s *Store) RebuildDirtySummaries(ctx context.Context, max int) (int, error) {
+	database.YieldToForeground(ctx, 2*time.Second)
 	return s.rebuildDirtySummaries(ctx, max, nil)
 }
 
