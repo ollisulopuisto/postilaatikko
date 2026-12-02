@@ -233,7 +233,7 @@ func runSetup(args []string, defaultData string, out io.Writer) error {
 			if err := removeUpdateTimer(ctx); err != nil {
 				return err
 			}
-		} else if err := installUpdateTimer(ctx); err != nil {
+		} else if err := installUpdateTimer(ctx, "stable"); err != nil {
 			fmt.Fprintf(out, "     Could not install the daily update timer: %v\n", err)
 		} else {
 			fmt.Fprintln(out, "     Installed a daily update check (postilaatikko-helper-update.timer).")

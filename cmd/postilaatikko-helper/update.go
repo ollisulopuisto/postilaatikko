@@ -29,6 +29,19 @@ const maxHelperDownload = 256 << 20
 
 var (
 	latestReleaseURL = "https://api.github.com/repos/ollisulopuisto/postilaatikko/releases/latest"
+	// edgeReleaseURL is the rolling pre-release CI rebuilds from every push to
+	// main (helper-edge.yml). Its name carries the build's version.
+	edgeReleaseURL = "https://api.github.com/repos/ollisulopuisto/postilaatikko/releases/tags/helper-edge"
+	// helperServiceHealthy reports whether the restarted service stayed up.
+	helperServiceHealthy = func(ctx context.Context) (bool, error) {
+		select {
+		case <-ctx.Done():
+			return false, ctx.Err()
+		case <-time.After(20 * time.Second):
+		}
+		status, err := getAgentStatus(ctx)
+		return status.Running, err
+	}
 	executablePath   = os.Executable
 	updateHTTPClient = &http.Client{Timeout: 5 * time.Minute}
 	// verifyDownloadedHelper runs the new binary once before it replaces the
@@ -61,6 +74,7 @@ var (
 
 type githubRelease struct {
 	TagName string `json:"tag_name"`
+	Name    string `json:"name"`
 	Assets  []struct {
 		Name string `json:"name"`
 		URL  string `json:"browser_download_url"`
@@ -121,6 +135,7 @@ func runUpdate(args []string, out io.Writer) error {
 	check := flags.Bool("check", false, "only report whether an update is available")
 	force := flags.Bool("force", false, "install even when not newer, or over a development build")
 	restart := flags.Bool("restart", true, "restart the installed background service after updating")
+	channel := flags.String("channel", "stable", "stable (published releases) or edge (every build of main)")
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
@@ -132,19 +147,61 @@ func runUpdate(args []string, out io.Writer) error {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 	defer cancel()
-	return updateHelper(ctx, *check, *force, *restart, out)
+	if *channel != "stable" && *channel != "edge" {
+		return fmt.Errorf("unknown channel %q (stable or edge)", *channel)
+	}
+	return updateHelper(ctx, *channel, *check, *force, *restart, out)
 }
 
-func updateHelper(ctx context.Context, check, force, restart bool, out io.Writer) error {
-	release, err := fetchLatestRelease(ctx)
+// runAutoUpdate turns automatic updates on (a systemd user timer on Linux)
+// for a channel, or off.
+func runAutoUpdate(args []string, out io.Writer) error {
+	flags := flag.NewFlagSet("auto-update", flag.ContinueOnError)
+	channel := flags.String("channel", "stable", "stable (daily) or edge (every build of main, checked every 15 minutes)")
+	off := flags.Bool("off", false, "turn automatic updates off")
+	if err := flags.Parse(args); err != nil {
+		return err
+	}
+	if runtime.GOOS != "linux" {
+		return errors.New("automatic helper updates use a systemd timer and are available on Linux only")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	if *off {
+		if err := removeUpdateTimer(ctx); err != nil {
+			return err
+		}
+		fmt.Fprintln(out, "Automatic helper updates are off.")
+		return nil
+	}
+	if *channel != "stable" && *channel != "edge" {
+		return fmt.Errorf("unknown channel %q (stable or edge)", *channel)
+	}
+	if err := installUpdateTimer(ctx, *channel); err != nil {
+		return err
+	}
+	fmt.Fprintf(out, "Automatic helper updates are on (%s channel).\n", *channel)
+	return nil
+}
+
+func updateHelper(ctx context.Context, channel string, check, force, restart bool, out io.Writer) error {
+	url := latestReleaseURL
+	if channel == "edge" {
+		url = edgeReleaseURL
+	}
+	release, err := fetchRelease(ctx, url)
 	if err != nil {
 		return err
 	}
-	comparison, comparable := compareVersions(version, release.TagName)
-	fmt.Fprintf(out, "Installed: %s. Latest release: %s.\n", version, release.TagName)
+	target := release.TagName
+	if channel == "edge" {
+		target = release.Name
+	}
+	comparison, comparable := compareVersions(version, target)
+	fmt.Fprintf(out, "Installed: %s. Latest %s build: %s.\n", version, channel, target)
 	if !force {
 		if !comparable {
-			return fmt.Errorf("cannot compare %q with %q; this is probably a development build. Pass --force to replace it", version, release.TagName)
+			return fmt.Errorf("cannot compare %q with %q; this is probably a development build. Pass --force to replace it", version, target)
 		}
 		if comparison >= 0 {
 			fmt.Fprintln(out, "Already up to date.")
@@ -165,7 +222,7 @@ func updateHelper(ctx context.Context, check, force, restart bool, out io.Writer
 		}
 	}
 	if assetURL == "" || sumsURL == "" {
-		return fmt.Errorf("release %s has no %s with SHA256SUMS", release.TagName, helperAssetName())
+		return fmt.Errorf("release %s has no %s with SHA256SUMS", target, helperAssetName())
 	}
 	want, err := fetchChecksum(ctx, sumsURL, helperAssetName())
 	if err != nil {
@@ -183,19 +240,37 @@ func updateHelper(ctx context.Context, check, force, restart bool, out io.Writer
 		return err
 	}
 	defer os.Remove(temp)
-	if err := verifyDownloadedHelper(ctx, temp, release.TagName); err != nil {
+	if err := verifyDownloadedHelper(ctx, temp, target); err != nil {
 		return err
 	}
+	// Keep the running binary as .prev: the rollback if the new one does not
+	// come up, and by hand otherwise.
+	previous := current + ".prev"
+	if err := os.Rename(current, previous); err != nil {
+		return fmt.Errorf("keep previous helper: %w", err)
+	}
 	if err := os.Rename(temp, current); err != nil {
+		_ = os.Rename(previous, current)
 		return fmt.Errorf("replace %s: %w", current, err)
 	}
-	fmt.Fprintf(out, "Updated %s to %s.\n", current, release.TagName)
+	fmt.Fprintf(out, "Updated %s to %s (previous kept as %s).\n", current, target, previous)
 	if !restart {
 		return nil
 	}
 	restarted, err := restartInstalledAgent(ctx)
-	if err != nil {
-		return fmt.Errorf("updated, but restarting the background service failed: %w", err)
+	healthy := err == nil
+	if err == nil && restarted {
+		healthy, err = helperServiceHealthy(ctx)
+		healthy = healthy && err == nil
+	}
+	if !healthy {
+		if rollbackErr := os.Rename(previous, current); rollbackErr != nil {
+			return fmt.Errorf("new helper did not come back (%v) and restoring %s failed: %w", err, previous, rollbackErr)
+		}
+		if _, restartErr := restartInstalledAgent(ctx); restartErr != nil {
+			return fmt.Errorf("new helper did not come back (%v); previous binary restored but restart failed: %w", err, restartErr)
+		}
+		return fmt.Errorf("new helper %s did not come back (%v); rolled back to the previous binary", target, err)
 	}
 	if restarted {
 		fmt.Fprintln(out, "Restarted the background service.")
@@ -203,8 +278,8 @@ func updateHelper(ctx context.Context, check, force, restart bool, out io.Writer
 	return nil
 }
 
-func fetchLatestRelease(ctx context.Context) (*githubRelease, error) {
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, latestReleaseURL, nil)
+func fetchRelease(ctx context.Context, url string) (*githubRelease, error) {
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return nil, err
 	}

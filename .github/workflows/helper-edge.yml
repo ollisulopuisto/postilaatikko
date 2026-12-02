@@ -1,0 +1,59 @@
+name: Helper edge build
+
+# Every push to main publishes the Linux helper to the rolling pre-release
+# `helper-edge`. Servers that run `postilaatikko-helper auto-update --channel
+# edge` install it within 15 minutes, keep the previous binary and roll back
+# if the restarted service does not stay up.
+on:
+  push:
+    branches: [main]
+    paths:
+      - '**/*.go'
+      - 'go.mod'
+      - 'go.sum'
+      - 'VERSION'
+      - '.github/workflows/helper-edge.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: helper-edge
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - name: Test the helper command
+        run: go test ./cmd/postilaatikko-helper
+      - name: Build static Linux helpers
+        run: |
+          set -euo pipefail
+          VERSION="v$(cat VERSION).${GITHUB_RUN_NUMBER}"
+          echo "EDGE_VERSION=$VERSION" >> "$GITHUB_ENV"
+          mkdir -p dist
+          for arch in amd64 arm64; do
+            CGO_ENABLED=0 GOOS=linux GOARCH=$arch go build -trimpath \
+              -ldflags="-s -w -X main.version=$VERSION" \
+              -o "dist/postilaatikko-helper-linux-$arch" ./cmd/postilaatikko-helper
+          done
+          test "$(dist/postilaatikko-helper-linux-amd64 version)" = "$VERSION"
+          (cd dist && sha256sum postilaatikko-helper-linux-* > SHA256SUMS)
+          cat dist/SHA256SUMS
+      - name: Replace the helper-edge pre-release
+        run: |
+          set -euo pipefail
+          gh release delete helper-edge --cleanup-tag --yes || true
+          gh release create helper-edge dist/* --prerelease --target "$GITHUB_SHA" \
+            --title "$EDGE_VERSION" \
+            --notes "Linux helper built from main at $GITHUB_SHA (run $GITHUB_RUN_ID). Rolling pre-release for \`postilaatikko-helper auto-update --channel edge\`; not a supported release."
