@@ -56,6 +56,12 @@ func TestLinuxSetupPairAndAddAccount(t *testing.T) {
 	if !strings.Contains(status, `"running":true`) {
 		t.Fatalf("service not running after setup: %s", status)
 	}
+	if out, err := exec.Command("systemctl", "--user", "is-enabled", "postilaatikko-helper-update.timer").CombinedOutput(); err != nil || strings.TrimSpace(string(out)) != "enabled" {
+		t.Fatalf("daily update timer not enabled: %v %s", err, out)
+	}
+	if got := strings.TrimSpace(run("version")); got != os.Getenv("POSTI_HELPER_E2E_VERSION") {
+		t.Fatalf("version = %q", got)
+	}
 	// Re-running setup is safe: same certificate, service reinstalled.
 	certPath, _ := pairing.SelfSignedPaths(apiTLSDirectory(data))
 	before, err := pairing.CertificateFileFingerprint(certPath)

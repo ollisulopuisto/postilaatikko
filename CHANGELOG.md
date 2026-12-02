@@ -10,6 +10,8 @@
 
 - Pair a desktop with a helper on another computer from a one-time code: `postilaatikko-helper setup --address HOST` installs and starts the helper (systemd on Linux, launchd on macOS) with a self-signed certificate and prints the code; paste it in Settings → General → Mailbox service. Paired desktops can add accounts from the GUI. No token copying or `api-client create`. Pending external crypto review before a stable release.
 - Helper listeners now require TLS 1.3.
+- Linux releases ship a static helper per architecture (`postilaatikko-helper-linux-amd64`/`-arm64`, Windows likewise) plus `SHA256SUMS`; previously one unnamed `postilaatikko-helper` asset was overwritten by whichever architecture uploaded last.
+- `postilaatikko-helper update` installs the latest release after checking its checksum and that it runs, then restarts the service; `setup` on Linux adds a daily update timer (`--no-auto-update` to opt out). `postilaatikko-helper version` prints the build.
 
 ## Postilaatikko 2026.12.01.4
 
