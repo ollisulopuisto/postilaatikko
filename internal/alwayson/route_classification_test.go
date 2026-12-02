@@ -42,6 +42,7 @@ func (stubCatalog) GetIdentities(string) ([]*account.Identity, error)          {
 type stubContacts struct{ v1.ContactsOperations }
 type stubCalendar struct{ v1.CalendarReadOperations }
 type stubEvents struct{ v1.MailboxEventSource }
+type stubScheduledSends struct{ v1.ScheduledSendOperations }
 
 // mountAllV1Routes mounts the same route surface as
 // SyncRuntime.MailboxReadAPIHandler through the same mountMailboxV1Routes
@@ -53,11 +54,12 @@ type stubEvents struct{ v1.MailboxEventSource }
 // contact the provider; both routes still require attachment-read capability.
 func mountAllV1Routes(mux *recordingMux) {
 	mountMailboxV1Routes(mux, &mailboxRouteDeps{
-		catalog:       stubCatalog{},
-		grantClientID: func(*http.Request) string { return "client" },
-		contacts:      stubContacts{},
-		calendar:      stubCalendar{},
-		events:        stubEvents{},
+		catalog:        stubCatalog{},
+		grantClientID:  func(*http.Request) string { return "client" },
+		contacts:       stubContacts{},
+		calendar:       stubCalendar{},
+		events:         stubEvents{},
+		scheduledSends: stubScheduledSends{},
 	})
 }
 
@@ -198,6 +200,12 @@ var classifiedRoutes = []routeClassification{
 	post("POST /v1/contacts/sources/mutations", false),
 	post("POST /v1/contacts/sources/authorization", false),
 	post("POST /v1/contacts/sources/tokens", false),
+	// Send later surface: queue reads can race a worker claim, so none coalesce.
+	post("POST /v1/scheduled-sends", false),
+	get("GET /v1/scheduled-sends", false),
+	get("GET /v1/scheduled-sends/{id}", false),
+	post("POST /v1/scheduled-sends/{id}/cancel", false),
+	post("POST /v1/scheduled-sends/{id}/reschedule", false),
 	// Calendar surface.
 	get("GET /v1/calendar/sources", false),
 	get("GET /v1/calendar/calendars", false),

@@ -1313,3 +1313,50 @@ func (c *Client) EvaluateFilterRule(ctx context.Context, req v1.FilterRuleMutati
 	}
 	return json.Unmarshal(response.Data, result)
 }
+
+// ScheduleSend queues a prepared message on the helper (Send later). The
+// idempotency key must be a UUID; it becomes the job ID, so retrying the same
+// call never queues a second message.
+func (c *Client) ScheduleSend(ctx context.Context, request v1.ScheduledSendRequest, idempotencyKey string) (*v1.ScheduledSendStatus, error) {
+	return c.scheduledSend(ctx, http.MethodPost, "/v1/scheduled-sends", request, idempotencyKey)
+}
+
+// ListScheduledSends returns the scheduled sends queued through the API.
+func (c *Client) ListScheduledSends(ctx context.Context) ([]v1.ScheduledSendStatus, error) {
+	data, err := c.doRequest(ctx, http.MethodGet, "/v1/scheduled-sends", nil, "")
+	if err != nil {
+		return nil, err
+	}
+	var response v1.Response[v1.ScheduledSendList]
+	if err := json.Unmarshal(data, &response); err != nil {
+		return nil, err
+	}
+	return response.Data.Items, nil
+}
+
+// GetScheduledSend reads one scheduled send.
+func (c *Client) GetScheduledSend(ctx context.Context, id string) (*v1.ScheduledSendStatus, error) {
+	return c.scheduledSend(ctx, http.MethodGet, "/v1/scheduled-sends/"+url.PathEscape(id), nil, "")
+}
+
+// CancelScheduledSend cancels a pending scheduled send.
+func (c *Client) CancelScheduledSend(ctx context.Context, id string) (*v1.ScheduledSendStatus, error) {
+	return c.scheduledSend(ctx, http.MethodPost, "/v1/scheduled-sends/"+url.PathEscape(id)+"/cancel", nil, "")
+}
+
+// RescheduleScheduledSend moves a pending scheduled send; dueAt needs an explicit zone.
+func (c *Client) RescheduleScheduledSend(ctx context.Context, id string, dueAt time.Time) (*v1.ScheduledSendStatus, error) {
+	return c.scheduledSend(ctx, http.MethodPost, "/v1/scheduled-sends/"+url.PathEscape(id)+"/reschedule", v1.ScheduledSendReschedule{DueAt: dueAt.Format(time.RFC3339)}, "")
+}
+
+func (c *Client) scheduledSend(ctx context.Context, method, path string, body any, idempotencyKey string) (*v1.ScheduledSendStatus, error) {
+	data, err := c.doRequest(ctx, method, path, body, idempotencyKey)
+	if err != nil {
+		return nil, err
+	}
+	var response v1.Response[v1.ScheduledSendStatus]
+	if err := json.Unmarshal(data, &response); err != nil {
+		return nil, err
+	}
+	return &response.Data, nil
+}

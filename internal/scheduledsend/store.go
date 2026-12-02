@@ -56,6 +56,11 @@ type SenderPermission struct {
 // Clients cannot grant themselves access to other accounts or sender identities.
 type Permissions struct {
 	Senders []SenderPermission `json:"senders"`
+	// Local marks the helper's own in-process identity, used by the
+	// authenticated mailbox API. The API layer authorizes the caller by
+	// capability; the SMTP transport still confirms each sender is a
+	// configured identity of the selected account.
+	Local bool `json:"local,omitempty"`
 }
 
 // Status is local metadata only. A remote status transport must authenticate
@@ -203,7 +208,7 @@ func (s *Store) permissions(ctx context.Context, key PublicKey) (Permissions, er
 }
 
 func (p Permissions) allows(delivery *Delivery) bool {
-	if delivery == nil {
+	if delivery == nil || p.Local {
 		return true // Cancellation is further restricted to the owning key/job.
 	}
 	for _, sender := range p.Senders {

@@ -61,6 +61,15 @@ List active clients with `postilaatikko-helper api-client list`. Revocation take
 
 The helper host is trusted with account authorization and mailbox data, including prepared content needed for scheduled sending. This connection is not end-to-end encrypted from the service operator. Protect the host, its credentials, database, logs, backups, TLS keys, and network access accordingly.
 
+## Send later over the paired connection
+
+A desktop paired with a one-time code can queue, list, reschedule and cancel scheduled messages through the helper's mailbox API; it needs no Studio key, extra port or helper CLI. Routes (bearer token, capabilities `schedule.read` for reads and `schedule.write` for changes):
+
+- `POST /v1/scheduled-sends` with an `Idempotency-Key` UUID (the job ID). The body holds `accountId`, `from`, `to` (all envelope recipients including Bcc), `rfc822` (the prepared message, base64, with one stable Message-ID and no Bcc header), optional `gmailThreadId` and `repeat`, and `dueAt` as RFC 3339 with an explicit zone. The same key with the same message returns the existing status; a different message is a 409.
+- `GET /v1/scheduled-sends`, `GET /v1/scheduled-sends/{id}`, `POST /v1/scheduled-sends/{id}/cancel`, `POST /v1/scheduled-sends/{id}/reschedule` (`{"dueAt": ...}`). Once delivery has started, cancel and reschedule return 409.
+
+Jobs use the same encrypted queue and worker as the older Studio channel (the payload is sealed with the helper's own key), and the helper sends with its stored account credentials. Status is read by polling; `scheduledsend.changed` events and the desktop switch-over are not wired yet, and the Studio channel stays for unpaired setups and already-queued jobs.
+
 ## What runs on each computer
 
 When a remote endpoint is already configured, desktop startup opens only the device database. It does not open the local mailbox database, construct local provider clients, or start local mailbox sync workers. The helper owns mailbox storage and provider work; the desktop keeps rendering, device preferences, content policy and certificate trust locally. Changing an existing desktop connection does not retroactively prove that its current process has released local resources: restart the desktop to enter the remote-only startup path.

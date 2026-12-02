@@ -483,6 +483,7 @@ func serve(ctx context.Context, store *scheduledsend.Store, transport scheduleds
 	// accounts. The first run can take seconds and holds the write lock, so it
 	// runs before the API and sync start; daily refreshes are cheap.
 	optimizeQueryPlanner(syncRuntime)
+	syncRuntime.SetScheduledSends(store)
 	apiServer, err := syncRuntime.NewPersistentMailboxAPIServer(apiConfig.serverConfig())
 	if err != nil {
 		return errors.Join(err, listener.Close())
