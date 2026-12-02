@@ -39,7 +39,8 @@ jobs:
         with:
           go-version-file: go.mod
       - name: Test the helper command
-        run: go test ./cmd/postilaatikko-helper
+        # Static, like the binaries below: the GTK desktop deps are not installed.
+        run: CGO_ENABLED=0 go test ./cmd/postilaatikko-helper
       - name: Build static Linux helpers
         run: |
           set -euo pipefail
