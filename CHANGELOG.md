@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- The Scheduled pane shows a mailbox-service message only under the account it was scheduled for (#427).
+
 - The mailbox service's Send later list shows account, sender, recipients and subject for messages that are still pending. Nothing readable is kept once a message is sent or cancelled (#427).
 - The Scheduled pane and the Send later dialog list messages held by the paired mailbox service together with Studio-channel ones, sorted by due time, with sent and cancelled messages under history (#427).
 - Docs: Send later needs no setup on a paired desktop, and the Studio key channel is described as legacy (#427).
