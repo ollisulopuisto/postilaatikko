@@ -16,7 +16,10 @@ func IsHistory(state string) bool { return state == "sent" || state == "cancelle
 // view by last update (newest first), the same order the legacy list uses.
 // legacy must already be filtered to the same view (active or history). A
 // service job whose ID is also in legacy is dropped, so the legacy record wins.
-func MergePage(legacy []scheduledsend.ClientJob, service []v1.ScheduledSendStatus, history bool, limit, offset int) ([]scheduledsend.ClientJob, int) {
+// With a non-empty accountID, a service job known to belong to another account
+// is left out; one with no account (the helper reports it only while pending)
+// is kept.
+func MergePage(legacy []scheduledsend.ClientJob, service []v1.ScheduledSendStatus, accountID string, history bool, limit, offset int) ([]scheduledsend.ClientJob, int) {
 	seen := make(map[string]bool, len(legacy))
 	merged := make([]scheduledsend.ClientJob, 0, len(legacy)+len(service))
 	for _, job := range legacy {
@@ -27,7 +30,11 @@ func MergePage(legacy []scheduledsend.ClientJob, service []v1.ScheduledSendStatu
 		if seen[status.ID] || IsHistory(status.State) != history {
 			continue
 		}
-		merged = append(merged, JobFromStatus(status))
+		job := JobFromStatus(status)
+		if accountID != "" && job.AccountID != "" && job.AccountID != accountID {
+			continue
+		}
+		merged = append(merged, job)
 	}
 	sort.SliceStable(merged, func(i, j int) bool {
 		a, b := merged[i], merged[j]

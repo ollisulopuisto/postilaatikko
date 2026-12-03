@@ -207,7 +207,7 @@ func (a *App) mergedScheduledPage(ctx context.Context, accountID string, history
 			break
 		}
 	}
-	jobs, total := sendlaterservice.MergePage(legacy, service, history, limit, offset)
+	jobs, total := sendlaterservice.MergePage(legacy, service, accountID, history, limit, offset)
 	return scheduledsend.ClientPage{Jobs: jobs, Total: total, KeyAvailable: keyAvailable}, nil
 }
 
