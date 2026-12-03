@@ -110,6 +110,106 @@ func TestScheduleMessageViaServiceCallsHelperOnceAndSkipsStudioStore(t *testing.
 	}
 }
 
+func TestScheduleMessageViaServiceRetryUsesSameKeyAndKeepsOneJob(t *testing.T) {
+	jobs := make(map[string]v1.ScheduledSendStatus)
+	var keys []string
+	attempt := 0
+
+	app := sendLaterApp(MailboxServiceStatus{Connected: true, WriteAuthorized: true}, func(context.Context) ([]v1.ScheduledSendStatus, error) { return nil, nil })
+	app.paths = &platform.Paths{Data: t.TempDir()}
+	app.mailboxService.scheduleSendFunc = func(_ context.Context, req v1.ScheduledSendRequest, key string) (*v1.ScheduledSendStatus, error) {
+		attempt++
+		keys = append(keys, key)
+		if existing, ok := jobs[key]; ok {
+			return &existing, nil
+		}
+		stored := v1.ScheduledSendStatus{
+			ID:        key,
+			Revision:  1,
+			State:     "queued",
+			AccountID: req.AccountID,
+			From:      req.From,
+		}
+		jobs[key] = stored
+		if attempt == 1 {
+			return nil, context.DeadlineExceeded
+		}
+		return &stored, nil
+	}
+
+	message := smtp.ComposeMessage{
+		From:        smtp.Address{Address: "me@example.com"},
+		To:          []smtp.Address{{Address: "you@example.com"}},
+		Subject:     "Later",
+		TextBody:    "Hello",
+		Attachments: []smtp.Attachment{{Filename: "a.txt", ContentType: "text/plain", Content: []byte("abc")}},
+	}
+	due := time.Now().Add(time.Hour).Format(time.RFC3339)
+
+	if _, err := app.ScheduleMessage("acc-1", message, "draft-1", due, scheduledsend.Repeat{}); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("first attempt err = %v, want DeadlineExceeded", err)
+	}
+	result, err := app.ScheduleMessage("acc-1", message, "draft-1", due, scheduledsend.Repeat{})
+	if err != nil {
+		t.Fatalf("retry err = %v", err)
+	}
+	if len(keys) != 2 || keys[0] != keys[1] {
+		t.Fatalf("retry used a different key: %v", keys)
+	}
+	if len(jobs) != 1 {
+		t.Fatalf("stored jobs = %d, want 1", len(jobs))
+	}
+	if result.Job.ID != keys[0] {
+		t.Fatalf("returned job ID = %q, want %q", result.Job.ID, keys[0])
+	}
+}
+
+func TestScheduleMessageViaServiceKeyChangesWithBodyDueOrDraft(t *testing.T) {
+	var keys []string
+	app := sendLaterApp(MailboxServiceStatus{Connected: true, WriteAuthorized: true}, func(context.Context) ([]v1.ScheduledSendStatus, error) { return nil, nil })
+	app.paths = &platform.Paths{Data: t.TempDir()}
+	app.mailboxService.scheduleSendFunc = func(_ context.Context, _ v1.ScheduledSendRequest, key string) (*v1.ScheduledSendStatus, error) {
+		keys = append(keys, key)
+		return &v1.ScheduledSendStatus{ID: key, Revision: 1, State: "queued"}, nil
+	}
+
+	base := smtp.ComposeMessage{
+		From:     smtp.Address{Address: "me@example.com"},
+		To:       []smtp.Address{{Address: "you@example.com"}},
+		Subject:  "Later",
+		TextBody: "Hello",
+	}
+	due1 := time.Now().Add(time.Hour).Format(time.RFC3339)
+	due2 := time.Now().Add(2 * time.Hour).Format(time.RFC3339)
+
+	if _, err := app.ScheduleMessage("acc-1", base, "draft-1", due1, scheduledsend.Repeat{}); err != nil {
+		t.Fatal(err)
+	}
+	changedBody := base
+	changedBody.TextBody = "Hello again"
+	if _, err := app.ScheduleMessage("acc-1", changedBody, "draft-1", due1, scheduledsend.Repeat{}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := app.ScheduleMessage("acc-1", base, "draft-1", due2, scheduledsend.Repeat{}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := app.ScheduleMessage("acc-1", base, "draft-2", due1, scheduledsend.Repeat{}); err != nil {
+		t.Fatal(err)
+	}
+
+	if len(keys) != 4 {
+		t.Fatalf("got %d keys, want 4", len(keys))
+	}
+	seen := make(map[string]string)
+	labels := []string{"base", "changedBody", "changedDue", "changedDraft"}
+	for i, k := range keys {
+		if prev, dup := seen[k]; dup {
+			t.Fatalf("%s and %s produced the same key %q", prev, labels[i], k)
+		}
+		seen[k] = labels[i]
+	}
+}
+
 func TestScheduleMessageViaServiceRejectsPastTimeAndMessageSecurity(t *testing.T) {
 	calls := 0
 	app := sendLaterApp(MailboxServiceStatus{Connected: true, WriteAuthorized: true}, func(context.Context) ([]v1.ScheduledSendStatus, error) { return nil, nil })
