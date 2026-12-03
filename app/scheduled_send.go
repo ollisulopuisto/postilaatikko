@@ -265,6 +265,9 @@ func (a *App) ListScheduledMessages(accountID string) ([]scheduledsend.ClientJob
 
 // UpdateScheduledMessage retries, refreshes, or cancels a stored encrypted job.
 func (a *App) UpdateScheduledMessage(id, action string) (ScheduleResult, error) {
+	if a.isServiceScheduledJob(a.ctx, id) {
+		return a.updateServiceScheduledMessage(a.ctx, id, action)
+	}
 	result, err := updateScheduledMessage(a.ctx, a.paths.Data, id, action)
 	if err == nil {
 		result.Job = cleanupScheduledDraft(a.ctx, a.paths.Data, result.Job, &a.draftOps, a.cancelDraftSync, func(accountID, draftID string) {
@@ -359,6 +362,9 @@ func scheduledPage(ctx context.Context, data, accountID string, history bool, li
 
 // RescheduleMessage changes a pending job's time using an authenticated revision.
 func (a *App) RescheduleMessage(id, due string) (ScheduleResult, error) {
+	if a.isServiceScheduledJob(a.ctx, id) {
+		return a.rescheduleServiceMessage(a.ctx, id, due)
+	}
 	result, err := rescheduleMessage(a.ctx, a.paths.Data, id, due)
 	if err == nil {
 		result.Job = cleanupScheduledDraft(a.ctx, a.paths.Data, result.Job, &a.draftOps, a.cancelDraftSync, func(accountID, draftID string) {

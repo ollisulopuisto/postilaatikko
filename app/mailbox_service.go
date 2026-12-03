@@ -130,14 +130,16 @@ type mailboxServiceConnector struct {
 	// listScheduledSendsFunc is a test seam for the Send later support probe.
 	listScheduledSendsFunc func(context.Context) ([]v1.ScheduledSendStatus, error)
 	sendLaterProbe         sendlaterservice.Probe
-	scheduleSendFunc       func(context.Context, v1.ScheduledSendRequest, string) (*v1.ScheduledSendStatus, error)
-	undoHistoryFunc        func(context.Context, int) ([]v1.ActionUndoSummary, error)
-	undoLatestFunc         func(context.Context, string) (*v1.ActionUndoResult, error)
-	undoOperationFunc      func(context.Context, string, string) (*v1.ActionUndoResult, error)
-	endpoint               string
-	transport              http.RoundTripper
-	pinnedTransport        http.RoundTripper
-	pinnedFingerprint      string
+	// scheduledSendManager replaces the helper client for cancel, refresh and reschedule in tests.
+	scheduledSendManager sendlaterservice.Manager
+	scheduleSendFunc     func(context.Context, v1.ScheduledSendRequest, string) (*v1.ScheduledSendStatus, error)
+	undoHistoryFunc      func(context.Context, int) ([]v1.ActionUndoSummary, error)
+	undoLatestFunc       func(context.Context, string) (*v1.ActionUndoResult, error)
+	undoOperationFunc    func(context.Context, string, string) (*v1.ActionUndoResult, error)
+	endpoint             string
+	transport            http.RoundTripper
+	pinnedTransport      http.RoundTripper
+	pinnedFingerprint    string
 }
 
 // transportForLocked returns the round tripper for a credential: an injected

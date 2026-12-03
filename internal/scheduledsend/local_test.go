@@ -184,3 +184,15 @@ func TestLocalCancelAfterSendReportsDeliveryStarted(t *testing.T) {
 		t.Fatalf("replay after send = %+v, %v", status, err)
 	}
 }
+
+func TestClientStoreHasReportsOnlyKnownJobs(t *testing.T) {
+	store, err := OpenClientStore(filepath.Join(t.TempDir(), "client"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = store.Close() })
+	has, err := store.Has(context.Background(), uuid.NewString())
+	if err != nil || has {
+		t.Fatalf("Has(unknown) = %v, %v", has, err)
+	}
+}
