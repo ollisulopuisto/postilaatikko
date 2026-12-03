@@ -47,7 +47,7 @@ cannot elevate its grant by naming a capability in JSON.
 | `mail.write` | Change message flags, move, archive, trash, or spam messages. |
 | `account.manage` | Add, change, enable, disable, order, and remove mailbox accounts and manage their credentials. This is separate from mailbox mutations. |
 | `mail.send` | Submit a draft for immediate delivery. |
-| `schedule.read` | Read Send Later queue status and delivery results. |
+| `schedule.read` | Read Send Later queue status and delivery results. For a message that is still pending it also returns the account, sender, up to three recipients, the recipient count and the subject. Nothing readable is returned once a message is sent or cancelled. |
 | `schedule.write` | Schedule, cancel, or reschedule a delivery. |
 | `contacts.read` | Read synced contacts, contact sources, addressbooks, contact photos, and legacy recipient contacts. |
 | `contacts.write` | Mutate contacts and addressbooks, flip per-source writable flags, and trigger contact syncs. |

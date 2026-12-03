@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 - The Scheduled pane shows a mailbox-service message only under the account it was scheduled for (#427).
+- Docs: `schedule.read` also returns account, sender, recipients and subject for pending Send later jobs (#427).
 
 - The mailbox service's Send later list shows account, sender, recipients and subject for messages that are still pending. Nothing readable is kept once a message is sent or cancelled (#427).
 - The Scheduled pane and the Send later dialog list messages held by the paired mailbox service together with Studio-channel ones, sorted by due time, with sent and cancelled messages under history (#427).
