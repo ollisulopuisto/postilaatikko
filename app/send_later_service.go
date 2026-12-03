@@ -116,3 +116,66 @@ func (a *App) scheduleMessageViaService(ctx context.Context, accountID string, m
 	})
 	return result, err
 }
+
+// manager returns the helper calls that act on existing scheduled sends.
+func (c *mailboxServiceConnector) manager() (sendlaterservice.Manager, error) {
+	if c.scheduledSendManager != nil {
+		return c.scheduledSendManager, nil
+	}
+	client, err := c.getClient()
+	if err != nil {
+		return nil, err
+	}
+	return client, nil
+}
+
+// isServiceScheduledJob is true for a job held by the mailbox service: the
+// service route is on and the legacy Studio store has no job with this ID.
+func (a *App) isServiceScheduledJob(ctx context.Context, id string) bool {
+	if !a.sendLaterViaService() {
+		return false
+	}
+	store, err := clientStore(a.paths.Data)
+	if err != nil {
+		return false
+	}
+	defer store.Close()
+	has, err := store.Has(ctx, id)
+	return err == nil && !has
+}
+
+// updateServiceScheduledMessage cancels or refreshes a service job. Retry is
+// a Studio-channel concept: the service retries on its own.
+func (a *App) updateServiceScheduledMessage(ctx context.Context, id, action string) (ScheduleResult, error) {
+	var result ScheduleResult
+	api, err := a.mailboxService.manager()
+	if err != nil {
+		return result, err
+	}
+	switch action {
+	case "cancel":
+		result.Job, err = sendlaterservice.Cancel(ctx, api, id)
+	case "refresh":
+		result.Job, err = sendlaterservice.Refresh(ctx, api, id)
+	case "retry":
+		return result, errors.New("the mailbox service retries scheduled messages on its own")
+	default:
+		return result, errors.New("unknown scheduled-message action")
+	}
+	return result, err
+}
+
+// rescheduleServiceMessage moves a service job to a new due time.
+func (a *App) rescheduleServiceMessage(ctx context.Context, id, due string) (ScheduleResult, error) {
+	var result ScheduleResult
+	when, err := time.Parse(time.RFC3339, due)
+	if err != nil || !when.After(time.Now()) {
+		return result, errors.New("choose a future delivery time with an explicit timezone")
+	}
+	api, err := a.mailboxService.manager()
+	if err != nil {
+		return result, err
+	}
+	result.Job, err = sendlaterservice.Reschedule(ctx, api, id, when)
+	return result, err
+}

@@ -133,3 +133,70 @@ func TestScheduleMessageViaServiceRejectsPastTimeAndMessageSecurity(t *testing.T
 		t.Fatalf("helper called %d times for invalid requests", calls)
 	}
 }
+
+type fakeScheduledManager struct {
+	calls []string
+	err   error
+}
+
+func (f *fakeScheduledManager) GetScheduledSend(_ context.Context, id string) (*v1.ScheduledSendStatus, error) {
+	f.calls = append(f.calls, "get "+id)
+	return &v1.ScheduledSendStatus{ID: id, State: "queued"}, f.err
+}
+func (f *fakeScheduledManager) CancelScheduledSend(_ context.Context, id string) (*v1.ScheduledSendStatus, error) {
+	f.calls = append(f.calls, "cancel "+id)
+	return &v1.ScheduledSendStatus{ID: id, State: "cancelled"}, f.err
+}
+func (f *fakeScheduledManager) RescheduleScheduledSend(_ context.Context, id string, _ time.Time) (*v1.ScheduledSendStatus, error) {
+	f.calls = append(f.calls, "reschedule "+id)
+	return &v1.ScheduledSendStatus{ID: id, State: "queued"}, f.err
+}
+
+func serviceManagedApp(t *testing.T, manager *fakeScheduledManager) *App {
+	app := sendLaterApp(MailboxServiceStatus{Connected: true, WriteAuthorized: true}, func(context.Context) ([]v1.ScheduledSendStatus, error) { return nil, nil })
+	app.paths = &platform.Paths{Data: t.TempDir()}
+	app.mailboxService.scheduledSendManager = manager
+	return app
+}
+
+func TestServiceJobsUseTheServiceForCancelRefreshAndReschedule(t *testing.T) {
+	manager := &fakeScheduledManager{}
+	app := serviceManagedApp(t, manager)
+	if result, err := app.UpdateScheduledMessage("svc-job", "cancel"); err != nil || result.Job.State != "cancelled" || result.Job.Transport != "service" {
+		t.Fatalf("cancel = %+v %v", result, err)
+	}
+	if _, err := app.UpdateScheduledMessage("svc-job", "refresh"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := app.RescheduleMessage("svc-job", time.Now().Add(time.Hour).Format(time.RFC3339)); err != nil {
+		t.Fatal(err)
+	}
+	if got := len(manager.calls); got != 3 || manager.calls[0] != "cancel svc-job" || manager.calls[1] != "get svc-job" || manager.calls[2] != "reschedule svc-job" {
+		t.Fatalf("calls = %v", manager.calls)
+	}
+	if _, err := app.UpdateScheduledMessage("svc-job", "retry"); err == nil {
+		t.Fatal("retry should not be offered for service jobs")
+	}
+}
+
+func TestServiceConflictShowsPlainMessage(t *testing.T) {
+	manager := &fakeScheduledManager{err: &automationclient.APIError{StatusCode: http.StatusConflict, Fault: v1.NewFault(v1.CodeConflict, "started", false, nil)}}
+	app := serviceManagedApp(t, manager)
+	_, err := app.UpdateScheduledMessage("svc-job", "cancel")
+	if err == nil || err.Error() != "This message is already being sent and can no longer be changed." {
+		t.Fatalf("error = %v", err)
+	}
+}
+
+func TestOriginSplitsLegacyAndServiceJobs(t *testing.T) {
+	manager := &fakeScheduledManager{}
+	app := serviceManagedApp(t, manager)
+	if !app.isServiceScheduledJob(context.Background(), "unknown-to-studio") {
+		t.Fatal("a job missing from the Studio store should be a service job when the service route is on")
+	}
+	off := sendLaterApp(MailboxServiceStatus{}, nil)
+	off.paths = &platform.Paths{Data: t.TempDir()}
+	if off.isServiceScheduledJob(context.Background(), "x") {
+		t.Fatal("service route off must keep the legacy path")
+	}
+}

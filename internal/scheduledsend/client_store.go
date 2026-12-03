@@ -395,3 +395,14 @@ func (s *ClientStore) BindIdentity(ctx context.Context, identity *Identity) erro
 	}
 	return nil
 }
+
+// Has reports whether the legacy Studio store holds a job with this ID. It is
+// how the desktop tells a legacy job from one held by the mailbox service.
+func (s *ClientStore) Has(ctx context.Context, id string) (bool, error) {
+	var found string
+	err := s.db.QueryRowContext(ctx, "SELECT id FROM requests WHERE id = ?", id).Scan(&found)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
+	return err == nil, err
+}
