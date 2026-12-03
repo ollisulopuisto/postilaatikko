@@ -42,13 +42,19 @@ class Contract(unittest.TestCase):
         self.assertIn("no app icon", (HERE / "README.md").read_text())
 
     def _simulate(
-        self, fail=False, wrong_link=False, bg_link=False, picture_link=False
+        self,
+        fail=False,
+        wrong_link=False,
+        bg_link=False,
+        picture_link=False,
+        detach_missing=None,
     ):
         with tempfile.TemporaryDirectory() as td:
             image = Path(td) / "test image.dmg"
             image.write_bytes(b"original signed image")
             background = HERE / next(HERE.glob("welcome*.png")).name
             commands = []
+            detached = []
 
             def fake_run(*args):
                 commands.append(args)
@@ -56,6 +62,7 @@ class Contract(unittest.TestCase):
                     Path(args[-1]).write_bytes(b"new image")
                 elif args[:2] == ("hdiutil", "attach"):
                     mount = Path(args[args.index("-mountpoint") + 1])
+                    detached.append(mount)
                     (mount / "Test App.app").mkdir()
                     if bg_link:
                         (mount / ".background").symlink_to(Path(td) / "outside")
@@ -71,6 +78,17 @@ class Contract(unittest.TestCase):
                     return plistlib.dumps(
                         {"system-entities": [{"mount-point": str(mount)}]}
                     )
+                elif args[:2] == ("hdiutil", "detach") and detach_missing:
+                    raise subprocess.CalledProcessError(
+                        1, args, b"hdiutil: detach failed - No such file or directory"
+                    )
+                elif args[:2] == ("hdiutil", "info"):
+                    entities = []
+                    if detach_missing == "still-attached":
+                        entities = [{"mount-point": str(detached[0])}]
+                    return plistlib.dumps(
+                        {"images": [{"system-entities": entities}]}
+                    )
                 elif args[0] == "osascript":
                     if fail:
                         raise subprocess.CalledProcessError(1, args, b"Finder failed")
@@ -83,7 +101,9 @@ class Contract(unittest.TestCase):
                 mock.patch.object(layout, "run", fake_run),
                 mock.patch.dict(os.environ, {"DMG_WELCOME_CAPTURE_LOG": "0"}),
             ):
-                if fail or wrong_link or bg_link or picture_link:
+                if fail or wrong_link or bg_link or picture_link or (
+                    detach_missing == "still-attached"
+                ):
                     with self.assertRaises(
                         (RuntimeError, subprocess.CalledProcessError)
                     ):
@@ -100,6 +120,13 @@ class Contract(unittest.TestCase):
         commands = self._simulate()
         self.assertTrue(any(c[:2] == ("hdiutil", "verify") for c in commands))
         self.assertTrue(any(c[-1] == "Test App.app" for c in commands))
+
+    def test_detach_of_already_gone_mount_is_tolerated(self):
+        commands = self._simulate(detach_missing="gone")
+        self.assertTrue(any(c[:2] == ("hdiutil", "verify") for c in commands))
+
+    def test_detach_failure_of_attached_mount_is_still_an_error(self):
+        self._simulate(detach_missing="still-attached")
 
     def test_finder_failure_preserves_original(self):
         self._simulate(fail=True)
