@@ -1658,6 +1658,7 @@
     "deliveryTime": "Delivery time",
     "timezone": "Your timezone",
     "connection": "Studio connection",
+    "viaService": "Sent by your mailbox service at the chosen time.",
     "pairingHelp": "Create this device key, pair it on your Studio, then enter the helper key and the account ID shown there. Verify the helper key directly on the Studio before saving.",
     "createKey": "Create device key",
     "deviceKey": "This device’s public key",

@@ -25,6 +25,7 @@
   let clientKey = $state('')
   let keyAvailable = $state(false)
   let keyVerified = $state(false)
+  let viaService = $state(false)
   let configured = $state(false)
   let settingsOpen = $state(false)
   let due = $state('')
@@ -59,9 +60,10 @@
       helperAccountId = setup.config.helperAccountId || id
       clientKey = setup.clientKey || ''
       keyAvailable = setup.keyAvailable
-      configured = !!helperKey && !!setup.config.endpoint && keyAvailable
+      viaService = !!setup.viaMailboxService
+      configured = viaService || (!!helperKey && !!setup.config.endpoint && keyAvailable)
       keyVerified = configured
-      settingsOpen = setupOnly || !configured
+      settingsOpen = !viaService && (setupOnly || !configured)
       jobs = await api.listScheduledMessages(id) || []
     } catch (err) {
       error = String(err)
@@ -188,6 +190,9 @@
       </div>
     </div>{/if}
 
+    {#if viaService}
+      <p data-testid="send-later-service-note" class="text-xs text-muted-foreground">{$_('sendLater.viaService')}</p>
+    {:else}
     <details bind:open={settingsOpen} class="rounded-md border border-border p-3">
       <summary class="cursor-pointer text-sm font-medium">{$_('sendLater.connection')}</summary>
       <div class="mt-3 space-y-3">
@@ -218,6 +223,7 @@
           class="rounded-md border border-border px-3 py-2 text-sm disabled:opacity-50">{$_('sendLater.saveConnection')}</button>
       </div>
     </details>
+    {/if}
 
     {#if jobs.length && !setupOnly}
       <div class="space-y-2">

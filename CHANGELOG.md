@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- The Send later dialog hides the Studio connection section when your mailbox service sends the message, and says so (#427).
+
 - Send later through the paired mailbox service: cancel, refresh and reschedule now work on messages the service holds. A message that is already being sent says so instead of failing with a raw error (#427).
 
 - Send later through the paired mailbox service: when your desktop is paired and the service supports it, scheduling a message hands it to the service, which sends it at the chosen time. No Studio key or helper setup is needed. Repeat settings are carried; signing and encryption stay a helper setting on this route (#427).
