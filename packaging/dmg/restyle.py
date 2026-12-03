@@ -57,6 +57,33 @@ def run(*args: str) -> bytes:
     return subprocess.check_output(command, stderr=subprocess.STDOUT)
 
 
+def is_mounted(mounted: Path) -> bool:
+    info = plistlib.loads(run("hdiutil", "info", "-plist"))
+    return any(
+        e.get("mount-point") == str(mounted)
+        for image in info.get("images", [])
+        for e in image.get("system-entities", [])
+    )
+
+
+def detach(mounted: Path) -> None:
+    """Detach, tolerating only a mount that is already gone.
+
+    On CI runners the volume can disappear between the layout step and the
+    detach, so hdiutil reports "No such file or directory". That is fine when
+    hdiutil confirms the mount point is no longer attached. Any other failure,
+    including a busy volume that is still attached, stays a hard error.
+    """
+    try:
+        run("hdiutil", "detach", str(mounted))
+    except subprocess.CalledProcessError as exc:
+        gone = b"No such file or directory" in (exc.output or b"")
+        if gone and not is_mounted(mounted):
+            print(f"Mount already detached: {mounted.name}")
+            return
+        raise
+
+
 def restyle(image: Path, app_name: str, background: Path) -> None:
     if sys.platform != "darwin":
         raise RuntimeError("Finder DMG styling requires macOS; no image was changed")
@@ -134,7 +161,7 @@ def restyle(image: Path, app_name: str, background: Path) -> None:
             if not ds_store.is_file() or ds_store.stat().st_size == 0:
                 raise RuntimeError("Finder did not save the layout")
             run("sync")
-            run("hdiutil", "detach", str(mounted))
+            detach(mounted)
             attached = False
             final = work / "styled.dmg"
             print(
@@ -155,7 +182,7 @@ def restyle(image: Path, app_name: str, background: Path) -> None:
         finally:
             if attached:
                 # Do not force-detach a possibly busy disk. Failure is visible.
-                run("hdiutil", "detach", str(mounted))
+                detach(mounted)
     print(f"DMG welcome layout saved: {image.name}; sign/notarize only after this step")
     if (
         os.environ.get("DMG_WELCOME_CAPTURE_LOG") == "1"
