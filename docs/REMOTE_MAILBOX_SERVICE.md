@@ -76,7 +76,7 @@ Jobs use the same encrypted queue and worker as the older Studio channel (the pa
 
 Limits to know about:
 
-- The Scheduled pane lists service jobs together with legacy ones, sorted by due time. The helper keeps no subject, sender or recipients after delivery, so service jobs show state and time but not message details.
+- The Scheduled pane lists service jobs together with legacy ones, sorted by due time. While a message is pending, the helper returns its account, sender, recipients and subject. Once it is sent or cancelled the helper keeps nothing readable, so those rows show state and time only.
 - Cancel, refresh and reschedule work on service jobs. Once the helper has started delivery it answers 409, and the desktop shows "This message is already being sent and can no longer be changed." Retry does not apply; the helper retries on its own.
 - Messages are prepared without the local S/MIME and PGP stores, so signing or encrypting a scheduled message is refused on the service route.
 - Remote-mode drafts are not cleaned up automatically after a service job is queued.
