@@ -32,6 +32,7 @@ import (
 	"github.com/ollisulopuisto/postilaatikko/internal/operations"
 	"github.com/ollisulopuisto/postilaatikko/internal/pairing"
 	"github.com/ollisulopuisto/postilaatikko/internal/replylater"
+	"github.com/ollisulopuisto/postilaatikko/internal/sendlaterservice"
 	"github.com/ollisulopuisto/postilaatikko/internal/servicebootstrap"
 	"github.com/ollisulopuisto/postilaatikko/internal/settings"
 	"github.com/ollisulopuisto/postilaatikko/internal/triage"
@@ -126,13 +127,16 @@ type mailboxServiceConnector struct {
 	cachedViewFunc     func(context.Context, string) (*v1.CachedVirtualFolderView, error)
 	unreadCountsFunc   func(context.Context) (map[string]int, error)
 	mutateActionFunc   func(context.Context, v1.ActionRequest, string) (*v1.ActionResponse, error)
-	undoHistoryFunc    func(context.Context, int) ([]v1.ActionUndoSummary, error)
-	undoLatestFunc     func(context.Context, string) (*v1.ActionUndoResult, error)
-	undoOperationFunc  func(context.Context, string, string) (*v1.ActionUndoResult, error)
-	endpoint           string
-	transport          http.RoundTripper
-	pinnedTransport    http.RoundTripper
-	pinnedFingerprint  string
+	// listScheduledSendsFunc is a test seam for the Send later support probe.
+	listScheduledSendsFunc func(context.Context) ([]v1.ScheduledSendStatus, error)
+	sendLaterProbe         sendlaterservice.Probe
+	undoHistoryFunc        func(context.Context, int) ([]v1.ActionUndoSummary, error)
+	undoLatestFunc         func(context.Context, string) (*v1.ActionUndoResult, error)
+	undoOperationFunc      func(context.Context, string, string) (*v1.ActionUndoResult, error)
+	endpoint               string
+	transport              http.RoundTripper
+	pinnedTransport        http.RoundTripper
+	pinnedFingerprint      string
 }
 
 // transportForLocked returns the round tripper for a credential: an injected
@@ -286,6 +290,7 @@ func (c *mailboxServiceConnector) setRemoteCredential(endpoint string, credentia
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.endpoint = endpoint
+	c.sendLaterProbe.Reset()
 	c.credential = &credential
 	c.client = newMailboxAPIClientAtWithTimeout(endpoint, credential.Token, mailboxRemoteAPIRequestTimeout, c.transportForLocked(&credential))
 }
@@ -294,6 +299,7 @@ func (c *mailboxServiceConnector) setEndpoint(endpoint string) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.endpoint = endpoint
+	c.sendLaterProbe.Reset()
 	c.client = nil
 	c.credential = nil
 }
@@ -307,6 +313,7 @@ func (c *mailboxServiceConnector) clearCredential(endpoint string) error {
 		}
 	}
 	c.endpoint = endpoint
+	c.sendLaterProbe.Reset()
 	c.credential = nil
 	c.client = nil
 	return nil
