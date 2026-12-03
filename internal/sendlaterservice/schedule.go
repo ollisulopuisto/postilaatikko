@@ -60,12 +60,14 @@ func Schedule(ctx context.Context, api Scheduler, newID func() string, m Message
 
 // JobFromStatus maps a helper status to a ClientJob. The helper's queue states
 // (queued, retry, sending, sent, cancelled, failed, outcome_unknown) are the
-// same strings the Send later UI already handles. The helper status carries no
-// account, subject or recipients, so those stay empty unless the caller fills
-// them in.
+// same strings the Send later UI already handles. The helper adds account,
+// sender, recipients and subject only while a message is pending; for sent and
+// cancelled jobs those stay empty.
 func JobFromStatus(s v1.ScheduledSendStatus) scheduledsend.ClientJob {
 	return scheduledsend.ClientJob{
 		ID: s.ID, Revision: s.Revision, State: s.State, DueAt: s.DueAt, Code: s.Code, UpdatedAt: s.UpdatedAt,
 		Transport: TransportService,
+		AccountID: s.AccountID, From: s.From, To: s.To, ToCount: s.ToCount, Subject: s.Subject, Repeat: s.Repeat,
+		PreviewAvailable: s.Subject != "" || s.From != "",
 	}
 }

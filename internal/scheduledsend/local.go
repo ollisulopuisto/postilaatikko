@@ -177,3 +177,40 @@ func (s *Store) ListLocal(ctx context.Context, limit, offset int) ([]Status, err
 	}
 	return statuses, rows.Err()
 }
+
+// PendingMeta is what the helper can tell about a job that has not been
+// delivered yet. It is read from the sealed payload on demand and never stored
+// separately, so it vanishes with the payload once the job is sent or cancelled.
+type PendingMeta struct {
+	AccountID string
+	Preview   Preview
+}
+
+// PendingMetaLocal returns the account, sender, recipients and subject of a
+// locally submitted job that is still queued or waiting to retry. It reports
+// false for every other state, for cancel tombstones and for other clients' jobs.
+func (s *Store) PendingMetaLocal(ctx context.Context, jobID string) (PendingMeta, bool, error) {
+	var owner string
+	var state State
+	var envelope []byte
+	err := s.db.QueryRowContext(ctx, "SELECT client_key, state, envelope FROM jobs WHERE id = ?", jobID).Scan(&owner, &state, &envelope)
+	if errors.Is(err, sql.ErrNoRows) {
+		return PendingMeta{}, false, nil
+	}
+	if err != nil {
+		return PendingMeta{}, false, err
+	}
+	if owner != s.helper.PublicKey().String() || (state != Queued && state != Retry) {
+		return PendingMeta{}, false, nil
+	}
+	command, _, err := OpenCommand(envelope, s.helper)
+	if err != nil || command.Action != "schedule" || command.Delivery == nil {
+		return PendingMeta{}, false, nil
+	}
+	defer clear(command.Delivery.RFC822)
+	preview, err := deliveryPreview(command.Delivery)
+	if err != nil {
+		return PendingMeta{}, false, nil
+	}
+	return PendingMeta{AccountID: command.Delivery.AccountID, Preview: preview}, true, nil
+}

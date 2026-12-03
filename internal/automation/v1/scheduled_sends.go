@@ -48,6 +48,15 @@ type ScheduledSendStatus struct {
 	Attempts  int       `json:"attempts"`
 	Code      string    `json:"code,omitempty"`
 	UpdatedAt time.Time `json:"updatedAt"`
+	// The fields below are present only while the message is still pending.
+	// Once it is sent or cancelled the helper keeps nothing readable, so they
+	// are empty and omitted.
+	AccountID string `json:"accountId,omitempty"`
+	From      string `json:"from,omitempty"`
+	To        string `json:"to,omitempty"` // up to three recipients, comma separated
+	ToCount   int    `json:"toCount,omitempty"`
+	Subject   string `json:"subject,omitempty"`
+	Repeat    string `json:"repeat,omitempty"` // "unit:every" for a repeating series
 }
 
 // ScheduledSendList is one page of scheduled sends.

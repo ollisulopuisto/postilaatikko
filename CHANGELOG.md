@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- The mailbox service's Send later list shows account, sender, recipients and subject for messages that are still pending. Nothing readable is kept once a message is sent or cancelled (#427).
+
 - The Send later dialog hides the Studio connection section when your mailbox service sends the message, and says so (#427).
 
 - Send later through the paired mailbox service: cancel, refresh and reschedule now work on messages the service holds. A message that is already being sent says so instead of failing with a raw error (#427).

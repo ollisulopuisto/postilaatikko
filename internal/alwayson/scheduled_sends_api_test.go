@@ -129,3 +129,43 @@ func TestScheduledSendAPIJobIsDeliveredAtDueTime(t *testing.T) {
 }
 
 func toJSON(v any) string { b, _ := json.Marshal(v); return string(b) }
+
+func TestScheduledSendAPIShowsMetadataOnlyWhilePending(t *testing.T) {
+	mux, store := scheduledAPIFixture(t)
+	transport := &recordingTransport{}
+	worker := &scheduledsend.Worker{Store: store, Transport: transport}
+	pending, sending := uuid.NewString(), uuid.NewString()
+	cancelled := uuid.NewString()
+	for _, id := range []string{pending, cancelled} {
+		if code, body := scheduledAPIRequest(t, mux, "POST", "/v1/scheduled-sends", id, scheduledAPIMessage(time.Now().Add(time.Hour))); code != 200 {
+			t.Fatalf("create = %d %v", code, body)
+		}
+	}
+	if code, body := scheduledAPIRequest(t, mux, "POST", "/v1/scheduled-sends", sending, scheduledAPIMessage(time.Now().Add(time.Second))); code != 200 {
+		t.Fatalf("create = %d %v", code, body)
+	}
+	_, got := scheduledAPIRequest(t, mux, "GET", "/v1/scheduled-sends/"+pending, "", nil)
+	data := got["data"].(map[string]any)
+	if data["subject"] != "API" || data["from"] != "me@example.com" || data["to"] != "you@example.com" || data["accountId"] != "acc" || data["toCount"] != float64(1) {
+		t.Fatalf("pending job metadata = %v", data)
+	}
+	_, list := scheduledAPIRequest(t, mux, "GET", "/v1/scheduled-sends", "", nil)
+	if !strings.Contains(toJSON(list), `"subject":"API"`) {
+		t.Fatalf("list lacks metadata: %v", list)
+	}
+	scheduledAPIRequest(t, mux, "POST", "/v1/scheduled-sends/"+cancelled+"/cancel", "", nil)
+	_, got = scheduledAPIRequest(t, mux, "GET", "/v1/scheduled-sends/"+cancelled, "", nil)
+	if strings.Contains(toJSON(got), "subject") || strings.Contains(toJSON(got), "you@example.com") {
+		t.Fatalf("cancelled job still carries metadata: %v", got)
+	}
+	time.Sleep(1300 * time.Millisecond)
+	for range 3 {
+		if _, err := worker.ProcessNext(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_, got = scheduledAPIRequest(t, mux, "GET", "/v1/scheduled-sends/"+sending, "", nil)
+	if !strings.Contains(toJSON(got), `"state":"sent"`) || strings.Contains(toJSON(got), "subject") || strings.Contains(toJSON(got), "you@example.com") {
+		t.Fatalf("sent job still carries metadata: %v", got)
+	}
+}
