@@ -200,3 +200,28 @@ func TestOriginSplitsLegacyAndServiceJobs(t *testing.T) {
 		t.Fatal("service route off must keep the legacy path")
 	}
 }
+
+func TestScheduledPageMergesServiceJobs(t *testing.T) {
+	due := time.Date(2026, 12, 4, 9, 0, 0, 0, time.UTC)
+	list := func(context.Context) ([]v1.ScheduledSendStatus, error) {
+		return []v1.ScheduledSendStatus{
+			{ID: uuid.NewString(), State: "queued", DueAt: due, UpdatedAt: due},
+			{ID: uuid.NewString(), State: "cancelled", DueAt: due, UpdatedAt: due},
+		}, nil
+	}
+	app := sendLaterApp(MailboxServiceStatus{Connected: true, WriteAuthorized: true}, list)
+	app.paths = &platform.Paths{Data: t.TempDir()}
+	active, err := app.GetScheduledPage("", false, 10, 0)
+	if err != nil || active.Total != 1 || active.Jobs[0].Transport != "service" {
+		t.Fatalf("active page = %+v, %v", active, err)
+	}
+	history, err := app.GetScheduledPage("", true, 10, 0)
+	if err != nil || history.Total != 1 || history.Jobs[0].State != "cancelled" {
+		t.Fatalf("history page = %+v, %v", history, err)
+	}
+	off := sendLaterApp(MailboxServiceStatus{}, list)
+	off.paths = app.paths
+	if page, err := off.GetScheduledPage("", false, 10, 0); err != nil || page.Total != 0 {
+		t.Fatalf("route off should list legacy only: %+v, %v", page, err)
+	}
+}

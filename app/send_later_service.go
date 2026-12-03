@@ -179,3 +179,56 @@ func (a *App) rescheduleServiceMessage(ctx context.Context, id, due string) (Sch
 	result.Job, err = sendlaterservice.Reschedule(ctx, api, id, when)
 	return result, err
 }
+
+// mergedScheduledPage lists legacy Studio jobs and, when Send later goes
+// through the mailbox service, the service's jobs too, then pages the merged
+// list. If the service cannot be reached, the legacy list is returned alone.
+func (a *App) mergedScheduledPage(ctx context.Context, accountID string, history bool, limit, offset int) (scheduledsend.ClientPage, error) {
+	if !a.sendLaterViaService() {
+		return scheduledPage(ctx, a.paths.Data, accountID, history, limit, offset)
+	}
+	if limit < 1 || limit > 100 || offset < 0 {
+		return scheduledsend.ClientPage{Jobs: []scheduledsend.ClientJob{}}, errors.New("scheduled page requires limit 1..100 and nonnegative offset")
+	}
+	service, err := a.mailboxService.listScheduledSends(ctx)
+	if err != nil {
+		return scheduledPage(ctx, a.paths.Data, accountID, history, limit, offset)
+	}
+	var legacy []scheduledsend.ClientJob
+	var keyAvailable bool
+	for from := 0; ; from += 100 {
+		page, err := scheduledPage(ctx, a.paths.Data, accountID, history, 100, from)
+		if err != nil {
+			return page, err
+		}
+		keyAvailable = page.KeyAvailable
+		legacy = append(legacy, page.Jobs...)
+		if len(page.Jobs) < 100 || len(legacy) >= page.Total {
+			break
+		}
+	}
+	jobs, total := sendlaterservice.MergePage(legacy, service, history, limit, offset)
+	return scheduledsend.ClientPage{Jobs: jobs, Total: total, KeyAvailable: keyAvailable}, nil
+}
+
+// withServiceJobs appends the service's jobs to a legacy job list for the
+// Send later dialog. A service that cannot be reached leaves the list as is.
+func (a *App) withServiceJobs(ctx context.Context, jobs []scheduledsend.ClientJob) []scheduledsend.ClientJob {
+	if !a.sendLaterViaService() {
+		return jobs
+	}
+	service, err := a.mailboxService.listScheduledSends(ctx)
+	if err != nil {
+		return jobs
+	}
+	seen := make(map[string]bool, len(jobs))
+	for _, job := range jobs {
+		seen[job.ID] = true
+	}
+	for _, status := range service {
+		if !seen[status.ID] {
+			jobs = append(jobs, sendlaterservice.JobFromStatus(status))
+		}
+	}
+	return jobs
+}
