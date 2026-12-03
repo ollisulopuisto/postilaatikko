@@ -21,6 +21,9 @@ type SendLaterSetup struct {
 	Config       scheduledsend.ClientConfig `json:"config"`
 	ClientKey    string                     `json:"clientKey"`
 	KeyAvailable bool                       `json:"keyAvailable"`
+	// ViaMailboxService is true when Send later goes through the paired
+	// mailbox service, so the Studio connection needs no setup.
+	ViaMailboxService bool `json:"viaMailboxService"`
 }
 
 // ScheduleResult retains a persisted job ID even when no authenticated helper
@@ -213,7 +216,12 @@ func guardScheduledDraft(ctx context.Context, data, accountID, draftID string) e
 
 // GetSendLaterSetup returns public device pairing and account helper settings.
 func (a *App) GetSendLaterSetup(accountID string) (SendLaterSetup, error) {
-	return getSendLaterSetup(a.ctx, a.paths.Data, accountID)
+	setup, err := getSendLaterSetup(a.ctx, a.paths.Data, accountID)
+	if err != nil {
+		return setup, err
+	}
+	setup.ViaMailboxService = a.sendLaterViaService()
+	return setup, nil
 }
 
 // InitializeSendLaterClient explicitly creates the installation's keyring key.
