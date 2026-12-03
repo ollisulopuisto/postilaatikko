@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Scheduling a message through the paired mailbox service now removes the draft and its undo history once the helper confirms the job, warning if cleanup fails (#427).
 - The Scheduled pane shows a mailbox-service message only under the account it was scheduled for (#427).
 - Docs: `schedule.read` also returns account, sender, recipients and subject for pending Send later jobs (#427).
 

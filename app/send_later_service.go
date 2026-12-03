@@ -8,6 +8,8 @@ import (
 
 	"github.com/google/uuid"
 	v1 "github.com/ollisulopuisto/postilaatikko/internal/automation/v1"
+	"github.com/ollisulopuisto/postilaatikko/internal/draft"
+	"github.com/ollisulopuisto/postilaatikko/internal/logging"
 	"github.com/ollisulopuisto/postilaatikko/internal/scheduledsend"
 	"github.com/ollisulopuisto/postilaatikko/internal/sendlaterservice"
 	"github.com/ollisulopuisto/postilaatikko/internal/smtp"
@@ -74,8 +76,8 @@ func (c *mailboxServiceConnector) ScheduleSend(ctx context.Context, request v1.S
 // scheduleMessageViaService prepares the MIME once and hands it to the paired
 // mailbox service. The service queues, encrypts at rest and sends at the due
 // time with its own credentials, so no Studio key or local queue is involved.
-// The local draft guard and draft cleanup do not apply: they key on the local
-// Send later store, which holds no record of a service job.
+// Once the helper confirms the job, the draft and its undo history are removed
+// so it cannot also be sent by hand.
 func (a *App) scheduleMessageViaService(ctx context.Context, accountID string, message smtp.ComposeMessage, draftID, due string, repeat scheduledsend.Repeat) (ScheduleResult, error) {
 	var result ScheduleResult
 	when, err := time.Parse(time.RFC3339, due)
@@ -114,7 +116,34 @@ func (a *App) scheduleMessageViaService(ctx context.Context, accountID string, m
 	result.Job, err = sendlaterservice.Schedule(ctx, a.mailboxService, uuid.NewString, sendlaterservice.Message{
 		AccountID: accountID, DraftID: draftID, From: message.From.Address, To: message.AllRecipients(), RFC822: raw, Due: when, Repeat: rule,
 	})
-	return result, err
+	if err != nil {
+		return result, err
+	}
+	if draftID != "" {
+		if delErr := a.deleteScheduledServiceDraft(ctx, accountID, draftID); delErr != nil && !errors.Is(delErr, draft.ErrDraftNotFound) {
+			log := logging.WithComponent("app")
+			log.Warn().Err(delErr).Str("accountID", accountID).Str("draftID", draftID).Msg("Failed to delete draft after scheduling")
+			result.Error = "Scheduled, but the draft could not be removed"
+			return result, nil
+		}
+		if a.db != nil && a.db.DB != nil {
+			_ = a.draftHistoryStore().Clear(accountID + ":" + draftID)
+		}
+	}
+	return result, nil
+}
+
+func (a *App) deleteScheduledServiceDraft(ctx context.Context, accountID, draftID string) error {
+	if a.mailboxService != nil && a.mailboxService.deleteDraftFunc != nil {
+		return a.mailboxService.deleteDraftFunc(ctx, accountID, draftID)
+	}
+	if a.remoteServiceMode {
+		return a.DeleteComposerDraft(accountID, draftID, "")
+	}
+	if a.draftOps.draftStore != nil {
+		return a.DeleteDraft(draftID)
+	}
+	return nil
 }
 
 // manager returns the helper calls that act on existing scheduled sends.
