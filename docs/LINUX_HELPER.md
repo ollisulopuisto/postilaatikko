@@ -53,6 +53,8 @@ Configure accounts using the [headless account guide](HEADLESS_ACCOUNTS.md). If 
 
 Do not reinitialize an existing identity. Verify public keys independently before pairing; see [SEND_LATER.md](SEND_LATER.md). No new pairing handshake is included here.
 
+A desktop paired with a one-time code needs none of this for Send later: it schedules through the helper's mailbox API with no Studio key, extra port or helper CLI (see [REMOTE_MAILBOX_SERVICE.md](REMOTE_MAILBOX_SERVICE.md)). The Studio key channel and the `--identity studio` service below are the legacy path, for unpaired desktops and messages already queued.
+
 ## Install, inspect and control
 
 The following installs a loopback-only Send Later service without mailbox sync:

@@ -68,7 +68,20 @@ A desktop paired with a one-time code can queue, list, reschedule and cancel sch
 - `POST /v1/scheduled-sends` with an `Idempotency-Key` UUID (the job ID). The body holds `accountId`, `from`, `to` (all envelope recipients including Bcc), `rfc822` (the prepared message, base64, with one stable Message-ID and no Bcc header), optional `gmailThreadId` and `repeat`, and `dueAt` as RFC 3339 with an explicit zone. The same key with the same message returns the existing status; a different message is a 409.
 - `GET /v1/scheduled-sends`, `GET /v1/scheduled-sends/{id}`, `POST /v1/scheduled-sends/{id}/cancel`, `POST /v1/scheduled-sends/{id}/reschedule` (`{"dueAt": ...}`). Once delivery has started, cancel and reschedule return 409.
 
-Jobs use the same encrypted queue and worker as the older Studio channel (the payload is sealed with the helper's own key), and the helper sends with its stored account credentials. Status is read by polling; `scheduledsend.changed` events and the desktop switch-over are not wired yet, and the Studio channel stays for unpaired setups and already-queued jobs.
+Jobs use the same encrypted queue and worker as the older Studio channel (the payload is sealed with the helper's own key), and the helper sends with its stored account credentials.
+
+**No setup after pairing.** Once a desktop is paired with write access and the helper supports these routes, the Send later dialog schedules through the service on its own. It hides the "Studio connection" section and says "Sent by your mailbox service at the chosen time." There is no Studio key to create, no helper key to compare and no account ID to enter. If the helper is older, the device is read-only or the helper denies the `schedule.*` capabilities, the dialog keeps the Studio connection section.
+
+**The Studio key channel is legacy.** It stays for unpaired setups and for messages already queued through it; those still show in the Scheduled pane and can be cancelled or rescheduled there. New messages on a paired desktop go through the service.
+
+Limits to know about:
+
+- The Scheduled pane lists service jobs together with legacy ones, sorted by due time. While a message is pending, the helper returns its account, sender, recipients and subject. Once it is sent or cancelled the helper keeps nothing readable, so those rows show state and time only.
+- Cancel, refresh and reschedule work on service jobs. Once the helper has started delivery it answers 409, and the desktop shows "This message is already being sent and can no longer be changed." Retry does not apply; the helper retries on its own.
+- Messages are prepared without the local S/MIME and PGP stores, so signing or encrypting a scheduled message is refused on the service route.
+- Remote-mode drafts are not cleaned up automatically after a service job is queued.
+- Status is read by polling; `scheduledsend.changed` events are not wired yet. The list shows at most the helper's first 100 jobs.
+- If a create call times out, check the Scheduled pane before scheduling again, or the message may be sent twice.
 
 ## What runs on each computer
 
