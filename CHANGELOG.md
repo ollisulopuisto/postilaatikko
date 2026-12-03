@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 - The mailbox service's Send later list shows account, sender, recipients and subject for messages that are still pending. Nothing readable is kept once a message is sent or cancelled (#427).
+- The Scheduled pane and the Send later dialog list messages held by the paired mailbox service together with Studio-channel ones, sorted by due time, with sent and cancelled messages under history (#427).
 
 - The Send later dialog hides the Studio connection section when your mailbox service sends the message, and says so (#427).
 

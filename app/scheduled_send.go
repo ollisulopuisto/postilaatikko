@@ -260,7 +260,11 @@ func (a *App) ListScheduledMessages(accountID string) ([]scheduledsend.ClientJob
 		return nil, err
 	}
 	defer store.Close()
-	return store.List(a.ctx, accountID)
+	jobs, err := store.List(a.ctx, accountID)
+	if err != nil {
+		return nil, err
+	}
+	return a.withServiceJobs(a.ctx, jobs), nil
 }
 
 // UpdateScheduledMessage retries, refreshes, or cancels a stored encrypted job.
@@ -376,7 +380,7 @@ func (a *App) RescheduleMessage(id, due string) (ScheduleResult, error) {
 
 // GetScheduledPage returns paged delivery status and encrypted local previews.
 func (a *App) GetScheduledPage(accountID string, history bool, limit, offset int) (scheduledsend.ClientPage, error) {
-	return scheduledPage(a.ctx, a.paths.Data, accountID, history, limit, offset)
+	return a.mergedScheduledPage(a.ctx, accountID, history, limit, offset)
 }
 
 // RescheduleMessage changes a pending job's time using an authenticated revision.
