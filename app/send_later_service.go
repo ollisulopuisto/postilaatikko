@@ -107,18 +107,19 @@ func (a *App) scheduleMessageViaService(ctx context.Context, accountID string, m
 	if approximateSize > scheduledsend.MaxMessageBytes {
 		return result, errors.New("scheduled message exceeds the current 10 MiB MIME limit")
 	}
-	// Build the MIME directly: message security policies are device-local
-	// stores that a service-only desktop may not have, and a message that asks
-	// for signing or encryption was rejected above.
-	raw, err := message.ToRFC822At(when)
-	if err != nil {
-		return result, fmt.Errorf("failed to build message: %w", err)
-	}
-	defer clear(raw)
 	idempotencyKey, err := scheduledSendIdempotencyKey(accountID, draftID, when, message, rule)
 	if err != nil {
 		return result, fmt.Errorf("failed to derive scheduled send key: %w", err)
 	}
+	// Build the MIME directly: message security policies are device-local
+	// stores that a service-only desktop may not have, and a message that asks
+	// for signing or encryption was rejected above. Use idempotencyKey as the
+	// seed so Message-ID and multipart boundaries are byte-identical across retries.
+	raw, err := message.ToDeterministicRFC822At(when, idempotencyKey)
+	if err != nil {
+		return result, fmt.Errorf("failed to build message: %w", err)
+	}
+	defer clear(raw)
 	result.Job, err = sendlaterservice.Schedule(ctx, a.mailboxService, func() string { return idempotencyKey }, sendlaterservice.Message{
 		AccountID: accountID, DraftID: draftID, From: message.From.Address, To: message.AllRecipients(), RFC822: raw, Due: when, Repeat: rule,
 	})

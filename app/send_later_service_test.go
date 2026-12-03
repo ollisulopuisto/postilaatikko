@@ -164,6 +164,74 @@ func TestScheduleMessageViaServiceRetryUsesSameKeyAndKeepsOneJob(t *testing.T) {
 	}
 }
 
+func TestScheduleMessageViaServiceRetryAgainstRealStore(t *testing.T) {
+	helper, err := scheduledsend.GenerateIdentity()
+	if err != nil {
+		t.Fatal(err)
+	}
+	store, err := scheduledsend.OpenStore(filepath.Join(t.TempDir(), "queue"), helper)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+
+	attempt := 0
+	app := sendLaterApp(MailboxServiceStatus{Connected: true, WriteAuthorized: true}, func(context.Context) ([]v1.ScheduledSendStatus, error) { return nil, nil })
+	app.paths = &platform.Paths{Data: t.TempDir()}
+	app.mailboxService.scheduleSendFunc = func(ctx context.Context, req v1.ScheduledSendRequest, key string) (*v1.ScheduledSendStatus, error) {
+		attempt++
+		dueAt, parseErr := time.Parse(time.RFC3339, req.DueAt)
+		if parseErr != nil {
+			return nil, parseErr
+		}
+		status, schedErr := store.ScheduleLocal(ctx, key, scheduledsend.Delivery{
+			AccountID: req.AccountID,
+			From:      req.From,
+			To:        req.To,
+			RFC822:    req.RFC822,
+			DueAt:     dueAt,
+		})
+		if schedErr != nil {
+			return nil, schedErr
+		}
+		if attempt == 1 {
+			return nil, context.DeadlineExceeded
+		}
+		return &v1.ScheduledSendStatus{
+			ID:        status.ID,
+			Revision:  status.Revision,
+			State:     string(status.State),
+			DueAt:     status.DueAt,
+			UpdatedAt: status.UpdatedAt,
+		}, nil
+	}
+
+	message := smtp.ComposeMessage{
+		From:        smtp.Address{Address: "me@example.com"},
+		To:          []smtp.Address{{Address: "you@example.com"}},
+		Subject:     "Later",
+		TextBody:    "Hello",
+		HTMLBody:    "<p>Hello</p>",
+		Attachments: []smtp.Attachment{{Filename: "a.txt", ContentType: "text/plain", Content: []byte("abc")}},
+	}
+	due := time.Now().Add(time.Hour).Format(time.RFC3339)
+
+	if _, err := app.ScheduleMessage("acc-1", message, "draft-1", due, scheduledsend.Repeat{}); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("first attempt err = %v, want DeadlineExceeded", err)
+	}
+	result, err := app.ScheduleMessage("acc-1", message, "draft-1", due, scheduledsend.Repeat{})
+	if err != nil {
+		t.Fatalf("retry against real store failed: %v", err)
+	}
+	listed, err := store.ListLocal(context.Background(), 10, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(listed) != 1 || listed[0].ID != result.Job.ID {
+		t.Fatalf("listed = %+v, want 1 job with ID %q", listed, result.Job.ID)
+	}
+}
+
 func TestScheduleMessageViaServiceKeyChangesWithBodyDueOrDraft(t *testing.T) {
 	var keys []string
 	app := sendLaterApp(MailboxServiceStatus{Connected: true, WriteAuthorized: true}, func(context.Context) ([]v1.ScheduledSendStatus, error) { return nil, nil })
