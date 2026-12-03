@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Send later through the paired mailbox service: when your desktop is paired and the service supports it, scheduling a message hands it to the service, which sends it at the chosen time. No Studio key or helper setup is needed. Repeat settings are carried; signing and encryption stay a helper setting on this route (#427).
+
 - Send later: the desktop now detects when your paired mailbox service can send scheduled messages (probed once per connection) and reports it to the Send later dialog; no visible change yet (#427).
 
 - A remote request that the app gives up waiting for (for example a slow search across all accounts) now says "the app stopped waiting for the helper", names the route and the waiting limit, and no longer shows the raw helper URL. The helper may still be working on it.
