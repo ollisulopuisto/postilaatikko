@@ -12,6 +12,7 @@ export interface SendLaterSetup {
   config: SendLaterConfig
   clientKey: string
   keyAvailable: boolean
+  viaMailboxService?: boolean
 }
 
 export interface ScheduledJob {

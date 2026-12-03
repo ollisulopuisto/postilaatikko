@@ -1658,6 +1658,7 @@
     "deliveryTime": "Lähetysaika",
     "timezone": "Aikavyöhykkeesi",
     "connection": "Studio-yhteys",
+    "viaService": "Postipalvelusi lähettää viestin valittuna ajankohtana.",
     "pairingHelp": "Luo tämän laitteen avain ja parita se Studiossa. Syötä sitten Studion apuohjelman avain ja siellä näkyvä tilitunniste. Vertaa apuohjelman avainta suoraan Studiossa ennen tallennusta.",
     "createKey": "Luo laitteen avain",
     "deviceKey": "Tämän laitteen julkinen avain",
