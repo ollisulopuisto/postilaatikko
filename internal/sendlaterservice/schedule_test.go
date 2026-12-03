@@ -105,3 +105,15 @@ func TestJobFromStatusMapsEveryQueueState(t *testing.T) {
 		}
 	}
 }
+
+func TestJobFromStatusCarriesPendingMetadata(t *testing.T) {
+	due := time.Date(2026, 12, 4, 9, 0, 0, 0, time.UTC)
+	job := JobFromStatus(v1.ScheduledSendStatus{ID: "j", State: "queued", DueAt: due, AccountID: "acc", From: "me@example.com", To: "a@example.com, b@example.com", ToCount: 2, Subject: "Hello", Repeat: "week:1"})
+	if job.AccountID != "acc" || job.From != "me@example.com" || job.To != "a@example.com, b@example.com" || job.ToCount != 2 || job.Subject != "Hello" || job.Repeat != "week:1" || !job.PreviewAvailable {
+		t.Fatalf("metadata not mapped: %+v", job)
+	}
+	sent := JobFromStatus(v1.ScheduledSendStatus{ID: "j", State: "sent", DueAt: due})
+	if sent.Subject != "" || sent.PreviewAvailable {
+		t.Fatalf("a job without metadata must not claim a preview: %+v", sent)
+	}
+}

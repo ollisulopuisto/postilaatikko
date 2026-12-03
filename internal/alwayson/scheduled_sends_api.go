@@ -32,7 +32,7 @@ func (o *scheduledSendOperations) Schedule(ctx context.Context, jobID string, re
 		return v1.ScheduledSendStatus{}, v1.InvalidRequest(err.Error(), err)
 	}
 	status, err := o.store.ScheduleLocal(ctx, jobID, delivery)
-	return scheduledStatus(status, err)
+	return o.pending(ctx, status, err)
 }
 
 func (o *scheduledSendOperations) List(ctx context.Context, limit, offset int) ([]v1.ScheduledSendStatus, error) {
@@ -42,14 +42,14 @@ func (o *scheduledSendOperations) List(ctx context.Context, limit, offset int) (
 	}
 	items := make([]v1.ScheduledSendStatus, 0, len(statuses))
 	for _, status := range statuses {
-		items = append(items, toScheduledStatus(status))
+		items = append(items, o.withPendingMeta(ctx, toScheduledStatus(status)))
 	}
 	return items, nil
 }
 
 func (o *scheduledSendOperations) Get(ctx context.Context, jobID string) (v1.ScheduledSendStatus, error) {
 	status, err := o.store.GetLocal(ctx, jobID)
-	return scheduledStatus(status, err)
+	return o.pending(ctx, status, err)
 }
 
 func (o *scheduledSendOperations) Cancel(ctx context.Context, jobID string) (v1.ScheduledSendStatus, error) {
@@ -59,7 +59,28 @@ func (o *scheduledSendOperations) Cancel(ctx context.Context, jobID string) (v1.
 
 func (o *scheduledSendOperations) Reschedule(ctx context.Context, jobID string, dueAt time.Time) (v1.ScheduledSendStatus, error) {
 	status, err := o.store.RescheduleLocal(ctx, jobID, dueAt)
-	return scheduledStatus(status, err)
+	return o.pending(ctx, status, err)
+}
+
+func (o *scheduledSendOperations) pending(ctx context.Context, status scheduledsend.Status, err error) (v1.ScheduledSendStatus, error) {
+	result, err := scheduledStatus(status, err)
+	if err != nil {
+		return result, err
+	}
+	return o.withPendingMeta(ctx, result), nil
+}
+
+// withPendingMeta adds account, sender, recipients and subject to a job that
+// is still pending. Anything else is returned as is, so nothing readable
+// remains once the message is sent or cancelled.
+func (o *scheduledSendOperations) withPendingMeta(ctx context.Context, status v1.ScheduledSendStatus) v1.ScheduledSendStatus {
+	meta, ok, err := o.store.PendingMetaLocal(ctx, status.ID)
+	if err != nil || !ok {
+		return status
+	}
+	status.AccountID, status.From, status.To = meta.AccountID, meta.Preview.From, meta.Preview.To
+	status.ToCount, status.Subject, status.Repeat = meta.Preview.ToCount, meta.Preview.Subject, meta.Preview.Repeat
+	return status
 }
 
 func toScheduledStatus(s scheduledsend.Status) v1.ScheduledSendStatus {
