@@ -241,6 +241,9 @@ func (a *App) SaveSendLaterConfig(config scheduledsend.ClientConfig) error {
 
 // ScheduleMessage prepares MIME once and queues an E2EE delivery to the helper.
 func (a *App) ScheduleMessage(accountID string, message smtp.ComposeMessage, draftID, due string, repeat scheduledsend.Repeat) (ScheduleResult, error) {
+	if a.sendLaterViaService() {
+		return a.scheduleMessageViaService(a.ctx, accountID, message, draftID, due, repeat)
+	}
 	result, err := scheduleMessage(a.ctx, a.paths.Data, &a.composeOps, a.draftStore, accountID, message, draftID, due, repeat)
 	if err == nil {
 		result.Job = cleanupScheduledDraft(a.ctx, a.paths.Data, result.Job, &a.draftOps, a.cancelDraftSync, func(accountID, draftID string) {

@@ -3871,6 +3871,7 @@ export namespace scheduledsend {
 	    repeat?: string;
 	    draftCleanup: string;
 	    previewAvailable: boolean;
+	    transport?: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new ClientJob(source);
@@ -3893,6 +3894,7 @@ export namespace scheduledsend {
 	        this.repeat = source["repeat"];
 	        this.draftCleanup = source["draftCleanup"];
 	        this.previewAvailable = source["previewAvailable"];
+	        this.transport = source["transport"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {

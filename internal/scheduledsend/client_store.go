@@ -37,6 +37,9 @@ type ClientJob struct {
 	DraftCleanup     string    `json:"draftCleanup"`
 	DraftFingerprint string    `json:"-"`
 	PreviewAvailable bool      `json:"previewAvailable"`
+	// Transport is "service" for jobs held by the paired mailbox service.
+	// Empty means the legacy Studio channel.
+	Transport string `json:"transport,omitempty"`
 }
 
 // ClientStore persists ciphertext before submission so network failures can be
