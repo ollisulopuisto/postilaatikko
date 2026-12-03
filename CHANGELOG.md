@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- CI: added `TestLinuxScheduledSendE2E` to the Linux helper systemd job to verify pairing, scheduling 10 s ahead, and single-message delivery (#427).
 - The Scheduled pane shows a mailbox-service message only under the account it was scheduled for (#427).
 - Docs: `schedule.read` also returns account, sender, recipients and subject for pending Send later jobs (#427).
 
