@@ -210,8 +210,9 @@ func TestLinuxScheduledSendE2E(t *testing.T) {
 	}
 
 	jobID := uuid.NewString()
-	due := time.Now().Add(10 * time.Second).UTC().Format(time.RFC3339)
-	raw := []byte("From: ci@example.test\r\nTo: to@example.test\r\nSubject: CI scheduled e2e\r\n\r\nhello from CI\r\n")
+	dueTime := time.Now().Add(10 * time.Second).UTC()
+	due := dueTime.Format(time.RFC3339)
+	raw := []byte(fmt.Sprintf("From: ci@example.test\r\nTo: to@example.test\r\nSubject: CI scheduled e2e\r\nDate: %s\r\nMessage-ID: <%s@example.test>\r\n\r\nhello from CI\r\n", dueTime.Format(time.RFC1123Z), jobID))
 	scheduled, err := client.ScheduleSend(ctx, v1.ScheduledSendRequest{
 		AccountID: created.ID,
 		From:      "ci@example.test",
