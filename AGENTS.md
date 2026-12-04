@@ -33,7 +33,7 @@ CI quirks:
 - CI is change-scoped by `scripts/ci_scope.py`: documentation-only PRs skip the frontend/backend jobs, but the workflow still runs so required checks conclude.
 - UI browser regressions run under Playwright with a Chromium installed into `$RUNNER_TEMP`; they do not use a system browser.
 
-Known flaky tests: none documented as of 2026-11-17. If a test fails on an unrelated diff, check whether main passes it before changing code.
+Known flaky tests: `TestFlagMutationFallsBackOnlyWhenMailboxServiceIsUnavailable/unavailable_helper_uses_local_fallback` (app) failed once on a version-only PR (#463, 2026-12-04) and passed on rerun. If a test fails on an unrelated diff, check whether main passes it before changing code.
 
 Merge gate: a PR merges only when the required CI checks are green and the standing own review shows no open findings on the current head (owner's standing rule, 2026-11-22). Devin review is extra: still request it on every PR, but never wait for it before merging; address any findings it posts, before or after merge.
 

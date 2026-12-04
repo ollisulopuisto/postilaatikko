@@ -61,6 +61,8 @@ import (
 type App struct {
 	// Punakynä, the on-demand Finnish proofreader (see proofread.go).
 	proofreader *proofread.Manager
+	// Punakynä.app installer/updater (see proofread.go).
+	punakynaUpdater punakynaInstaller
 	// Keyset cursors for "load more" (conversation_cursor_memo.go).
 	cursorMemo cursorMemoHolder
 	// Optional per-client network dependency, set before startup. Nil uses the
@@ -587,6 +589,7 @@ func (a *App) Startup(ctx context.Context) {
 	// remote mode has only device-owned state.
 	log := logging.WithComponent("app")
 	a.initializeDesktopAutostart()
+	a.startPunakynaAutoUpdate(ctx)
 	if a.remoteServiceMode {
 		a.startRemoteWorkspace(ctx)
 		return

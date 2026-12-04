@@ -130,8 +130,16 @@
   "proofreader": {
     "enable": "Suomen oikoluku (Punakynä)",
     "help": "Oikeinkirjoitus, kielioppi ja tyylivinkit suomeksi. Toimii vain tällä koneella ja vain kirjoittaessasi; teksti ei lähde koneelta.",
-    "notInstalled": "Punakynää ei ole asennettu. Asenna se Päätteessä:",
-    "failed": "Punakynä ei käynnistynyt: {error}"
+    "notInstalled": "Punakynää ei ole asennettu.",
+    "failed": "Punakynä ei käynnistynyt: {error}",
+    "install": "Asenna Punakynä",
+    "installing": "Asennetaan…",
+    "terminalInstead": "Tai asenna Päätteessä",
+    "appVersion": "Punakynä.app {version}.",
+    "checkUpdates": "Tarkista päivitykset",
+    "installed": "Punakynä {version} asennettu.",
+    "upToDate": "Punakynä {version} on ajan tasalla.",
+    "installFailed": "Punakynän asennus epäonnistui: {error}"
   },
   "spellcheck": {
     "title": "Oikoluku",
