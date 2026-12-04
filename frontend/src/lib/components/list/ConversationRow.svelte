@@ -565,6 +565,7 @@
   isRead={contextMenuIsRead}
   {onActionComplete}
   onReply={useMultiSelect ? undefined : onReply}
+  onOpenInTab={!useMultiSelect && backendConversationId && onOpenInTab ? () => onOpenInTab(accountId, folderId, backendConversationId, folderType, conversation.subject || '') : undefined}
   onOpenChange={(open: boolean) => { if (open) handleContextMenu() }}
 >
   <div
