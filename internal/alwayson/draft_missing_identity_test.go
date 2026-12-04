@@ -36,9 +36,9 @@ func missingIdentityRuntime(t *testing.T) *SyncRuntime {
 func TestHelperDraftReadsTolerateMissingIdentity(t *testing.T) {
 	r := missingIdentityRuntime(t)
 	created, err := r.SaveDraft("", v1.DraftMutation{AccountID: "a", Message: smtp.ComposeMessage{
-		From:     smtp.Address{Name: "Jane Doe", Address: "me@example.com"},
-		Subject:  "test",
-		To:       []smtp.Address{{Address: "rcpt@example.net"}},
+		From:    smtp.Address{Name: "Jane Doe", Address: "me@example.com"},
+		Subject: "test",
+		To:      []smtp.Address{{Address: "rcpt@example.net"}},
 		TextBody: "test",
 	}})
 	if err != nil {
