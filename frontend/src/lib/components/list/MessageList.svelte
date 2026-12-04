@@ -36,6 +36,8 @@
   import ActionBar from '../kit/ActionBar.svelte'
   import SearchOperators from '../common/SearchOperators.svelte'
   import { ContextMenu, DropdownMenu } from 'bits-ui'
+  import TriageScopeMenu from './TriageScopeMenu.svelte'
+  import { isTriageScopeId, type TriageScope } from '$lib/list/triageScope'
   import { cn } from '$lib/utils'
   import { Button } from '$lib/components/ui/button'
   // @ts-ignore - wailsjs bindings
@@ -93,6 +95,9 @@
     // Triage views (Kaikki, Lukemattomat, Vaatii minua) are kept by the parent
     // across folders and scopes (#448); other filters stay local to this list.
     onTriageSelect?: (mode: '' | 'unread' | 'readLater') => void
+    // All folders scope (#448): shown as a token when the list is All folders.
+    triageScope?: TriageScope
+    onTriageScopeChange?: (scope: TriageScope) => void
   }
 
   let {
@@ -118,6 +123,8 @@
     triageFilter,
     onFilterChange,
     onTriageSelect,
+    triageScope,
+    onTriageScopeChange,
   }: Props = $props()
 
   // State
@@ -574,7 +581,7 @@
   function isUnifiedSpecialFolder(acctId: string, fldId: string): boolean {
     const acct = accountStore.accounts.find(a => a.account.id === acctId)
     if (!acct) return false
-    if (folderId === 'triage') return true // aggregate scope reloads after any account folder update
+    if (isTriageScopeId(folderId)) return true // aggregate scope reloads after any account folder update
     const configuredPath = (() => {
       const account: any = acct.account
       switch (folderId) {
@@ -3189,7 +3196,7 @@
   {#if !showSearch}
   <!-- Header -->
   <div class="spark-list-header flex flex-wrap items-center justify-between gap-y-1 px-4 py-3 border-b border-border">
-    <div class="flex min-w-0 flex-1 items-center gap-2 overflow-hidden" class:basis-full={folderId === 'triage'}>
+    <div class="flex min-w-0 flex-1 items-center gap-2 overflow-hidden" class:basis-full={isTriageScopeId(folderId)}>
       {#if showFolderToggle}
         <button
           class="p-1.5 -ml-1 rounded-md hover:bg-muted transition-colors"
@@ -3217,6 +3224,9 @@
           <div class="min-w-0">
             <h2 class="truncate font-semibold text-foreground" title={folderName}>{folderName}</h2>
           </div>
+          {#if isTriageScopeId(folderId) && triageScope && onTriageScopeChange}
+            <TriageScopeMenu scope={triageScope} onChange={onTriageScopeChange} onFoldersSaved={() => void loadConversations(undefined, 'replace')} />
+          {/if}
         {/if}
         <span class="spark-list-unread text-sm text-muted-foreground whitespace-nowrap">
           {$_('messageList.unread', { values: { count: unreadCount } })}
