@@ -71,5 +71,6 @@ export function moveQuickEntry(state: NavigationCards, id: string, targetId: str
 export function shortcutIndex(event: {code?: string; key: string; metaKey?: boolean; ctrlKey?: boolean; shiftKey?: boolean; altKey?: boolean}, mac: boolean): number {
   if (!(mac ? event.metaKey : event.ctrlKey) || event.shiftKey || event.altKey) return -1
   const digit = /^Digit[0-9]$/.test(event.code || '') ? event.code!.slice(-1) : event.key
-  return /^[0-9]$/.test(digit) ? (Number(digit) + 9) % 10 : -1
+  // ⌘1–⌘9 open favourites 1–9 (#448); ⌘0 does nothing, ⌘§ toggles the folder tree.
+  return /^[1-9]$/.test(digit) ? Number(digit) - 1 : -1
 }

@@ -68,7 +68,11 @@ export function openTimelineAtTarget(
         return
       }
       const offset = card.getBoundingClientRect().top - container.getBoundingClientRect().top + container.scrollTop
-      container.scrollTop = timelineScrollTop(offset)
+      // A pinned thread header (#448) covers the top of the view: land the
+      // card just below it instead of under it.
+      // Set inline by the viewer, so no computed-style lookup is needed.
+      const pinned = parseFloat(container.style?.getPropertyValue('--thread-head-height') ?? '') || 0
+      container.scrollTop = pinned > 0 ? timelineScrollTop(offset, pinned + 16) : timelineScrollTop(offset)
     },
     isCurrent,
     delays,

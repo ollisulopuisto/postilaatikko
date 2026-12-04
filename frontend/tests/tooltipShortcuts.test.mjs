@@ -59,20 +59,15 @@ test('withShortcut appends the registry combo and stays drift-free', () => {
   assert.equal(withShortcut('Send', 'composer.send', false), 'Send (Ctrl+Enter)')
 })
 
-test('message-pane triage quick-filter buttons show their filter bindings', async () => {
-  const app = await read('src/App.svelte')
-  assert.ok(app.includes("withShortcut($_('triage.all'), 'list.filterAll')"), 'Kaikki shows list.filterAll')
-  assert.ok(app.includes("withShortcut($_('triage.unread'), 'list.filterUnread')"), 'Lukemattomat shows list.filterUnread')
-  assert.ok(app.includes("withShortcut($_('triage.readLater'), 'list.filterReadLater')"), 'Myöhemmin shows list.filterReadLater')
+// #448: one view token replaced the triage button rows; it shows the cycle key.
+test('the view token shows the triage cycle binding', async () => {
+  const list = await read('src/lib/components/list/MessageList.svelte')
+  assert.ok(list.includes("withShortcut($_('shortcuts.action.triageCycle'), 'list.triageCycle')"), 'view token shows list.triageCycle')
 })
 
-test('folder-pane triage copy keeps plain titles: there the buttons prune folders, which has no binding', async () => {
+test('no separate triage button rows remain (the folder pane no longer reuses them to prune folders)', async () => {
   const app = await read('src/App.svelte')
-  const folderBar = app.split('\n').filter((line) => line.includes('triageButtonClick('))
-  assert.ok(folderBar.length >= 4, 'folder-pane triage buttons exist')
-  for (const line of folderBar) {
-    assert.ok(!line.includes('withShortcut'), `folder-pruning button keeps a plain title: ${line.trim().slice(0, 80)}`)
-  }
+  assert.ok(!app.includes('triageButtonClick('), 'triage button row removed')
 })
 
 test('composer undo/redo/send tooltips come from the keymap', async () => {

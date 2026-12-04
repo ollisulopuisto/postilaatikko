@@ -181,7 +181,7 @@
       {
         "label": "Folder Tree / Message List",
         "id": "app.folders",
-        "key": "⌘D",
+        "key": "⌘§",
         "shortcutId": "app.folders"
       },
       {
@@ -216,6 +216,12 @@
       {
         "label": "Filter",
         "children": [
+          {
+            "label": "Next Triage View",
+            "id": "filter.cycle",
+            "key": "⌘D",
+            "shortcutId": "list.triageCycle"
+          },
           {
             "label": "All Messages",
             "id": "filter.all",

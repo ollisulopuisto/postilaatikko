@@ -130,12 +130,16 @@ test('global Ctrl+Z publishes the returned operation ID for snapshot restoration
   }
 })
 
-test('search uses a full-width field and scoped workspace, with refresh and one explicit close', () => {
-  const workspace = messageListSource.slice(messageListSource.indexOf('{#if showSearch}\n    <section'), messageListSource.indexOf('<!-- Header -->'))
+// #448: one field; the scope is a token inside it (widening to all mail is a
+// menu choice), the server is a link, and there is one close control.
+test('search is one field with a scope token, refresh, a server link and one explicit close', () => {
+  const workspace = messageListSource.slice(messageListSource.indexOf('{#if showSearch}'), messageListSource.indexOf('<!-- Header -->'))
   assert.match(workspace, /searchUI\.searchMessages/)
-  assert.match(workspace, /class="w-full min-w-0/)
-  assert.match(workspace, /searchUI\.widen/)
+  assert.match(workspace, /class="min-w-0 flex-1 bg-transparent/)
+  assert.match(workspace, /searchUI\.scope/)
+  assert.match(workspace, /onWidenSearch\?\.\(searchQuery\)/)
   assert.match(workspace, /onclick=\{refreshActiveSearch\}/)
+  assert.match(workspace, /searchUI\.searchServerToo/)
   assert.equal((workspace.match(/onclick=\{clearSearch\}/g) || []).length, 1)
   assert.match(workspace, /limited=\{!allMailSearch\}/)
 })

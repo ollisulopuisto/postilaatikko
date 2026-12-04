@@ -6,7 +6,7 @@ import {mkdirSync,realpathSync} from 'node:fs'
 import {join} from 'node:path'
 const browserModule=process.env.POSTI_PLAYWRIGHT_PATH
 const captures='/tmp/posti-needs-me-captures'
-test('Needs me remains an unread-or-Later backend filter through folder switches',{skip:!browserModule,timeout:60000},async()=>{
+test('Needs me (the Later queue) is kept through folder switches',{skip:!browserModule,timeout:60000},async()=>{
   const root=fileURLToPath(new URL('..',import.meta.url));mkdirSync(captures,{recursive:true})
   const server=await createServer({root,cacheDir:join(root,'node_modules/.vite-test',String(process.pid),'needsMe'),plugins:[{name:'needs-me-mount',resolveId(id){if(id==='/needs-me-mount.js')return id},load(id){if(id==='/needs-me-mount.js')return `export {mount} from 'svelte'`}}],server:{host:'127.0.0.1',port:5208,strictPort:true,fs:{allow:[root,realpathSync(join(root,'node_modules'))]}},logLevel:'error'})
   await server.listen();const {chromium}=await import(browserModule);const browser=await chromium.launch({executablePath:process.env.POSTI_CHROMIUM_BUNDLED?undefined:'/usr/bin/google-chrome-stable',headless:true,args:['--no-sandbox']})
@@ -18,7 +18,7 @@ test('Needs me remains an unread-or-Later backend filter through folder switches
       window.runtime=new Proxy({EventsOnMultiple:()=>()=>{}},{get:(t,k)=>t[k]||(()=>Promise.resolve())})
       window.go={app:{App:new Proxy({},{get:(_,name)=>async(...args)=>{
         window.calls.push({name,args})
-        if(name==='GetConversations')return [{threadId:'sample',accountId:'a',folderId:args[1],subject:args[5]==='needsMe'?'Read, saved for later':'Other mail',snippet:'Synthetic example',messageCount:1,unreadCount:0,participants:[{name:'Example sender',email:'sender@example.test'}],latestDate:'2026-11-20T12:00:00Z',messageIds:['sample-message']}]
+        if(name==='GetConversations')return [{threadId:'sample',accountId:'a',folderId:args[1],subject:args[5]==='readLater'?'Read, saved for later':'Other mail',snippet:'Synthetic example',messageCount:1,unreadCount:0,participants:[{name:'Example sender',email:'sender@example.test'}],latestDate:'2026-11-20T12:00:00Z',messageIds:['sample-message']}]
         if(name==='GetFTSIndexStatus')return {isComplete:true,totalCount:1,indexedCount:1}
         if(name==='IsFTSIndexing')return false
         if(/Count/.test(name))return 1
@@ -29,10 +29,10 @@ test('Needs me remains an unread-or-Later backend filter through folder switches
       mount(C,{target:document.querySelector('#fixture')})
     })
     const last=()=>page.evaluate(()=>window.calls.filter(x=>x.name==='GetConversations').at(-1)?.args)
-    await page.getByText('Read, saved for later',{exact:true}).waitFor();assert.equal((await last())[5],'needsMe')
+    await page.getByText('Read, saved for later',{exact:true}).waitFor();assert.equal((await last())[5],'readLater')
     await page.getByRole('button',{name:'Projects fixture',exact:true}).click()
     await page.waitForFunction(()=>window.calls.filter(x=>x.name==='GetConversations').at(-1)?.args[1]==='projects-a')
-    assert.equal((await last())[5],'needsMe','folder change retains mode')
+    assert.equal((await last())[5],'readLater','folder change retains mode')
     await page.getByRole('button',{name:'All',exact:true}).click()
     await page.getByText('Other mail',{exact:true}).waitFor();assert.equal((await last())[5],'')
     await page.getByRole('button',{name:'Needs me',exact:true}).click()
@@ -49,7 +49,7 @@ test('Needs me remains an unread-or-Later backend filter through folder switches
 })
 
 
-test('real App retains Needs me through folder navigation and offers aggregate scope',{skip:!browserModule,timeout:90000},async()=>{
+test('real App keeps Needs me through folder navigation and into All folders',{skip:!browserModule,timeout:90000},async()=>{
   const root=fileURLToPath(new URL('..',import.meta.url))
   const server=await createServer({root,cacheDir:join(captures,'app-cache'),server:{host:'127.0.0.1',port:5209,strictPort:true,fs:{allow:[root,realpathSync(join(root,'node_modules'))]}},logLevel:'error'})
   await server.listen();const {chromium}=await import(browserModule);const browser=await chromium.launch({executablePath:process.env.POSTI_CHROMIUM_BUNDLED?undefined:'/usr/bin/google-chrome-stable',headless:true,args:['--no-sandbox']})
@@ -66,13 +66,15 @@ test('real App retains Needs me through folder navigation and offers aggregate s
 
     await page.goto('http://127.0.0.1:5209',{waitUntil:'domcontentloaded'})
     await page.locator('[data-mail-row-key]').first().waitFor({timeout:30000})
-    await page.getByRole('button',{name:'Needs me',exact:true}).first().click()
-    await page.waitForFunction(()=>window.backendCalls.some(([name,args])=>name==='GetUnifiedFolderConversations'&&args[4]==='needsMe'))
+    // The view token (#448): open it and choose Needs me, the Later queue.
+    await page.getByRole('button',{name:'Filter: All messages',exact:true}).click()
+    await page.getByRole('menuitem',{name:'Needs me',exact:true}).click()
+    await page.waitForFunction(()=>window.backendCalls.some(([name,args])=>name==='GetUnifiedFolderConversations'&&args[4]==='readLater'))
     // Call the existing app navigation event, the same boundary used by palette/pins.
     await page.evaluate(()=>window.dispatchEvent(new CustomEvent('postilaatikko:navigate',{detail:{id:'projects-fixture',kind:'folder',name:'Projects',accountId:'demo',folderId:'projects',path:'Projects'}})))
-    await page.waitForFunction(()=>window.backendCalls.some(([name,args])=>name==='GetConversations'&&args[1]==='projects'&&args[5]==='needsMe'))
+    await page.waitForFunction(()=>window.backendCalls.some(([name,args])=>name==='GetConversations'&&args[1]==='projects'&&args[5]==='readLater'))
     await page.evaluate(()=>window.dispatchEvent(new CustomEvent('postilaatikko:navigate',{detail:{id:'triage',kind:'system',name:'All folders',folderType:'triage'}})))
-    await page.waitForFunction(()=>window.backendCalls.some(([name,args])=>name==='GetUnifiedFolderConversations'&&args[0]==='triage'&&args[4]==='needsMe'))
+    await page.waitForFunction(()=>window.backendCalls.some(([name,args])=>name==='GetUnifiedFolderConversations'&&args[0]==='triage'&&args[4]==='readLater'))
     assert.equal(await page.getByText('All enabled accounts. Excludes Spam, Sent, Drafts, Archive, Trash, All Mail and hidden folders. Snoozed mail returns when due.',{exact:true}).count(),0)  // the explanatory paragraph was removed (sketch B)
     for(const lang of ['en','fi']){
       await page.evaluate(async lang=>{await(await import('/src/lib/i18n/index.ts')).initI18n(lang)},lang)

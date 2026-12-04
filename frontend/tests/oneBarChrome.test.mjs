@@ -10,34 +10,22 @@ const composer = await read('../src/ComposerApp.svelte')
 test('main window has no custom title bar row; the composer keeps its own', () => {
   assert.doesNotMatch(app, /<TitleBar|components\/common\/TitleBar/)
   assert.match(composer, /Custom Title Bar for frameless window/)
-  assert.match(app, /<WindowControls|<ExtensionRail windowControls/)
+  assert.match(app, /<WindowControls/)
 })
 
-test('traffic lights sit in the rail only in custom title bar mode, same condition as the old bar', () => {
-  assert.match(app, /<ExtensionRail windowControls=\{getShowTitleBar\(\) && !getNativeTitleBar\(\) && effectiveTitleBarMode === 'custom'\} onCloseWindow=\{handleClose\}/)
-  assert.match(rail, /\{#if windowControls\}[\s\S]*<WindowControls onClose=\{onCloseWindow\} \/>/)
-  assert.match(rail, /windowControls \? 'w-20' : 'w-12 pt-2'/)
+// #448: the window buttons live in a full-width title strip above the
+// columns, so the rail stays 48 px instead of widening to fit them.
+const strip = app.slice(app.indexOf('<!-- Title strip (#448)'), app.indexOf('<!-- Main Content -->'))
+
+test('traffic lights sit in the title strip only in custom title bar mode, same condition as the old bar', () => {
+  assert.match(app, /const customWindowControls = \$derived\(getShowTitleBar\(\) && !getNativeTitleBar\(\) && effectiveTitleBarMode === 'custom'\)/)
+  assert.match(strip, /\{#if customWindowControls\}\s*<WindowControls onClose=\{handleClose\} \/>/)
+  assert.doesNotMatch(rail, /WindowControls/)
 })
 
-// The rail must leave room for all three traffic lights; a too-narrow rail
-// clipped the green zoom button in half against the next column.
-const tailwindUnit = cls => {
-  const bracket = cls.match(/-\[([\d.]+)rem\]$/)
-  if (bracket) return parseFloat(bracket[1]) * 16
-  const scale = cls.match(/-(\d+)$/)
-  if (scale) return parseInt(scale[1], 10) * 4
-  throw new Error(`unrecognised Tailwind size class: ${cls}`)
-}
-
-test('custom title bar rail fits the three traffic lights without clipping', () => {
-  const railClass = rail.match(/windowControls \? '([^']+)'/)[1]
-  const stripClass = rail.match(/<div class="([^"]*\bh-10\b[^"]*)"[^>]*--wails-draggable: drag/)[1]
-  const padClass = stripClass.split(/\s+/).find(cls => cls.startsWith('px-'))
-  const buttonClass = controls.match(/\bw-\d+\b(?=\s+h-\d+\s+rounded-full)/)[0]
-  const gapClass = controls.match(/\bgap-\d+\b/)[0]
-  const available = tailwindUnit(railClass) - 2 * tailwindUnit(padClass)
-  const needed = 3 * tailwindUnit(buttonClass) + 2 * tailwindUnit(gapClass)
-  assert.ok(available >= needed, `rail content width ${available}px cannot fit the traffic lights (${needed}px)`)
+test('the rail keeps its 48 px width; the full-width strip leaves the traffic lights room', () => {
+  assert.match(rail, /<nav class="flex flex-col items-stretch w-12 pt-2 /)
+  assert.match(strip, /class="flex h-10 shrink-0 items-center/)
 })
 
 test('traffic lights are in the standard Mac order and opt out of dragging', () => {
@@ -45,18 +33,19 @@ test('traffic lights are in the standard Mac order and opt out of dragging', () 
   assert.ok(order.every(i => i > -1))
   assert.deepEqual([...order].sort((a, b) => a - b), order)
   assert.match(controls, /--wails-draggable: no-drag/)
-  assert.match(rail, /h-10[^\n]*--wails-draggable: drag|--wails-draggable: drag[^\n]*\n\s*<WindowControls/)
+  assert.match(strip, /h-10[^\n]*--wails-draggable: drag/)
 })
 
-test('history arrows and the new window button live in the viewer pane tab row', () => {
-  const row = app.slice(app.indexOf('<MessageHistoryBar'), app.indexOf('{#if activeMailWorkspace === \'primary\'}\n      <ConversationViewer'))
-  assert.match(row, /mailWindow\.newWindow/)
+test('history arrows and the new window button live in the title strip', () => {
+  assert.match(strip, /<MessageHistoryBar/)
+  assert.match(strip, /mailWindow\.newWindow/)
   assert.equal((app.match(/<MessageHistoryBar/g) || []).length, 1)
 })
 
-test('double-clicking the drag strip still toggles maximise, and the buttons do not drag', () => {
-  assert.match(rail, /--wails-draggable: drag"[^>]*ondblclick=\{\(\) => void toggleMaximise\(\)\}/)
-  assert.match(rail, /import \{ toggleMaximise \}/)
+test('double-clicking empty strip space toggles maximise, and the buttons do not drag', () => {
+  assert.match(strip, /--wails-draggable: drag" ondblclick=\{\(e\) => \{ if \(e\.target === e\.currentTarget\) void toggleMaximise\(\) \}\}/)
+  assert.match(strip, /style="--wails-draggable: no-drag"/)
+  assert.match(app, /import \{ toggleMaximise \}/)
 })
 
 test('the zoom button and the strip share one maximised state, so the label never goes stale', async () => {

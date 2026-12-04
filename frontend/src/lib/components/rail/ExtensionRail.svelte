@@ -1,8 +1,6 @@
 <script lang="ts">
-  let { onSearch = () => {}, onAddVirtualFolder = () => {}, onRevealContext = () => {}, onHideContext = () => {}, foldersOpen = false, windowControls = false, onCloseWindow }: { onSearch?: () => void; onAddVirtualFolder?: () => void; onRevealContext?: () => void; onHideContext?: () => void; foldersOpen?: boolean; windowControls?: boolean; onCloseWindow?: () => void } = $props()
+  let { onSearch = () => {}, onAddVirtualFolder = () => {}, onRevealContext = () => {}, onHideContext = () => {}, foldersOpen = false }: { onSearch?: () => void; onAddVirtualFolder?: () => void; onRevealContext?: () => void; onHideContext?: () => void; foldersOpen?: boolean } = $props()
   import RailButton from './RailButton.svelte'
-  import WindowControls from '$lib/components/common/WindowControls.svelte'
-  import { toggleMaximise } from '$lib/windowState.svelte'
   import { getRailTabs } from '$lib/stores/extensionRegistry.svelte'
   import { getActiveExtension, setActiveExtension } from '$lib/stores/uiState.svelte'
   import { navigationCards as nav } from '$lib/stores/navigationCards.svelte'
@@ -54,14 +52,7 @@
   }
 </script>
 <svelte:window onkeydown={keydown} />
-<nav class="flex flex-col items-stretch {windowControls ? 'w-20' : 'w-12 pt-2'} flex-shrink-0 bg-muted/30 border-r border-border" aria-label={$_('navigation.quickAccess')} onmouseenter={onRevealContext} onmouseleave={onHideContext}>
-  {#if windowControls}
-    <!-- One bar: the traffic lights live in the top-left corner of the rail, with a drag region around them. -->
-    <!-- svelte-ignore a11y_no_static_element_interactions -->
-    <div class="flex h-10 shrink-0 items-center px-3 select-none" style="--wails-draggable: drag" ondblclick={() => void toggleMaximise()}>
-      <WindowControls onClose={onCloseWindow} />
-    </div>
-  {/if}
+<nav class="flex flex-col items-stretch w-12 pt-2 flex-shrink-0 bg-muted/30 border-r border-border" aria-label={$_('navigation.quickAccess')} onmouseenter={onRevealContext} onmouseleave={onHideContext}>
   <div data-search-anchor><RailButton icon="mdi:magnify" label="Search all mail" active={false} onclick={onSearch} /></div>
   <RailButton icon="mdi:email" label="Mail" active={getActiveExtension() === 'mail'} onclick={() => setActiveExtension('mail')} />
   <RailButton icon="mdi:folder-multiple-outline" label={withShortcut($_('shortcuts.action.folders'), 'app.folders')} active={foldersOpen} onclick={() => void executeCommand('app.folders')} />
@@ -70,7 +61,7 @@
       icon={quickIcon(entry)}
       initial={entry.kind === 'folder' || entry.kind === 'virtual' ? favoriteInitial(entry.name) : undefined}
       color={entry.kind === 'folder' || entry.kind === 'virtual' ? favoriteColor(entry.id) : undefined}
-      label={`${entry.name} (${mac ? '⌘' : 'Ctrl+'}${(index + 1) % 10}) · ${$_('navigation.dragQuick')}`}
+      label={index < 9 ? `${entry.name} (${mac ? '⌘' : 'Ctrl+'}${index + 1}) · ${$_('navigation.dragQuick')}` : `${entry.name} · ${$_('navigation.dragQuick')}`}
       active={false}
       quickId={entry.id}
       draggable

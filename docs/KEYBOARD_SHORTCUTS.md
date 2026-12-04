@@ -27,7 +27,7 @@ On macOS, `⌘` works wherever `Ctrl` is listed below, unless macOS reserves the
 | `c` / `Ctrl+N` (macOS `⌘N`) | New message |
 | `/` / `Ctrl+S` (macOS `⌘S`) / `Ctrl+Shift+F` (macOS `⌘⇧F`) | Search |
 | `Ctrl+F` (macOS `⌘F`) | Find in message |
-| `Ctrl+D` (macOS `⌘D`) | Show folder tree or message list |
+| `Ctrl+§` (macOS `⌘§`) | Show folder tree or message list |
 | `z` / `Ctrl+Z` (macOS `⌘Z`) | Undo last action |
 | `Ctrl+Shift+A` (macOS `⌘⇧A`) | Sync all accounts (again to cancel) |
 | `Ctrl+Shift+S` (macOS `⌘⇧S`) | Sync current folder (again to cancel) |
@@ -74,6 +74,7 @@ On macOS, `⌘` works wherever `Ctrl` is listed below, unless macOS reserves the
 | `Space` / `x` | Check or uncheck |
 | `Enter` (macOS `↩`) / `o` | Open |
 | `Ctrl+A` (macOS `⌘A`) | Select all messages |
+| `Ctrl+D` (macOS `⌘D`) | Cycle triage: All → Unread → Needs me |
 | `Ctrl+Alt+1` (macOS `⌘⌥1`) | Filter: All messages |
 | `Ctrl+Alt+2` (macOS `⌘⌥2`) | Filter: Unread |
 | `Ctrl+Alt+4` (macOS `⌘⌥4`) / `Ctrl+Alt+3` (macOS `⌘⌥3`) | Filter: Later |
@@ -88,7 +89,7 @@ On macOS, `⌘` works wherever `Ctrl` is listed below, unless macOS reserves the
 | `Ctrl+Shift+R` (macOS `⌘⇧R`) / `a` | Reply all |
 | `f` / `Ctrl+L` (macOS `⌘L`) | Forward |
 | `e` / `Ctrl+E` (macOS `⌘E`) | Archive and mark as read |
-| `l` / `Ctrl+U` (macOS `⌘U`) / `Shift+L` (macOS `⇧L`) / `Ctrl+I` (macOS `⌘I`) | Save for later |
+| `l` / `Ctrl+U` (macOS `⌘U`) / `Shift+L` (macOS `⇧L`) / `Ctrl+I` (macOS `⌘I`) | Deal with later |
 | `h` | Snooze conversation |
 | `!` / `Ctrl+J` (macOS `⌘J`) | Mark as spam |
 | `#` / `Delete` (macOS `⌦`) / `Backspace` (macOS `⌫`) / `d` | Move to trash |
