@@ -612,6 +612,8 @@ export function InitiateShutdown():Promise<void>;
 
 export function InstallMailboxService():Promise<app.MailboxServiceLifecycleStatus>;
 
+export function InstallOrUpdatePunakyna():Promise<proofread.UpdateResult>;
+
 export function IsExtensionEnabled(arg1:string):Promise<boolean>;
 
 export function IsFTSIndexComplete(arg1:string):Promise<boolean>;

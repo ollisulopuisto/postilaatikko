@@ -85,12 +85,24 @@ func NewManager(opts Options) *Manager {
 	return &Manager{opts: opts, client: &http.Client{Timeout: 20 * time.Second}}
 }
 
-// FindCommand looks for punakyna where `uv tool install` and Homebrew put it.
-// Apps started from Finder get a minimal PATH, so the usual places are tried
-// explicitly.
+// appPaths are the Punakynä.app installs tried first.
+var appPaths = func() []string {
+	home, _ := os.UserHomeDir()
+	return []string{DefaultAppPath, filepath.Join(home, "Applications", appName)}
+}()
+
+// FindCommand looks for Punakynä.app first, then the punakyna command where
+// `uv tool install` and Homebrew put it. Apps started from Finder get a
+// minimal PATH, so the usual places are tried explicitly.
 func FindCommand() (string, error) {
 	if path := os.Getenv("PUNAKYNA_BIN"); path != "" {
 		return path, nil
+	}
+	for _, app := range appPaths {
+		launcher := filepath.Join(app, "Contents", "MacOS", "punakyna")
+		if info, err := os.Stat(launcher); err == nil && !info.IsDir() && info.Mode()&0o111 != 0 {
+			return launcher, nil
+		}
 	}
 	if path, err := exec.LookPath("punakyna"); err == nil {
 		return path, nil

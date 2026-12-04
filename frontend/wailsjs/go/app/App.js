@@ -1162,6 +1162,10 @@ export function InstallMailboxService() {
   return window['go']['app']['App']['InstallMailboxService']();
 }
 
+export function InstallOrUpdatePunakyna() {
+  return window['go']['app']['App']['InstallOrUpdatePunakyna']();
+}
+
 export function IsExtensionEnabled(arg1) {
   return window['go']['app']['App']['IsExtensionEnabled'](arg1);
 }

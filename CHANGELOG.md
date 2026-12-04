@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Punakynä without Terminal: Settings → Composer → Spellcheck has "Install Punakynä", which downloads Punakynä.app from its GitHub release and installs it in Applications. It installs only an app signed by our Apple developer team, accepted by Gatekeeper (notarized), matching the release checksum and version. An installed Punakynä.app is updated automatically (checked daily, applied while it is not running), and Settings shows its version with "Check for updates". Postilaatikko prefers Punakynä.app over a `uv tool` install. Needs the first Punakynä.app release (punakyna PRs #63 and #64 and the signing secrets).
+
 ## Postilaatikko 2026.12.04.5
 
 - Finnish proofreading with Punakynä in the composer: spelling (red), grammar (blue) and style tips (dotted) underlined as you write; right-click shows Punakynä's explanation and its fixes. Punakynä runs on this computer only, started when you write and stopped five idle minutes later; text never leaves the machine. Paragraphs in other languages keep the built-in checker. Install once: `brew install libvoikko voikko-fi` and `uv tool install git+https://github.com/ollisulopuisto/punakyna`. Settings → Composer → Spellcheck has the switch and shows whether it is installed.

@@ -1177,6 +1177,7 @@ export namespace app {
 	    running: boolean;
 	    path: string;
 	    error: string;
+	    appVersion: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new ProofreaderStatus(source);
@@ -1189,6 +1190,7 @@ export namespace app {
 	        this.running = source["running"];
 	        this.path = source["path"];
 	        this.error = source["error"];
+	        this.appVersion = source["appVersion"];
 	    }
 	}
 	export class QueueFolderCounts {
@@ -3701,7 +3703,22 @@ export namespace proofread {
 	        this.replacements = source["replacements"];
 	    }
 	}
-
+	export class UpdateResult {
+	    updated: boolean;
+	    version: string;
+	    previous: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new UpdateResult(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.updated = source["updated"];
+	        this.version = source["version"];
+	        this.previous = source["previous"];
+	    }
+	}
 }
 
 export namespace reactions {

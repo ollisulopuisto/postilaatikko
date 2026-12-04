@@ -1,6 +1,7 @@
 package app
 
 import (
+	"context"
 	"path/filepath"
 	"testing"
 
@@ -69,5 +70,54 @@ func TestComposerWindowsCanProofread(t *testing.T) {
 	}
 	if _, ok := methods["SetProofreaderEnabled"]; ok {
 		t.Error("changing the setting is not a composer operation")
+	}
+}
+
+type fakePunakynaUpdater struct {
+	installed, latest string
+	updates           int
+}
+
+func (f *fakePunakynaUpdater) Update(context.Context) (proofread.UpdateResult, error) {
+	f.updates++
+	return proofread.UpdateResult{Updated: true, Version: f.latest, Previous: f.installed}, nil
+}
+func (f *fakePunakynaUpdater) LatestVersion(context.Context) (string, error) { return f.latest, nil }
+func (f *fakePunakynaUpdater) Installed() string                             { return f.installed }
+
+// The daily check updates an installed Punakynä.app only when a newer release
+// exists; it never installs one on its own.
+func TestPunakynaAutoUpdate(t *testing.T) {
+	for _, tc := range []struct {
+		name              string
+		installed, latest string
+		want              int
+	}{
+		{"newer release", "0.1.29", "0.1.30", 1},
+		{"up to date", "0.1.30", "0.1.30", 0},
+		{"not installed: no automatic first install", "", "0.1.30", 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			a := proofreadTestApp(t)
+			a.proofreader = proofread.NewManager(proofread.Options{Find: func() (string, error) { return "", proofread.ErrNotInstalled }})
+			fake := &fakePunakynaUpdater{installed: tc.installed, latest: tc.latest}
+			a.punakynaUpdater = fake
+			a.autoUpdatePunakyna(context.Background())
+			if fake.updates != tc.want {
+				t.Fatalf("updates = %d, want %d", fake.updates, tc.want)
+			}
+		})
+	}
+}
+
+// Installing from Settings works without a previous install.
+func TestInstallPunakynaFromSettings(t *testing.T) {
+	a := proofreadTestApp(t)
+	a.proofreader = proofread.NewManager(proofread.Options{Find: func() (string, error) { return "", proofread.ErrNotInstalled }})
+	fake := &fakePunakynaUpdater{latest: "0.1.30"}
+	a.punakynaUpdater = fake
+	result, err := a.InstallOrUpdatePunakyna()
+	if err != nil || !result.Updated || fake.updates != 1 {
+		t.Fatalf("result = %+v, err = %v, updates = %d", result, err, fake.updates)
 	}
 }

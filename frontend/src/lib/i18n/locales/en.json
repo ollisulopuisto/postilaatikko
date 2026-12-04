@@ -130,8 +130,16 @@
   "proofreader": {
     "enable": "Finnish proofreading (Punakynä)",
     "help": "Spelling, grammar and style tips for Finnish text. Runs on this computer only while you write; the text never leaves it.",
-    "notInstalled": "Punakynä is not installed. Install it in Terminal:",
-    "failed": "Punakynä could not start: {error}"
+    "notInstalled": "Punakynä is not installed.",
+    "failed": "Punakynä could not start: {error}",
+    "install": "Install Punakynä",
+    "installing": "Installing…",
+    "terminalInstead": "Or install in Terminal",
+    "appVersion": "Punakynä.app {version}.",
+    "checkUpdates": "Check for updates",
+    "installed": "Punakynä {version} installed.",
+    "upToDate": "Punakynä {version} is up to date.",
+    "installFailed": "Installing Punakynä failed: {error}"
   },
   "spellcheck": {
     "title": "Spellcheck",
