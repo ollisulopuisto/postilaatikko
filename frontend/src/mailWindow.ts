@@ -10,6 +10,7 @@ import { initTheme } from './lib/stores/theme.svelte'
 import { loadImageAllowlist } from './lib/stores/imageAllowlist.svelte'
 import { createMailWindowBackend, type MailScope } from './lib/windows/mailWindow'
 import { GetSystemTheme } from '../wailsjs/go/app/App'
+import { bootStep } from './lib/windows/bootSteps'
 
 interface MailBackend {
   GetConfig(): Promise<MailScope>
@@ -23,15 +24,18 @@ async function bootstrap() {
     await new Promise(resolve => setTimeout(resolve, 25))
   }
   const backend = host.go.app.ReaderApp
-  const config = await backend.GetConfig()
+  const status = document.getElementById('boot-status')
+  const opening = status?.textContent || 'Opening mail…'
+  const onStep = (name: string) => { if (status) status.textContent = `${opening} ${name}` }
+  const config = await bootStep('config', () => backend.GetConfig(), { onStep })
   // Detached windows own their UI state in this process. Reading the primary
   // window's state over IPC here delays first paint and can stall behind
   // database work, leaving a blank window until the IPC deadline expires.
   host.go.app.App = createMailWindowBackend(backend, {})
-  await initI18n()
-  const theme = await loadSettings()
-  await Promise.all([loadUIState(), loadImageAllowlist()])
-  await initTheme(theme, GetSystemTheme)
+  await bootStep('translations', () => initI18n(), { onStep })
+  const theme = await bootStep('settings', () => loadSettings(), { onStep })
+  await bootStep('ui state', () => Promise.all([loadUIState(), loadImageAllowlist()]), { onStep })
+  await bootStep('theme', () => initTheme(theme, GetSystemTheme), { onStep })
   installNativeMenu()
   mount(MailWindowApp, { target: document.getElementById('app')!, props: { config } })
   document.getElementById('boot-status')?.remove()
