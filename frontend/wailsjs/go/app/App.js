@@ -834,6 +834,10 @@ export function GetNativeTitleBar() {
   return window['go']['app']['App']['GetNativeTitleBar']();
 }
 
+export function GetNotificationFolders() {
+  return window['go']['app']['App']['GetNotificationFolders']();
+}
+
 export function GetOAuthBuildStatus() {
   return window['go']['app']['App']['GetOAuthBuildStatus']();
 }
@@ -1788,6 +1792,10 @@ export function SetMessageListSortOrder(arg1) {
 
 export function SetNativeTitleBar(arg1) {
   return window['go']['app']['App']['SetNativeTitleBar'](arg1);
+}
+
+export function SetNotificationFolders(arg1, arg2, arg3) {
+  return window['go']['app']['App']['SetNotificationFolders'](arg1, arg2, arg3);
 }
 
 export function SetOAuthCreds(arg1, arg2, arg3) {
