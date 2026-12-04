@@ -1397,6 +1397,7 @@
   "editor": {
     "format": "Message format",
     "markdownPreview": "Preview",
+    "markdownSource": "Source",
     "markdown": "Markdown",
     "bold": "Bold",
     "italic": "Italic",

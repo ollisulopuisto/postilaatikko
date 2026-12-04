@@ -549,10 +549,11 @@
       class:bg-muted={markdownPreview}
       aria-pressed={markdownPreview}
       onclick={onTogglePreview}
-      title={$_('editor.markdownPreview')}
+      title={$_('editor.markdownSource')}
+      aria-label={$_('editor.markdownSource')}
     >
-      <Icon icon="mdi:eye-outline" class="w-5 h-5" />
-      <span class="hidden sm:inline">{$_('editor.markdownPreview')}</span>
+      <Icon icon="mdi:code-tags" class="w-5 h-5" />
+      <span class="hidden sm:inline">{$_('editor.markdownSource')}</span>
     </button>
   {/if}
   <div class="relative">

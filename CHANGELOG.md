@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Markdown composer, live preview: in Markdown mode the composer now renders as you write, like Obsidian: headings, bold, italic, strikethrough, code, links and quotes show formatted, and their markers (**, #, [](), >) appear only where the cursor is. "Source" in the toolbar shows the Markdown as written. Built on CodeMirror 6. Not yet: spellcheck and Punakynä underlines in this editor (next), Markdown as the default and the Settings-only choice.
+
 - Write messages in Markdown: the composer's format menu (and Settings → Composer → default format) has Markdown next to rich and plain text. You write plain text with Markdown; "Preview" shows what the recipient sees. The message goes out with your Markdown as the plain-text part and an HTML part rendered from it (headings, lists, emphasis, links, code, quotes). Raw HTML in the text is shown as text, only http(s) and mailto links are kept, and remote images become their alt text. Switching Markdown → rich text keeps the formatting. Known gap: a saved draft reopens as plain text (its Markdown is intact).
 
 - New mail appears in the list you are looking at without pressing sync: with a paired mailbox service, the app follows its change stream, so the visible folder, the unified views and saved views reload when the service syncs new mail, and the Later queues refresh when they change elsewhere. A dropped connection reconnects and catches up.
