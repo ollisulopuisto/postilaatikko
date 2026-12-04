@@ -24,9 +24,9 @@ const composer = await read('../src/lib/components/composer/Composer.svelte')
 const sidebar = await read('../src/lib/components/sidebar/Sidebar.svelte')
 const rail = await read('../src/lib/components/rail/ExtensionRail.svelte')
 
-test('Mod+D toggles the folder tree and composer detach moved to Mod+Shift+D', () => {
-  assert.match(registry, /id: 'app\.folders'[^\n]*combos: \['Mod\+d'\]/)
-  assert.match(registry, /id: 'composer\.detach'[^\n]*combos: \['Mod\+Shift\+d'\]/)
+// Which key is bound lives in the registry; the chosen keys are pinned once,
+// in ownerShortcuts.test.mjs. These tests check behaviour, not key names.
+test('the folder tree toggle is a registry command wired to the rail and the app', () => {
   assert.match(registry, /\{ id: 'app\.folders', category: [^\n]*shortcutId: 'app\.folders' \}/)
   assert.match(composer, /\(e\.key === 'D' \|\| e\.key === 'd'\) && e\.shiftKey && \(e\.ctrlKey \|\| e\.metaKey\)/)
   assert.doesNotMatch(composer, /e\.key === 'd' && \(e\.ctrlKey \|\| e\.metaKey\)/)
@@ -109,9 +109,10 @@ test('divider drag measures from the column edge, so folders mode does not colla
   assert.match(app, /\(sharedColumn \? contextColumnRef : messageListContainerRef\)\?\.getBoundingClientRect\(\)\.left/)
 })
 
-test('review fixes: close restores list focus, tabs and rail honor Cmd-D, strips expose state', () => {
+test('review fixes: close restores list focus, tabs and rail honor the folder shortcut, strips expose state', () => {
   assert.match(app, /tick\(\)\.then\(\(\) => messageListContainerRef\?\.focus\(\)\)/)
-  assert.match(app, /if \(e\.key\.toLowerCase\(\) === 'd' && !e\.shiftKey\) \{\s*e\.preventDefault\(\)\s*toggleFolderBrowser\(\)/)
+  // Secondary workspace tabs ask the registry, so a rebinding cannot miss them.
+  assert.match(app, /if \(matchesShortcut\(e, 'app\.folders'\)\) \{\s*e\.preventDefault\(\)\s*toggleFolderBrowser\(\)/)
   assert.match(app, /foldersOpen=\{contextPaneMode === 'folders'/)
   assert.match(rail, /active=\{foldersOpen\}/)
   assert.match(app, /aria-expanded="false"/)

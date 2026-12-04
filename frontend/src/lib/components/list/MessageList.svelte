@@ -43,6 +43,7 @@
   import { toasts } from '$lib/stores/toast'
   import { snoozeDialog } from '$lib/stores/snoozeDialog.svelte'
   import { withShortcut, ariaKeyshortcuts } from '$lib/keyboard/format'
+  import { nextTriageView, type TriageView } from '$lib/list/triageCycle'
   import { _ } from '$lib/i18n'
   import { ConfirmDialog } from '$lib/components/ui/confirm-dialog'
   // @ts-ignore - wailsjs path
@@ -88,7 +89,10 @@
     showFolderToggle?: boolean
     onToggleSidebar?: () => void
     triageFilter?: '' | 'unread' | 'needsMe' | 'readLater' | 'replyLater'
-    showQuickFilters?: boolean
+    onFilterChange?: (mode: string) => void
+    // Triage views (Kaikki, Lukemattomat, Vaatii minua) are kept by the parent
+    // across folders and scopes (#448); other filters stay local to this list.
+    onTriageSelect?: (mode: '' | 'unread' | 'readLater') => void
   }
 
   let {
@@ -112,7 +116,8 @@
     showFolderToggle = false,
     onToggleSidebar,
     triageFilter,
-    showQuickFilters = true,
+    onFilterChange,
+    onTriageSelect,
   }: Props = $props()
 
   // State
@@ -223,7 +228,6 @@
   let pendingFlagChanges: Array<{messageIds: string[], isRead: boolean}> = []
 
   // Search state
-  let editingSearch = $state(false)
   let allMailSearch = $state(false)
   $effect(() => { onAllMailSearchChange?.(allMailSearch) })
   let searchAccountScope = $state('')
@@ -245,7 +249,6 @@
   // The top triage tab already displays Unread. List-local filters still
   // need their removable chip because they have no selected top tab.
   let filterViaTriage = $state(false)
-  const showFilterChip = $derived(Boolean(filterMode) && !(['unread', 'needsMe'].includes(filterMode) && filterViaTriage))
 
   type InboxDisplayGroup = {
     id: string
@@ -525,7 +528,7 @@
       case 'unread': return $_('messageList.filterUnread')
       case 'needsMe': return $_('triage.needsMe')
       case 'replyLater': return $_('messageList.filterReplyLater')
-      case 'readLater': return $_('messageList.filterReadLater')
+      case 'readLater': return $_('messageList.filterNeedsMe')
       case 'starred': return $_('messageList.filterStarred')
       case 'attachments': return $_('messageList.filterAttachments')
       default: return ''
@@ -535,8 +538,8 @@
   const filterOptions = $derived([
     { value: '', label: $_('messageList.filterAll') },
     { value: 'unread', label: $_('messageList.filterUnread'), separator: true },
-    { value: 'needsMe', label: $_('triage.needsMe') },
-    { value: 'readLater', label: $_('messageList.filterReadLater') },
+    // Vaatii minua is the Later queue (owner 2026-12-04): one list, one name.
+    { value: 'readLater', label: $_('messageList.filterNeedsMe') },
     { value: 'starred', label: $_('messageList.filterStarred') },
     { value: 'attachments', label: $_('messageList.filterAttachments') },
   ])
@@ -2304,6 +2307,7 @@
   function setFilter(mode: string) {
     releaseFrozenOrder()
     filterMode = mode
+    onFilterChange?.(mode)
     filterViaTriage = false
     loadGeneration++
     virtualCursor = ''; virtualQueryCursor = ''; virtualIssues = ''
@@ -2321,6 +2325,22 @@
       return
     }
     loadConversations(undefined, 'replace')
+  }
+
+  // Triage views go through the parent so they persist; other filters are local.
+  function chooseView(mode: string) {
+    if (onTriageSelect && (mode === '' || mode === 'unread' || mode === 'readLater')) {
+      onTriageSelect(mode)
+      return
+    }
+    setFilter(mode)
+  }
+
+  // ⌘D (#448): Kaikki → Lukemattomat → Vaatii minua → Kaikki.
+  export function cycleTriageFilter() {
+    const current = (filterMode || 'all') as TriageView
+    const next = nextTriageView(current)
+    chooseView(next === 'all' ? '' : next)
   }
 
   export function setQuickFilter(mode: '' | 'unread' | 'needsMe' | 'readLater' | 'replyLater') {
@@ -2568,7 +2588,6 @@
     loadGeneration++
     loading = false
     allMailSearch = true
-    editingSearch = false
     searchAccountScope = ''
     serverSearchRequestState.cancel(); isServerSearching = false
     showSearch = true
@@ -2581,6 +2600,7 @@
     handleSearchInput()
     if (searchDebounceTimer) clearTimeout(searchDebounceTimer)
     void performSearch()
+    setTimeout(() => searchInputRef?.focus(), 0)
   }
 
   export function getSearchQuery(): string {
@@ -3106,39 +3126,64 @@
 
 <div data-native-context={JSON.stringify([accountId,folderId,selectedThreadId,[...checkedThreadIds]])} class="spark-message-list relative flex flex-col h-full {isFlashing ? 'pane-focus-flash' : ''}">
   {#if showSearch}
-    <section class="shrink-0 space-y-3 border-b border-border p-3" aria-label="Search workspace">
-      <div class="flex min-w-0 items-center gap-2">
-        <Icon icon="mdi:magnify" width="20" />
-        <h2 class="min-w-0 flex-1 truncate font-semibold">{allMailSearch ? $_('searchUI.title', { values: { query: searchQuery } }) : folderName}</h2>
-        <button type="button" class="rounded px-2 py-1 hover:bg-muted" aria-label={$_('searchUI.closeSearch')} onclick={clearSearch}>×</button>
+    <!-- One search (#448): the scope is the first thing in the field, an active
+         filter the second; the local index answers first and the server is one
+         link away. -->
+    <section class="shrink-0 space-y-2 border-b border-border p-3" aria-label="Search workspace">
+      <div class="flex min-w-0 items-center gap-1.5 rounded-lg border-2 border-ring/60 bg-muted/30 px-2 py-1 focus-within:border-ring">
+        <Icon icon="mdi:magnify" width="18" class="shrink-0 text-muted-foreground" />
+        <DropdownMenu.Root>
+          <DropdownMenu.Trigger class="inline-flex max-w-[45%] shrink-0 items-center gap-1 rounded-md bg-primary/15 px-2 py-1 text-xs font-semibold text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label={`${$_('searchUI.scope')}: ${allMailSearch ? (searchAccountScope ? (accountStore.accounts.find(item => item.account.id === searchAccountScope)?.account.name || $_('searchUI.selectedScope')) : $_('searchUI.allMail')) : folderName}`}>
+            <span class="truncate">{allMailSearch ? (searchAccountScope ? (accountStore.accounts.find(item => item.account.id === searchAccountScope)?.account.name || $_('searchUI.selectedScope')) : $_('searchUI.allMail')) : folderName}</span>
+            <Icon icon="mdi:chevron-down" class="h-3.5 w-3.5 shrink-0" />
+          </DropdownMenu.Trigger>
+          <DropdownMenu.Portal>
+            <DropdownMenu.Content side="bottom" align="start" sideOffset={4} class="z-50 min-w-[200px] rounded-md border bg-popover p-1 text-popover-foreground shadow-md">
+              {#if !allMailSearch}
+                <DropdownMenu.Item class="relative flex cursor-default select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none focus:bg-accent focus:text-accent-foreground">
+                  <Icon icon="mdi:check" class="mr-2 h-4 w-4" />{folderName}
+                </DropdownMenu.Item>
+                <DropdownMenu.Item onSelect={() => onWidenSearch?.(searchQuery)} class="relative flex cursor-default select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none focus:bg-accent focus:text-accent-foreground">
+                  <Icon icon="mdi:check" class="mr-2 h-4 w-4 invisible" />{$_('searchUI.allMail')}
+                </DropdownMenu.Item>
+              {:else}
+                <DropdownMenu.Item onSelect={() => { searchAccountScope = ''; handleSearchInput() }} class="relative flex cursor-default select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none focus:bg-accent focus:text-accent-foreground">
+                  <Icon icon="mdi:check" class="mr-2 h-4 w-4 {searchAccountScope ? 'invisible' : ''}" />{$_('searchUI.allMail')}
+                </DropdownMenu.Item>
+                {#each accountStore.accounts as item (item.account.id)}
+                  <DropdownMenu.Item onSelect={() => { searchAccountScope = item.account.id; handleSearchInput() }} class="relative flex cursor-default select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none focus:bg-accent focus:text-accent-foreground">
+                    <Icon icon="mdi:check" class="mr-2 h-4 w-4 {searchAccountScope === item.account.id ? '' : 'invisible'}" />{item.account.name || item.account.email}
+                  </DropdownMenu.Item>
+                {/each}
+              {/if}
+            </DropdownMenu.Content>
+          </DropdownMenu.Portal>
+        </DropdownMenu.Root>
+        {#if filterMode}
+          <span class="inline-flex shrink-0 items-center rounded-md bg-muted px-2 py-1 text-xs text-foreground">
+            {filterLabel}
+            <button type="button" class="ml-1 rounded p-0.5 hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label={$_('messageList.filterAll')} onclick={() => setFilter('')}><Icon icon="mdi:close" class="h-3 w-3" /></button>
+          </span>
+        {/if}
+        <input bind:this={searchInputRef} bind:value={searchQuery} oninput={handleSearchInput} onkeydown={handleSearchKeydown} type="search" aria-label={$_('searchUI.searchMessages')} placeholder={$_('searchUI.searchMessagesPlaceholder')} class="min-w-0 flex-1 bg-transparent px-1 py-1 text-sm focus:outline-none" />
+        <span role="status" class="shrink-0 whitespace-nowrap text-xs text-muted-foreground">{allMailSearch && virtualQueryCursor ? `${searchResults.length}+` : $_('searchUI.resultCount', { values: { count: allMailSearch ? searchResults.length : activeCount } })}{isSearching || isServerSearching ? ` · ${$_('searchUI.searching')}` : ''}</span>
+        <button type="button" class="shrink-0 rounded px-1.5 py-0.5 text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label={$_('searchUI.closeSearch')} onclick={clearSearch}>×</button>
       </div>
-      {#if allMailSearch}
-        <p class="text-sm text-muted-foreground">{searchAccountScope ? $_('searchUI.selectedScope') : $_('searchUI.allScope')}</p>
-        <div class="flex flex-wrap gap-2"><button type="button" class="rounded border border-border px-3 py-2 text-sm" onclick={() => { editingSearch = !editingSearch; setTimeout(() => searchInputRef?.focus(), 0) }}>{editingSearch ? $_('searchUI.done') : $_('searchUI.edit')}</button>
-        <button type="button" data-native-action="list.saveSearch" class="rounded border border-border px-3 py-2 text-sm disabled:opacity-50" disabled={!searchQuery.trim() || !!searchAccountScope || !!filterMode} title={filterMode ? $_('searchUI.clearFiltersHint') : searchAccountScope ? $_('searchUI.saveScopeHint') : $_('searchUI.saveFolder')} onclick={() => virtualFoldersStore.requestSaveSearch(searchQuery.trim())}>{$_('searchUI.save')}</button></div>
-      {/if}
-      {#if !allMailSearch || editingSearch}
-      <input bind:this={searchInputRef} bind:value={searchQuery} oninput={handleSearchInput} onkeydown={handleSearchKeydown} type="search" aria-label={$_('searchUI.searchMessages')} placeholder={$_('searchUI.searchMessagesPlaceholder')} class="w-full min-w-0 rounded border border-border bg-muted/30 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-ring" />
-      {#if !allMailSearch}<button type="button" class="rounded border border-border bg-muted px-3 py-1 text-sm" aria-label={$_('searchUI.widen')} onclick={() => onWidenSearch?.(searchQuery)}>{folderName} ×</button>{/if}
       <button type="button" data-native-action="list.refresh" class="sr-only" onclick={refreshActiveSearch}>Refresh search</button>
-      {#if allMailSearch || isVirtualFolderView || (searchSource === 'server' && preferServerSearch)}<SearchOperators compact limited={!allMailSearch} onInsert={insertSearchOperator} />{/if}
+      {#if allMailSearch || isVirtualFolderView || (searchSource === 'server' && preferServerSearch)}{#if allMailSearch || isVirtualFolderView || (searchSource === 'server' && preferServerSearch)}<SearchOperators compact limited={!allMailSearch} onInsert={insertSearchOperator} />{/if}{/if}
+      {#if !allMailSearch && preferServerSearch && !isVirtualFolderView && !(isUnifiedView && folderId !== 'inbox')}
+        {#if searchSource === 'server'}
+          <button type="button" class="text-xs text-primary hover:underline" onclick={() => { switchToLocalSearch(); void performSearch() }}>{$_('searchUI.searchLocalInstead')}</button>
+        {:else}
+          <button type="button" class="text-xs text-primary hover:underline" onclick={startServerSearch}>{$_('searchUI.searchServerToo')}</button>
+        {/if}
+      {/if}
       {#if allMailSearch}
-        <label class="block text-sm">{$_('searchUI.scope')}
-          <select aria-label={$_('searchUI.scope')} bind:value={searchAccountScope} onchange={handleSearchInput} class="w-full rounded border border-border bg-background p-2">
-            <option value="">{$_('searchUI.allScope')}</option>
-            {#each accountStore.accounts as item (item.account.id)}<option value={item.account.id}>{item.account.name || item.account.email} · all folders</option>{/each}
-          </select>
-        </label>
-        <label class="block text-sm">{$_('searchUI.sortLoaded')}
-          <select bind:value={searchSort} onchange={() => searchResults = sortSearchRows(searchResults)} class="w-full rounded border border-border bg-background p-2"><option value="newest">{$_('searchUI.newest')}</option><option value="oldest">{$_('searchUI.oldestLoaded')}</option></select>
-        </label>
-
-      {:else}
-        <label class="block text-sm">{$_('searchUI.searchIn')} <select class="rounded border border-border bg-background p-1" value={searchSource} onchange={event => { if (event.currentTarget.value === 'server') startServerSearch(); else { switchToLocalSearch(); void performSearch() } }}><option value="local">{$_('searchUI.localIndex')}</option><option value="server" disabled={isVirtualFolderView || (isUnifiedView && folderId !== 'inbox')}>{$_('searchUI.server')}</option></select></label>
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+          <button type="button" data-native-action="list.saveSearch" class="rounded border border-border px-3 py-2 text-sm disabled:opacity-50" disabled={!searchQuery.trim() || !!searchAccountScope || !!filterMode} title={filterMode ? $_('searchUI.clearFiltersHint') : searchAccountScope ? $_('searchUI.saveScopeHint') : $_('searchUI.saveFolder')} onclick={() => virtualFoldersStore.requestSaveSearch(searchQuery.trim())}>{$_('searchUI.save')}</button>
+          <label class="flex items-center gap-1 text-muted-foreground">{$_('searchUI.sortLoaded')} <select bind:value={searchSort} onchange={() => searchResults = sortSearchRows(searchResults)} class="rounded border border-border bg-background p-1"><option value="newest">{$_('searchUI.newest')}</option><option value="oldest">{$_('searchUI.oldestLoaded')}</option></select></label>
+        </div>
       {/if}
-      {/if}
-      <p role="status" class="text-sm text-muted-foreground">{$_('searchUI.count', { values: { count: `${allMailSearch ? searchResults.length : activeCount}${allMailSearch && virtualQueryCursor ? '+' : ''}`, scope: allMailSearch ? (searchAccountScope ? $_('searchUI.selectedScope') : $_('searchUI.allMail')) : folderName } })}{isSearching || isServerSearching ? ` · ${$_('searchUI.searching')}` : ''}</p>
-
     </section>
   {/if}
   {#if !showSearch}
@@ -3240,47 +3285,6 @@
       >
         <Icon icon={showSearch ? 'mdi:close' : 'mdi:magnify'} class="w-5 h-5 text-muted-foreground" />
       </button>
-      {#if !isVirtualFolderView}
-      <DropdownMenu.Root>
-        <DropdownMenu.Trigger
-          class="p-2 rounded-md hover:bg-muted transition-colors {filterMode ? 'bg-muted' : ''}"
-          data-native-action="list.filters" title={$_('messageList.filter')}
-          aria-label={filterMode ? `${$_('messageList.filter')}: ${filterLabel}` : $_('messageList.filter')}
-        >
-          <Icon
-            icon={filterMode ? 'mdi:filter' : 'mdi:filter-outline'}
-            class="w-5 h-5 {filterMode ? 'text-primary' : 'text-muted-foreground'}"
-          />
-        </DropdownMenu.Trigger>
-        <DropdownMenu.Portal>
-          <DropdownMenu.Content
-            side="bottom"
-            align="end"
-            sideOffset={4}
-            class={cn(
-              'z-50 min-w-[180px] rounded-md border bg-popover p-1 text-popover-foreground shadow-md',
-              'data-[state=open]:animate-in data-[state=closed]:animate-out',
-              'data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0',
-              'data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95',
-              'data-[side=bottom]:slide-in-from-top-2'
-            )}
-          >
-            {#each filterOptions as opt (opt.value ?? opt.label)}
-              {#if opt.separator}
-                <DropdownMenu.Separator class="-mx-1 my-1 h-px bg-border" />
-              {/if}
-              <DropdownMenu.Item
-                onSelect={() => setFilter(opt.value)}
-                class="relative flex cursor-default select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none focus:bg-accent focus:text-accent-foreground"
-              >
-                <Icon icon="mdi:check" class="w-4 h-4 mr-2 {filterMode === opt.value ? '' : 'invisible'}" />
-                {opt.label}
-              </DropdownMenu.Item>
-            {/each}
-          </DropdownMenu.Content>
-        </DropdownMenu.Portal>
-      </DropdownMenu.Root>
-      {/if}
       <button
         class="p-2 rounded-md hover:bg-muted transition-colors"
         data-native-action="list.sort" title={getMessageListSortOrder() === 'newest' ? $_('messageList.showingNewest') : $_('messageList.showingOldest')}
@@ -3297,27 +3301,55 @@
   {/if}
 
 
-  {#if folderId && showQuickFilters && !allMailSearch}
-    <div class="flex items-center gap-2 overflow-x-auto border-b border-border px-3 py-2" aria-label={$_('messageList.quickFilters')}>
-      <button
-        type="button"
-        class="inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors {filterMode === 'readLater' ? 'border-primary bg-primary/15 text-primary' : 'border-border text-muted-foreground hover:bg-muted'}"
-        aria-pressed={filterMode === 'readLater'}
-        onclick={() => setFilter(filterMode === 'readLater' ? '' : 'readLater')}
-      >
-        <Icon icon="mdi:book-clock-outline" class="h-3.5 w-3.5" />
-        {$_('messageList.filterReadLater')}
-      </button>
-      <button
-        type="button"
-        class="inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors {filterMode === 'unread' ? 'border-primary bg-primary/15 text-primary' : 'border-border text-muted-foreground hover:bg-muted'}"
-        aria-pressed={filterMode === 'unread'}
-        onclick={() => setFilter(filterMode === 'unread' ? '' : 'unread')}
-      >
-        <Icon icon="mdi:email-outline" class="h-3.5 w-3.5" />
-        {$_('messageList.filterUnread')}
-      </button>
-
+  {#if folderId && !allMailSearch && !isVirtualFolderView}
+    <!-- What is shown (#448): one token for the active view; ⌘D cycles
+         Kaikki → Lukemattomat → Vaatii minua, ✕ returns to Kaikki. -->
+    <div class="flex items-center gap-2 border-b border-border px-3 pb-2" aria-label={$_('messageList.quickFilters')}>
+      <span class="inline-flex items-center rounded-md text-xs {filterMode ? 'bg-primary/15 text-primary' : 'bg-muted text-muted-foreground'}">
+        <DropdownMenu.Root>
+          <DropdownMenu.Trigger
+            class="inline-flex items-center gap-1 rounded-md px-2 py-1 font-medium hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            data-native-action="list.filters"
+            title={withShortcut($_('shortcuts.action.triageCycle'), 'list.triageCycle')}
+            aria-label={`${$_('messageList.filter')}: ${filterMode ? filterLabel : $_('messageList.filterAll')}`}
+          >
+            {filterMode ? filterLabel : $_('messageList.filterAll')}
+            <Icon icon="mdi:chevron-down" class="h-3.5 w-3.5" />
+          </DropdownMenu.Trigger>
+          <DropdownMenu.Portal>
+            <DropdownMenu.Content
+              side="bottom"
+              align="start"
+              sideOffset={4}
+              class="z-50 min-w-[180px] rounded-md border bg-popover p-1 text-popover-foreground shadow-md"
+            >
+              {#each filterOptions as opt (opt.value ?? opt.label)}
+                {#if opt.separator}
+                  <DropdownMenu.Separator class="-mx-1 my-1 h-px bg-border" />
+                {/if}
+                <DropdownMenu.Item
+                  onSelect={() => chooseView(opt.value)}
+                  class="relative flex cursor-default select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none focus:bg-accent focus:text-accent-foreground"
+                >
+                  <Icon icon="mdi:check" class="w-4 h-4 mr-2 {filterMode === opt.value ? '' : 'invisible'}" />
+                  {opt.label}
+                </DropdownMenu.Item>
+              {/each}
+            </DropdownMenu.Content>
+          </DropdownMenu.Portal>
+        </DropdownMenu.Root>
+        {#if filterMode}
+          <button
+            type="button"
+            class="rounded-md p-1 hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            aria-label={$_('messageList.clearFilter')}
+            title={$_('messageList.clearFilter')}
+            onclick={() => chooseView('')}
+          >
+            <Icon icon="mdi:close" class="h-3.5 w-3.5" />
+          </button>
+        {/if}
+      </span>
     </div>
   {/if}
 
@@ -3404,18 +3436,6 @@
   {/if}
 
   <!-- Active filter chip (top-tab Unread already has a selected tab) -->
-  {#if showFilterChip}
-    <div class="flex items-center gap-2 px-4 py-1.5 border-b border-border bg-muted/30">
-      <span class="text-xs text-muted-foreground">{$_('messageList.filterLabel')}:</span>
-      <button
-        class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs bg-primary/10 text-primary hover:bg-primary/20 transition-colors"
-        onclick={() => setFilter('')}
-      >
-        {filterLabel}
-        <Icon icon="mdi:close" class="w-3 h-3" />
-      </button>
-    </div>
-  {/if}
 
   <!-- Empty Trash bar (only shown when viewing trash folder with messages, not in search mode) -->
   {#if (!allMailSearch && folderType === 'trash') && totalCount > 0 && !isSearchMode}
@@ -3742,9 +3762,12 @@
                   {#if group.recipient}<span class="mt-0.5 block truncate text-xs text-muted-foreground">{group.recipient}</span>{/if}
                 </span>
               </button>
-              <button type="button" class="inbox-category-toggle" title={$_('common.done')} aria-label={$_('common.done')} onclick={(event) => markInboxGroupDone(group, event)}>
-                <Icon icon="mdi:check" class="h-4 w-4" />
-              </button>
+              {#if group.conversations.some((conversation: any) => (conversation.unreadCount || 0) > 0)}
+                <!-- Says what it does and to how much (#448), instead of a bare ✓. -->
+                <button type="button" class="shrink-0 rounded px-1.5 py-0.5 text-xs text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label={$_('messageList.markSectionReadNamed', { values: { section: group.label } })} onclick={(event) => markInboxGroupDone(group, event)}>
+                  {$_('messageList.markSectionRead')}
+                </button>
+              {/if}
             </div>
           {/if}
           {#if inboxDisplayMode === 'chronological' || !collapsedInboxGroups.has(group.id)}

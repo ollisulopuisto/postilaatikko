@@ -56,7 +56,10 @@ test('a throwing search call shows an error and never freezes the search UI',{sk
     await page.getByRole('alert').waitFor()
     // Submitting routes to the list workspace, which shows its own error state.
     await search.press('Enter')
-    await page.getByRole('heading',{name:'Search: is:unread later',exact:true}).waitFor()
+    // #448: one search field (no title heading); the query carries over.
+    const field=page.getByRole('searchbox',{name:'Search messages',exact:true})
+    await field.waitFor()
+    assert.equal(await field.inputValue(),'is:unread later')
     // The list workspace shows the friendly failure text, never the raw internal error.
     await page.getByText("Couldn't load messages right now",{exact:false}).waitFor()
     // The list still accepts commands: a filter change issues a fresh attempt.

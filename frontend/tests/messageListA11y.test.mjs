@@ -24,8 +24,8 @@ test('message list header action buttons have accessible names (aria-label)', ()
 
   // filter options dropdown trigger has aria-label
   assert.ok(
-    content.includes('aria-label={filterMode ? `${$_(\'messageList.filter\')}: ${filterLabel}` : $_(\'messageList.filter\')}'),
-    'filter options dropdown trigger should have aria-label'
+    content.includes("aria-label={`${$_('messageList.filter')}: ${filterMode ? filterLabel : $_('messageList.filterAll')}`}"),
+    'view token dropdown trigger should have aria-label'
   )
 
   // toggleSortOrder button has aria-label

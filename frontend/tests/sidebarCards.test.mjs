@@ -27,7 +27,9 @@ test('saved custom groups retain order, hidden and collapsed state while adding 
 })
 test('number shortcuts use key position and ignore Shift/Alt', () => {
   assert.equal(shortcutIndex({code:'Digit1',key:'1',metaKey:true,ctrlKey:false,shiftKey:false,altKey:false}, true),0)
-  assert.equal(shortcutIndex({code:'Digit0',key:'0',metaKey:false,ctrlKey:true,shiftKey:false,altKey:false}, false),9)
+  assert.equal(shortcutIndex({code:'Digit9',key:'9',metaKey:true,ctrlKey:false,shiftKey:false,altKey:false}, true),8)
+  // ⌘0 toggles the folder tree (#448); it is not a favourite.
+  assert.equal(shortcutIndex({code:'Digit0',key:'0',metaKey:false,ctrlKey:true,shiftKey:false,altKey:false}, false),-1)
   assert.equal(shortcutIndex({code:'Digit1',key:'1',metaKey:true,shiftKey:true}, true),-1)
 })
 test('missing quick list seeds primary destinations and pins', () => {
