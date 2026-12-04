@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## Postilaatikko 2026.12.04.4
+
 - A new mail window that cannot finish starting now says which step stalled ("Postilaatikko: settings timed out after 15 s") instead of staying blank on "Opening mail…". The status line names each step while it runs.
 
 - Message tabs in the title strip now start at the reading pane's left edge and follow the list divider, instead of starting over the message list (#448).
