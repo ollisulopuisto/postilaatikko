@@ -70,7 +70,7 @@
     "readLater": "Later",
     "replyLater": "Later",
     "readLaterPending": "Read Later queue support is being added",
-    "autoHideContext": "Auto-hide this column; hover over the favorites rail to reveal it",
+    "autoHideContext": "Auto-hide this column; point at the icon bar on the left to show it",
     "keepContextVisible": "Keep this column visible"
   },
   "undoHistory": {

@@ -2224,7 +2224,7 @@
           aria-label={inFocusMode && focusModeKind === 'thread' ? $_('viewer.exitFocus') : $_('viewer.focusThread')}
           data-native-action="viewer.focus" onclick={onToggleThreadFocus}
         >
-          <Icon icon={inFocusMode && focusModeKind === 'thread' ? 'mdi:fullscreen-exit' : 'mdi:fullscreen'} class="w-5 h-5 text-muted-foreground" />
+          <Icon icon={inFocusMode && focusModeKind === 'thread' ? 'mdi:target-variant' : 'mdi:target'} class="w-5 h-5 text-muted-foreground" />
         </button>
         <button
           class="viewer-toolbar-action p-2 rounded-md hover:bg-muted transition-all duration-150 hover:-translate-y-0.5 hover:scale-105 hover:shadow-sm active:translate-y-0 active:scale-95"
@@ -2476,7 +2476,7 @@
                         title={isFocusedMsg ? $_('viewer.exitFocus') : $_('viewer.focusMessage')}
                         onclick={(e) => { e.stopPropagation(); onToggleMessageFocus?.(msg.id) }}
                       >
-                        <Icon icon={isFocusedMsg ? 'mdi:fullscreen-exit' : 'mdi:fullscreen'} class="w-4 h-4 text-muted-foreground" />
+                        <Icon icon={isFocusedMsg ? 'mdi:target-variant' : 'mdi:target'} class="w-4 h-4 text-muted-foreground" />
                       </button>
                       <Icon
                         icon={isExpanded ? 'mdi:chevron-up' : 'mdi:chevron-down'}

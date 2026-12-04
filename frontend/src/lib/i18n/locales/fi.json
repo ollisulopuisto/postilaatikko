@@ -70,7 +70,7 @@
     "readLater": "Myöhemmin",
     "replyLater": "Myöhemmin",
     "readLaterPending": "Lue myöhemmin -jono on työn alla",
-    "autoHideContext": "Piilota tämä sarake automaattisesti; tuo se näkyviin osoittamalla suosikit-sivupalkkia",
+    "autoHideContext": "Piilota tämä sarake automaattisesti; tuo se näkyviin viemällä osoitin vasemman reunan kuvakepalkin päälle",
     "keepContextVisible": "Pidä tämä sarake näkyvissä"
   },
   "undoHistory": {

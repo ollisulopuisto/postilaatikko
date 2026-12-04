@@ -969,6 +969,9 @@ func (a *App) startRemoteWorkspace(ctx context.Context) {
 		log.Warn().Err(err).Msg("Remote mailbox service client could not be initialized")
 	}
 	a.startPendingReceiptReconciler(ctx)
+	// Extra mail and reader windows forward their calls to this window over
+	// IPC; without it "Uusi posti-ikkuna" fails in remote mode.
+	a.initIPC(ctx)
 	a.replyContent = replycontent.NewService(replycontent.ServiceOptions{})
 	a.CalendarBridge = extcalendarbe.NewCalendarBridge(extcalendarbe.CalendarBridgeDeps{
 		SettingsStore:     a.settingsStore,
