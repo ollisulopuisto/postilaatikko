@@ -78,6 +78,7 @@
   import { KEY } from '$lib/keyboard/shortcuts'
   import * as AlertDialog from '$lib/components/ui/alert-dialog'
   import { accountStore } from '$lib/stores/accounts.svelte'
+  import { loadTriageScope, saveTriageScope, triageScopeId, type TriageScope } from '$lib/list/triageScope'
   import { virtualFoldersStore } from '$lib/stores/virtualFolders.svelte'
   import { addToast, toasts } from '$lib/stores/toast'
   import { loadSettings, getThemeMode, getShowTitleBar, getNativeTitleBar, getComposerMode, getMailtoMode } from '$lib/stores/settings.svelte'
@@ -145,6 +146,13 @@
   let selectedFolderId = $state<string | null>(null)
   let selectedFolderName = $state('Inbox')
   let selectedFolderType = $state<string | null>(null)
+  // All folders scope (#448): which accounts, with or without notification folders.
+  let triageScope = $state<TriageScope>(loadTriageScope(accountStore.accounts.map(item => item.account.id)))
+  const listFolderId = $derived(selectedAccountId === 'unified' && selectedFolderType === 'triage' ? triageScopeId(triageScope) : selectedFolderId)
+  function setTriageScope(scope: TriageScope) {
+    triageScope = scope
+    saveTriageScope(scope)
+  }
   $effect(() => {
     const hidden = accountStore.folderCatalog[selectedAccountId || '']?.some(f => f.id === selectedFolderId && f.hidden)
     if (hidden) untrack(() => handleFolderSelect('unified', 'inbox', '', 'Inbox', 'inbox'))
@@ -2828,7 +2836,9 @@
           onFilterChange={(mode) => (listFilterMode = mode)}
           onTriageSelect={(mode) => { contextPaneMode = 'messages'; triageStatus = mode || 'all' }}
           accountId={selectedAccountId}
-          folderId={selectedFolderId}
+          folderId={listFolderId}
+          {triageScope}
+          onTriageScopeChange={setTriageScope}
           folderName={selectedAccountId === 'unified' && selectedFolderType === 'triage' ? $_('triage.allFolders') : selectedFolderName}
           folderType={selectedFolderType || 'inbox'}
           readerSelection={selectedThreadId ? { threadId: selectedThreadId, accountId: selectedConversationAccountId || selectedAccountId || '', folderId: selectedConversationFolderId || selectedFolderId || '' } : null}

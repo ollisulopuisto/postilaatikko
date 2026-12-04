@@ -83,3 +83,45 @@ test('real App keeps Needs me through folder navigation and into All folders',{s
     assert.deepEqual(errors,[])
   }finally{await browser.close();await server.close()}
 })
+
+// #448: the All folders scope token picks the accounts and leaves out the
+// notification folders; the triage view is kept and the choice persists.
+test('All folders scope: account, without notifications, folder picker, view kept',{skip:!browserModule,timeout:90000},async()=>{
+  const root=fileURLToPath(new URL('..',import.meta.url))
+  const server=await createServer({root,cacheDir:join(root,'node_modules/.vite-test',String(process.pid),'triageScope'),server:{host:'127.0.0.1',port:5212,strictPort:true,fs:{allow:[root,realpathSync(join(root,'node_modules'))]}},logLevel:'error'})
+  await server.listen();const {chromium}=await import(browserModule);const browser=await chromium.launch({executablePath:process.env.POSTI_CHROMIUM_BUNDLED?undefined:'/usr/bin/google-chrome-stable',headless:true,args:['--no-sandbox']})
+  try{
+    const page=await browser.newPage({viewport:{width:1280,height:900}});const errors=[];page.on('pageerror',e=>errors.push(e.message))
+    await page.addInitScript(()=>{
+      localStorage.setItem('postilaatikko:context-pane-auto-hide','false')
+      window.listeners=new Map();window.backendCalls=[]
+      window.runtime=new Proxy({}, {get:(_,key)=>key==='EventsOnMultiple'?()=>()=>{}:()=>Promise.resolve()})
+      window.data={};const data=window.data;Object.assign(data,{GetAppInfo:{version:'2026.11.19.1'},GetLastSeenWhatsNewVersion:'2026.11.19.1',GetComposeMode:{accountId:'demo',mode:'new'},GetWindowDecorationStatus:{effective_mode:'native'},DraftHistoryTree:{nodes:[],draftKey:'fixture',headNodeId:''},IsReady:true,GetThemeMode:'dark',GetLanguage:'en',GetAccounts:[{id:'demo',name:'Demo',email:'demo@example.test',type:'imap',enabled:true},{id:'work',name:'Work',email:'work@example.test',type:'imap',enabled:true}],GetFolderTree:[{folder:{id:'gh',accountId:'demo',name:'GitHub',path:'GitHub',type:'folder',hidden:false}}],GetNotificationFolders:[],GetUIState:{selectedAccountId:'unified',selectedFolderId:'triage',selectedFolderName:'All folders',selectedFolderType:'triage'},GetUnifiedFolderCount:1,GetUnifiedFolderConversations:[{threadId:'thread1',accountId:'demo',folderId:'inbox',subject:'Needs me example',snippet:'Synthetic triage example',latestDate:new Date().toISOString(),messageCount:1,unreadCount:0,participants:[{name:'Fixture sender',email:'fixture@example.test'}]}],GetConversation:{id:'thread1',subject:'Needs me example',messages:[{id:'msg1',accountId:'demo',folderId:'inbox',threadId:'thread1',subject:'Needs me example',fromName:'Fixture sender',fromEmail:'fixture@example.test',toList:[],ccList:[],date:new Date().toISOString(),bodyText:'Reading does not remove a Later mark.',isRead:true}]}})
+      const backend=new Proxy({}, {get:(_,key)=>(...args)=>{window.backendCalls.push([key,args]);return Promise.resolve(key in data?data[key]:key.startsWith('Get')||key.startsWith('List')?[]:null)}})
+      window.go={app:{App:backend,ComposerApp:backend,ReaderApp:backend}}
+    })
+    const unified=id=>page.waitForFunction(id=>window.backendCalls.some(([name,args])=>name==='GetUnifiedFolderConversations'&&args[0]===id),id)
+    await page.goto('http://127.0.0.1:5212',{waitUntil:'domcontentloaded'})
+    await page.locator('[data-mail-row-key]').first().waitFor({timeout:30000})
+    await unified('triage')
+    // Choose Needs me first: the scope change must keep it.
+    await page.getByRole('button',{name:'Filter: All messages',exact:true}).click()
+    await page.getByRole('menuitem',{name:'Needs me',exact:true}).click()
+    await page.getByRole('button',{name:'Scope: All accounts',exact:true}).click()
+    await page.getByRole('menuitem',{name:'Work',exact:true}).click()
+    await page.waitForFunction(()=>window.backendCalls.some(([name,args])=>name==='GetUnifiedFolderConversations'&&args[0]==='triage@work'&&args[4]==='readLater'))
+    await page.getByRole('button',{name:'Scope: Work',exact:true}).click()
+    await page.getByRole('menuitemcheckbox',{name:'Without notifications',exact:true}).click()
+    await page.waitForFunction(()=>window.backendCalls.some(([name,args])=>name==='GetUnifiedFolderConversations'&&args[0]==='triage@work:quiet'&&args[4]==='readLater'))
+    await page.getByRole('button',{name:'Scope: Work · without notifications',exact:true}).waitFor()
+    assert.deepEqual(JSON.parse(await page.evaluate(()=>localStorage.getItem('postilaatikko:triage-scope'))),{accountId:'work',quiet:true})
+    // The folder picker marks a folder through the helper.
+    await page.getByRole('button',{name:'Scope: Work · without notifications',exact:true}).click()
+    await page.getByRole('menuitem',{name:'Choose notification folders…',exact:true}).click()
+    await page.getByRole('dialog').getByRole('checkbox',{name:'GitHub',exact:true}).first().check()
+    await page.getByRole('dialog').getByRole('button',{name:'Save',exact:true}).click()
+    await page.waitForFunction(()=>window.backendCalls.some(([name,args])=>name==='SetNotificationFolders'&&args[0]==='demo'&&args[1].join()==='gh'&&args[2]===true))
+    await page.getByRole('dialog').waitFor({state:'hidden'})
+    assert.deepEqual(errors,[])
+  }finally{await browser.close();await server.close()}
+})

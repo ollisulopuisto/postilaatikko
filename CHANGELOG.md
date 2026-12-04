@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- All folders has a scope token (#448): All accounts or one account, and "Without notifications", which leaves out the folders you mark in "Choose notification folders…" (and their subfolders). The choice is remembered, and the Unread / Needs me view stays on when you switch scope.
 - Schema 89, helper: folders can be marked as notifications (`GET`/`POST /v1/folders/notification`), and All folders accepts scope presets: one account (`triage@<account>`) and without notification folders (`triage:quiet`). Groundwork for the scope menu (#448); update the helper before desktops.
 - UI overhaul, round 1 (#448): window buttons, back/forward, tabs and the column pin share one title strip, so the left rail stays narrow; one view token replaces the four triage buttons, the funnel and the chip row (Cmd+D cycles Kaikki, Lukemattomat, Vaatii minua; Cmd+§ opens the folder tree; favourites are Cmd+1 to Cmd+9); search is one field with the scope as its first token and the server one link away; conversations show the avatar and tail at the top, a pinned thread header with when it started and how many messages it has, and the sender line stays visible while scrolling; Vaatii minua is the Later queue and its action is Käsittele myöhemmin (Deal with later); Kaikki kansiot opens on Kaikki; section headers say Merkitse luetuksi instead of a bare check mark.
 - Keyboard shortcuts come from one registry: handlers ask it, tests pin the owner's chosen keys in one place, and the native menu's shortcut labels are generated from it.

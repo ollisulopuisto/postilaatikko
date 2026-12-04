@@ -65,6 +65,15 @@
     "complete": "{total} keskustelua · {unread} lukematta",
     "incomplete": "Palvelimen laskenta on kesken"
   },
+  "triageScope": {
+    "title": "Laajuus",
+    "allAccounts": "Kaikki tilit",
+    "quiet": "Ilman ilmoituksia",
+    "labelQuiet": "{scope} · ilman ilmoituksia",
+    "chooseFolders": "Valitse ilmoituskansiot…",
+    "foldersTitle": "Ilmoituskansiot",
+    "foldersExplanation": "Kaikki kansiot jättää nämä (ja niiden alikansiot) pois, kun \"Ilman ilmoituksia\" on päällä. Valitset ne itse, esimerkiksi kansiot, joihin Gmailin suodattimet ohjaavat GitHubin viestit."
+  },
   "triage": {
     "allFolders": "Kaikki kansiot",
     "needsMe": "Odottaa minua",

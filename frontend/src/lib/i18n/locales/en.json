@@ -65,6 +65,15 @@
     "complete": "{total} conversations · {unread} unread",
     "incomplete": "Online count incomplete"
   },
+  "triageScope": {
+    "title": "Scope",
+    "allAccounts": "All accounts",
+    "quiet": "Without notifications",
+    "labelQuiet": "{scope} · without notifications",
+    "chooseFolders": "Choose notification folders…",
+    "foldersTitle": "Notification folders",
+    "foldersExplanation": "All folders leaves these out (and their subfolders) when \"Without notifications\" is on. You choose them, for example the folders your Gmail filters send GitHub mail to."
+  },
   "triage": {
     "allFolders": "All folders",
     "needsMe": "Needs me",
