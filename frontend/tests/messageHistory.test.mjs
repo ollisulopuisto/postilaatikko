@@ -63,6 +63,7 @@ test('App restores scope and selection without calling mailbox or composer undo;
   assert.match(handler, /restoreMessageVisit\(scope\)/)
   assert.match(handler, /setSearchQuery\(scope.searchQuery/)
   assert.match(handler, /setQuickFilter\(visit.triageStatus/)
-  // One bar: the arrows sit inline at the start of the viewer pane's tab row, not in a row of their own above the list.
-  assert.match(app, /<MessageHistoryBar[^\n]*\n\s*<div class="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto" role="tablist"/)
+  // One bar: the arrows sit at the start of the title strip's row; the tab row
+  // follows in the same row, pushed by a spacer to the reading pane's edge (#448).
+  assert.match(app, /<MessageHistoryBar[^\n]*\n(\s*<!--[^]*?-->\n)?\s*<div bind:this=\{tabSpacer\}[^\n]*\n\s*<div class="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto" role="tablist"/)
 })

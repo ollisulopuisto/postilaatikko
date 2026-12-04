@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Message tabs in the title strip now start at the reading pane's left edge and follow the list divider, instead of starting over the message list (#448).
+
 ## Postilaatikko 2026.12.04.3
 
 - List header (#448): one bar says which messages you see (Kaikki / Lukemattomat / Vaatii minua; ⌘D cycles, ⌘⌥1–3 jump), and a quiet link under it says how they are grouped (by day or by sender; ⌘⇧D switches). Grouping now works in every folder and view, on All folders too, and also inside Unread and Needs me. Starred and attachments are in the filter menu; ⓘ lists the keys.

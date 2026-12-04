@@ -1652,6 +1652,26 @@
 
   // Pane sizing state
   let listWidth = $state(360)
+  // Title-strip tabs line up with the reading pane (#448).
+  let tabSpacer = $state<HTMLDivElement | null>(null)
+  let tabOffset = $state(0)
+  function alignTabs() {
+    const viewer = document.querySelector<HTMLElement>('[data-pane="viewer"]')
+    if (!tabSpacer || !viewer) { tabOffset = 0; return }
+    const offset = Math.round(viewer.getBoundingClientRect().left - tabSpacer.getBoundingClientRect().left)
+    tabOffset = Math.max(0, offset)
+  }
+  $effect(() => {
+    // Re-measure whenever the columns can move: divider drag, panes shown or
+    // hidden, layout mode changes and window resizes.
+    void listWidth; void contextPaneMode; void contextPaneVisible; void getLayoutMode(); void tabSpacer
+    const frame = requestAnimationFrame(alignTabs)
+    const viewer = document.querySelector<HTMLElement>('[data-pane="viewer"]')
+    const observer = viewer ? new ResizeObserver(() => alignTabs()) : null
+    if (viewer) observer?.observe(viewer)
+    window.addEventListener('resize', alignTabs)
+    return () => { cancelAnimationFrame(frame); observer?.disconnect(); window.removeEventListener('resize', alignTabs) }
+  })
 
   // Resizing state
   let isResizingList = $state(false)
@@ -2701,6 +2721,9 @@
     {#if getActiveExtension() === 'mail'}
       <div class="flex min-w-0 flex-1 items-center gap-1" style="--wails-draggable: no-drag">
         <MessageHistoryBar canBack={messageHistory.index > 0} canForward={messageHistory.index >= 0 && messageHistory.index < messageHistory.entries.length - 1} onBack={() => void navigateMessageHistory(-1)} onForward={() => void navigateMessageHistory(1)} />
+        <!-- #448: message tabs start at the reading pane's left edge and follow
+             the list divider; the spacer takes up the list column's width. -->
+        <div bind:this={tabSpacer} class="shrink-0" style:width={`${tabOffset}px`} aria-hidden="true"></div>
         <div class="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto" role="tablist" aria-label={$_('mailWindow.workspaces')}>
           {#each mailWorkspaceTabs.filter(tab => tab.kind === 'reader') as tab (tab.id)}
             <div class="flex shrink-0 items-center rounded {activeMailWorkspace === tab.id ? 'bg-muted' : 'hover:bg-muted/60'}">
