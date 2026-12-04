@@ -38,6 +38,24 @@ class ScopeTests(unittest.TestCase):
             with self.subTest(paths=paths):
                 self.assertEqual(policy.classify(paths), expected)
 
+    def test_native_menu_runs_only_when_its_code_or_toolchain_changes(self):
+        # The macOS runner is scarce: the native menu job runs for its own
+        # package, the Go toolchain files, and anything unrecognised.
+        cases = [
+            (['internal/nativemenu/menu_darwin.go'], True),
+            (['internal/nativemenu/testdata/hints_appkit.m'], True),
+            (['go.mod'], True),
+            (['.github/workflows/ci.yml'], True),
+            (['some-new-config.toml'], True),
+            (['internal/message/query.go'], False),
+            (['app/state.go', 'frontend/src/App.svelte'], False),
+            (['docs/notes.md'], False),
+            ([], False),
+        ]
+        for paths, expected in cases:
+            with self.subTest(paths=paths):
+                self.assertEqual(policy.native_menu(paths), expected)
+
     def test_git_diff_handles_deletions_renames_and_newlines(self):
         with tempfile.TemporaryDirectory() as directory:
             root = pathlib.Path(directory)

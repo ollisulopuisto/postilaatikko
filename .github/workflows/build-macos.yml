@@ -33,7 +33,9 @@ env:
 # own group so a subsequent main push cannot cancel it.
 concurrency:
   group: macos-build-${{ github.event_name }}-${{ github.event_name == 'workflow_dispatch' && github.run_id || github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'push' }}
+  # Never cancel: a cancelled push build loses its cache save (Solmu CI lesson,
+  # 2026-12-04); dispatch runs have their own groups anyway.
+  cancel-in-progress: false
 
 jobs:
   build:

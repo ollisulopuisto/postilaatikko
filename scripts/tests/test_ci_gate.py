@@ -44,17 +44,51 @@ class GateTests(unittest.TestCase):
                 result = subprocess.run(
                     ['bash', '--noprofile', '--norc', '-e', '-o', 'pipefail', '-c', shell],
                     env={**os.environ, **dict(zip(keys, values)), 'NATIVE_MENU_RESULT': 'failure' if tuple(values) == ('success', 'true', 'success', 'true', 'success') and not expected else ('success' if values[3] == 'true' else 'skipped'),
-                         'LINUX_HELPER_RESULT': 'success' if values[3] == 'true' else 'skipped'}, capture_output=True,
+                         'NATIVE_MENU_REQUIRED': values[3] if values[3] in ('true', 'false') else 'false',
+                         'BROWSER_RESULT': values[2], 'GOLINT_RESULT': values[4], 'LINUX_HELPER_RESULT': 'success' if values[3] == 'true' else 'skipped'}, capture_output=True,
                 )
                 self.assertEqual(result.returncode == 0, expected, result.stderr)
         # The real-systemd Linux helper job is required whenever backend checks are.
         for linux_result, expected in [('failure', False), ('skipped', False), ('cancelled', False), ('success', True)]:
             with self.subTest(linux_helper=linux_result):
                 env = {**os.environ, **dict(zip(keys, ['success', 'false', 'skipped', 'true', 'success'])),
+                       'NATIVE_MENU_REQUIRED': 'true', 'BROWSER_RESULT': 'skipped', 'GOLINT_RESULT': 'success',
                        'NATIVE_MENU_RESULT': 'success', 'LINUX_HELPER_RESULT': linux_result}
                 result = subprocess.run(['bash', '--noprofile', '--norc', '-e', '-o', 'pipefail', '-c', shell], env=env, capture_output=True)
                 self.assertEqual(result.returncode == 0, expected, result.stderr)
 
+
+    def test_gate_native_menu_and_browser_shards(self):
+        shell = textwrap.dedent(WORKFLOW.read_text().rsplit('        run: |\n', 1)[1])
+        base = {'VERSION_RESULT': 'success', 'FRONTEND_REQUIRED': 'true', 'FRONTEND_RESULT': 'success',
+                'BACKEND_REQUIRED': 'true', 'BACKEND_RESULT': 'success', 'LINUX_HELPER_RESULT': 'success', 'GOLINT_RESULT': 'success'}
+        cases = [
+            # Native menu not needed for this change: skipped is fine.
+            ({'NATIVE_MENU_REQUIRED': 'false', 'NATIVE_MENU_RESULT': 'skipped', 'BROWSER_RESULT': 'success'}, True),
+            # Needed but skipped or cancelled: fail closed.
+            ({'NATIVE_MENU_REQUIRED': 'true', 'NATIVE_MENU_RESULT': 'skipped', 'BROWSER_RESULT': 'success'}, False),
+            ({'NATIVE_MENU_REQUIRED': 'true', 'NATIVE_MENU_RESULT': 'cancelled', 'BROWSER_RESULT': 'success'}, False),
+            ({'NATIVE_MENU_REQUIRED': '', 'NATIVE_MENU_RESULT': 'success', 'BROWSER_RESULT': 'success'}, False),
+            # Browser shards are required with the frontend.
+            ({'NATIVE_MENU_REQUIRED': 'false', 'NATIVE_MENU_RESULT': 'skipped', 'BROWSER_RESULT': 'failure'}, False),
+            ({'NATIVE_MENU_REQUIRED': 'false', 'NATIVE_MENU_RESULT': 'skipped', 'BROWSER_RESULT': 'skipped'}, False),
+            # The Go linter runs as its own job and is required with the backend.
+            ({'NATIVE_MENU_REQUIRED': 'false', 'NATIVE_MENU_RESULT': 'skipped', 'BROWSER_RESULT': 'success', 'GOLINT_RESULT': 'failure'}, False),
+            ({'NATIVE_MENU_REQUIRED': 'false', 'NATIVE_MENU_RESULT': 'skipped', 'BROWSER_RESULT': 'success', 'GOLINT_RESULT': 'skipped'}, False),
+        ]
+        for extra, expected in cases:
+            with self.subTest(**extra):
+                result = subprocess.run(['bash', '--noprofile', '--norc', '-e', '-o', 'pipefail', '-c', shell],
+                                        env={**os.environ, **base, **extra}, capture_output=True)
+                self.assertEqual(result.returncode == 0, expected, result.stderr)
+
+    def test_main_runs_full_ci_and_keeps_push_runs(self):
+        text = WORKFLOW.read_text()
+        self.assertRegex(text, r"on:\n  pull_request:\n  push:\n    branches: \[main\]")
+        self.assertIn("cancel-in-progress: ${{ github.event_name != 'push' }}", text)
+        self.assertIn('--test-shard=${{ matrix.shard }}/3', text)
+        build = (WORKFLOW.parent / 'build-macos.yml').read_text()
+        self.assertIn('cancel-in-progress: false', build)
 
 if __name__ == '__main__':
     unittest.main()
