@@ -28,7 +28,10 @@ const rail = await read('../src/lib/components/rail/ExtensionRail.svelte')
 // in ownerShortcuts.test.mjs. These tests check behaviour, not key names.
 test('the folder tree toggle is a registry command wired to the rail and the app', () => {
   assert.match(registry, /\{ id: 'app\.folders', category: [^\n]*shortcutId: 'app\.folders' \}/)
-  assert.match(composer, /\(e\.key === 'D' \|\| e\.key === 'd'\) && e\.shiftKey && \(e\.ctrlKey \|\| e\.metaKey\)/)
+  // The composer's own detach handler uses the registry's key, not a literal.
+  const detach = registry.split('\n').find(line => line.includes("id: 'composer.detach'"))
+  const letter = detach.match(/combos: \['Mod\+Shift\+(\w)'\]/)[1]
+  assert.ok(composer.includes(`(e.key === '${letter.toUpperCase()}' || e.key === '${letter}') && e.shiftKey && (e.ctrlKey || e.metaKey)`), 'composer handles the registry detach key')
   assert.doesNotMatch(composer, /e\.key === 'd' && \(e\.ctrlKey \|\| e\.metaKey\)/)
   assert.match(app, /'app\.folders': \(\) => void executeCommand\('app\.folders'\)/)
   assert.match(registry, /id: 'app\.folders'[^\n]*dispatch: true/)

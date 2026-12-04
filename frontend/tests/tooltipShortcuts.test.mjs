@@ -53,16 +53,18 @@ test('every audited tooltip id resolves in the keyboard registry', () => {
 })
 
 test('withShortcut appends the registry combo and stays drift-free', () => {
-  assert.equal(withShortcut('Myöhemmin', 'list.filterReadLater', true), 'Myöhemmin (⌘⌥4)')
-  assert.equal(withShortcut('Myöhemmin', 'list.filterReadLater', false), 'Myöhemmin (Ctrl+Alt+4)')
+  assert.equal(withShortcut('Myöhemmin', 'list.filterReadLater', true), `Myöhemmin (${formatShortcut('list.filterReadLater', true)})`)
+  assert.equal(withShortcut('Myöhemmin', 'list.filterReadLater', false), `Myöhemmin (${formatShortcut('list.filterReadLater', false)})`)
   assert.equal(withShortcut('Lähetä', 'composer.send', true), 'Lähetä (⌘↩)')
   assert.equal(withShortcut('Send', 'composer.send', false), 'Send (Ctrl+Enter)')
 })
 
-// #448: one view token replaced the triage button rows; it shows the cycle key.
-test('the view token shows the triage cycle binding', async () => {
+// #448: the view bar shows the cycle key; each segment and the grouping link show theirs.
+test('the view bar and grouping link show their bindings', async () => {
   const list = await read('src/lib/components/list/MessageList.svelte')
-  assert.ok(list.includes("withShortcut($_('shortcuts.action.triageCycle'), 'list.triageCycle')"), 'view token shows list.triageCycle')
+  assert.ok(list.includes("withShortcut($_('listHeader.show'), 'list.triageCycle')"), 'view bar shows list.triageCycle')
+  assert.ok(list.includes('withShortcut(segment.label, segment.shortcut)'), 'each segment shows its direct key')
+  assert.ok(list.includes("withShortcut($_('listHeader.groupingHint'), 'list.groupToggle')"), 'grouping link shows list.groupToggle')
 })
 
 test('no separate triage button rows remain (the folder pane no longer reuses them to prune folders)', async () => {

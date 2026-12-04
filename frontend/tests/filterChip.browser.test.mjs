@@ -8,7 +8,7 @@ const captureDir=process.env.POSTI_BROWSER_CAPTURE_DIR||'/tmp/posti-filter-chip-
 mkdirSync(captureDir,{recursive:true})
 // #448: one view token states the active view. There is no second chip row,
 // and switching views never shifts the list.
-test('the view token names the active view without a second row, and its clear button returns to all mail',{skip:!browserModule,timeout:60000},async()=>{
+test('the view bar names the active view, extra filters sit in a menu, and grouping is one click away',{skip:!browserModule,timeout:60000},async()=>{
   const root=fileURLToPath(new URL('..',import.meta.url))
   const server=await createServer({cacheDir:fileURLToPath(new URL(`../node_modules/.vite-test/${process.pid}/filterChip`,import.meta.url)),root,plugins:[{name:'filter-chip-fixture',resolveId(id){if(id==='/list-mount.js')return id},load(id){if(id==='/list-mount.js')return `export {mount} from 'svelte'`}}],server:{host:'127.0.0.1',port:5201,strictPort:true},logLevel:'error'})
   await server.listen()
@@ -47,29 +47,39 @@ test('the view token names the active view without a second row, and its clear b
     await page.locator('.message-list-scroll').waitFor()
     const allListTop=await page.locator('.message-list-scroll').evaluate(el=>el.getBoundingClientRect().top)
 
-    const token=name=>page.getByRole('button',{name:`Filter: ${name}`,exact:true})
-    await token('All messages').waitFor()
+    const bar=page.locator('[data-list-view-bar]')
+    const segment=name=>bar.getByRole('button',{name,exact:true})
+    const pressed=async()=>bar.locator('button[aria-pressed="true"]').innerText()
+    await bar.waitFor()
+    assert.equal(await pressed(),'All')
 
-    // Triage unread: the backend filters, the token says so, no extra row.
+    // The bar names the active view; switching never shifts the list.
     await page.getByRole('button',{name:'Triage unread',exact:true}).click()
     await page.waitForFunction(()=>window.calls.some(c=>c.name==='GetConversations'&&c.args[5]==='unread'))
     assert.equal(await lastListFilter(),'unread','triage unread must filter the list')
-    await token('Unread').waitFor()
+    assert.equal(await pressed(),'Unread')
     assert.equal(await chipRow.count(),0,'no second filter row')
     assert.equal(await page.locator('.message-list-scroll').evaluate(el=>el.getBoundingClientRect().top),allListTop,'switching views must not shift the list')
 
-    // Any other filter from the token menu: still one token, same list position.
-    await token('Unread').click()
+    // Clicking a segment is the same as choosing that view.
+    await segment('All').click()
+    await page.waitForFunction(()=>{const c=window.calls.filter(x=>x.name==='GetConversations');return c[c.length-1].args[5]===''})
+    assert.equal(await pressed(),'All')
+
+    // Extra filters live in the filter menu and show as a chip with a clear button.
+    await page.getByRole('button',{name:'More filters',exact:true}).click()
     await page.getByRole('menuitem',{name:'Starred',exact:true}).click()
     await page.waitForFunction(()=>{const c=window.calls.filter(x=>x.name==='GetConversations');return c[c.length-1].args[5]==='starred'})
-    await token('Starred').waitFor()
-    assert.equal(await chipRow.count(),0,'no second filter row for other filters either')
-    assert.equal(await page.locator('.message-list-scroll').evaluate(el=>el.getBoundingClientRect().top),allListTop)
-
-    // The token's clear button returns to all mail.
+    assert.equal(await page.locator('.message-list-scroll').evaluate(el=>el.getBoundingClientRect().top),allListTop,'an extra filter must not shift the list')
     await page.getByRole('button',{name:'Clear filter',exact:true}).click()
     await page.waitForFunction(()=>{const c=window.calls.filter(x=>x.name==='GetConversations');return c[c.length-1].args[5]===''})
-    await token('All messages').waitFor()
+
+    // Grouping is a quiet link under the bar; a click switches by day ⇄ by sender.
+    const grouping=page.locator('[data-list-grouping]')
+    const before=await grouping.getAttribute('aria-label')
+    await grouping.click()
+    await page.waitForFunction(b=>document.querySelector('[data-list-grouping]')?.getAttribute('aria-label')!==b,before)
+    assert.match(await grouping.getAttribute('aria-label'),/Grouping: By (day|sender)/)
 
     await page.screenshot({path:`${captureDir}/filter-chip.png`})
     assert.deepEqual(errors,[],'no unhandled page errors')

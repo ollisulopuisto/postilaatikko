@@ -2,7 +2,9 @@
 // choices, so keeping them in localStorage avoids adding a migration while
 // still preserving them across restarts.
 
-export type InboxDisplayMode = 'priority' | 'categories' | 'chronological'
+import { parseGroupingMode, nextGroupingMode, type GroupingMode } from '$lib/list/grouping'
+
+export type InboxDisplayMode = GroupingMode
 export type PeopleGrouping = 'per-account' | 'unified'
 export type InboxCardID = 'people' | 'notifications' | 'news' | 'read'
 
@@ -21,7 +23,7 @@ const PEOPLE_ACCOUNTS_KEY = 'eterno-mail:inbox-people-accounts'
 const CARD_PREFERENCES_KEY = 'eterno-mail:inbox-card-preferences'
 
 let initialized = false
-let displayMode = $state<InboxDisplayMode>('categories')
+let displayMode = $state<InboxDisplayMode>('chronological')
 let peopleGrouping = $state<PeopleGrouping>('per-account')
 let peopleVisibleCount = $state(0)
 let hiddenPeopleAccounts = $state<string[]>([])
@@ -41,7 +43,7 @@ export function initializeInboxDisplayPreferences(): void {
   initialized = true
 
   const mode = localStorage.getItem(STORAGE_KEY)
-  if (mode === 'priority' || mode === 'categories' || mode === 'chronological') displayMode = mode
+  displayMode = parseGroupingMode(mode)
 
   const grouping = localStorage.getItem(PEOPLE_GROUPING_KEY)
   if (grouping === 'per-account' || grouping === 'unified') peopleGrouping = grouping
@@ -143,6 +145,11 @@ export function setInboxDisplayMode(mode: InboxDisplayMode): void {
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent<InboxDisplayMode>('postilaatikko:inbox-display-change', { detail: mode }))
   }
+}
+
+// ⌘⇧D: by day ⇄ by sender.
+export function toggleInboxDisplayMode(): void {
+  setInboxDisplayMode(nextGroupingMode(displayMode))
 }
 
 export function getPeopleGrouping(): PeopleGrouping {

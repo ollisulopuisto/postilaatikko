@@ -75,9 +75,10 @@ On macOS, `⌘` works wherever `Ctrl` is listed below, unless macOS reserves the
 | `Enter` (macOS `↩`) / `o` | Open |
 | `Ctrl+A` (macOS `⌘A`) | Select all messages |
 | `Ctrl+D` (macOS `⌘D`) | Cycle triage: All → Unread → Needs me |
+| `Ctrl+Shift+D` (macOS `⌘⇧D`) | Switch grouping (day / sender) |
 | `Ctrl+Alt+1` (macOS `⌘⌥1`) | Filter: All messages |
 | `Ctrl+Alt+2` (macOS `⌘⌥2`) | Filter: Unread |
-| `Ctrl+Alt+4` (macOS `⌘⌥4`) / `Ctrl+Alt+3` (macOS `⌘⌥3`) | Filter: Later |
+| `Ctrl+Alt+3` (macOS `⌘⌥3`) | Filter: Later |
 | `Menu` / `Right Alt` (macOS `Right ⌥`) | Context menu |
 | `Esc` / `u` | Clear checked messages, then close conversation |
 
@@ -119,7 +120,7 @@ On macOS, `⌘` works wherever `Ctrl` is listed below, unless macOS reserves the
 |----------|--------|
 | `Ctrl+Enter` (macOS `⌘↩`) | Send |
 | `Alt+A` (macOS `⌥A`) | Attach file |
-| `Ctrl+Shift+D` (macOS `⌘⇧D`) | Open composer in its own window |
+| `Ctrl+Shift+O` (macOS `⌘⇧O`) | Open composer in its own window |
 | `Alt+T` (macOS `⌥T`) | Formatting toolbar |
 | `Alt+P` (macOS `⌥P`) | PGP mode (then S to sign, E to encrypt) |
 | `Alt+S` (macOS `⌥S`) | S/MIME mode (then S to sign, E to encrypt) |
