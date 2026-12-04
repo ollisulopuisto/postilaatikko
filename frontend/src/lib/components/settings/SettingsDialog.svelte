@@ -6,6 +6,7 @@
   import { Button } from '$lib/components/ui/button'
   // @ts-ignore - wailsjs path
   import { GetReadReceiptResponsePolicy, SetReadReceiptResponsePolicy, GetMessageListDensity, SetMessageListDensity, GetThemeMode, SetThemeMode, GetShowTitleBar, SetShowTitleBar, GetRunBackground, SetRunBackground, GetStartHidden, SetStartHidden, GetAutostart, SetAutostart, GetLanguage, SetLanguage, GetComposerMode, SetComposerMode, GetMailtoMode, SetMailtoMode, GetComposerFormat, SetComposerFormat, GetNativeTitleBar, SetNativeTitleBar, GetAlwaysLoadImages, SetAlwaysLoadImages, GetStripTrackingParams, SetStripTrackingParams, GetDarkMailContent, SetDarkMailContent, GetDarkComposerBody, SetDarkComposerBody, GetAccentBarUnread, SetAccentBarUnread, GetShowMessageListCircles, SetShowMessageListCircles, GetShowMessageListProfilePics, SetShowMessageListProfilePics, GetAlwaysShowMessageCheckbox, SetAlwaysShowMessageCheckbox, GetShowViewerCircles, SetShowViewerCircles, GetSpellcheckEnabled, SetSpellcheckEnabled, GetProofreaderStatus, SetProofreaderEnabled, GetSpellcheckLanguages, SetSpellcheckLanguages, GetWindowDecorationStatus, RequestQuitApp, GetMarkAsReadDelay, SetMarkAsReadDelay } from '../../../../wailsjs/go/app/App.js'
+  import { effectiveComposerFormat } from '$lib/composer/htmlToMarkdown'
   import { proofreader } from '$lib/proofread/client'
   import { addToast } from '$lib/stores/toast'
   import { setMessageListDensity as updateDensityStore, setThemeMode as updateThemeStore, setShowTitleBar as updateShowTitleBarStore, setRunBackground as updateRunBackgroundStore, setStartHidden as updateStartHiddenStore, setAutostart as updateAutostartStore, setLanguage as updateLanguageStore, setComposerMode as updateComposerModeStore, setMailtoMode as updateMailtoModeStore, setComposerFormat as updateComposerFormatStore, setNativeTitleBar as updateNativeTitleBarStore, setAlwaysLoadImages as updateAlwaysLoadImagesStore, setStripTrackingParams as updateStripTrackingParamsStore, setDarkMailContent as updateDarkMailContentStore, setDarkComposerBody as updateDarkComposerBodyStore, setAccentBarUnread as updateAccentBarUnreadStore, setShowMessageListCircles as updateShowMessageListCirclesStore, setShowMessageListProfilePics as updateShowMessageListProfilePicsStore, setAlwaysShowMessageCheckbox as updateAlwaysShowMessageCheckboxStore, setShowViewerCircles as updateShowViewerCirclesStore, setSpellcheckEnabled as updateSpellcheckEnabledStore, setSpellcheckLanguages as updateSpellcheckLanguagesStore, updateMarkAsReadDelayStore, type MessageListDensity, type ThemeMode, type ComposerMode, type ComposerFormat } from '$lib/stores/settings.svelte'
@@ -47,7 +48,7 @@
   let language = $state<string>('')
   let composerMode = $state<string>('inline')
   let mailtoMode = $state<string>('inline')
-  let composerFormat = $state<string>('rich')
+  let composerFormat = $state<string>('markdown')
   let spellcheckEnabled = $state<boolean>(true)
   let proofreaderEnabled = $state<boolean>(true)
   let proofreaderStatus = $state<{ installed: boolean; error: string; path: string } | null>(null)
@@ -146,7 +147,7 @@
       language = lang
       composerMode = comp || 'inline'
       mailtoMode = mail || 'inline'
-      composerFormat = compFmt || 'rich'
+      composerFormat = effectiveComposerFormat(compFmt)
       spellcheckEnabled = scEnabled ?? true
       // Punakynä: setting and install status, read separately so a slow or
       // failing status never blocks the rest of Settings.

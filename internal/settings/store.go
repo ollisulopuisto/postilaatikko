@@ -140,7 +140,7 @@ const (
 )
 
 // DefaultComposerFormat is the default composer format
-const DefaultComposerFormat = ComposerFormatRich
+const DefaultComposerFormat = ComposerFormatMarkdown // owner 2026-12-05: Markdown composer by default
 
 // Policy values for read receipts
 const (
