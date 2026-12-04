@@ -16,9 +16,24 @@ HELPER = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(HELPER)
 
 
+def signing_jobs():
+    # Jobs with their own steps; a job that calls a reusable workflow
+    # (macos-tests.yml) runs no shell here.
+    jobs = yaml.safe_load((ROOT / ".github/workflows/build-macos.yml").read_text())["jobs"]
+    return {key: job for key, job in jobs.items() if "steps" in job}
+
+
 class WorkflowTests(unittest.TestCase):
-    def test_every_shell_parses_and_neither_route_passes_secrets_in_argv(self):
+    def test_draft_dmg_waits_for_the_macos_tests(self):
+        # Owner 2026-12-05: heavy macOS tests run before a draft DMG, not on PRs.
         jobs = yaml.safe_load((ROOT / ".github/workflows/build-macos.yml").read_text())["jobs"]
+        self.assertEqual(jobs["macos-tests"]["uses"], "./.github/workflows/macos-tests.yml")
+        self.assertIn("macos-tests", jobs["draft-release"]["needs"])
+        ci = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text())["jobs"]
+        self.assertIn("github.event_name != 'pull_request'", ci["native-menu-macos"]["if"])
+
+    def test_every_shell_parses_and_neither_route_passes_secrets_in_argv(self):
+        jobs = signing_jobs()
         for job in jobs.values():
             runs = "\n".join(s.get("run", "") for s in job["steps"])
             for secret in ['-p "$KEYCHAIN_PASSWORD"', '-P "$P12_PASSWORD"',
@@ -37,7 +52,7 @@ class WorkflowTests(unittest.TestCase):
             self.assertNotIn("upload-artifact", step.get("uses", ""))
 
     def test_missing_certificate_cannot_skip_import_and_reach_notary_setup(self):
-        jobs = yaml.safe_load((ROOT / ".github/workflows/build-macos.yml").read_text())["jobs"]
+        jobs = signing_jobs()
         for job in jobs.values():
             steps = job["steps"]
             index = next(i for i, step in enumerate(steps)

@@ -219,9 +219,10 @@ jobs:
   native-menu-macos:
     name: Native menu (macOS)
     needs: version
-    # Scarce macOS runner: only for its own package, the Go toolchain, unknown
-    # paths, and every push to main.
-    if: needs.version.outputs.nativemenu == 'true'
+    # Scarce macOS runner (owner 2026-12-05): never on pull requests. Every
+    # push to main still runs it when relevant; the DMG build and a nightly
+    # run cover it too (macos-tests.yml).
+    if: needs.version.outputs.nativemenu == 'true' && github.event_name != 'pull_request'
     runs-on: macos-latest
     timeout-minutes: 15
     steps:
@@ -259,7 +260,7 @@ jobs:
           FRONTEND_RESULT: ${{ needs.check.result }}
           BACKEND_REQUIRED: ${{ needs.version.outputs.backend }}
           BACKEND_RESULT: ${{ needs.test.result }}
-          NATIVE_MENU_REQUIRED: ${{ needs.version.outputs.nativemenu }}
+          NATIVE_MENU_REQUIRED: ${{ github.event_name != 'pull_request' && needs.version.outputs.nativemenu || 'false' }}
           NATIVE_MENU_RESULT: ${{ needs.native-menu-macos.result }}
           BROWSER_RESULT: ${{ needs.browser.result }}
           GOLINT_RESULT: ${{ needs.golint.result }}
