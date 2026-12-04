@@ -147,6 +147,10 @@ test('real App native menus reuse navigation and isolate Calendar, Contacts and 
     // mail by switching extensions. No hidden reader may own mutations.
     await page.locator('[data-mail-row-key]').dblclick()
     await page.waitForTimeout(200)
+    // #448: message tabs sit over the reading pane, starting at its left edge.
+    const tabLeft=await page.getByRole('tab').first().evaluate(el=>el.parentElement.getBoundingClientRect().left)
+    const viewerLeft=await page.locator('[data-pane="viewer"]').evaluate(el=>el.getBoundingClientRect().left)
+    assert.ok(Math.abs(tabLeft-viewerLeft)<=12,`tabs start at the reading pane (tab ${tabLeft}, viewer ${viewerLeft})`)
     await page.locator('.mail-window [data-message-id="msg1"]').focus()
     await page.waitForTimeout(100)
     await invoke('mail.reply')
