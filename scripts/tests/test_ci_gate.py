@@ -87,6 +87,9 @@ class GateTests(unittest.TestCase):
         self.assertRegex(text, r"on:\n  pull_request:\n  push:\n    branches: \[main\]")
         self.assertIn("cancel-in-progress: ${{ github.event_name != 'push' }}", text)
         self.assertIn('--test-shard=${{ matrix.shard }}/3', text)
+        # Chromium is cached per Playwright version instead of downloaded per shard.
+        self.assertIn('path: ~/.cache/ms-playwright', text)
+        self.assertIn('key: playwright-chromium-${{ runner.os }}-1.65.1', text)
         build = (WORKFLOW.parent / 'build-macos.yml').read_text()
         self.assertIn('cancel-in-progress: false', build)
 

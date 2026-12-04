@@ -2,7 +2,7 @@
 
 ## [Unreleased]
 
-- CI: faster PR checks. The browser regressions run in three parallel shards (they were 3.5 of the 5 minutes on the critical path), the Go linter runs beside the Go tests, and the scarce macOS native-menu job runs only when `internal/nativemenu` or the Go toolchain changes. Pushes to main now run the full CI (warming the caches every PR reads), and neither CI nor the macOS build cancels a push run before it saves its cache.
+- CI: faster PR checks. The browser regressions run in three parallel shards (they were 3.5 of the 5 minutes on the critical path), the Go linter runs beside the Go tests, and the scarce macOS native-menu job runs only when `internal/nativemenu` or the Go toolchain changes. Pushes to main now run the full CI (warming the caches every PR reads), and neither CI nor the macOS build cancels a push run before it saves its cache. Playwright's Chromium is cached per version instead of downloaded by every browser shard.
 
 - CI: run the Send later dialog browser test (`sendLaterService.browser.test.mjs`) in the UI browser regressions step (#427).
 - CI: added `TestLinuxScheduledSendE2E` to the Linux helper systemd job to verify pairing, scheduling 10 s ahead, and single-message delivery (#427).

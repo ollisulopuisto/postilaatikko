@@ -99,6 +99,13 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - name: Install frontend dependencies
         run: npm ci --prefix frontend
+      - name: Restore Playwright Chromium
+        # Keyed on the Playwright version installed below; a hit skips the
+        # browser download, and --with-deps still installs the system libraries.
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-1.65.1
       - name: UI browser regressions
         run: |
           npm install --prefix "$RUNNER_TEMP/posti-browser" --no-package-lock --no-save playwright@1.65.1
