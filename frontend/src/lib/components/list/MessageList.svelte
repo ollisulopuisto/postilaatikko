@@ -35,7 +35,7 @@
   import ReplyLaterUnavailable from './ReplyLaterUnavailable.svelte'
   import ActionBar from '../kit/ActionBar.svelte'
   import SearchOperators from '../common/SearchOperators.svelte'
-  import { DropdownMenu } from 'bits-ui'
+  import { ContextMenu, DropdownMenu } from 'bits-ui'
   import { cn } from '$lib/utils'
   import { Button } from '$lib/components/ui/button'
   // @ts-ignore - wailsjs bindings
@@ -43,7 +43,6 @@
   import { toasts } from '$lib/stores/toast'
   import { snoozeDialog } from '$lib/stores/snoozeDialog.svelte'
   import { withShortcut, ariaKeyshortcuts } from '$lib/keyboard/format'
-  import ShortcutHint from '$lib/components/shortcuts/ShortcutHint.svelte'
   import { _ } from '$lib/i18n'
   import { ConfirmDialog } from '$lib/components/ui/confirm-dialog'
   // @ts-ignore - wailsjs path
@@ -3204,51 +3203,33 @@
           />
         </button>
       {:else if !isVirtualFolderView && !isSearchMode}
-        <!-- Dropdown menu for sync options -->
-        <DropdownMenu.Root>
-          <DropdownMenu.Trigger
-            class="p-2 rounded-md hover:bg-muted transition-colors disabled:opacity-50"
-            title={$_('messageList.syncFolder')}
-            aria-label={$_('messageList.syncFolder')}
-            disabled={loading}
-          >
-            <Icon
-              icon="mdi:refresh"
-              class="w-5 h-5 text-muted-foreground"
-            />
-          </DropdownMenu.Trigger>
-          <DropdownMenu.Portal>
-            <DropdownMenu.Content
-              side="bottom"
-              align="end"
-              sideOffset={4}
-              class={cn(
-                'z-50 min-w-[180px] rounded-md border bg-popover p-1 text-popover-foreground shadow-md',
-                'data-[state=open]:animate-in data-[state=closed]:animate-out',
-                'data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0',
-                'data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95',
-                'data-[side=bottom]:slide-in-from-top-2'
-              )}
+        <!-- One click syncs this folder; the rare force resync is on right-click. -->
+        <ContextMenu.Root>
+          <ContextMenu.Trigger>
+            <button
+              class="p-2 rounded-md hover:bg-muted transition-colors disabled:opacity-50"
+              title={withShortcut($_('messageList.syncFolder'), 'app.syncFolder')}
+              aria-label={$_('messageList.syncFolder')}
+              disabled={loading}
+              onclick={syncFolder}
             >
-              <DropdownMenu.Item
-                onSelect={syncFolder}
-                class="relative flex cursor-default select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none focus:bg-accent focus:text-accent-foreground"
-              >
-                <Icon icon="mdi:refresh" class="w-4 h-4 mr-2" />
-                {$_('messageList.syncFolder')}
-                <ShortcutHint id="app.syncFolder" />
-              </DropdownMenu.Item>
-              <DropdownMenu.Separator class="-mx-1 my-1 h-px bg-border" />
-              <DropdownMenu.Item
+              <Icon icon="mdi:refresh" class="w-5 h-5 text-muted-foreground" />
+            </button>
+          </ContextMenu.Trigger>
+          <ContextMenu.Portal>
+            <ContextMenu.Content
+              class="z-50 min-w-[180px] rounded-md border bg-popover p-1 text-popover-foreground shadow-md"
+            >
+              <ContextMenu.Item
                 onSelect={forceSyncFolder}
                 class="relative flex cursor-default select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none focus:bg-accent focus:text-accent-foreground"
               >
                 <Icon icon="mdi:refresh-auto" class="w-4 h-4 mr-2" />
                 {$_('messageList.forceResync')}
-              </DropdownMenu.Item>
-            </DropdownMenu.Content>
-          </DropdownMenu.Portal>
-        </DropdownMenu.Root>
+              </ContextMenu.Item>
+            </ContextMenu.Content>
+          </ContextMenu.Portal>
+        </ContextMenu.Root>
       {/if}
       <button
         class="p-2 rounded-md hover:bg-muted transition-colors {showSearch ? 'bg-muted' : ''}"
