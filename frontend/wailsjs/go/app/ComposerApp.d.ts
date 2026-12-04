@@ -4,6 +4,7 @@ import {context} from '../models';
 import {drafthistory} from '../models';
 import {account} from '../models';
 import {app} from '../models';
+import {proofread} from '../models';
 import {smtp} from '../models';
 import {message} from '../models';
 import {pgp} from '../models';
@@ -62,6 +63,8 @@ export function GetPGPKeyForEmail(arg1:string,arg2:string):Promise<pgp.Key>;
 
 export function GetPGPSignPolicy(arg1:string):Promise<string>;
 
+export function GetProofreaderStatus():Promise<app.ProofreaderStatus>;
+
 export function GetSMIMECertificateForEmail(arg1:string,arg2:string):Promise<smime.Certificate>;
 
 export function GetSMIMEEncryptPolicy(arg1:string):Promise<string>;
@@ -115,6 +118,8 @@ export function PickRecipientCertFile():Promise<string>;
 export function PickRecipientPGPKeyFile():Promise<string>;
 
 export function PrepareReply():Promise<smtp.ComposeMessage>;
+
+export function Proofread(arg1:string):Promise<Array<proofread.Suggestion>>;
 
 export function PutDraftAttachmentBlob(arg1:string,arg2:string,arg3:string):Promise<string>;
 

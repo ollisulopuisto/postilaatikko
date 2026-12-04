@@ -43,6 +43,7 @@ const (
 	KeyMailboxServiceEndpoint     = "mailbox_service_endpoint"
 	KeyOAuthWarningDisabled       = "oauth_warning_disabled"  // user toggled "Don't show again" on the missing-OAuth-creds launch warning
 	KeySpellcheckEnabled          = "spellcheck_enabled"      // composer spellcheck master toggle (defaults on)
+	KeyProofreaderEnabled         = "proofreader_enabled"     // Punakynä Finnish proofreading (defaults on)
 	KeySpellcheckLanguages        = "spellcheck_languages"    // JSON array of enabled dictionary codes, e.g. ["en","de"]
 	KeySpellcheckCustomWords      = "spellcheck_custom_words" // JSON array of user-added dictionary words
 )
@@ -573,6 +574,24 @@ func (s *Store) GetSpellcheckEnabled() (bool, error) {
 		return true, err
 	}
 	return value != "false", nil
+}
+
+// GetProofreaderEnabled returns whether Punakynä proofreading is on (defaults on)
+func (s *Store) GetProofreaderEnabled() (bool, error) {
+	value, err := s.Get(KeyProofreaderEnabled)
+	if err != nil {
+		return true, err
+	}
+	return value != "false", nil
+}
+
+// SetProofreaderEnabled turns Punakynä proofreading on or off
+func (s *Store) SetProofreaderEnabled(enabled bool) error {
+	value := "false"
+	if enabled {
+		value = "true"
+	}
+	return s.Set(KeyProofreaderEnabled, value)
 }
 
 // SetSpellcheckEnabled sets the composer spellcheck master toggle

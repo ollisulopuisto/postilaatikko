@@ -11,6 +11,7 @@ import type { Node as PMNode } from '@tiptap/pm/model'
 import { spellcheck } from './client'
 import { spellMenu } from './menu.svelte'
 import { addCustomWord } from './settings'
+import { proofreadKey } from '$lib/proofread/plugin'
 
 const spellcheckKey = new PluginKey<DecorationSet>('spellcheck')
 
@@ -170,7 +171,11 @@ export const Spellcheck = Extension.create({
         },
         props: {
           decorations(state) {
-            return spellcheckKey.getState(state)
+            const own = spellcheckKey.getState(state)
+            // Paragraphs Punakynä treats as Finnish are its to underline.
+            const finnish = proofreadKey.getState(state)
+            if (!own || !finnish || finnish === DecorationSet.empty) return own
+            return own.remove(own.find().filter(d => finnish.find(d.from, d.to).some(f => f.spec.proofreadFinnish)))
           },
           handleDOMEvents: {
             // Right-click on a misspelled word → our suggestion menu. Anywhere

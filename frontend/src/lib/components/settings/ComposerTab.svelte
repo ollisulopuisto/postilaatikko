@@ -17,6 +17,9 @@
     readReceiptResponsePolicy: string
     spellcheckEnabled: boolean
     spellcheckLanguages: string[]
+    proofreaderEnabled: boolean
+    proofreaderStatus: { installed: boolean; error: string; path: string } | null
+    onProofreaderEnabledChange: (value: boolean) => void
     onComposerModeChange: (value: string) => void
     onMailtoModeChange: (value: string) => void
     onFormatChange: (value: string) => void
@@ -32,6 +35,9 @@
     readReceiptResponsePolicy = $bindable(),
     spellcheckEnabled = $bindable(),
     spellcheckLanguages = $bindable(),
+    proofreaderEnabled = $bindable(),
+    proofreaderStatus = null,
+    onProofreaderEnabledChange,
     onComposerModeChange,
     onMailtoModeChange,
     onFormatChange,
@@ -220,6 +226,22 @@
         <p class="text-xs text-muted-foreground">{$_('spellcheck.enableHelp')}</p>
       </div>
       <Switch id="spellcheck-enabled" checked={spellcheckEnabled} onCheckedChange={handleSpellcheckEnabledChange} />
+    </div>
+
+    <!-- Punakynä: Finnish spelling, grammar and style tips, run locally on demand. -->
+    <div class="flex items-start justify-between gap-4 {spellcheckEnabled ? '' : 'opacity-50 pointer-events-none'}">
+      <div class="min-w-0">
+        <Label for="proofreader-enabled">{$_('proofreader.enable')}</Label>
+        <p class="text-xs text-muted-foreground">{$_('proofreader.help')}</p>
+        {#if proofreaderStatus && !proofreaderStatus.installed}
+          <p class="mt-1 text-xs text-amber-500" role="status">{$_('proofreader.notInstalled')}</p>
+          <code class="mt-1 block select-text whitespace-pre-wrap rounded bg-muted px-2 py-1 text-[11px]">brew install libvoikko voikko-fi
+uv tool install git+https://github.com/ollisulopuisto/punakyna</code>
+        {:else if proofreaderStatus?.error}
+          <p class="mt-1 text-xs text-destructive" role="alert">{$_('proofreader.failed', { values: { error: proofreaderStatus.error } })}</p>
+        {/if}
+      </div>
+      <Switch id="proofreader-enabled" checked={proofreaderEnabled} onCheckedChange={(value) => { proofreaderEnabled = value; onProofreaderEnabledChange?.(value) }} />
     </div>
 
     <div class="space-y-2 {spellcheckEnabled ? '' : 'opacity-50 pointer-events-none'}">

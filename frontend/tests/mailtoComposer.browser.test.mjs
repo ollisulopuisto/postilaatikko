@@ -49,3 +49,43 @@ for(const [name,stalled] of [['draft history','draftHistoryTree'],['identities',
     }finally{await browser.close();await server.close()}
   })
 }
+// Punakynä in the composer: grammar and spelling underlines from the local
+// proofreader, and a right-click menu with its message and replacement.
+test('Punakynä underlines Finnish text and its replacement fixes it',{skip:!browserModule,timeout:60000},async()=>{
+  const root=fileURLToPath(new URL('..',import.meta.url));mkdirSync(captures,{recursive:true})
+  const server=await createServer({root,plugins:[{name:'mount',resolveId:id=>id==='/test-mount.js'?id:null,load:id=>id==='/test-mount.js'?`export {mount} from 'svelte'`:null}],server:{host:'127.0.0.1',port:5397,strictPort:true},logLevel:'error'})
+  await server.listen();const{chromium}=await import(browserModule);const browser=await chromium.launch({executablePath:process.env.POSTI_CHROMIUM_BUNDLED?undefined:'/usr/bin/google-chrome',args:['--no-sandbox']})
+  try{
+    const page=await browser.newPage({viewport:{width:1100,height:800}});const errors=[];page.on('pageerror',e=>errors.push(e.message))
+    await page.route('**/proofread-fixture',r=>r.fulfill({contentType:'text/html',body:'<html data-theme="dark" class="dark"><body class="bg-background text-foreground"><div id="fixture"></div><div id="menu"></div></body></html>'}));await page.goto('http://127.0.0.1:5397/proofread-fixture')
+    await page.evaluate(async()=>{
+      window.checked=[]
+      // Fake Punakynä: code point offsets, like the real one.
+      const proofread=async text=>{window.checked.push(text);const cp=[...text];const find=w=>{const i=text.indexOf(w);return i<0?-1:[...text.slice(0,i)].length}
+        const out=[];const d=find('virhe virhe');if(d>=0)out.push({rule:'DOUBLE_WORD',category:'grammar',severity:'error',start:d+6,end:d+11,message:'Sana "virhe" toistuu peräkkäin.',replacements:[]})
+        const s=find('Kirjotin');if(s>=0)out.push({rule:'SPELL_UNKNOWN',category:'spelling',severity:'error',start:s,end:s+8,message:'Tuntematon sana "Kirjotin".',replacements:['Kirjoitin']});void cp;return out}
+      const app={GetProofreaderStatus:async()=>({enabled:true,installed:true,running:false,path:'/fake',error:''}),Proofread:proofread}
+      window.runtime={EventsOnMultiple:()=>()=>{},EventsOff:()=>{}};window.go={app:{App:new Proxy(app,{get:(t,k)=>t[k]||(async()=>[])})}};await import('/src/app.css');await(await import('/src/lib/i18n/index.ts')).initI18n('en')
+      const api=new Proxy({getIdentities:async()=>[],getAllAccountIdentities:async()=>[],getAccount:async()=>({}),draftHistoryTree:async()=>({nodes:[]}),draftHistoryState:async()=>'',draftHistoryCommit:async()=>'',getSendLaterSetup:async()=>({configured:false})},{get:(t,k)=>t[k]||(async()=>[])})
+      const{mount}=await import('/test-mount.js');const Composer=(await import('/src/lib/components/composer/Composer.svelte')).default
+      const Menu=(await import('/src/lib/spellcheck/SpellSuggestionMenu.svelte')).default
+      mount(Menu,{target:document.querySelector('#menu')})
+      mount(Composer,{target:document.querySelector('#fixture'),props:{accountId:'fixture',api,initialMessage:{to:[],subject:'Oikoluku',text_body:'Tämä on virhe virhe.\nKirjotin tämän eilen.',html_body:'',attachments:[]}}})
+    })
+    const editor=page.locator('.composer-editor');await editor.waitFor()
+    const grammar=editor.locator('.proofread-grammar');await grammar.waitFor({timeout:10000})
+    assert.equal(await grammar.innerText(),'virhe')
+    assert.equal(await editor.locator('.proofread-spelling').innerText(),'Kirjotin')
+    await page.screenshot({path:captures+'/proofread-underlines.png'})
+    // Spelling: the menu shows Punakynä's message and its replacement.
+    await editor.locator('.proofread-spelling').click({button:'right'})
+    await page.getByText('Tuntematon sana "Kirjotin".',{exact:true}).waitFor()
+    await page.getByRole('button',{name:'Kirjoitin',exact:true}).click()
+    await page.waitForFunction(()=>document.querySelector('.composer-editor')?.innerText.includes('Kirjoitin tämän eilen.'))
+    // Grammar: no "Add to dictionary"; the message explains the hit.
+    await grammar.click({button:'right'})
+    await page.getByText('Sana "virhe" toistuu peräkkäin.',{exact:true}).waitFor()
+    assert.equal(await page.getByRole('button',{name:'Add to dictionary',exact:true}).count(),0)
+    assert.deepEqual(errors,[])
+  }finally{await browser.close();await server.close()}
+})

@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/ollisulopuisto/postilaatikko/internal/proofread"
 	"io"
 	"os"
 	"strings"
@@ -345,6 +346,17 @@ func (c *ComposerApp) notifyClosed() {
 // GetAccount returns the account for the given account ID.
 func (c *ComposerApp) GetAccount(accountID string) (*account.Account, error) {
 	return callParentValue[*account.Account](c, "GetAccount", accountID)
+}
+
+// Proofread checks Finnish text with Punakynä in the main app, which owns the
+// single on-demand Punakynä process.
+func (c *ComposerApp) Proofread(text string) ([]proofread.Suggestion, error) {
+	return callParentValue[[]proofread.Suggestion](c, "Proofread", text)
+}
+
+// GetProofreaderStatus reports whether Punakynä is on and installed.
+func (c *ComposerApp) GetProofreaderStatus() (ProofreaderStatus, error) {
+	return callParentValue[ProofreaderStatus](c, "GetProofreaderStatus")
 }
 
 // GetIdentities returns all identities for the given account.

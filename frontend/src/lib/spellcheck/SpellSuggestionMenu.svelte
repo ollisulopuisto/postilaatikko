@@ -9,7 +9,8 @@
   let menuEl = $state<HTMLElement | null>(null)
   let selected = $state(0)
   const s = $derived(spellMenu.state)
-  const itemCount = $derived(s.suggestions.length + 2) // suggestions + add + ignore
+  const canAdd = $derived(s.canAdd !== false)
+  const itemCount = $derived(s.suggestions.length + (canAdd ? 2 : 1)) // suggestions + add + ignore
 
   const pos = $derived({
     left: Math.max(0, Math.min(s.x, window.innerWidth - 288)),
@@ -22,7 +23,7 @@
 
   function runAt(i: number) {
     if (i < s.suggestions.length) s.onReplace(s.suggestions[i])
-    else if (i === s.suggestions.length) s.onAdd()
+    else if (canAdd && i === s.suggestions.length) s.onAdd()
     else s.onIgnore()
     close()
   }
@@ -76,6 +77,9 @@
     class="fixed z-[200] min-w-[180px] max-w-[280px] overflow-hidden rounded-md border border-border bg-popover text-popover-foreground shadow-md py-1 text-sm"
     style="left: {pos.left}px; top: {pos.top}px;"
   >
+    {#if s.message}
+      <div class="border-b border-border px-3 pb-1.5 pt-1 text-xs text-muted-foreground">{s.message}</div>
+    {/if}
     {#each s.suggestions as sug, i (sug)}
       <button class="block w-full truncate px-3 py-1.5 text-left {itemClass(i)}" onclick={() => runAt(i)}>
         {sug}
@@ -85,10 +89,12 @@
       <div class="px-3 py-1.5 text-muted-foreground italic">{$_('spellcheck.noSuggestions')}</div>
     {/if}
     <div class="my-1 border-t border-border"></div>
-    <button class="block w-full px-3 py-1.5 text-left {itemClass(s.suggestions.length)}" onclick={() => runAt(s.suggestions.length)}>
-      {$_('spellcheck.addToDictionary')}
-    </button>
-    <button class="block w-full px-3 py-1.5 text-left {itemClass(s.suggestions.length + 1)}" onclick={() => runAt(s.suggestions.length + 1)}>
+    {#if canAdd}
+      <button class="block w-full px-3 py-1.5 text-left {itemClass(s.suggestions.length)}" onclick={() => runAt(s.suggestions.length)}>
+        {$_('spellcheck.addToDictionary')}
+      </button>
+    {/if}
+    <button class="block w-full px-3 py-1.5 text-left {itemClass(s.suggestions.length + (canAdd ? 1 : 0))}" onclick={() => runAt(s.suggestions.length + (canAdd ? 1 : 0))}>
       {$_('spellcheck.ignore')}
     </button>
   </div>
