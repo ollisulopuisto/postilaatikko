@@ -1171,6 +1171,26 @@ export namespace app {
 	        this.createdAt = source["createdAt"];
 	    }
 	}
+	export class ProofreaderStatus {
+	    enabled: boolean;
+	    installed: boolean;
+	    running: boolean;
+	    path: string;
+	    error: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new ProofreaderStatus(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.enabled = source["enabled"];
+	        this.installed = source["installed"];
+	        this.running = source["running"];
+	        this.path = source["path"];
+	        this.error = source["error"];
+	    }
+	}
 	export class QueueFolderCounts {
 	    readLater: Record<string, any>;
 	    replyLater: Record<string, any>;
@@ -3650,6 +3670,35 @@ export namespace platform {
 	        this.effective_mode = source["effective_mode"];
 	        this.frameless_supported = source["frameless_supported"];
 	        this.native_fallback_required = source["native_fallback_required"];
+	    }
+	}
+
+}
+
+export namespace proofread {
+	
+	export class Suggestion {
+	    rule: string;
+	    category: string;
+	    severity: string;
+	    start: number;
+	    end: number;
+	    message: string;
+	    replacements: string[];
+	
+	    static createFrom(source: any = {}) {
+	        return new Suggestion(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.rule = source["rule"];
+	        this.category = source["category"];
+	        this.severity = source["severity"];
+	        this.start = source["start"];
+	        this.end = source["end"];
+	        this.message = source["message"];
+	        this.replacements = source["replacements"];
 	    }
 	}
 

@@ -886,6 +886,10 @@ export function GetPendingMailto() {
   return window['go']['app']['App']['GetPendingMailto']();
 }
 
+export function GetProofreaderStatus() {
+  return window['go']['app']['App']['GetProofreaderStatus']();
+}
+
 export function GetQueueFolderCounts() {
   return window['go']['app']['App']['GetQueueFolderCounts']();
 }
@@ -1446,6 +1450,10 @@ export function ProcessSMIMEMessage(arg1) {
   return window['go']['app']['App']['ProcessSMIMEMessage'](arg1);
 }
 
+export function Proofread(arg1) {
+  return window['go']['app']['App']['Proofread'](arg1);
+}
+
 export function PutDraftAttachmentBlob(arg1, arg2, arg3) {
   return window['go']['app']['App']['PutDraftAttachmentBlob'](arg1, arg2, arg3);
 }
@@ -1816,6 +1824,10 @@ export function SetPGPEncryptPolicy(arg1, arg2) {
 
 export function SetPGPSignPolicy(arg1, arg2) {
   return window['go']['app']['App']['SetPGPSignPolicy'](arg1, arg2);
+}
+
+export function SetProofreaderEnabled(arg1) {
+  return window['go']['app']['App']['SetProofreaderEnabled'](arg1);
 }
 
 export function SetReadReceiptResponsePolicy(arg1) {

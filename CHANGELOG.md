@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Finnish proofreading with Punakynä in the composer: spelling (red), grammar (blue) and style tips (dotted) underlined as you write; right-click shows Punakynä's explanation and its fixes. Punakynä runs on this computer only, started when you write and stopped five idle minutes later; text never leaves the machine. Paragraphs in other languages keep the built-in checker. Install once: `brew install libvoikko voikko-fi` and `uv tool install git+https://github.com/ollisulopuisto/punakyna`. Settings → Composer → Spellcheck has the switch and shows whether it is installed.
+
 ## Postilaatikko 2026.12.04.4
 
 - The view bar shows how much is waiting: Unread and Needs me carry exact counts for the folder or scope (All has none). Sender groups show their unread count ("2+" while more can still load). The title's "N unread" line is gone.

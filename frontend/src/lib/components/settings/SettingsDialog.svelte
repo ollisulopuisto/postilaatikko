@@ -5,7 +5,8 @@
   import * as Tabs from '$lib/components/ui/tabs'
   import { Button } from '$lib/components/ui/button'
   // @ts-ignore - wailsjs path
-  import { GetReadReceiptResponsePolicy, SetReadReceiptResponsePolicy, GetMessageListDensity, SetMessageListDensity, GetThemeMode, SetThemeMode, GetShowTitleBar, SetShowTitleBar, GetRunBackground, SetRunBackground, GetStartHidden, SetStartHidden, GetAutostart, SetAutostart, GetLanguage, SetLanguage, GetComposerMode, SetComposerMode, GetMailtoMode, SetMailtoMode, GetComposerFormat, SetComposerFormat, GetNativeTitleBar, SetNativeTitleBar, GetAlwaysLoadImages, SetAlwaysLoadImages, GetStripTrackingParams, SetStripTrackingParams, GetDarkMailContent, SetDarkMailContent, GetDarkComposerBody, SetDarkComposerBody, GetAccentBarUnread, SetAccentBarUnread, GetShowMessageListCircles, SetShowMessageListCircles, GetShowMessageListProfilePics, SetShowMessageListProfilePics, GetAlwaysShowMessageCheckbox, SetAlwaysShowMessageCheckbox, GetShowViewerCircles, SetShowViewerCircles, GetSpellcheckEnabled, SetSpellcheckEnabled, GetSpellcheckLanguages, SetSpellcheckLanguages, GetWindowDecorationStatus, RequestQuitApp, GetMarkAsReadDelay, SetMarkAsReadDelay } from '../../../../wailsjs/go/app/App.js'
+  import { GetReadReceiptResponsePolicy, SetReadReceiptResponsePolicy, GetMessageListDensity, SetMessageListDensity, GetThemeMode, SetThemeMode, GetShowTitleBar, SetShowTitleBar, GetRunBackground, SetRunBackground, GetStartHidden, SetStartHidden, GetAutostart, SetAutostart, GetLanguage, SetLanguage, GetComposerMode, SetComposerMode, GetMailtoMode, SetMailtoMode, GetComposerFormat, SetComposerFormat, GetNativeTitleBar, SetNativeTitleBar, GetAlwaysLoadImages, SetAlwaysLoadImages, GetStripTrackingParams, SetStripTrackingParams, GetDarkMailContent, SetDarkMailContent, GetDarkComposerBody, SetDarkComposerBody, GetAccentBarUnread, SetAccentBarUnread, GetShowMessageListCircles, SetShowMessageListCircles, GetShowMessageListProfilePics, SetShowMessageListProfilePics, GetAlwaysShowMessageCheckbox, SetAlwaysShowMessageCheckbox, GetShowViewerCircles, SetShowViewerCircles, GetSpellcheckEnabled, SetSpellcheckEnabled, GetProofreaderStatus, SetProofreaderEnabled, GetSpellcheckLanguages, SetSpellcheckLanguages, GetWindowDecorationStatus, RequestQuitApp, GetMarkAsReadDelay, SetMarkAsReadDelay } from '../../../../wailsjs/go/app/App.js'
+  import { proofreader } from '$lib/proofread/client'
   import { addToast } from '$lib/stores/toast'
   import { setMessageListDensity as updateDensityStore, setThemeMode as updateThemeStore, setShowTitleBar as updateShowTitleBarStore, setRunBackground as updateRunBackgroundStore, setStartHidden as updateStartHiddenStore, setAutostart as updateAutostartStore, setLanguage as updateLanguageStore, setComposerMode as updateComposerModeStore, setMailtoMode as updateMailtoModeStore, setComposerFormat as updateComposerFormatStore, setNativeTitleBar as updateNativeTitleBarStore, setAlwaysLoadImages as updateAlwaysLoadImagesStore, setStripTrackingParams as updateStripTrackingParamsStore, setDarkMailContent as updateDarkMailContentStore, setDarkComposerBody as updateDarkComposerBodyStore, setAccentBarUnread as updateAccentBarUnreadStore, setShowMessageListCircles as updateShowMessageListCirclesStore, setShowMessageListProfilePics as updateShowMessageListProfilePicsStore, setAlwaysShowMessageCheckbox as updateAlwaysShowMessageCheckboxStore, setShowViewerCircles as updateShowViewerCirclesStore, setSpellcheckEnabled as updateSpellcheckEnabledStore, setSpellcheckLanguages as updateSpellcheckLanguagesStore, updateMarkAsReadDelayStore, type MessageListDensity, type ThemeMode, type ComposerMode, type ComposerFormat } from '$lib/stores/settings.svelte'
   import { syncSpellcheckLanguagesIfActive, defaultSpellcheckLanguages } from '$lib/spellcheck/settings'
@@ -48,6 +49,8 @@
   let mailtoMode = $state<string>('inline')
   let composerFormat = $state<string>('rich')
   let spellcheckEnabled = $state<boolean>(true)
+  let proofreaderEnabled = $state<boolean>(true)
+  let proofreaderStatus = $state<{ installed: boolean; error: string; path: string } | null>(null)
   let spellcheckLanguages = $state<string[]>([])
   let nativeTitleBar = $state<boolean>(false)
   let nativeFallbackRequired = $state<boolean>(false)
@@ -145,6 +148,9 @@
       mailtoMode = mail || 'inline'
       composerFormat = compFmt || 'rich'
       spellcheckEnabled = scEnabled ?? true
+      // Punakynä: setting and install status, read separately so a slow or
+      // failing status never blocks the rest of Settings.
+      void GetProofreaderStatus().then(status => { proofreaderEnabled = status.enabled; proofreaderStatus = status }).catch(() => {})
       // Empty stored list = "use defaults" — show the same set the engine uses.
       spellcheckLanguages = (scLangs && scLangs.length) ? scLangs : defaultSpellcheckLanguages()
       nativeTitleBar = nativeTB ?? false
@@ -185,6 +191,8 @@
       await SetMailtoMode(mailtoMode)
       await SetComposerFormat(composerFormat)
       await SetSpellcheckEnabled(spellcheckEnabled)
+      await SetProofreaderEnabled(proofreaderEnabled)
+      proofreader.reset()
       await SetSpellcheckLanguages(spellcheckLanguages)
       await SetNativeTitleBar(nativeTitleBar)
       await SetAlwaysLoadImages(alwaysLoadImages)
@@ -363,6 +371,9 @@
               bind:readReceiptResponsePolicy
               bind:spellcheckEnabled
               bind:spellcheckLanguages
+              bind:proofreaderEnabled
+              {proofreaderStatus}
+              onProofreaderEnabledChange={(v) => proofreaderEnabled = v}
               onComposerModeChange={(v) => { composerMode = v; if (v === 'detached') mailtoMode = 'detached' }}
               onMailtoModeChange={(v) => mailtoMode = v}
               onFormatChange={(v) => composerFormat = v}

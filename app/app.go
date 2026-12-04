@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/ollisulopuisto/postilaatikko/internal/proofread"
 	"net/http"
 	"net/url"
 	"os"
@@ -58,6 +59,8 @@ import (
 
 // App struct holds the application state and dependencies
 type App struct {
+	// Punakynä, the on-demand Finnish proofreader (see proofread.go).
+	proofreader *proofread.Manager
 	// Keyset cursors for "load more" (conversation_cursor_memo.go).
 	cursorMemo cursorMemoHolder
 	// Optional per-client network dependency, set before startup. Nil uses the
@@ -1157,6 +1160,7 @@ func (a *App) Shutdown(ctx context.Context) {
 }
 
 func (a *App) shutdown(ctx context.Context) {
+	a.stopProofreader()
 	a.syncOwnerMu.Lock()
 	a.syncShutdown = true
 	cancelSyncOwnerWait := a.syncOwnerCancel

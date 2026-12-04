@@ -4,6 +4,7 @@ import {certificate} from '../models';
 import {account} from '../models';
 import {carddav} from '../models';
 import {app} from '../models';
+import {proofread} from '../models';
 import {backend} from '../models';
 import {v1} from '../models';
 import {mailfilter} from '../models';
@@ -473,6 +474,8 @@ export function GetPGPSignPolicy(arg1:string):Promise<string>;
 
 export function GetPendingMailto():Promise<app.MailtoData>;
 
+export function GetProofreaderStatus():Promise<app.ProofreaderStatus>;
+
 export function GetQueueFolderCounts():Promise<app.QueueFolderCounts>;
 
 export function GetReadLaterCount():Promise<number>;
@@ -753,6 +756,8 @@ export function ProcessPGPMessage(arg1:string):Promise<app.PGPViewResult>;
 
 export function ProcessSMIMEMessage(arg1:string):Promise<app.SMIMEViewResult>;
 
+export function Proofread(arg1:string):Promise<Array<proofread.Suggestion>>;
+
 export function PutDraftAttachmentBlob(arg1:string,arg2:string,arg3:string):Promise<string>;
 
 export function QueuePendingSend(arg1:string,arg2:string,arg3:string):Promise<string>;
@@ -938,6 +943,8 @@ export function SetOAuthWarningDisabled(arg1:boolean):Promise<void>;
 export function SetPGPEncryptPolicy(arg1:string,arg2:string):Promise<void>;
 
 export function SetPGPSignPolicy(arg1:string,arg2:string):Promise<void>;
+
+export function SetProofreaderEnabled(arg1:boolean):Promise<void>;
 
 export function SetReadReceiptResponsePolicy(arg1:string):Promise<void>;
 

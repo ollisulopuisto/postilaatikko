@@ -18,6 +18,7 @@ import { parseFileUris } from './composerUtils'
 import { get } from 'svelte/store'
 import { _ } from 'svelte-i18n'
 import { Spellcheck } from '$lib/spellcheck/plugin'
+import { Proofread } from '$lib/proofread/plugin'
 import { syncSpellcheckLanguages } from '$lib/spellcheck/settings'
 
 /**
@@ -196,6 +197,7 @@ export function createComposerEditor(
     extensions: [
       StarterKit.configure({ undoRedo: false }), // linear undo replaced by drafthistory tree
       Spellcheck,
+      Proofread,
       Underline,
       ExtendedTextStyle,
       ExtendedColor,

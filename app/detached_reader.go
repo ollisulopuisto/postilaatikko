@@ -367,6 +367,8 @@ func (a *App) readerMethods() map[string]any {
 		"GetShowTitleBar":               a.GetShowTitleBar,
 		"GetShowViewerCircles":          a.GetShowViewerCircles,
 		"GetSpellcheckCustomWords":      a.GetSpellcheckCustomWords,
+		"Proofread":                     a.Proofread,
+		"GetProofreaderStatus":          a.GetProofreaderStatus,
 		"GetSpellcheckEnabled":          a.GetSpellcheckEnabled,
 		"GetSpellcheckLanguages":        a.GetSpellcheckLanguages,
 		"GetStartHidden":                a.GetStartHidden,

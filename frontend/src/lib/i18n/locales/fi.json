@@ -127,6 +127,12 @@
     "selectMessage": "Valitse keskustelu",
     "messageUnavailable": "Viesti ei ole saatavilla"
   },
+  "proofreader": {
+    "enable": "Suomen oikoluku (Punakynä)",
+    "help": "Oikeinkirjoitus, kielioppi ja tyylivinkit suomeksi. Toimii vain tällä koneella ja vain kirjoittaessasi; teksti ei lähde koneelta.",
+    "notInstalled": "Punakynää ei ole asennettu. Asenna se Päätteessä:",
+    "failed": "Punakynä ei käynnistynyt: {error}"
+  },
   "spellcheck": {
     "title": "Oikoluku",
     "enable": "Tarkista oikeinkirjoitus",

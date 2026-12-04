@@ -10,6 +10,8 @@ interface SpellMenuState {
   y: number
   word: string
   suggestions: string[]
+  message?: string // Punakynä explains grammar and style hits
+  canAdd?: boolean // false hides "Add to dictionary" (grammar/style)
   onReplace: (replacement: string) => void
   onAdd: () => void
   onIgnore: () => void

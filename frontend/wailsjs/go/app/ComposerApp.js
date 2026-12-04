@@ -98,6 +98,10 @@ export function GetPGPSignPolicy(arg1) {
   return window['go']['app']['ComposerApp']['GetPGPSignPolicy'](arg1);
 }
 
+export function GetProofreaderStatus() {
+  return window['go']['app']['ComposerApp']['GetProofreaderStatus']();
+}
+
 export function GetSMIMECertificateForEmail(arg1, arg2) {
   return window['go']['app']['ComposerApp']['GetSMIMECertificateForEmail'](arg1, arg2);
 }
@@ -204,6 +208,10 @@ export function PickRecipientPGPKeyFile() {
 
 export function PrepareReply() {
   return window['go']['app']['ComposerApp']['PrepareReply']();
+}
+
+export function Proofread(arg1) {
+  return window['go']['app']['ComposerApp']['Proofread'](arg1);
 }
 
 export function PutDraftAttachmentBlob(arg1, arg2, arg3) {
