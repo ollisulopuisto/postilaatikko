@@ -1,8 +1,12 @@
 name: CI
 
 # Keep the workflow running for docs-only PRs so required checks conclude.
+# Pushes to main run everything: they warm the Go and npm caches every PR
+# reads, and give a "main is green" signal.
 on:
   pull_request:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -10,7 +14,9 @@ permissions:
 
 concurrency:
   group: ci-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  # A newer PR push replaces the older run; a main run finishes so its caches
+  # are saved.
+  cancel-in-progress: ${{ github.event_name != 'push' }}
 
 jobs:
   version:
@@ -20,6 +26,7 @@ jobs:
     outputs:
       frontend: ${{ steps.scope.outputs.frontend }}
       backend: ${{ steps.scope.outputs.backend }}
+      nativemenu: ${{ steps.scope.outputs.nativemenu }}
     steps:
       - name: Checkout code
         uses: actions/checkout@v6
@@ -38,9 +45,10 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
-          if [[ "$EVENT_NAME" == 'workflow_dispatch' ]]; then
+          if [[ "$EVENT_NAME" == 'workflow_dispatch' || "$EVENT_NAME" == 'push' ]]; then
             echo 'frontend=true' >> "$GITHUB_OUTPUT"
             echo 'backend=true' >> "$GITHUB_OUTPUT"
+            echo 'nativemenu=true' >> "$GITHUB_OUTPUT"
             exit 0
           fi
           python3 scripts/ci_scope.py --base "$BASE_SHA"
@@ -67,6 +75,37 @@ jobs:
         run: npm run check --prefix frontend
       - name: Run frontend regression tests
         run: npm test --prefix frontend
+      - name: Build frontend
+        run: npm run build --prefix frontend
+
+  browser:
+    # The Chromium+Vite browser suite was 3.5 of the 5 minutes in Type check.
+    # Three shards run in parallel, each keeping two fixtures at a time.
+    name: UI browser regressions (${{ matrix.shard }}/3)
+    needs: version
+    if: needs.version.outputs.frontend == 'true'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install frontend dependencies
+        run: npm ci --prefix frontend
+      - name: Restore Playwright Chromium
+        # Keyed on the Playwright version installed below; a hit skips the
+        # browser download, and --with-deps still installs the system libraries.
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-1.65.1
       - name: UI browser regressions
         run: |
           npm install --prefix "$RUNNER_TEMP/posti-browser" --no-package-lock --no-save playwright@1.65.1
@@ -77,19 +116,43 @@ jobs:
           # Both batches run even when the first fails (bash -e would skip the
           # second and hide its results); the step still fails if either did.
           status=0
-          POSTI_PLAYWRIGHT_PATH="$RUNNER_TEMP/posti-browser/node_modules/playwright/index.mjs" POSTI_CHROMIUM_BUNDLED=1 POSTI_FROZEN_SCREENSHOT_DIR="$RUNNER_TEMP" node --test --test-concurrency=2 tests/nativeMenu.browser.test.mjs tests/attachmentLayout.browser.test.mjs tests/searchWorkspace.browser.test.mjs tests/searchFailure.browser.test.mjs || status=1
-          POSTI_PLAYWRIGHT_PATH="$RUNNER_TEMP/posti-browser/node_modules/playwright/index.mjs" POSTI_CHROMIUM_BUNDLED=1 POSTI_FROZEN_SCREENSHOT_DIR="$RUNNER_TEMP" node --test --test-concurrency=2 tests/listLoadError.browser.test.mjs tests/frozenOrder.browser.test.mjs tests/smartNotifications.browser.test.mjs tests/emailTemplates.browser.test.mjs tests/aboutBuild.browser.test.mjs tests/filterChip.browser.test.mjs tests/needsMe.browser.test.mjs tests/extensionsFailure.browser.test.mjs tests/imagesFailure.browser.test.mjs tests/contactSourcesFailure.browser.test.mjs tests/nativeGmailFilter.browser.test.mjs tests/repairSnapshot.browser.test.mjs tests/mailboxDraftAccess.browser.test.mjs tests/mailboxPairing.browser.test.mjs tests/o6SelectionActions.browser.test.mjs tests/emailBodyMenu.browser.test.mjs tests/mailtoComposer.browser.test.mjs tests/sendLaterService.browser.test.mjs || status=1
+          POSTI_PLAYWRIGHT_PATH="$RUNNER_TEMP/posti-browser/node_modules/playwright/index.mjs" POSTI_CHROMIUM_BUNDLED=1 POSTI_FROZEN_SCREENSHOT_DIR="$RUNNER_TEMP" node --test --test-concurrency=2 --test-shard=${{ matrix.shard }}/3 tests/nativeMenu.browser.test.mjs tests/attachmentLayout.browser.test.mjs tests/searchWorkspace.browser.test.mjs tests/searchFailure.browser.test.mjs || status=1
+          POSTI_PLAYWRIGHT_PATH="$RUNNER_TEMP/posti-browser/node_modules/playwright/index.mjs" POSTI_CHROMIUM_BUNDLED=1 POSTI_FROZEN_SCREENSHOT_DIR="$RUNNER_TEMP" node --test --test-concurrency=2 --test-shard=${{ matrix.shard }}/3 tests/listLoadError.browser.test.mjs tests/frozenOrder.browser.test.mjs tests/smartNotifications.browser.test.mjs tests/emailTemplates.browser.test.mjs tests/aboutBuild.browser.test.mjs tests/filterChip.browser.test.mjs tests/needsMe.browser.test.mjs tests/extensionsFailure.browser.test.mjs tests/imagesFailure.browser.test.mjs tests/contactSourcesFailure.browser.test.mjs tests/nativeGmailFilter.browser.test.mjs tests/repairSnapshot.browser.test.mjs tests/mailboxDraftAccess.browser.test.mjs tests/mailboxPairing.browser.test.mjs tests/o6SelectionActions.browser.test.mjs tests/emailBodyMenu.browser.test.mjs tests/mailtoComposer.browser.test.mjs tests/sendLaterService.browser.test.mjs || status=1
           exit $status
       - name: Preserve frozen-index browser evidence
         if: always()
         uses: actions/upload-artifact@v6
         with:
-          name: frozen-index-browser
+          name: frozen-index-browser-${{ matrix.shard }}
           path: ${{ runner.temp }}/frozen-*.png
           if-no-files-found: ignore
           retention-days: 1
-      - name: Build frontend
-        run: npm run build --prefix frontend
+
+  golint:
+    # Runs beside the Go tests instead of before them (about 70 s off the
+    # backend critical path).
+    name: Go lint
+    needs: version
+    if: needs.version.outputs.backend == 'true'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-go@v6
+        with:
+          go-version: '1.26'
+          cache: true
+      - name: Install Linux dependencies
+        run: sudo python3 scripts/ci_apt_scoped_dns.py libgtk-3-dev libwebkit2gtk-4.1-dev
+      - name: Prepare compile-only embedded asset
+        run: |
+          mkdir -p frontend/dist
+          printf '<!doctype html><title>CI compile fixture</title>\n' > frontend/dist/index.html
+      - name: Run Go linter
+        uses: golangci/golangci-lint-action@v8
+        with:
+          version: v2.12.2
+          args: --build-tags=webkit2_41
 
   test:
     name: Test
@@ -112,11 +175,6 @@ jobs:
         run: |
           mkdir -p frontend/dist
           printf '<!doctype html><title>CI compile fixture</title>\n' > frontend/dist/index.html
-      - name: Run Go linter
-        uses: golangci/golangci-lint-action@v8
-        with:
-          version: v2.12.2
-          args: --build-tags=webkit2_41
       - name: Run Go tests
         run: make test
 
@@ -161,7 +219,9 @@ jobs:
   native-menu-macos:
     name: Native menu (macOS)
     needs: version
-    if: needs.version.outputs.backend == 'true'
+    # Scarce macOS runner: only for its own package, the Go toolchain, unknown
+    # paths, and every push to main.
+    if: needs.version.outputs.nativemenu == 'true'
     runs-on: macos-latest
     timeout-minutes: 15
     steps:
@@ -187,7 +247,7 @@ jobs:
     # Preserve the old required status and fail even when a dependency failed
     # before a selected job could start. Never accept skipped selected work.
     name: Lint
-    needs: [version, check, test, native-menu-macos, linux-helper]
+    needs: [version, check, browser, test, golint, native-menu-macos, linux-helper]
     if: always()
     runs-on: ubuntu-22.04
     timeout-minutes: 5
@@ -199,14 +259,17 @@ jobs:
           FRONTEND_RESULT: ${{ needs.check.result }}
           BACKEND_REQUIRED: ${{ needs.version.outputs.backend }}
           BACKEND_RESULT: ${{ needs.test.result }}
+          NATIVE_MENU_REQUIRED: ${{ needs.version.outputs.nativemenu }}
           NATIVE_MENU_RESULT: ${{ needs.native-menu-macos.result }}
+          BROWSER_RESULT: ${{ needs.browser.result }}
+          GOLINT_RESULT: ${{ needs.golint.result }}
           LINUX_HELPER_RESULT: ${{ needs.linux-helper.result }}
         run: |
           if [[ "$VERSION_RESULT" != 'success' ]]; then
             echo 'Version/policy checks did not succeed' >&2
             exit 1
           fi
-          if [[ ! "$FRONTEND_REQUIRED" =~ ^(true|false)$ || ! "$BACKEND_REQUIRED" =~ ^(true|false)$ ]]; then
+          if [[ ! "$FRONTEND_REQUIRED" =~ ^(true|false)$ || ! "$BACKEND_REQUIRED" =~ ^(true|false)$ || ! "$NATIVE_MENU_REQUIRED" =~ ^(true|false)$ ]]; then
             echo 'Missing or invalid scope outputs' >&2
             exit 1
           fi
@@ -214,15 +277,23 @@ jobs:
             echo "Required frontend checks: $FRONTEND_RESULT" >&2
             exit 1
           fi
+          if [[ "$FRONTEND_REQUIRED" == 'true' && "$BROWSER_RESULT" != 'success' ]]; then
+            echo "Required browser regressions: $BROWSER_RESULT" >&2
+            exit 1
+          fi
           if [[ "$BACKEND_REQUIRED" == 'true' && "$BACKEND_RESULT" != 'success' ]]; then
             echo "Required backend checks: $BACKEND_RESULT" >&2
+            exit 1
+          fi
+          if [[ "$BACKEND_REQUIRED" == 'true' && "$GOLINT_RESULT" != 'success' ]]; then
+            echo "Required Go lint: $GOLINT_RESULT" >&2
             exit 1
           fi
           if [[ "$BACKEND_REQUIRED" == 'true' && "$LINUX_HELPER_RESULT" != 'success' ]]; then
             echo "Required Linux helper checks: $LINUX_HELPER_RESULT" >&2
             exit 1
           fi
-          if [[ "$BACKEND_REQUIRED" == 'true' && "$NATIVE_MENU_RESULT" != 'success' ]]; then
+          if [[ "$NATIVE_MENU_REQUIRED" == 'true' && "$NATIVE_MENU_RESULT" != 'success' ]]; then
             echo "Required native menu checks: $NATIVE_MENU_RESULT" >&2
             exit 1
           fi
