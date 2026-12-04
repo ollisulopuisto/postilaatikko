@@ -167,3 +167,38 @@ test('Markdown editor: live preview hides markers away from the cursor; source s
     assert.deepEqual(errors,[])
   }finally{await browser.close();await server.close()}
 })
+// Phase 2: Punakynä underlines in the Markdown composer, with Markdown syntax
+// masked before checking and the shared suggestion menu.
+test('Markdown editor: Punakynä underlines the right words and its fix applies',{skip:!browserModule,timeout:60000},async()=>{
+  const root=fileURLToPath(new URL('..',import.meta.url));mkdirSync(captures,{recursive:true})
+  const server=await createServer({root,plugins:[{name:'mount',resolveId:id=>id==='/test-mount.js'?id:null,load:id=>id==='/test-mount.js'?`export {mount} from 'svelte'`:null}],server:{host:'127.0.0.1',port:5397,strictPort:true},logLevel:'error'})
+  await server.listen();const{chromium}=await import(browserModule);const browser=await chromium.launch({executablePath:process.env.POSTI_CHROMIUM_BUNDLED?undefined:'/usr/bin/google-chrome',args:['--no-sandbox']})
+  try{
+    const page=await browser.newPage({viewport:{width:900,height:600}});const errors=[];page.on('pageerror',e=>errors.push(e.message))
+    await page.route('**/md-check-fixture',r=>r.fulfill({contentType:'text/html',body:'<html data-theme="dark" class="dark"><body class="bg-background text-foreground"><div id="fixture"></div></body></html>'}));await page.goto('http://127.0.0.1:5397/md-check-fixture')
+    await page.evaluate(async()=>{
+      window.checked=[]
+      // Fake Punakynä: code point offsets, like the real one.
+      const proofread=async text=>{window.checked.push(text);const at=w=>{const i=text.indexOf(w);return i<0?-1:[...text.slice(0,i)].length};const out=[]
+        const d=at('virhe virhe');if(d>=0)out.push({rule:'DOUBLE_WORD',category:'grammar',severity:'error',start:d+6,end:d+11,message:'Sana "virhe" toistuu peräkkäin.',replacements:[]})
+        const s=at('Kirjotin');if(s>=0)out.push({rule:'SPELL_UNKNOWN',category:'spelling',severity:'error',start:s,end:s+8,message:'Tuntematon sana "Kirjotin".',replacements:['Kirjoitin']});return out}
+      window.runtime={EventsOnMultiple:()=>()=>{},EventsOff:()=>{}}
+      window.go={app:{App:new Proxy({GetProofreaderStatus:async()=>({enabled:true,installed:true,running:false,path:'/fake',error:''}),Proofread:proofread},{get:(t,k)=>t[k]||(async()=>[])})}}
+      await import('/src/app.css');await(await import('/src/lib/i18n/index.ts')).initI18n('en')
+      const{mount}=await import('/test-mount.js');const Fixture=(await import('/tests/fixtures/MarkdownCheckersFixture.svelte')).default
+      mount(Fixture,{target:document.querySelector('#fixture')})
+    })
+    const content=page.locator('[data-markdown-editor] .cm-content')
+    const grammar=content.locator('.proofread-grammar');await grammar.waitFor({timeout:10000})
+    assert.equal(await grammar.innerText(),'virhe')
+    assert.equal(await content.locator('.proofread-spelling').innerText(),'Kirjotin')
+    // Punakynä never sees the ** markers.
+    assert.ok(await page.evaluate(()=>window.checked.every(t=>!t.includes('**'))),'markers are masked before checking')
+    await page.screenshot({path:captures+'/markdown-proofread.png'})
+    await content.locator('.proofread-spelling').click({button:'right'})
+    await page.getByText('Tuntematon sana "Kirjotin".',{exact:true}).waitFor()
+    await page.getByRole('button',{name:'Kirjoitin',exact:true}).click()
+    await page.waitForFunction(()=>document.querySelector('[data-value]')?.textContent.includes('Kirjoitin tämän eilen.'))
+    assert.deepEqual(errors,[])
+  }finally{await browser.close();await server.close()}
+})
