@@ -776,6 +776,7 @@
     "composerFormat": "Default message format",
     "composerFormatRich": "Rich text",
     "composerFormatPlain": "Plain text",
+    "composerFormatMarkdown": "Markdown (sent as formatted HTML with the Markdown as plain text)",
     "composerFormatDescription": "New messages will use this format by default. You can still switch per message."
   },
   "settingsGeneral": {
@@ -1394,6 +1395,9 @@
     "yesterdayAt": "Yesterday at {time}"
   },
   "editor": {
+    "format": "Message format",
+    "markdownPreview": "Preview",
+    "markdown": "Markdown",
     "bold": "Bold",
     "italic": "Italic",
     "underline": "Underline",

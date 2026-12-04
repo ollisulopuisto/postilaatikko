@@ -776,6 +776,7 @@
     "composerFormat": "Viestin oletusmuoto",
     "composerFormatRich": "Muotoiltu teksti (HTML)",
     "composerFormatPlain": "Pelkkä teksti",
+    "composerFormatMarkdown": "Markdown (lähtee muotoiltuna HTML:nä, Markdown pelkkänä tekstinä mukana)",
     "composerFormatDescription": "Uudet viestit käyttävät tätä muotoa oletuksena. Voit silti vaihtaa muotoa viestikohtaisesti."
   },
   "settingsGeneral": {
@@ -1394,6 +1395,9 @@
     "yesterdayAt": "Eilen klo {time}"
   },
   "editor": {
+    "format": "Viestin muoto",
+    "markdownPreview": "Esikatsele",
+    "markdown": "Markdown",
     "bold": "Lihavointi",
     "italic": "Kursivointi",
     "underline": "Alleviivaus",
