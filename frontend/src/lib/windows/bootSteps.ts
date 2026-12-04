@@ -18,7 +18,7 @@ export async function bootStep<T>(name: string, run: () => Promise<T>, options: 
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)
     if (message.startsWith(`${name} timed out`)) throw error
-    throw new Error(`${name}: ${message}`)
+    throw new Error(`${name}: ${message}`, { cause: error })
   } finally {
     clearTimeout(timer)
   }
