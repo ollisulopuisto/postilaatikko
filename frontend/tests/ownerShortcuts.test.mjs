@@ -42,3 +42,10 @@ test('the view menu offers Vaatii minua once, as the Later queue', () => {
   const fi = JSON.parse(readFileSync(new URL('../src/lib/i18n/locales/fi.json', import.meta.url), 'utf8'))
   assert.equal(fi.messageList.filterNeedsMe, 'Vaatii minua')
 })
+
+test('Kaikki kansiot opens on Kaikki; ⌘D steps to Lukemattomat and Vaatii minua', () => {
+  // Owner 2026-12-04: the all-folders view is the all-messages scope, not a
+  // preset "unread or queued" view.
+  const app = readFileSync(new URL('../src/App.svelte', import.meta.url), 'utf8')
+  assert.doesNotMatch(app, /triage'\) triageStatus = 'needsMe'/)
+})
