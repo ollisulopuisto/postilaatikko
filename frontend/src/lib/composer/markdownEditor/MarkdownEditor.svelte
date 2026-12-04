@@ -8,6 +8,7 @@
   import { EditorView, keymap, placeholder as placeholderExt } from '@codemirror/view'
   import { defaultKeymap, history, historyKeymap } from '@codemirror/commands'
   import { livePreview, markdownSupport } from './livePreview'
+  import { markdownCheckers } from './checkers'
 
   interface Props {
     value: string
@@ -31,6 +32,7 @@
         extensions: [
           markdownSupport(),
           preview.of(previewFor(mode)),
+          markdownCheckers,
           history(),
           keymap.of([...defaultKeymap, ...historyKeymap]),
           EditorView.lineWrapping,
