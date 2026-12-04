@@ -7,7 +7,7 @@
 import { sidebarPins } from '$lib/stores/sidebarPins.svelte'
 import { navigationCards } from '$lib/stores/navigationCards.svelte'
 
-export const MAX_FAVORITES = 10
+export const MAX_FAVORITES = 9
 
 export function folderQuickId(accountId: string, folderId: string): string {
   return `folder:${accountId}:${folderId}`

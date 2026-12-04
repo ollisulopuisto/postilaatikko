@@ -1840,6 +1840,8 @@
   let revealedReactions = $state<Set<string>>(new Set())
   const threadMessages = $derived(deduplicateMessages(conversation?.messages || [], folderId || undefined))
   const reactions = $derived(reactionLayout(threadMessages))
+  // Height of the pinned thread header; bubble sender lines stick below it.
+  let threadHeadHeight = $state(0)
   const readerMessages = $derived(readerMode === 'traditional' ? threadMessages : threadMessages.filter(message => !reactions.hidden.has(message.id) || revealedReactions.has(message.id)))
   async function toggleReactionMessages(ids: string[]) {
     const next = new Set(revealedReactions)
@@ -2238,12 +2240,19 @@
     </div>
 
     <!-- Conversation Content -->
-    <div bind:this={contentContainerRef} class="spark-viewer-scroll flex-1 min-h-0 overflow-y-auto scrollbar-thin" onfocusin={() => setFocusedPane('viewer')}>
+    <div bind:this={contentContainerRef} class="spark-viewer-scroll flex-1 min-h-0 overflow-y-auto scrollbar-thin" style={`--thread-head-height: ${threadHeadHeight}px`} onfocusin={() => setFocusedPane('viewer')}>
       <div class="p-6">
-        <!-- Subject -->
-        <h1 class="spark-conversation-subject text-xl font-semibold text-foreground mb-4">
-          {conversation.subject || $_('viewer.noSubject')}
-        </h1>
+        <!-- Subject, pinned with the thread's start and size (#448) -->
+        <div class="conversation-thread-head sticky top-0 z-10 -mx-6 -mt-6 mb-4 bg-background/95 px-6 pt-6 pb-2 backdrop-blur" bind:clientHeight={threadHeadHeight}>
+          <h1 class="spark-conversation-subject text-xl font-semibold text-foreground">
+            {conversation.subject || $_('viewer.noSubject')}
+          </h1>
+          {#if readerMode === 'conversation' && readerMessages.length > 0}
+            <p class="mt-1 text-xs text-muted-foreground">
+              {$_('viewer.threadStarted', { values: { date: formatDate(readerMessages[0].date) } })} · {$_('viewer.threadCount', { values: { count: readerMessages.length } })}
+            </p>
+          {/if}
+        </div>
 
         <!-- Add to Calendar chips for recognized date/time mentions -->
         {#if calendarMentions.length > 0}
@@ -2290,10 +2299,10 @@
                 onActionComplete={handleContextMenuActionComplete}
                 onReply={openReply}
               >
-                <div class={readerMode === 'conversation' ? `conversation-bubble-row flex items-end gap-2.5 ${bubble?.side === 'right' ? 'justify-start flex-row-reverse' : 'justify-start'}` : ''}>
+                <div class={readerMode === 'conversation' ? `conversation-bubble-row flex items-start gap-2.5 ${bubble?.side === 'right' ? 'justify-start flex-row-reverse' : 'justify-start'}` : ''}>
                   {#if readerMode === 'conversation' && getShowViewerCircles() && !expandedHeaders.has(msg.id)}
                     {@const avatarPhoto = contactPhotos.get(msg.fromEmail)}
-                    <div class="conversation-bubble-avatar shrink-0 mb-1">
+                    <div class="conversation-bubble-avatar shrink-0 mt-1">
                       <Avatar
                         email={msg.fromEmail}
                         name={msg.fromName}
@@ -2807,7 +2816,7 @@
   .conversation-bubble::after {
     content: '';
     position: absolute;
-    bottom: 16px;
+    top: 14px;
     width: 16px;
     height: 16px;
     background: var(--bubble-fill);
@@ -2825,6 +2834,15 @@
     border-right: 1px solid hsl(var(--border));
   }
   @media (max-width: 800px) { .conversation-bubble { width: 90%; } }
+  /* #448: the sender line stays visible while a long message scrolls, just
+     below the pinned thread header. */
+  .conversation-bubble .bubble-heading {
+    position: sticky;
+    top: var(--thread-head-height, 0px);
+    z-index: 1;
+    background: var(--bubble-fill);
+    border-radius: 1rem 1rem 0 0;
+  }
   .viewer-toolbar-action :global(svg) {
     transition: color 150ms ease, transform 150ms ease;
   }

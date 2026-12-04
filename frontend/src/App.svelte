@@ -10,6 +10,8 @@
   import type { NavigationEntry } from './lib/sidebar/cards'
   // Load offline icon data before anything else
   import { LAYOUT_SYMBOL } from '$lib/keyboard/shortcuts'
+  import WindowControls from '$lib/components/common/WindowControls.svelte'
+  import { toggleMaximise } from '$lib/windowState.svelte'
   import { resolveShortcut } from '$lib/keyboard/dispatch'
   import type { CommandId } from '$lib/keyboard/registry'
   import './lib/iconify-offline'
@@ -27,11 +29,12 @@
   let allMailSearchActive = $state(false)
   let globalSearchQuery = $state('')
   let findInput = $state<HTMLInputElement>()
+  // One search (#448): open the list's search field on "Kaikki posti"
+  // directly instead of a separate overlay first.
   function openAllMail(query = '') {
-    globalSearchQuery = query
     messageFind.open = false
     setActiveExtension('mail')
-    showGlobalSearch = true
+    submitAllMail(query)
   }
   function findInMessage() {
     if (!selectedThreadId || messageFind.open) { openAllMail(messageFind.query); return }
@@ -156,6 +159,8 @@
   let contextPaneHideTimer: ReturnType<typeof setTimeout> | null = null
   const CONTEXT_PANE_AUTO_HIDE_KEY = 'postilaatikko:context-pane-auto-hide'
   let triageStatus = $state<'all' | 'unread' | 'needsMe' | 'readLater' | 'replyLater'>('all')
+  // The list's own view token (#448); read-only here, for deferred mark-as-read.
+  let listFilterMode = $state('')
   // Quick-filter applied to the folder list while the Kaikki kansiot panel is
   // open; the same four buttons then prune folders instead of messages.
   let folderListFilter = $state<'' | 'unread' | 'needsMe' | 'readLater' | 'replyLater'>('')
@@ -374,27 +379,8 @@
     }
   }
 
-  function selectTriageFilter(mode: '' | 'unread' | 'needsMe' | 'readLater' | 'replyLater') {
-    contextPaneMode = 'messages'
-    triageStatus = mode || 'all'
-    messageListRef?.setQuickFilter(mode)
-  }
-
-  // While the folder panel is open, the quick-filter buttons prune the folder
-  // list; otherwise they filter the message list as before.
-  function triageButtonActive(status: 'all' | 'unread' | 'needsMe' | 'readLater' | 'replyLater'): boolean {
-    if (contextPaneMode === 'folders') return folderListFilter === (status === 'all' ? '' : status)
-    return triageStatus === status
-  }
-
-  function triageButtonClick(mode: '' | 'unread' | 'needsMe' | 'readLater' | 'replyLater') {
-    if (contextPaneMode === 'folders') {
-      folderListFilter = mode
-      triageStatus = mode || 'all'
-      return
-    }
-    selectTriageFilter(mode)
-  }
+  // Custom title bar: our own window buttons sit in the title strip (#448).
+  const customWindowControls = $derived(getShowTitleBar() && !getNativeTitleBar() && effectiveTitleBarMode === 'custom')
 
   // Leaving the folder panel resets its filter so the next open starts clean.
   $effect(() => {
@@ -1804,6 +1790,7 @@
     // instead of the focused account header.
     'nav.accountPrev': () => { sidebarRef?.focusAdjacentAccount(-1); setFocusedPane('sidebar') },
     'nav.accountNext': () => { sidebarRef?.focusAdjacentAccount(1); setFocusedPane('sidebar') },
+    'list.triageCycle': () => { contextPaneMode = 'messages'; messageListRef?.cycleTriageFilter() },
     'list.filterAll': () => messageListRef?.applyQuickFilter(''),
     'list.filterUnread': () => messageListRef?.applyQuickFilter('unread'),
     'list.filterReadLater': () => messageListRef?.applyQuickFilter('readLater'),
@@ -1857,7 +1844,7 @@
           closeWorkspaceTab(activeMailWorkspace)
           return
         }
-        if (e.key.toLowerCase() === 'd' && !e.shiftKey) {
+        if (e.key === '§' && !e.shiftKey) {
           e.preventDefault()
           toggleFolderBrowser()
           return
@@ -2697,9 +2684,40 @@
 <svelte:window onmousemove={handleMouseMove} onmouseup={handleMouseUp} onkeydown={handleGlobalKeyDown} onkeyup={handleGlobalKeyUp} />
 
 <div data-native-view={getActiveExtension()} data-native-mail-primary={getActiveExtension()==='mail' && activeMailWorkspace==='primary'} data-native-context={JSON.stringify([getActiveExtension(),activeMailWorkspace,selectedAccountId,selectedFolderId,selectedThreadId,getFocusedPane(),showComposer])} class="flex flex-col h-full w-full overflow-hidden bg-background">
+  <!-- Title strip (#448): window buttons and window-level navigation in one
+       thin row, so the rail stays 48 px. Double-click on empty space maximises. -->
+  <!-- svelte-ignore a11y_no_static_element_interactions -->
+  <div class="flex h-10 shrink-0 items-center gap-1 border-b border-border bg-muted/30 px-3 select-none" style="--wails-draggable: drag" ondblclick={(e) => { if (e.target === e.currentTarget) void toggleMaximise() }}>
+    {#if customWindowControls}
+      <WindowControls onClose={handleClose} />
+      <div class="w-4 shrink-0"></div>
+    {/if}
+    {#if getActiveExtension() === 'mail'}
+      <div class="flex min-w-0 flex-1 items-center gap-1" style="--wails-draggable: no-drag">
+        <MessageHistoryBar canBack={messageHistory.index > 0} canForward={messageHistory.index >= 0 && messageHistory.index < messageHistory.entries.length - 1} onBack={() => void navigateMessageHistory(-1)} onForward={() => void navigateMessageHistory(1)} />
+        <div class="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto" role="tablist" aria-label={$_('mailWindow.workspaces')}>
+          {#each mailWorkspaceTabs.filter(tab => tab.kind === 'reader') as tab (tab.id)}
+            <div class="flex shrink-0 items-center rounded {activeMailWorkspace === tab.id ? 'bg-muted' : 'hover:bg-muted/60'}">
+              <button type="button" role="tab" aria-selected={activeMailWorkspace === tab.id} class="max-w-48 truncate rounded-sm px-3 py-1.5 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset {activeMailWorkspace === tab.id ? 'font-medium' : 'text-muted-foreground'}" title={workspaceLabel(tab.scope, true)} onclick={() => switchMailWorkspace(tab.id)}>{workspaceLabel(tab.scope, true)}</button>
+              {#if activeMailWorkspace === tab.id}
+                <button type="button" class="rounded p-1 text-muted-foreground hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" title={$_('mailWindow.detachTab')} aria-label={$_('mailWindow.detachTab')} onclick={() => void detachWorkspaceTab(tab.id)}><Icon icon="mdi:open-in-new" width="16" /></button>
+              {/if}
+              <button type="button" class="rounded p-1 text-muted-foreground hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" title={$_('mailWindow.closeTab')} aria-label={$_('mailWindow.closeTab')} onclick={() => closeWorkspaceTab(tab.id)}><Icon icon="mdi:close" width="16" /></button>
+            </div>
+          {/each}
+        </div>
+        <button class="flex shrink-0 items-center gap-1 rounded px-2 py-1 text-xs text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" title={$_('mailWindow.newWindow')} aria-label={$_('mailWindow.newWindow')} onclick={() => OpenMailWindow(selectedAccountId || '', selectedFolderId || '', selectedFolderName, selectedFolderType || 'inbox', selectedThreadId || '', selectedConversationAccountId || '', selectedConversationFolderId || '', messageListRef?.getSearchQuery() || '').catch(error => toasts.error(String(error)))}>
+            <Icon icon="mdi:open-in-new" width="16" />{$_('mailWindow.newWindow')}
+        </button>
+      </div>
+    {/if}
+    {#if getActiveExtension() === 'mail'}
+      <div style="--wails-draggable: no-drag"><button type="button" class="flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-pressed={contextPaneAutoHide} title={contextPaneAutoHide ? $_('triage.keepContextVisible') : $_('triage.autoHideContext')} aria-label={contextPaneAutoHide ? $_('triage.keepContextVisible') : $_('triage.autoHideContext')} onclick={toggleContextPaneAutoHide}><Icon icon={contextPaneAutoHide ? 'mdi:pin-outline' : 'mdi:pin'} width="16" /></button></div>
+    {/if}
+  </div>
   <!-- Main Content -->
   <div class="flex flex-1 min-h-0 overflow-hidden relative">
-    <ExtensionRail windowControls={getShowTitleBar() && !getNativeTitleBar() && effectiveTitleBarMode === 'custom'} onCloseWindow={handleClose} onSearch={() => openAllMail()} onAddVirtualFolder={() => sidebarRef?.openVirtualFolderDialog()} onRevealContext={revealContextPane} onHideContext={scheduleContextPaneHide} foldersOpen={contextPaneMode === 'folders' && getActiveExtension() === 'mail'} />
+    <ExtensionRail onSearch={() => openAllMail()} onAddVirtualFolder={() => sidebarRef?.openVirtualFolderDialog()} onRevealContext={revealContextPane} onHideContext={scheduleContextPaneHide} foldersOpen={contextPaneMode === 'folders' && getActiveExtension() === 'mail'} />
 
     {#if getActiveExtension() === 'scheduled'}
       <ScheduledPane />
@@ -2741,15 +2759,6 @@
           <span>{$_('responsive.folders')}</span>
         </button>
       {/if}
-      <div class="flex min-h-10 shrink-0 items-center gap-1 overflow-hidden border-b border-border px-2 py-1" aria-label={$_('messageList.quickFilters')}>
-        <div class="flex min-w-0 flex-wrap items-center gap-1" role="group" aria-label={$_('messageList.quickFilters')}>
-          <button type="button" class="flex h-8 shrink-0 px-2 text-xs items-center justify-center rounded-md border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring {triageButtonActive('all') ? 'border-primary bg-primary/15 text-primary' : 'border-border text-muted-foreground hover:bg-muted'}" aria-label={$_('triage.all')} title={$_('triage.all')} aria-pressed={triageButtonActive('all')} onclick={() => triageButtonClick('')}><Icon icon="mdi:inbox-outline" width="18" /></button>
-          <button type="button" class="flex h-8 shrink-0 px-2 text-xs items-center justify-center rounded-md border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring {triageButtonActive('needsMe') ? 'border-primary bg-primary/15 text-primary' : 'border-border text-muted-foreground hover:bg-muted'}" aria-label={$_('triage.needsMe')} title={$_('triage.needsMe')} aria-pressed={triageButtonActive('needsMe')} onclick={() => triageButtonClick('needsMe')}><Icon icon="mdi:account-alert-outline" width="18" /></button>
-          <button type="button" class="flex h-8 shrink-0 px-2 text-xs items-center justify-center rounded-md border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring {triageButtonActive('unread') ? 'border-primary bg-primary/15 text-primary' : 'border-border text-muted-foreground hover:bg-muted'}" aria-label={$_('triage.unread')} title={$_('triage.unread')} aria-pressed={triageButtonActive('unread')} onclick={() => triageButtonClick('unread')}><Icon icon="mdi:email-mark-as-unread" width="18" /></button>
-          <button type="button" class="flex h-8 shrink-0 px-2 text-xs items-center justify-center rounded-md border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring {triageButtonActive('readLater') ? 'border-primary bg-primary/15 text-primary' : 'border-border text-muted-foreground hover:bg-muted'}" aria-label={$_('triage.readLater')} title={$_('triage.readLater')} aria-pressed={triageButtonActive('readLater')} onclick={() => triageButtonClick('readLater')}><Icon icon="mdi:clock-outline" width="18" /></button>
-        </div>
-        <button type="button" class="ml-auto flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-pressed={contextPaneAutoHide} title={contextPaneAutoHide ? $_('triage.keepContextVisible') : $_('triage.autoHideContext')} aria-label={contextPaneAutoHide ? $_('triage.keepContextVisible') : $_('triage.autoHideContext')} onclick={toggleContextPaneAutoHide}><Icon icon={contextPaneAutoHide ? 'mdi:pin-outline' : 'mdi:pin'} width="16" /></button>
-      </div>
       <Sidebar
         navigationEnabled={true}
         onGlobalSearch={() => openAllMail()}
@@ -2813,21 +2822,13 @@
           <span>{$_('responsive.messages')}</span>
         </button>
       {/if}
-      <div class="flex min-h-10 shrink-0 items-center gap-1 overflow-hidden border-b border-border px-2 py-1" aria-label={$_('messageList.quickFilters')}>
-        <div class="flex min-w-0 flex-wrap items-center gap-1" role="group" aria-label={$_('messageList.quickFilters')}>
-          <button type="button" class="flex h-8 shrink-0 px-2 text-xs items-center justify-center rounded-md border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring {triageStatus === 'all' ? 'border-primary bg-primary/15 text-primary' : 'border-border text-muted-foreground hover:bg-muted'}" aria-label={$_('triage.all')} title={withShortcut($_('triage.all'), 'list.filterAll')} aria-pressed={triageStatus === 'all'} onclick={() => selectTriageFilter('')}><Icon icon="mdi:inbox-outline" width="18" /></button>
-          <button type="button" class="flex h-8 shrink-0 px-2 text-xs items-center justify-center rounded-md border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring {triageStatus === 'needsMe' ? 'border-primary bg-primary/15 text-primary' : 'border-border text-muted-foreground hover:bg-muted'}" aria-label={$_('triage.needsMe')} title={$_('triage.needsMe')} aria-pressed={triageStatus === 'needsMe'} onclick={() => selectTriageFilter('needsMe')}><Icon icon="mdi:account-alert-outline" width="18" /></button>
-          <button type="button" class="flex h-8 shrink-0 px-2 text-xs items-center justify-center rounded-md border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring {triageStatus === 'unread' ? 'border-primary bg-primary/15 text-primary' : 'border-border text-muted-foreground hover:bg-muted'}" aria-label={$_('triage.unread')} title={withShortcut($_('triage.unread'), 'list.filterUnread')} aria-pressed={triageStatus === 'unread'} onclick={() => selectTriageFilter('unread')}><Icon icon="mdi:email-mark-as-unread" width="18" /></button>
-          <button type="button" class="flex h-8 shrink-0 px-2 text-xs items-center justify-center rounded-md border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring {triageStatus === 'readLater' ? 'border-primary bg-primary/15 text-primary' : 'border-border text-muted-foreground hover:bg-muted'}" aria-label={$_('triage.readLater')} title={withShortcut($_('triage.readLater'), 'list.filterReadLater')} aria-pressed={triageStatus === 'readLater'} onclick={() => selectTriageFilter('readLater')}><Icon icon="mdi:clock-outline" width="18" /></button>
-        </div>
-        <button type="button" class="ml-auto flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-pressed={contextPaneAutoHide} title={contextPaneAutoHide ? $_('triage.keepContextVisible') : $_('triage.autoHideContext')} aria-label={contextPaneAutoHide ? $_('triage.keepContextVisible') : $_('triage.autoHideContext')} onclick={toggleContextPaneAutoHide}><Icon icon={contextPaneAutoHide ? 'mdi:pin-outline' : 'mdi:pin'} width="16" /></button>
-      </div>
       <div class="flex-1 min-h-0">
         <MessageList
           onAllMailSearchChange={active => allMailSearchActive = active}
           onWidenSearch={submitAllMail}
           bind:this={messageListRef}
           triageFilter={triageStatus === 'all' ? '' : triageStatus}
+          onFilterChange={(mode) => (listFilterMode = mode)}
           accountId={selectedAccountId}
           folderId={selectedFolderId}
           folderName={selectedAccountId === 'unified' && selectedFolderType === 'triage' ? $_('triage.allFolders') : selectedFolderName}
@@ -2870,23 +2871,6 @@
       data-pane="viewer"
       onclick={() => handlePaneClick('viewer')}
     >
-      <div class="flex min-h-10 shrink-0 items-center gap-1 overflow-hidden border-b border-border px-2 py-1">
-        <MessageHistoryBar canBack={messageHistory.index > 0} canForward={messageHistory.index >= 0 && messageHistory.index < messageHistory.entries.length - 1} onBack={() => void navigateMessageHistory(-1)} onForward={() => void navigateMessageHistory(1)} />
-        <div class="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto" role="tablist" aria-label={$_('mailWindow.workspaces')}>
-          {#each mailWorkspaceTabs.filter(tab => tab.kind === 'reader') as tab (tab.id)}
-            <div class="flex shrink-0 items-center rounded {activeMailWorkspace === tab.id ? 'bg-muted' : 'hover:bg-muted/60'}">
-              <button type="button" role="tab" aria-selected={activeMailWorkspace === tab.id} class="max-w-48 truncate rounded-sm px-3 py-1.5 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset {activeMailWorkspace === tab.id ? 'font-medium' : 'text-muted-foreground'}" title={workspaceLabel(tab.scope, true)} onclick={() => switchMailWorkspace(tab.id)}>{workspaceLabel(tab.scope, true)}</button>
-              {#if activeMailWorkspace === tab.id}
-                <button type="button" class="rounded p-1 text-muted-foreground hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" title={$_('mailWindow.detachTab')} aria-label={$_('mailWindow.detachTab')} onclick={() => void detachWorkspaceTab(tab.id)}><Icon icon="mdi:open-in-new" width="16" /></button>
-              {/if}
-              <button type="button" class="rounded p-1 text-muted-foreground hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" title={$_('mailWindow.closeTab')} aria-label={$_('mailWindow.closeTab')} onclick={() => closeWorkspaceTab(tab.id)}><Icon icon="mdi:close" width="16" /></button>
-            </div>
-          {/each}
-        </div>
-        <button class="flex shrink-0 items-center gap-1 rounded px-2 py-1 text-xs text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" title={$_('mailWindow.newWindow')} aria-label={$_('mailWindow.newWindow')} onclick={() => OpenMailWindow(selectedAccountId || '', selectedFolderId || '', selectedFolderName, selectedFolderType || 'inbox', selectedThreadId || '', selectedConversationAccountId || '', selectedConversationFolderId || '', messageListRef?.getSearchQuery() || '').catch(error => toasts.error(String(error)))}>
-            <Icon icon="mdi:open-in-new" width="16" />{$_('mailWindow.newWindow')}
-        </button>
-      </div>
       {#if activeMailWorkspace === 'primary'}
       {#if messageFind.open}
         <div class="flex shrink-0 items-center gap-2 border-b border-border p-2" role="search" aria-label={$_('searchUI.find')}>
@@ -2912,7 +2896,7 @@
         showBackButton={getLayoutMode() === 'narrow'}
         onBack={() => { focusMode = 'off'; focusedMessageIdInFocus = null; hideViewer() }}
         isViewerVisible={activeMailWorkspace === 'primary' && getActiveExtension() === 'mail' && (focusMode !== 'off' || getLayoutMode() !== 'narrow' || getResponsiveView() === 'viewer')}
-        deferMarkAsReadUntilLeave={(triageStatus === 'unread' || triageStatus === 'needsMe') || (selectedFolderType === 'virtual' && virtualFoldersStore.folders.find(item => item.id === selectedFolderId)?.readStatus === 'unread')}
+        deferMarkAsReadUntilLeave={(triageStatus === 'unread' || triageStatus === 'needsMe' || listFilterMode === 'unread' || listFilterMode === 'needsMe') || (selectedFolderType === 'virtual' && virtualFoldersStore.folders.find(item => item.id === selectedFolderId)?.readStatus === 'unread')}
         inFocusMode={focusMode !== 'off'}
         focusModeKind={focusMode === 'off' ? null : focusMode}
         focusedMessageIdInFocus={focusedMessageIdInFocus}
