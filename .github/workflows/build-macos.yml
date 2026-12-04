@@ -150,7 +150,13 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  # The heavy macOS tests must pass before a draft DMG is handed out.
+  macos-tests:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.draft_release }}
+    uses: ./.github/workflows/macos-tests.yml
+
   draft-release:
+    needs: macos-tests
     concurrency:
       group: postilaatikko-draft-dmg
       cancel-in-progress: false

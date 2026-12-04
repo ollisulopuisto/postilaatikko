@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- CI: pull requests no longer wait for the scarce macOS runner. The native-menu tests run on pushes to main (when relevant), before every draft DMG (a failing run blocks the DMG), nightly at 03:17 Helsinki, and on demand ("macOS tests" workflow).
 - Markdown composer: spellcheck and Punakynä work in the live-preview editor. Markdown syntax, link addresses, code and quoted text are left out of checking, so `**`, `#` or a URL never show as errors. Punakynä takes Finnish paragraphs (spelling, grammar, style tips), the built-in checker the rest; right-click shows the suggestions, "Add to dictionary" and "Ignore" as before.
 
 - Markdown composer, live preview: in Markdown mode the composer now renders as you write, like Obsidian: headings, bold, italic, strikethrough, code, links and quotes show formatted, and their markers (**, #, [](), >) appear only where the cursor is. "Source" in the toolbar shows the Markdown as written. Built on CodeMirror 6. Not yet: spellcheck and Punakynä underlines in this editor (next), Markdown as the default and the Settings-only choice.
