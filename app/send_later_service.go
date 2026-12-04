@@ -2,12 +2,18 @@ package app
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/binary"
+	"encoding/hex"
 	"errors"
 	"fmt"
+	"hash"
 	"time"
 
 	"github.com/google/uuid"
 	v1 "github.com/ollisulopuisto/postilaatikko/internal/automation/v1"
+	"github.com/ollisulopuisto/postilaatikko/internal/draft"
+	"github.com/ollisulopuisto/postilaatikko/internal/logging"
 	"github.com/ollisulopuisto/postilaatikko/internal/scheduledsend"
 	"github.com/ollisulopuisto/postilaatikko/internal/sendlaterservice"
 	"github.com/ollisulopuisto/postilaatikko/internal/smtp"
@@ -74,8 +80,8 @@ func (c *mailboxServiceConnector) ScheduleSend(ctx context.Context, request v1.S
 // scheduleMessageViaService prepares the MIME once and hands it to the paired
 // mailbox service. The service queues, encrypts at rest and sends at the due
 // time with its own credentials, so no Studio key or local queue is involved.
-// The local draft guard and draft cleanup do not apply: they key on the local
-// Send later store, which holds no record of a service job.
+// Once the helper confirms the job, the draft and its undo history are removed
+// so it cannot also be sent by hand.
 func (a *App) scheduleMessageViaService(ctx context.Context, accountID string, message smtp.ComposeMessage, draftID, due string, repeat scheduledsend.Repeat) (ScheduleResult, error) {
 	var result ScheduleResult
 	when, err := time.Parse(time.RFC3339, due)
@@ -103,18 +109,152 @@ func (a *App) scheduleMessageViaService(ctx context.Context, accountID string, m
 	if approximateSize > scheduledsend.MaxMessageBytes {
 		return result, errors.New("scheduled message exceeds the current 10 MiB MIME limit")
 	}
+	idempotencyKey, err := scheduledSendIdempotencyKey(accountID, draftID, when, message, rule)
+	if err != nil {
+		return result, fmt.Errorf("failed to derive scheduled send key: %w", err)
+	}
 	// Build the MIME directly: message security policies are device-local
 	// stores that a service-only desktop may not have, and a message that asks
-	// for signing or encryption was rejected above.
-	raw, err := message.ToRFC822At(when)
+	// for signing or encryption was rejected above. Use idempotencyKey as the
+	// seed so Message-ID and multipart boundaries are byte-identical across retries.
+	raw, err := message.ToDeterministicRFC822At(when, idempotencyKey)
 	if err != nil {
 		return result, fmt.Errorf("failed to build message: %w", err)
 	}
 	defer clear(raw)
-	result.Job, err = sendlaterservice.Schedule(ctx, a.mailboxService, uuid.NewString, sendlaterservice.Message{
+	result.Job, err = sendlaterservice.Schedule(ctx, a.mailboxService, func() string { return idempotencyKey }, sendlaterservice.Message{
 		AccountID: accountID, DraftID: draftID, From: message.From.Address, To: message.AllRecipients(), RFC822: raw, Due: when, Repeat: rule,
 	})
-	return result, err
+	if err != nil {
+		return result, err
+	}
+	if draftID != "" {
+		if delErr := a.deleteScheduledServiceDraft(ctx, accountID, draftID); delErr != nil && !errors.Is(delErr, draft.ErrDraftNotFound) {
+			log := logging.WithComponent("app")
+			log.Warn().Err(delErr).Str("accountID", accountID).Str("draftID", draftID).Msg("Failed to delete draft after scheduling")
+			result.Error = "Scheduled, but the draft could not be removed"
+			return result, nil
+		}
+		if a.db != nil && a.db.DB != nil {
+			_ = a.draftHistoryStore().Clear(accountID + ":" + draftID)
+		}
+	}
+	return result, nil
+}
+
+func (a *App) deleteScheduledServiceDraft(ctx context.Context, accountID, draftID string) error {
+	if a.mailboxService != nil && a.mailboxService.deleteDraftFunc != nil {
+		return a.mailboxService.deleteDraftFunc(ctx, accountID, draftID)
+	}
+	if a.remoteServiceMode {
+		return a.DeleteComposerDraft(accountID, draftID, "")
+	}
+	if a.draftOps.draftStore != nil {
+		return a.DeleteDraft(draftID)
+	}
+	return nil
+}
+
+// scheduledSendIDNamespace scopes deterministic UUIDv5 idempotency keys for
+// service-scheduled sends so retries after a dropped reply reuse the same job.
+var scheduledSendIDNamespace = uuid.MustParse("c3b2e3a4-8f1d-4d9a-9f3e-1a2b3c4d5e6f")
+
+// scheduledSendIdempotencyKey derives a deterministic UUIDv5 key from the
+// account, draft, due time and canonical message inputs.
+//
+// We hash the canonical ComposeMessage fields and resolved attachment content
+// rather than raw RFC 822 bytes because ComposeMessage.ToRFC822At generates a
+// fresh random Message-ID and random multipart boundaries on every call.
+func scheduledSendIdempotencyKey(accountID, draftID string, due time.Time, message smtp.ComposeMessage, repeat *scheduledsend.Repeat) (string, error) {
+	contentHash, err := canonicalComposeHash(message, repeat)
+	if err != nil {
+		return "", err
+	}
+	payload := accountID + "\n" + draftID + "\n" + due.Format(time.RFC3339) + "\n" + contentHash
+	return uuid.NewSHA1(scheduledSendIDNamespace, []byte(payload)).String(), nil
+}
+
+func canonicalComposeHash(m smtp.ComposeMessage, repeat *scheduledsend.Repeat) (string, error) {
+	h := sha256.New()
+	writeHashString(h, m.From.Name)
+	writeHashString(h, m.From.Address)
+	writeHashAddresses(h, m.To)
+	writeHashAddresses(h, m.Cc)
+	writeHashAddresses(h, m.Bcc)
+	if m.ReplyTo != nil {
+		writeHashBool(h, true)
+		writeHashString(h, m.ReplyTo.Name)
+		writeHashString(h, m.ReplyTo.Address)
+	} else {
+		writeHashBool(h, false)
+	}
+	writeHashString(h, m.Subject)
+	writeHashString(h, m.TextBody)
+	writeHashString(h, m.HTMLBody)
+	writeHashString(h, m.InReplyTo)
+	writeHashUint64(h, uint64(len(m.References)))
+	for _, ref := range m.References {
+		writeHashString(h, ref)
+	}
+	writeHashString(h, m.GmailThreadID)
+	writeHashBool(h, m.RequestReadReceipt)
+	writeHashUint64(h, uint64(len(m.Attachments)))
+	for i := range m.Attachments {
+		att := &m.Attachments[i]
+		writeHashString(h, att.Filename)
+		writeHashString(h, att.ContentType)
+		writeHashString(h, att.ContentID)
+		writeHashBool(h, att.Inline)
+		content, err := att.ResolveContent()
+		if err != nil {
+			return "", fmt.Errorf("resolve attachment %q: %w", att.Filename, err)
+		}
+		sum := sha256.Sum256(content)
+		h.Write(sum[:])
+	}
+	if repeat != nil {
+		writeHashBool(h, true)
+		writeHashString(h, repeat.Unit)
+		writeHashUint64(h, uint64(repeat.Every))
+		writeHashString(h, repeat.Zone)
+		writeHashUint64(h, uint64(repeat.Count))
+		if repeat.Until != nil {
+			writeHashBool(h, true)
+			writeHashString(h, repeat.Until.Format(time.RFC3339))
+		} else {
+			writeHashBool(h, false)
+		}
+	} else {
+		writeHashBool(h, false)
+	}
+	return hex.EncodeToString(h.Sum(nil)), nil
+}
+
+func writeHashUint64(h hash.Hash, v uint64) {
+	var buf [8]byte
+	binary.BigEndian.PutUint64(buf[:], v)
+	h.Write(buf[:])
+}
+
+func writeHashBool(h hash.Hash, v bool) {
+	if v {
+		h.Write([]byte{1})
+	} else {
+		h.Write([]byte{0})
+	}
+}
+
+func writeHashString(h hash.Hash, s string) {
+	writeHashUint64(h, uint64(len(s)))
+	h.Write([]byte(s))
+}
+
+func writeHashAddresses(h hash.Hash, addrs []smtp.Address) {
+	writeHashUint64(h, uint64(len(addrs)))
+	for _, addr := range addrs {
+		writeHashString(h, addr.Name)
+		writeHashString(h, addr.Address)
+	}
 }
 
 // manager returns the helper calls that act on existing scheduled sends.
