@@ -74,3 +74,13 @@ export function shortcutIndex(event: {code?: string; key: string; metaKey?: bool
   // ⌘1–⌘9 open favourites 1–9 (#448); ⌘0 does nothing, ⌘§ toggles the folder tree.
   return /^[1-9]$/.test(digit) ? Number(digit) - 1 : -1
 }
+
+// A folder favourite whose folder no longer exists (for example after the
+// helper's database was rebuilt). Only decided once the accounts and that
+// account's folder catalog have loaded, so a slow start never hides one.
+export function isMissingFolderEntry(entry: NavigationEntry, catalogs: Record<string, { id: string }[] | undefined>, accountIds: string[]): boolean {
+  if (entry.kind !== 'folder' || !entry.accountId || !entry.folderId || accountIds.length === 0) return false
+  if (!accountIds.includes(entry.accountId)) return true
+  const catalog = catalogs[entry.accountId]
+  return !!catalog && !catalog.some(item => item.id === entry.folderId)
+}

@@ -1447,6 +1447,9 @@
     "shuttingDown": "Suljetaan..."
   },
   "navigation": {
+    "favoriteMissingConfirm": "Kansiota ”{name}” ei enää ole tällä tilillä (se on ehkä nimetty uudelleen, poistettu tai synkronoitu alusta). Poistetaanko se suosikeista?",
+    "favoriteMissing": "Kansio ei ole enää saatavilla",
+    "removeFavorite": "Poista suosikeista",
     "virtualCard": "Virtuaalikansiot",
     "mailCard": "Posti",
     "moreCard": "Lisää",

@@ -27,3 +27,10 @@ export function toggleFolderFavorite(accountId: string, folder: { id: string; pa
   }
   navigationCards.toggleQuick(folderQuickId(accountId, folder.id))
 }
+
+// Removes a rail favourite. A pin whose folder no longer exists goes too: it
+// can no longer be opened or unstarred anywhere else.
+export function removeFavorite(entry: { id: string; kind: string; accountId?: string; folderId?: string }, missing: boolean): void {
+  if (navigationCards.state.quick.includes(entry.id)) navigationCards.toggleQuick(entry.id)
+  if (missing && entry.kind === 'folder' && entry.accountId && entry.folderId) sidebarPins.unpin(entry.accountId, entry.folderId)
+}
