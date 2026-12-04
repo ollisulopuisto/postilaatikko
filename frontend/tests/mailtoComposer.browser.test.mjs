@@ -89,3 +89,36 @@ test('Punakynä underlines Finnish text and its replacement fixes it',{skip:!bro
     assert.deepEqual(errors,[])
   }finally{await browser.close();await server.close()}
 })
+// Markdown (owner 2026-12-05): written as plain text; the sent message's text
+// part is the Markdown and its HTML part is rendered from it.
+test('Markdown format: preview, and the sent message carries source and HTML',{skip:!browserModule,timeout:60000},async()=>{
+  const root=fileURLToPath(new URL('..',import.meta.url));mkdirSync(captures,{recursive:true})
+  const server=await createServer({root,plugins:[{name:'mount',resolveId:id=>id==='/test-mount.js'?id:null,load:id=>id==='/test-mount.js'?`export {mount} from 'svelte'`:null}],server:{host:'127.0.0.1',port:5397,strictPort:true},logLevel:'error'})
+  await server.listen();const{chromium}=await import(browserModule);const browser=await chromium.launch({executablePath:process.env.POSTI_CHROMIUM_BUNDLED?undefined:'/usr/bin/google-chrome',args:['--no-sandbox']})
+  try{
+    const page=await browser.newPage({viewport:{width:1100,height:800}});const errors=[];page.on('pageerror',e=>errors.push(e.message))
+    await page.route('**/markdown-fixture',r=>r.fulfill({contentType:'text/html',body:'<html data-theme="dark" class="dark"><body class="bg-background text-foreground"><div id="fixture"></div></body></html>'}));await page.goto('http://127.0.0.1:5397/markdown-fixture')
+    await page.evaluate(async()=>{
+      window.sent=[]
+      window.runtime={EventsOnMultiple:()=>()=>{},EventsOff:()=>{}};window.go={app:{App:new Proxy({}, {get:()=>async()=>[]})}};await import('/src/app.css');await(await import('/src/lib/i18n/index.ts')).initI18n('en')
+      ;(await import('/src/lib/stores/settings.svelte.ts')).setComposerFormat('markdown')
+      const identity={id:'i1',accountId:'fixture',email:'me@example.test',name:'Me',isDefault:true}
+      const api=new Proxy({getIdentities:async()=>[identity],getAllAccountIdentities:async()=>[{account:{id:'fixture',email:'me@example.test',name:'Me'},identities:[identity]}],getAccount:async()=>({id:'fixture',email:'me@example.test'}),draftHistoryTree:async()=>({nodes:[]}),draftHistoryState:async()=>'',draftHistoryCommit:async()=>'',getSendLaterSetup:async()=>({configured:false}),sendMessage:async(account,message)=>{window.sent.push(message)}},{get:(t,k)=>k==='queuePendingSend'?undefined:(t[k]||(async()=>[]))})
+      const{mount}=await import('/test-mount.js');const Composer=(await import('/src/lib/components/composer/Composer.svelte')).default
+      mount(Composer,{target:document.querySelector('#fixture'),props:{accountId:'fixture',api,initialMessage:{to:[{address:'to@example.test'}],subject:'Markdown',text_body:'# Otsikko\n\n**lihava** ja [linkki](https://example.test)',html_body:'',attachments:[]}}})
+    })
+    await page.getByRole('button',{name:'Message format: Markdown',exact:true}).waitFor()
+    await page.getByRole('button',{name:'Preview',exact:true}).click()
+    const preview=page.locator('[data-markdown-preview]')
+    await preview.locator('h1',{hasText:'Otsikko'}).waitFor()
+    assert.equal(await preview.locator('strong').innerText(),'lihava')
+    await page.screenshot({path:captures+'/markdown-preview.png'})
+    await page.getByRole('button',{name:'Send',exact:true}).click()
+    await page.waitForFunction(()=>window.sent.length===1,null,{timeout:10000})
+    const message=await page.evaluate(()=>window.sent[0])
+    assert.match(message.text_body,/^# Otsikko/,'the text part is the Markdown as written')
+    assert.match(message.html_body,/<h1[^>]*>Otsikko<\/h1>/,'the HTML part is rendered')
+    assert.match(message.html_body,/<a href="https:\/\/example.test">linkki<\/a>/)
+    assert.deepEqual(errors,[])
+  }finally{await browser.close();await server.close()}
+})

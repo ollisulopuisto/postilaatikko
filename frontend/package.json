@@ -49,6 +49,7 @@
     "dictionary-it": "^2.0.0",
     "dictionary-nb": "^3.0.0",
     "fflate": "^0.8.3",
+    "marked": "^17.0.6",
     "nspell": "^2.1.5",
     "svelte-i18n": "^4.0.1",
     "tailwind-merge": "^2.6.0",

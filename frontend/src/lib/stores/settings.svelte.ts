@@ -8,7 +8,7 @@ import { loadDateFnsLocale, getDateFnsLocale } from '$lib/i18n/dateFnsLocale'
 import type { Locale } from 'date-fns'
 
 export type ComposerMode = 'inline' | 'detached'
-export type ComposerFormat = 'rich' | 'plain'
+export type ComposerFormat = 'rich' | 'plain' | 'markdown'
 export type MessageListDensity = 'micro' | 'compact' | 'standard' | 'large'
 export type MessageListSortOrder = 'newest' | 'oldest'
 export type ThemeMode =

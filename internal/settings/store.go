@@ -134,6 +134,9 @@ const DefaultComposerMode = ComposerModeInline
 const (
 	ComposerFormatRich  = "rich"
 	ComposerFormatPlain = "plain"
+	// ComposerFormatMarkdown: written as plain text, sent with an HTML part
+	// rendered from the Markdown (owner 2026-12-05).
+	ComposerFormatMarkdown = "markdown"
 )
 
 // DefaultComposerFormat is the default composer format
@@ -750,8 +753,8 @@ func (s *Store) GetComposerFormat() (string, error) {
 
 // SetComposerFormat sets the default composer format
 func (s *Store) SetComposerFormat(format string) error {
-	if format != ComposerFormatRich && format != ComposerFormatPlain {
-		return fmt.Errorf("invalid composer format: %s (must be 'rich' or 'plain')", format)
+	if format != ComposerFormatRich && format != ComposerFormatPlain && format != ComposerFormatMarkdown {
+		return fmt.Errorf("invalid composer format: %s (must be 'rich', 'plain' or 'markdown')", format)
 	}
 	return s.Set(KeyComposerFormat, format)
 }
