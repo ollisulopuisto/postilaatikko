@@ -28,6 +28,8 @@ test('the view bar names the active view, extra filters sit in a menu, and group
         if(name==='GetConversations')return Promise.resolve([])
         if(name==='GetFTSIndexStatus')return Promise.resolve({complete:true,totalMessages:0,indexedMessages:0})
         if(name==='IsFTSIndexing')return Promise.resolve(false)
+        // Exact per-view counts come from the helper (#448).
+        if(name==='GetConversationCount')return Promise.resolve(args[2]==='unread'?7:args[2]==='readLater'?3:0)
         if(/Count/.test(name))return Promise.resolve(0)
         return Promise.resolve([])
       }})}}
@@ -49,9 +51,15 @@ test('the view bar names the active view, extra filters sit in a menu, and group
 
     const bar=page.locator('[data-list-view-bar]')
     const segment=name=>bar.getByRole('button',{name,exact:true})
-    const pressed=async()=>bar.locator('button[aria-pressed="true"]').innerText()
+    // The active segment's label, without its count.
+    const pressed=async()=>bar.locator('button[aria-pressed="true"]').evaluate(el=>el.childNodes[0].textContent.trim())
     await bar.waitFor()
     assert.equal(await pressed(),'All')
+    // Counts: Unread and Needs me show the helper's exact numbers; All shows none.
+    await page.waitForFunction(()=>document.querySelector('[data-list-view-bar] [data-view-count="unread"]')?.textContent?.trim()==='7')
+    assert.equal(await bar.locator('[data-view-count="readLater"]').innerText(),'3')
+    assert.equal(await bar.locator('[data-view-count=""]').count(),0,'no count on All')
+    assert.equal(await page.locator('.spark-list-unread').count(),0,'the title no longer repeats the unread count')
 
     // The bar names the active view; switching never shifts the list.
     await page.getByRole('button',{name:'Triage unread',exact:true}).click()

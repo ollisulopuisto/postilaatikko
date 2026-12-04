@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- The view bar shows how much is waiting: Unread and Needs me carry exact counts for the folder or scope (All has none). Sender groups show their unread count ("2+" while more can still load). The title's "N unread" line is gone.
+
 - Message tabs in the title strip now start at the reading pane's left edge and follow the list divider, instead of starting over the message list (#448).
 
 ## Postilaatikko 2026.12.04.3
