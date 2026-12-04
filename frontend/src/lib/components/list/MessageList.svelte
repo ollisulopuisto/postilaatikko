@@ -527,7 +527,7 @@
       case 'unread': return $_('messageList.filterUnread')
       case 'needsMe': return $_('triage.needsMe')
       case 'replyLater': return $_('messageList.filterReplyLater')
-      case 'readLater': return $_('messageList.filterReadLater')
+      case 'readLater': return $_('messageList.filterNeedsMe')
       case 'starred': return $_('messageList.filterStarred')
       case 'attachments': return $_('messageList.filterAttachments')
       default: return ''
@@ -537,8 +537,8 @@
   const filterOptions = $derived([
     { value: '', label: $_('messageList.filterAll') },
     { value: 'unread', label: $_('messageList.filterUnread'), separator: true },
-    { value: 'needsMe', label: $_('triage.needsMe') },
-    { value: 'readLater', label: $_('messageList.filterReadLater') },
+    // Vaatii minua is the Later queue (owner 2026-12-04): one list, one name.
+    { value: 'readLater', label: $_('messageList.filterNeedsMe') },
     { value: 'starred', label: $_('messageList.filterStarred') },
     { value: 'attachments', label: $_('messageList.filterAttachments') },
   ])

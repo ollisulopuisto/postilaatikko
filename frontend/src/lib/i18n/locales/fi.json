@@ -310,6 +310,7 @@
     "clearSearch": "Tyhjennä haku",
     "noResults": "Ei tuloksia haulle ”{query}”",
     "filterReadLater": "Myöhemmin",
+    "filterNeedsMe": "Vaatii minua",
     "indexBuilding": "Hakuindeksiä luodaan vielä...",
     "foundResults": "Löytyi {count} tulos(ta) haulle ”{query}”",
     "loadMore": "Lataa lisää ({remaining} jäljellä)",

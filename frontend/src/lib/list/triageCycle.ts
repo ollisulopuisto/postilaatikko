@@ -1,8 +1,9 @@
 // ⌘D cycles the triage views (#448): Kaikki → Lukemattomat → Vaatii minua.
-// Later stays outside the cycle; ⌘D from it starts over at Kaikki.
+// Vaatii minua is the Later queue (read later + reply later), the owner's
+// single "needs me" list; any other view starts over at Kaikki.
 export type TriageView = 'all' | 'unread' | 'needsMe' | 'readLater' | 'replyLater'
 
-const cycle: TriageView[] = ['all', 'unread', 'needsMe']
+const cycle: TriageView[] = ['all', 'unread', 'readLater']
 
 export function nextTriageView(current: TriageView): TriageView {
   const index = cycle.indexOf(current)

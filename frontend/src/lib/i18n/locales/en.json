@@ -310,6 +310,7 @@
     "clearSearch": "Clear search",
     "noResults": "No results found for \"{query}\"",
     "filterReadLater": "Later",
+    "filterNeedsMe": "Needs me",
     "indexBuilding": "Search index is still building...",
     "foundResults": "Found {count} result(s) for \"{query}\"",
     "loadMore": "Load more ({remaining} remaining)",
