@@ -3,6 +3,8 @@
 ## [Unreleased]
 
 - CI: run the Send later dialog browser test (`sendLaterService.browser.test.mjs`) in the UI browser regressions step (#427).
+- Scheduling a message through the paired mailbox service now removes the draft and its undo history once the helper confirms the job, warning if cleanup fails (#427).
+- Retrying a Send later request over the paired mailbox service now reuses the same idempotency key so a lost reply cannot schedule the message twice (#427).
 - The Scheduled pane shows a mailbox-service message only under the account it was scheduled for (#427).
 - Docs: `schedule.read` also returns account, sender, recipients and subject for pending Send later jobs (#427).
 

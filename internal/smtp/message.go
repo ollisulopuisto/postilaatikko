@@ -116,13 +116,34 @@ func (m *ComposeMessage) ToRFC822() ([]byte, error) {
 // ToRFC822At prepares immutable MIME with a chosen Date header. Scheduled mail
 // uses its planned delivery time and retains the resulting bytes across retries.
 func (m *ComposeMessage) ToRFC822At(date time.Time) ([]byte, error) {
+	return m.toRFC822(date, "")
+}
+
+// ToDeterministicRFC822At prepares MIME with a chosen Date header and a
+// deterministic Message-ID and multipart boundaries derived from seed, so
+// retries produce byte-identical RFC 822 output.
+func (m *ComposeMessage) ToDeterministicRFC822At(date time.Time, seed string) ([]byte, error) {
+	return m.toRFC822(date, seed)
+}
+
+var deterministicRFC822Namespace = uuid.MustParse("4c524f7e-2e3c-4f8f-9d6a-0c8e7b1a2d3f")
+
+func deterministicToken(seed, part string) string {
+	return uuid.NewSHA1(deterministicRFC822Namespace, []byte(seed+":"+part)).String()
+}
+
+func (m *ComposeMessage) toRFC822(date time.Time, seed string) ([]byte, error) {
 	if date.IsZero() {
 		return nil, fmt.Errorf("message date is required")
 	}
 	var buf bytes.Buffer
 
 	// Generate Message-ID
-	messageID := fmt.Sprintf("<%s@aerion>", uuid.New().String())
+	idToken := uuid.New().String()
+	if seed != "" {
+		idToken = deterministicToken(seed, "message-id")
+	}
+	messageID := fmt.Sprintf("<%s@aerion>", idToken)
 
 	// Write headers
 	writeHeader(&buf, "From", m.From.String())
@@ -172,12 +193,12 @@ func (m *ComposeMessage) ToRFC822At(date time.Time) ([]byte, error) {
 	switch {
 	case hasAttachments && (hasHTML || hasText):
 		// multipart/mixed with multipart/alternative or just text
-		if err := writeMultipartMixed(&buf, m, regularAttachments, inlineAttachments); err != nil {
+		if err := writeMultipartMixed(&buf, m, regularAttachments, inlineAttachments, seed); err != nil {
 			return nil, err
 		}
 	case hasHTML && hasText:
 		// multipart/alternative (HTML + plain text)
-		if err := writeMultipartAlternative(&buf, m.TextBody, m.HTMLBody); err != nil {
+		if err := writeMultipartAlternative(&buf, m.TextBody, m.HTMLBody, seed); err != nil {
 			return nil, err
 		}
 	case hasHTML:
@@ -241,8 +262,13 @@ func writeQuotedPrintable(w io.Writer, content string) {
 }
 
 // writeMultipartAlternative writes a multipart/alternative message
-func writeMultipartAlternative(w *bytes.Buffer, textBody, htmlBody string) error {
+func writeMultipartAlternative(w *bytes.Buffer, textBody, htmlBody, seed string) error {
 	mpWriter := multipart.NewWriter(w)
+	if seed != "" {
+		if err := mpWriter.SetBoundary(deterministicToken(seed, "alternative")); err != nil {
+			return err
+		}
+	}
 	boundary := mpWriter.Boundary()
 
 	writeHeader(w, "Content-Type", fmt.Sprintf("multipart/alternative; boundary=%q", boundary))
@@ -274,8 +300,13 @@ func writeMultipartAlternative(w *bytes.Buffer, textBody, htmlBody string) error
 }
 
 // writeMultipartMixed writes a multipart/mixed message with attachments
-func writeMultipartMixed(w *bytes.Buffer, m *ComposeMessage, attachments, inlineAttachments []Attachment) error {
+func writeMultipartMixed(w *bytes.Buffer, m *ComposeMessage, attachments, inlineAttachments []Attachment, seed string) error {
 	mpWriter := multipart.NewWriter(w)
+	if seed != "" {
+		if err := mpWriter.SetBoundary(deterministicToken(seed, "mixed")); err != nil {
+			return err
+		}
+	}
 	boundary := mpWriter.Boundary()
 
 	writeHeader(w, "Content-Type", fmt.Sprintf("multipart/mixed; boundary=%q", boundary))
@@ -289,6 +320,9 @@ func writeMultipartMixed(w *bytes.Buffer, m *ComposeMessage, attachments, inline
 		// The altWriter MUST write to bodyPart (not w) so its boundaries
 		// are properly nested inside the mixed boundary.
 		altBoundary := uuid.New().String()
+		if seed != "" {
+			altBoundary = deterministicToken(seed, "alternative")
+		}
 		altHeader := textproto.MIMEHeader{}
 		altHeader.Set("Content-Type", fmt.Sprintf("multipart/alternative; boundary=%q", altBoundary))
 
@@ -314,7 +348,7 @@ func writeMultipartMixed(w *bytes.Buffer, m *ComposeMessage, attachments, inline
 
 		// HTML alternative (with optional inline attachments)
 		if len(inlineAttachments) > 0 {
-			if err := writeRelatedPart(altWriter, m.HTMLBody, inlineAttachments); err != nil {
+			if err := writeRelatedPart(altWriter, m.HTMLBody, inlineAttachments, seed); err != nil {
 				return err
 			}
 		} else {
@@ -333,7 +367,7 @@ func writeMultipartMixed(w *bytes.Buffer, m *ComposeMessage, attachments, inline
 		}
 	} else if hasHTML {
 		if len(inlineAttachments) > 0 {
-			if err := writeRelatedPart(mpWriter, m.HTMLBody, inlineAttachments); err != nil {
+			if err := writeRelatedPart(mpWriter, m.HTMLBody, inlineAttachments, seed); err != nil {
 				return err
 			}
 		} else {
@@ -369,8 +403,11 @@ func writeMultipartMixed(w *bytes.Buffer, m *ComposeMessage, attachments, inline
 
 // writeRelatedPart creates a multipart/related part inside a parent multipart writer,
 // containing HTML and inline attachments with proper MIME headers.
-func writeRelatedPart(parentWriter *multipart.Writer, htmlBody string, inlineAttachments []Attachment) error {
+func writeRelatedPart(parentWriter *multipart.Writer, htmlBody string, inlineAttachments []Attachment, seed string) error {
 	relBoundary := uuid.New().String()
+	if seed != "" {
+		relBoundary = deterministicToken(seed, "related")
+	}
 	relHeader := textproto.MIMEHeader{}
 	relHeader.Set("Content-Type", fmt.Sprintf("multipart/related; boundary=%q", relBoundary))
 
