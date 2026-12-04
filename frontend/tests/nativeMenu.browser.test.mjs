@@ -254,7 +254,9 @@ test('real App native menus reuse navigation and isolate Calendar, Contacts and 
       window.data.GetConversation.messages.forEach(message=>message.isRead=false)
       window.backendCalls=[]
     })
-    await page.locator('[data-mail-row-key]').dblclick()
+    // Owner 2026-12-05: a message also opens in a new tab from its right-click menu.
+    await page.locator('[data-mail-row-key]').click({button:'right'})
+    await page.getByRole('menuitem',{name:'Open in new tab'}).click()
     await page.locator('.mail-window [data-message-id="msg1"]').waitFor()
     await page.waitForTimeout(150)
     await page.evaluate(async()=>{(await import('/src/lib/stores/uiState.svelte.ts')).setActiveExtension('calendar')})
