@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Schema 89, helper: folders can be marked as notifications (`GET`/`POST /v1/folders/notification`), and All folders accepts scope presets: one account (`triage@<account>`) and without notification folders (`triage:quiet`). Groundwork for the scope menu (#448); update the helper before desktops.
+
 - CI: faster PR checks. The browser regressions run in three parallel shards (they were 3.5 of the 5 minutes on the critical path), the Go linter runs beside the Go tests, and the scarce macOS native-menu job runs only when `internal/nativemenu` or the Go toolchain changes. Pushes to main now run the full CI (warming the caches every PR reads), and neither CI nor the macOS build cancels a push run before it saves its cache. Playwright's Chromium is cached per version instead of downloaded by every browser shard.
 - "New mail window" works when the desktop uses a remote mailbox helper; it failed with "multi-window service unavailable" (#448).
 - The list header's sync button syncs the folder on one click; "Force resync" moved to its right-click menu (#448).

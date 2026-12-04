@@ -461,6 +461,77 @@ func (s *Store) UpdateSubscribed(folderID string, subscribed bool) error {
 }
 
 // SetHiddenBatch validates ownership for every target and commits atomically.
+// NotificationFolderIDs returns the folders the owner marked as notifications
+// (scope presets, #448), keyed by folder ID.
+func (s *Store) NotificationFolderIDs() (map[string]bool, error) {
+	rows, err := s.db.Query("SELECT folder_id FROM notification_folders")
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	ids := map[string]bool{}
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		ids[id] = true
+	}
+	return ids, rows.Err()
+}
+
+// NotificationMark is one folder marked as notifications.
+type NotificationMark struct {
+	AccountID string
+	FolderID  string
+}
+
+// NotificationFolders lists every folder marked as notifications.
+func (s *Store) NotificationFolders() ([]NotificationMark, error) {
+	rows, err := s.db.Query("SELECT account_id, folder_id FROM notification_folders ORDER BY account_id, folder_id")
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	marks := []NotificationMark{}
+	for rows.Next() {
+		var mark NotificationMark
+		if err := rows.Scan(&mark.AccountID, &mark.FolderID); err != nil {
+			return nil, err
+		}
+		marks = append(marks, mark)
+	}
+	return marks, rows.Err()
+}
+
+// SetNotificationFolders marks or unmarks an account's folders as
+// notifications. Folders of another account are rejected.
+func (s *Store) SetNotificationFolders(accountID string, ids []string, notification bool) error {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	for _, id := range ids {
+		var owner string
+		if err := tx.QueryRow("SELECT account_id FROM folders WHERE id = ?", id).Scan(&owner); err != nil {
+			return fmt.Errorf("folder %s: %w", id, err)
+		}
+		if owner != accountID {
+			return fmt.Errorf("folder %s does not belong to account %s", id, accountID)
+		}
+		if notification {
+			_, err = tx.Exec("INSERT OR IGNORE INTO notification_folders(account_id, folder_id) VALUES(?, ?)", accountID, id)
+		} else {
+			_, err = tx.Exec("DELETE FROM notification_folders WHERE account_id = ? AND folder_id = ?", accountID, id)
+		}
+		if err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
 func (s *Store) SetHiddenBatch(accountID string, ids []string, hidden bool) error {
 	if accountID == "" || len(ids) == 0 || len(ids) > 10000 {
 		return fmt.Errorf("select between 1 and 10000 folders")

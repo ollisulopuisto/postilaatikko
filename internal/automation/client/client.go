@@ -1301,6 +1301,25 @@ func (c *Client) SetFolderVisibility(ctx context.Context, req v1.FolderVisibilit
 	return err
 }
 
+// NotificationFolders lists the folders marked as notifications (#448).
+func (c *Client) NotificationFolders(ctx context.Context) ([]v1.NotificationFolder, error) {
+	data, err := c.doRequest(ctx, http.MethodGet, "/v1/folders/notification", nil, "")
+	if err != nil {
+		return nil, err
+	}
+	var response v1.Response[[]v1.NotificationFolder]
+	if err := json.Unmarshal(data, &response); err != nil {
+		return nil, fmt.Errorf("decode notification folders: %w", err)
+	}
+	return response.Data, nil
+}
+
+// SetNotificationFolders marks or unmarks an account's folders as notifications.
+func (c *Client) SetNotificationFolders(ctx context.Context, req v1.NotificationFolderRequest) error {
+	_, err := c.doRequest(ctx, http.MethodPost, "/v1/folders/notification", req, "")
+	return err
+}
+
 // EvaluateFilterRule executes helper-owned preview, header lookup, or explicit application.
 func (c *Client) EvaluateFilterRule(ctx context.Context, req v1.FilterRuleMutationRequest, result any) error {
 	data, err := c.doRequest(ctx, http.MethodPost, "/v1/filters/evaluate", req, "")

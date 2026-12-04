@@ -118,8 +118,8 @@ func (o *catalogReadOperations) ListConversationsUnifiedInbox(offset, limit int,
 }
 
 func (o *catalogReadOperations) ListConversationsUnifiedFolder(folderType string, offset, limit int, sortOrder, filter string) ([]*message.Conversation, error) {
-	if folderType == "triage" {
-		items, err := triage.DefaultFolderScope(o.accounts, o.folders)
+	if opts, ok := triage.ParseScopeType(folderType); ok {
+		items, err := triage.FolderScope(o.accounts, o.folders, opts)
 		if err != nil {
 			return nil, err
 		}
@@ -180,8 +180,8 @@ func (o *catalogReadOperations) ListConversationsUnifiedFolder(folderType string
 }
 
 func (o *catalogReadOperations) CountConversationsUnifiedFolder(folderType, filter string) (int, error) {
-	if folderType == "triage" {
-		items, err := triage.DefaultFolderScope(o.accounts, o.folders)
+	if opts, ok := triage.ParseScopeType(folderType); ok {
+		items, err := triage.FolderScope(o.accounts, o.folders, opts)
 		if err != nil {
 			return 0, err
 		}
@@ -218,8 +218,8 @@ func (o *catalogReadOperations) CountConversationsUnifiedFolder(folderType, filt
 }
 
 func (o *catalogReadOperations) SearchConversationsUnifiedFolder(folderType, query string, offset, limit int, filter string) ([]*message.ConversationSearchResult, int, error) {
-	if folderType == "triage" {
-		items, err := triage.DefaultFolderScope(o.accounts, o.folders)
+	if opts, ok := triage.ParseScopeType(folderType); ok {
+		items, err := triage.FolderScope(o.accounts, o.folders, opts)
 		if err != nil {
 			return nil, 0, err
 		}
@@ -752,39 +752,40 @@ func (r *SyncRuntime) MailboxReadAPIHandler() (http.Handler, error) {
 	readOperations := &mailboxReadOperations{runtime: r}
 	mailboxActions := &mailboxActionOperations{runtime: r}
 	deps := &mailboxRouteDeps{
-		catalog:            operations,
-		cache:              r,
-		unreadCounts:       r,
-		accountMutations:   r,
-		accountLedger:      newAccountMutationLedger(r.db),
-		folders:            r,
-		folderVisibility:   r,
-		virtualFolders:     r,
-		filterRules:        r,
-		gmailPublications:  r,
-		gmailConsent:       r,
-		filterJobs:         r,
-		drafts:             r,
-		replyLater:         r,
-		triage:             r,
-		triageMutations:    r,
-		headers:            operations,
-		conversationList:   operations,
-		conversationCount:  operations,
-		conversationSearch: operations,
-		bootstrap:          workspaceBootstrapOperations{ConversationListOperations: operations, ConversationListKeysetOperations: operations, catalog: operations, unreadCounts: r},
-		search:             readOperations,
-		messageRead:        readOperations,
-		attachmentRead:     readOperations,
-		actionTarget:       mailboxActions,
-		actions:            mailboxActions,
-		receipts:           actionReceipts,
-		undoStore:          actionReceipts,
-		undoOps:            mailboxActions,
-		eventStore:         actionReceipts,
-		keyDigest:          func(key string) string { return actionReceipts.digestKey(key, r.accountMutationFingerprint) },
-		grantClientID:      grantClientIDFromContext,
-		fingerprint:        r.accountMutationFingerprint,
+		catalog:             operations,
+		cache:               r,
+		unreadCounts:        r,
+		accountMutations:    r,
+		accountLedger:       newAccountMutationLedger(r.db),
+		folders:             r,
+		folderVisibility:    r,
+		notificationFolders: r,
+		virtualFolders:      r,
+		filterRules:         r,
+		gmailPublications:   r,
+		gmailConsent:        r,
+		filterJobs:          r,
+		drafts:              r,
+		replyLater:          r,
+		triage:              r,
+		triageMutations:     r,
+		headers:             operations,
+		conversationList:    operations,
+		conversationCount:   operations,
+		conversationSearch:  operations,
+		bootstrap:           workspaceBootstrapOperations{ConversationListOperations: operations, ConversationListKeysetOperations: operations, catalog: operations, unreadCounts: r},
+		search:              readOperations,
+		messageRead:         readOperations,
+		attachmentRead:      readOperations,
+		actionTarget:        mailboxActions,
+		actions:             mailboxActions,
+		receipts:            actionReceipts,
+		undoStore:           actionReceipts,
+		undoOps:             mailboxActions,
+		eventStore:          actionReceipts,
+		keyDigest:           func(key string) string { return actionReceipts.digestKey(key, r.accountMutationFingerprint) },
+		grantClientID:       grantClientIDFromContext,
+		fingerprint:         r.accountMutationFingerprint,
 	}
 	// Typed nil guard: a nil *mailboxevents.Broker assigned to the interface
 	// field would read non-nil and mount the stream with no broker.
@@ -826,45 +827,46 @@ func grantClientIDFromContext(request *http.Request) string {
 // mountMailboxV1Routes, so a route added in one place is mounted in the
 // other by construction and cannot leave the classification mirror stale.
 type mailboxRouteDeps struct {
-	catalog            v1.CatalogOperations
-	cache              v1.CachedVirtualFolderOperations
-	unreadCounts       v1.VirtualFolderUnreadCountOperations
-	accountMutations   v1.AccountMutationOperations
-	accountLedger      v1.AccountMutationLedger
-	folders            v1.FolderMutationOperations
-	folderVisibility   v1.FolderVisibilityOperations
-	virtualFolders     v1.VirtualFolderMutationOperations
-	filterRules        v1.FilterRuleOperations
-	gmailPublications  v1.GmailPublicationOperations
-	gmailConsent       v1.GmailConsentOperations
-	filterJobs         v1.FilterJobInspectionOperations
-	drafts             v1.DraftOperations
-	replyLater         v1.ReplyLaterHTTPOperations
-	triage             v1.TriageOperations
-	triageMutations    v1.TriageMutationOperations
-	headers            v1.MessageHeaderOperations
-	conversationList   v1.ConversationListOperations
-	conversationCount  v1.ConversationCountOperations
-	conversationSearch v1.ConversationSearchOperations
-	bootstrap          v1.WorkspaceBootstrapOperations
-	search             v1.SearchOperations
-	messageRead        v1.MessageReadOperations
-	attachmentRead     v1.AttachmentReadOperations
-	actionTarget       operations.MessageLookup
-	actions            v1.ActionOperations
-	receipts           v1.ActionReceiptStore
-	undoStore          v1.ActionUndoStore
-	undoOps            v1.ActionUndoOperations
-	eventStore         v1.ActionEventStore
-	keyDigest          func(string) string
-	grantClientID      func(*http.Request) string
-	fingerprint        func([]byte) []byte
-	contacts           v1.ContactsOperations
-	contactsLedger     v1.ContactsMutationLedger
-	calendar           v1.CalendarReadOperations
-	events             v1.MailboxEventSource
-	grantChecker       v1.GrantRevocationChecker
-	scheduledSends     v1.ScheduledSendOperations
+	catalog             v1.CatalogOperations
+	cache               v1.CachedVirtualFolderOperations
+	unreadCounts        v1.VirtualFolderUnreadCountOperations
+	accountMutations    v1.AccountMutationOperations
+	accountLedger       v1.AccountMutationLedger
+	folders             v1.FolderMutationOperations
+	folderVisibility    v1.FolderVisibilityOperations
+	notificationFolders v1.NotificationFolderOperations
+	virtualFolders      v1.VirtualFolderMutationOperations
+	filterRules         v1.FilterRuleOperations
+	gmailPublications   v1.GmailPublicationOperations
+	gmailConsent        v1.GmailConsentOperations
+	filterJobs          v1.FilterJobInspectionOperations
+	drafts              v1.DraftOperations
+	replyLater          v1.ReplyLaterHTTPOperations
+	triage              v1.TriageOperations
+	triageMutations     v1.TriageMutationOperations
+	headers             v1.MessageHeaderOperations
+	conversationList    v1.ConversationListOperations
+	conversationCount   v1.ConversationCountOperations
+	conversationSearch  v1.ConversationSearchOperations
+	bootstrap           v1.WorkspaceBootstrapOperations
+	search              v1.SearchOperations
+	messageRead         v1.MessageReadOperations
+	attachmentRead      v1.AttachmentReadOperations
+	actionTarget        operations.MessageLookup
+	actions             v1.ActionOperations
+	receipts            v1.ActionReceiptStore
+	undoStore           v1.ActionUndoStore
+	undoOps             v1.ActionUndoOperations
+	eventStore          v1.ActionEventStore
+	keyDigest           func(string) string
+	grantClientID       func(*http.Request) string
+	fingerprint         func([]byte) []byte
+	contacts            v1.ContactsOperations
+	contactsLedger      v1.ContactsMutationLedger
+	calendar            v1.CalendarReadOperations
+	events              v1.MailboxEventSource
+	grantChecker        v1.GrantRevocationChecker
+	scheduledSends      v1.ScheduledSendOperations
 }
 
 // mountMailboxV1Routes mounts the entire mailbox v1 route surface. Every
@@ -879,6 +881,7 @@ func mountMailboxV1Routes(mux v1.RouteMux, d *mailboxRouteDeps) {
 	v1.NewAccountMutationHandler(d.accountMutations, d.accountLedger, d.fingerprint).MountRoutes(mux, requireCap)
 	v1.MountFolderMutationRoutes(mux, d.folders, requireCap)
 	v1.MountFolderVisibilityRoutes(mux, d.folderVisibility, requireCap)
+	v1.MountNotificationFolderRoutes(mux, d.notificationFolders, requireCap)
 	v1.MountVirtualFolderMutationRoutes(mux, d.virtualFolders, requireCap)
 	v1.MountFilterRuleRoutes(mux, d.filterRules, requireCap)
 	v1.MountGmailPublicationRoutes(mux, d.gmailPublications, requireCap)

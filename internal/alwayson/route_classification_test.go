@@ -126,6 +126,8 @@ var classifiedRoutes = []routeClassification{
 	post("/v1/folders/subscription", false),
 	post("/v1/folders/subscriptions", false),
 	post("/v1/folders/visibility", false),
+	// Scope presets (#448): notification marks; not coalesced (they change).
+	{pattern: "/v1/folders/notification", checks: []routeCheck{{http.MethodGet, "/v1/folders/notification", false}, {http.MethodPost, "/v1/folders/notification", false}}},
 	// Saved-view mutations.
 	post("/v1/views/mutations", false),
 	// Filter rules and jobs.

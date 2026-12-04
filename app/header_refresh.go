@@ -2,6 +2,7 @@ package app
 
 import (
 	"fmt"
+	"github.com/ollisulopuisto/postilaatikko/internal/triage"
 	"sort"
 	"strings"
 	"time"
@@ -75,7 +76,7 @@ func (a *App) RefreshViewHeaders(accountID, folderID string) error {
 	if accountID == "unified" && folderID == "replyLater" {
 		return nil
 	}
-	if accountID == "unified" && folderID == "triage" {
+	if _, preset := triage.ParseScopeType(folderID); accountID == "unified" && preset {
 		return a.refreshTriageViewHeaders(a.RefreshViewHeaders)
 	}
 
