@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- New mail appears in the list you are looking at without pressing sync: with a paired mailbox service, the app follows its change stream, so the visible folder, the unified views and saved views reload when the service syncs new mail, and the Later queues refresh when they change elsewhere. A dropped connection reconnects and catches up.
 - A message can be opened in a new tab from its right-click menu ("Open in new tab"), not only by double-clicking.
 
 ## Postilaatikko 2026.12.05.1

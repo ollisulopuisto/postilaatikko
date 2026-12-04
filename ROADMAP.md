@@ -254,7 +254,7 @@ Use the [task board](TASKS.md) for current claims and integration status; the [D
 
 - Punakynä (Finnish proofreading) in the composer: merged (#462). Punakynä.app install/update from Settings: in review (feat/punakyna-app-updater); waits for the first signed Punakynä.app release (punakyna #63, #64, signing secrets in that repo). Untested on the owner's Mac until Punakynä is installed there (`uv tool install`, needs punakyna PR #63). Next: F7 to step through Punakynä hits, and style-advice settings (sentence length, actor clarity) in Settings.
 - Write the message in Markdown (third composer format; HTML part rendered from it, plain part = the Markdown): planned, owner asked 2026-12-04.
-- New mail in the visible list without a manual sync: the desktop does not yet subscribe to the helper's event stream (GET /v1/events). Planned.
+- New mail in the visible list without a manual sync: in review (feat/live-mail-events): the desktop relays the helper's event stream (GET /v1/events) to the UI. Not yet verified against the Cube.
 
 ## Open questions
 
