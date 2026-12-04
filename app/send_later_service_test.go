@@ -110,6 +110,101 @@ func TestScheduleMessageViaServiceCallsHelperOnceAndSkipsStudioStore(t *testing.
 	}
 }
 
+func TestScheduleMessageViaServiceDeletesDraftOnSuccess(t *testing.T) {
+	var deleted [][2]string
+	app := sendLaterApp(MailboxServiceStatus{Connected: true, WriteAuthorized: true}, func(context.Context) ([]v1.ScheduledSendStatus, error) { return nil, nil })
+	app.paths = &platform.Paths{Data: t.TempDir()}
+	app.mailboxService.scheduleSendFunc = func(_ context.Context, _ v1.ScheduledSendRequest, key string) (*v1.ScheduledSendStatus, error) {
+		return &v1.ScheduledSendStatus{ID: key, Revision: 1, State: "queued"}, nil
+	}
+	app.mailboxService.deleteDraftFunc = func(_ context.Context, accountID, draftID string) error {
+		deleted = append(deleted, [2]string{accountID, draftID})
+		return nil
+	}
+
+	message := smtp.ComposeMessage{From: smtp.Address{Address: "me@example.com"}, To: []smtp.Address{{Address: "you@example.com"}}, TextBody: "Hello"}
+	due := time.Now().Add(time.Hour).Format(time.RFC3339)
+	result, err := app.ScheduleMessage("acc-1", message, "draft-1", due, scheduledsend.Repeat{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.Error != "" {
+		t.Fatalf("unexpected warning: %q", result.Error)
+	}
+	if len(deleted) != 1 || deleted[0] != [2]string{"acc-1", "draft-1"} {
+		t.Fatalf("deleted = %v, want [[acc-1 draft-1]]", deleted)
+	}
+}
+
+func TestScheduleMessageViaServiceKeepsDraftOnScheduleError(t *testing.T) {
+	deleteCalls := 0
+	app := sendLaterApp(MailboxServiceStatus{Connected: true, WriteAuthorized: true}, func(context.Context) ([]v1.ScheduledSendStatus, error) { return nil, nil })
+	app.paths = &platform.Paths{Data: t.TempDir()}
+	app.mailboxService.scheduleSendFunc = func(context.Context, v1.ScheduledSendRequest, string) (*v1.ScheduledSendStatus, error) {
+		return nil, errors.New("helper down")
+	}
+	app.mailboxService.deleteDraftFunc = func(context.Context, string, string) error {
+		deleteCalls++
+		return nil
+	}
+
+	message := smtp.ComposeMessage{From: smtp.Address{Address: "me@example.com"}, To: []smtp.Address{{Address: "you@example.com"}}, TextBody: "Hello"}
+	due := time.Now().Add(time.Hour).Format(time.RFC3339)
+	if _, err := app.ScheduleMessage("acc-1", message, "draft-1", due, scheduledsend.Repeat{}); err == nil {
+		t.Fatal("expected schedule error")
+	}
+	if deleteCalls != 0 {
+		t.Fatalf("delete called %d times on schedule failure, want 0", deleteCalls)
+	}
+}
+
+func TestScheduleMessageViaServiceWarnsWhenDraftDeleteFails(t *testing.T) {
+	app := sendLaterApp(MailboxServiceStatus{Connected: true, WriteAuthorized: true}, func(context.Context) ([]v1.ScheduledSendStatus, error) { return nil, nil })
+	app.paths = &platform.Paths{Data: t.TempDir()}
+	app.mailboxService.scheduleSendFunc = func(_ context.Context, _ v1.ScheduledSendRequest, key string) (*v1.ScheduledSendStatus, error) {
+		return &v1.ScheduledSendStatus{ID: key, Revision: 1, State: "queued"}, nil
+	}
+	app.mailboxService.deleteDraftFunc = func(context.Context, string, string) error {
+		return errors.New("draft delete failed")
+	}
+
+	message := smtp.ComposeMessage{From: smtp.Address{Address: "me@example.com"}, To: []smtp.Address{{Address: "you@example.com"}}, TextBody: "Hello"}
+	due := time.Now().Add(time.Hour).Format(time.RFC3339)
+	result, err := app.ScheduleMessage("acc-1", message, "draft-1", due, scheduledsend.Repeat{})
+	if err != nil {
+		t.Fatalf("schedule must succeed when draft delete fails: %v", err)
+	}
+	if result.Job.ID == "" {
+		t.Fatal("expected scheduled job to be returned")
+	}
+	const wantWarning = "Scheduled, but the draft could not be removed"
+	if result.Error != wantWarning {
+		t.Fatalf("result.Error = %q, want %q", result.Error, wantWarning)
+	}
+}
+
+func TestScheduleMessageViaServiceSkipsDeleteWithoutDraftID(t *testing.T) {
+	deleteCalls := 0
+	app := sendLaterApp(MailboxServiceStatus{Connected: true, WriteAuthorized: true}, func(context.Context) ([]v1.ScheduledSendStatus, error) { return nil, nil })
+	app.paths = &platform.Paths{Data: t.TempDir()}
+	app.mailboxService.scheduleSendFunc = func(_ context.Context, _ v1.ScheduledSendRequest, key string) (*v1.ScheduledSendStatus, error) {
+		return &v1.ScheduledSendStatus{ID: key, Revision: 1, State: "queued"}, nil
+	}
+	app.mailboxService.deleteDraftFunc = func(context.Context, string, string) error {
+		deleteCalls++
+		return nil
+	}
+
+	message := smtp.ComposeMessage{From: smtp.Address{Address: "me@example.com"}, To: []smtp.Address{{Address: "you@example.com"}}, TextBody: "Hello"}
+	due := time.Now().Add(time.Hour).Format(time.RFC3339)
+	if _, err := app.ScheduleMessage("acc-1", message, "", due, scheduledsend.Repeat{}); err != nil {
+		t.Fatal(err)
+	}
+	if deleteCalls != 0 {
+		t.Fatalf("delete called %d times without draft ID, want 0", deleteCalls)
+	}
+}
+
 func TestScheduleMessageViaServiceRetryUsesSameKeyAndKeepsOneJob(t *testing.T) {
 	jobs := make(map[string]v1.ScheduledSendStatus)
 	var keys []string
