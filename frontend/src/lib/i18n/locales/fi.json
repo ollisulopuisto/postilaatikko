@@ -1397,6 +1397,7 @@
   "editor": {
     "format": "Viestin muoto",
     "markdownPreview": "Esikatsele",
+    "markdownSource": "Lähdekoodi",
     "markdown": "Markdown",
     "bold": "Lihavointi",
     "italic": "Kursivointi",

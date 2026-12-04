@@ -5,6 +5,7 @@
   import type { Editor } from '@tiptap/core'
   import { createComposerEditor } from './composerEditor'
   import PlainTextEditor from './PlainTextEditor.svelte'
+  import MarkdownEditor from '$lib/composer/markdownEditor/MarkdownEditor.svelte'
   import { renderMarkdownEmail } from '$lib/composer/markdown'
   // @ts-ignore - Wails generated imports
   import { smtp, account, app, settings } from '../../../../wailsjs/go/models'
@@ -209,8 +210,9 @@
 
   // Plain text mode toggle (default from user setting, can be toggled per-message)
   let isPlainTextMode = $state(getComposerFormat() !== 'rich')
-  // Markdown: written in the plain editor; sent with the Markdown as the text
+  // Markdown: the live-preview editor; sent with the Markdown as the text
   // part and an HTML part rendered from it (owner 2026-12-05).
+  // markdownPreview = true shows the Markdown source instead of the live view.
   let isMarkdownMode = $state(getComposerFormat() === 'markdown')
   let markdownPreview = $state(false)
   let plainTextContent = $state('')  // Store plain text when in plain text mode
@@ -2863,19 +2865,28 @@
            {#if}/{:else}. Unmounting the editor <div> orphaned the TipTap
            instance, so a later switch back to rich text wrote into a dead
            editor and the body vanished. -->
-      {#if isMarkdownMode && markdownPreview}
-        <!-- What the recipient sees: the rendered HTML part. -->
-        <!-- eslint-disable-next-line svelte/no-at-html-tags -- renderMarkdownEmail escapes raw HTML and keeps only http(s)/mailto links -->
-        <div class="markdown-preview prose prose-sm dark:prose-invert max-w-none h-full overflow-auto px-4 py-3" data-markdown-preview>{@html renderMarkdownEmail(plainTextContent)}</div>
+      {#if isMarkdownMode}
+        <!-- Markdown composer (owner 2026-12-05): live preview renders as you
+             write; the toolbar's Source toggle shows the Markdown as written. -->
+        <div class="h-full">
+          <MarkdownEditor
+            bind:this={plainTextRef}
+            bind:value={plainTextContent}
+            mode={markdownPreview ? 'source' : 'live'}
+            placeholder={$_('composer.writePlaceholder')}
+            onInput={scheduleDraftSave}
+          />
+        </div>
+      {:else}
+        <div class="h-full {isPlainTextMode ? '' : 'hidden'}">
+          <PlainTextEditor
+            bind:this={plainTextRef}
+            bind:value={plainTextContent}
+            placeholder={$_('composer.writePlaceholder')}
+            onInput={scheduleDraftSave}
+          />
+        </div>
       {/if}
-      <div class="h-full {isPlainTextMode && !(isMarkdownMode && markdownPreview) ? '' : 'hidden'}">
-        <PlainTextEditor
-          bind:this={plainTextRef}
-          bind:value={plainTextContent}
-          placeholder={$_('composer.writePlaceholder')}
-          onInput={scheduleDraftSave}
-        />
-      </div>
       <div bind:this={editorElement} class="h-full {isPlainTextMode ? 'hidden' : ''}"></div>
     </div>
 

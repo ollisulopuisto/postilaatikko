@@ -91,7 +91,7 @@ test('Punakynä underlines Finnish text and its replacement fixes it',{skip:!bro
 })
 // Markdown (owner 2026-12-05): written as plain text; the sent message's text
 // part is the Markdown and its HTML part is rendered from it.
-test('Markdown format: preview, and the sent message carries source and HTML',{skip:!browserModule,timeout:60000},async()=>{
+test('Markdown format: live editor and source toggle, and the sent message carries source and HTML',{skip:!browserModule,timeout:60000},async()=>{
   const root=fileURLToPath(new URL('..',import.meta.url));mkdirSync(captures,{recursive:true})
   const server=await createServer({root,plugins:[{name:'mount',resolveId:id=>id==='/test-mount.js'?id:null,load:id=>id==='/test-mount.js'?`export {mount} from 'svelte'`:null}],server:{host:'127.0.0.1',port:5397,strictPort:true},logLevel:'error'})
   await server.listen();const{chromium}=await import(browserModule);const browser=await chromium.launch({executablePath:process.env.POSTI_CHROMIUM_BUNDLED?undefined:'/usr/bin/google-chrome',args:['--no-sandbox']})
@@ -108,10 +108,12 @@ test('Markdown format: preview, and the sent message carries source and HTML',{s
       mount(Composer,{target:document.querySelector('#fixture'),props:{accountId:'fixture',api,initialMessage:{to:[{address:'to@example.test'}],subject:'Markdown',text_body:'# Otsikko\n\n**lihava** ja [linkki](https://example.test)',html_body:'',attachments:[]}}})
     })
     await page.getByRole('button',{name:'Message format: Markdown',exact:true}).waitFor()
-    await page.getByRole('button',{name:'Preview',exact:true}).click()
-    const preview=page.locator('[data-markdown-preview]')
-    await preview.locator('h1',{hasText:'Otsikko'}).waitFor()
-    assert.equal(await preview.locator('strong').innerText(),'lihava')
+    // The composer's Markdown editor renders live; Source shows the Markdown.
+    const editor=page.locator('[data-markdown-editor] .cm-content')
+    await editor.locator('.cm-md-h1',{hasText:'Otsikko'}).waitFor()
+    assert.equal(await editor.locator('.cm-md-strong').first().innerText(),'lihava')
+    await page.getByRole('button',{name:'Source',exact:true}).click()
+    await page.waitForFunction(()=>document.querySelector('[data-markdown-editor]')?.getAttribute('data-mode')==='source')
     await page.screenshot({path:captures+'/markdown-preview.png'})
     await page.getByRole('button',{name:'Send',exact:true}).click()
     await page.waitForFunction(()=>window.sent.length===1,null,{timeout:10000})
@@ -119,6 +121,77 @@ test('Markdown format: preview, and the sent message carries source and HTML',{s
     assert.match(message.text_body,/^# Otsikko/,'the text part is the Markdown as written')
     assert.match(message.html_body,/<h1[^>]*>Otsikko<\/h1>/,'the HTML part is rendered')
     assert.match(message.html_body,/<a href="https:\/\/example.test">linkki<\/a>/)
+    assert.deepEqual(errors,[])
+  }finally{await browser.close();await server.close()}
+})
+// Markdown composer live preview (owner 2026-12-05): markers hide away from
+// the cursor and come back in source mode; the value stays plain Markdown.
+test('Markdown editor: live preview hides markers away from the cursor; source shows them',{skip:!browserModule,timeout:60000},async()=>{
+  const root=fileURLToPath(new URL('..',import.meta.url));mkdirSync(captures,{recursive:true})
+  const server=await createServer({root,plugins:[{name:'mount',resolveId:id=>id==='/test-mount.js'?id:null,load:id=>id==='/test-mount.js'?`export {mount} from 'svelte'`:null}],server:{host:'127.0.0.1',port:5397,strictPort:true},logLevel:'error'})
+  await server.listen();const{chromium}=await import(browserModule);const browser=await chromium.launch({executablePath:process.env.POSTI_CHROMIUM_BUNDLED?undefined:'/usr/bin/google-chrome',args:['--no-sandbox']})
+  try{
+    const page=await browser.newPage({viewport:{width:900,height:600}});const errors=[];page.on('pageerror',e=>errors.push(e.message))
+    await page.route('**/md-editor-fixture',r=>r.fulfill({contentType:'text/html',body:'<html data-theme="dark" class="dark"><body class="bg-background text-foreground"><div id="fixture"></div></body></html>'}));await page.goto('http://127.0.0.1:5397/md-editor-fixture')
+    await page.evaluate(async()=>{
+      await import('/src/app.css')
+      const{mount}=await import('/test-mount.js');const Fixture=(await import('/tests/fixtures/MarkdownEditorFixture.svelte')).default
+      mount(Fixture,{target:document.querySelector('#fixture')})
+    })
+    const content=page.locator('[data-markdown-editor] .cm-content')
+    await content.click()
+    await page.keyboard.type('# Otsikko')
+    await page.keyboard.press('Enter')
+    await page.keyboard.type('Tämä on **lihava** sana.')
+    await page.keyboard.press('Enter')
+    await page.keyboard.type('loppu')
+    assert.equal(await page.locator('[data-value]').textContent(),'# Otsikko\nTämä on **lihava** sana.\nloppu','the value is plain Markdown')
+    // Cursor on the last line: the bold and heading markers are hidden.
+    const visible=await content.innerText()
+    assert.ok(!visible.includes('**'),`markers hidden: ${JSON.stringify(visible)}`)
+    assert.ok(!visible.includes('# '),'heading marker hidden')
+    assert.equal(await content.locator('.cm-md-strong').innerText(),'lihava')
+    assert.equal(await content.locator('.cm-md-h1').count(),1)
+    await page.screenshot({path:captures+'/markdown-live.png'})
+    // Source mode shows the Markdown as written.
+    await page.getByRole('button',{name:'Toggle source'}).click()
+    await page.waitForFunction(()=>document.querySelector('[data-markdown-editor] .cm-content')?.innerText.includes('**lihava**'))
+    assert.ok((await content.innerText()).includes('# Otsikko'))
+    assert.deepEqual(errors,[])
+  }finally{await browser.close();await server.close()}
+})
+// Phase 2: Punakynä underlines in the Markdown composer, with Markdown syntax
+// masked before checking and the shared suggestion menu.
+test('Markdown editor: Punakynä underlines the right words and its fix applies',{skip:!browserModule,timeout:60000},async()=>{
+  const root=fileURLToPath(new URL('..',import.meta.url));mkdirSync(captures,{recursive:true})
+  const server=await createServer({root,plugins:[{name:'mount',resolveId:id=>id==='/test-mount.js'?id:null,load:id=>id==='/test-mount.js'?`export {mount} from 'svelte'`:null}],server:{host:'127.0.0.1',port:5397,strictPort:true},logLevel:'error'})
+  await server.listen();const{chromium}=await import(browserModule);const browser=await chromium.launch({executablePath:process.env.POSTI_CHROMIUM_BUNDLED?undefined:'/usr/bin/google-chrome',args:['--no-sandbox']})
+  try{
+    const page=await browser.newPage({viewport:{width:900,height:600}});const errors=[];page.on('pageerror',e=>errors.push(e.message))
+    await page.route('**/md-check-fixture',r=>r.fulfill({contentType:'text/html',body:'<html data-theme="dark" class="dark"><body class="bg-background text-foreground"><div id="fixture"></div></body></html>'}));await page.goto('http://127.0.0.1:5397/md-check-fixture')
+    await page.evaluate(async()=>{
+      window.checked=[]
+      // Fake Punakynä: code point offsets, like the real one.
+      const proofread=async text=>{window.checked.push(text);const at=w=>{const i=text.indexOf(w);return i<0?-1:[...text.slice(0,i)].length};const out=[]
+        const d=at('virhe virhe');if(d>=0)out.push({rule:'DOUBLE_WORD',category:'grammar',severity:'error',start:d+6,end:d+11,message:'Sana "virhe" toistuu peräkkäin.',replacements:[]})
+        const s=at('Kirjotin');if(s>=0)out.push({rule:'SPELL_UNKNOWN',category:'spelling',severity:'error',start:s,end:s+8,message:'Tuntematon sana "Kirjotin".',replacements:['Kirjoitin']});return out}
+      window.runtime={EventsOnMultiple:()=>()=>{},EventsOff:()=>{}}
+      window.go={app:{App:new Proxy({GetProofreaderStatus:async()=>({enabled:true,installed:true,running:false,path:'/fake',error:''}),Proofread:proofread},{get:(t,k)=>t[k]||(async()=>[])})}}
+      await import('/src/app.css');await(await import('/src/lib/i18n/index.ts')).initI18n('en')
+      const{mount}=await import('/test-mount.js');const Fixture=(await import('/tests/fixtures/MarkdownCheckersFixture.svelte')).default
+      mount(Fixture,{target:document.querySelector('#fixture')})
+    })
+    const content=page.locator('[data-markdown-editor] .cm-content')
+    const grammar=content.locator('.proofread-grammar');await grammar.waitFor({timeout:10000})
+    assert.equal(await grammar.innerText(),'virhe')
+    assert.equal(await content.locator('.proofread-spelling').innerText(),'Kirjotin')
+    // Punakynä never sees the ** markers.
+    assert.ok(await page.evaluate(()=>window.checked.every(t=>!t.includes('**'))),'markers are masked before checking')
+    await page.screenshot({path:captures+'/markdown-proofread.png'})
+    await content.locator('.proofread-spelling').click({button:'right'})
+    await page.getByText('Tuntematon sana "Kirjotin".',{exact:true}).waitFor()
+    await page.getByRole('button',{name:'Kirjoitin',exact:true}).click()
+    await page.waitForFunction(()=>document.querySelector('[data-value]')?.textContent.includes('Kirjoitin tämän eilen.'))
     assert.deepEqual(errors,[])
   }finally{await browser.close();await server.close()}
 })
