@@ -74,6 +74,18 @@
     "foldersTitle": "Notification folders",
     "foldersExplanation": "All folders leaves these out (and their subfolders) when \"Without notifications\" is on. You choose them, for example the folders your Gmail filters send GitHub mail to."
   },
+  "listHeader": {
+    "show": "Show",
+    "grouping": "Grouping",
+    "byDay": "By day",
+    "bySender": "By sender",
+    "groupingHint": "Switch grouping: by day / by sender",
+    "moreFilters": "More filters",
+    "help": "What these do",
+    "cycle": "Cycle",
+    "switch": "Switch",
+    "appliesEverywhere": "Both apply to the folder or scope you are in and stay when you change folder."
+  },
   "triage": {
     "allFolders": "All folders",
     "needsMe": "Needs me",
@@ -1622,6 +1634,7 @@
       "archive": "Archive",
       "archiveAndMarkRead": "Archive and mark as read",
       "triageCycle": "Cycle triage: All → Unread → Needs me",
+      "groupToggle": "Switch grouping (day / sender)",
       "readLater": "Deal with later",
       "replyLater": "Save for later",
       "spam": "Mark as spam",

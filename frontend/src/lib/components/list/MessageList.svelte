@@ -38,13 +38,14 @@
   import { ContextMenu, DropdownMenu } from 'bits-ui'
   import TriageScopeMenu from './TriageScopeMenu.svelte'
   import { isTriageScopeId, type TriageScope } from '$lib/list/triageScope'
+  import { nextGroupingMode } from '$lib/list/grouping'
   import { cn } from '$lib/utils'
   import { Button } from '$lib/components/ui/button'
   // @ts-ignore - wailsjs bindings
   import { GetMessage, RefreshViewHeaders, SearchMail, CancelMailSearch, MoveToInboxWithUndo, GetConversations, GetConversationCount, SyncFolder, ForceSyncFolder, CancelFolderSync, SetMessageListSortOrder, GetUnifiedFolderConversations, GetUnifiedFolderCount, SearchConversations, SearchUnifiedFolder, GetSearchCount, GetSearchCountUnifiedFolder, SyncUnifiedFolder, SyncVirtualFolder, EmptyUnifiedTrash, GetFTSIndexStatus, IsFTSIndexing, TrashWithUndo, DeletePermanently, EmptyTrash, UndoOperation, IMAPSearchFolder, IMAPSearchUnifiedInbox, FetchServerMessage, GetVirtualFolderConversations, GetVirtualFolderCount, GetVirtualFolderCachedView, PrefetchMessageBodies } from '../../../../wailsjs/go/app/App'
   import { toasts } from '$lib/stores/toast'
   import { snoozeDialog } from '$lib/stores/snoozeDialog.svelte'
-  import { withShortcut, ariaKeyshortcuts } from '$lib/keyboard/format'
+  import { withShortcut, ariaKeyshortcuts, formatShortcut } from '$lib/keyboard/format'
   import { nextTriageView, type TriageView } from '$lib/list/triageCycle'
   import { _ } from '$lib/i18n'
   import { ConfirmDialog } from '$lib/components/ui/confirm-dialog'
@@ -267,7 +268,6 @@
   }
 
   let inboxDisplayMode = $state<InboxDisplayMode>(getInboxDisplayMode())
-  let showInboxDisplayPicker = $state(false)
   let collapsedInboxGroups = $state<Set<string>>(new Set())
   let expandedInboxGroups = $state<Set<string>>(new Set())
   let inboxCardPreferencesVersion = $state(0)
@@ -308,11 +308,11 @@
   }
 
   const inboxDisplayOptions = $derived<Array<{ id: InboxDisplayMode; label: string; description: string; icon: string }>>([
-    { id: 'priority', label: $_('inbox.priority'), description: $_('inbox.priorityDescription'), icon: 'mdi:lightning-bolt-outline' },
-    { id: 'categories', label: $_('inbox.categories'), description: $_('inbox.categoriesDescription'), icon: 'mdi:shape-outline' },
-    { id: 'chronological', label: $_('inbox.chronological'), description: $_('inbox.chronologicalDescription'), icon: 'mdi:format-list-bulleted' },
+    { id: 'categories', label: $_('listHeader.bySender'), description: $_('inbox.categoriesDescription'), icon: 'mdi:account-group-outline' },
+    { id: 'chronological', label: $_('listHeader.byDay'), description: $_('inbox.chronologicalDescription'), icon: 'mdi:calendar-blank-outline' },
   ])
 
+  const headerTitle = $derived(folderType === 'inbox' && !folderName ? $_('sidebar.inbox') : folderName)
   const inboxDisplayLabel = $derived(inboxDisplayOptions.find(option => option.id === inboxDisplayMode)?.label ?? $_('inbox.categories'))
 
   onMount(() => {
@@ -322,7 +322,7 @@
     inboxDisplayMode = getInboxDisplayMode()
     const handleInboxDisplayChange = (event: Event) => {
       const mode = (event as CustomEvent<InboxDisplayMode>).detail
-      if (mode !== 'priority' && mode !== 'categories' && mode !== 'chronological') return
+      if (mode !== 'categories' && mode !== 'chronological') return
       inboxDisplayMode = mode
       collapsedInboxGroups = new Set()
       expandedInboxGroups = new Set()
@@ -350,7 +350,11 @@
     setInboxDisplayPreference(mode)
     collapsedInboxGroups = new Set()
     expandedInboxGroups = new Set()
-    showInboxDisplayPicker = false
+  }
+
+  // ⌘⇧D and the grouping link: by day ⇄ by sender, in every folder and view.
+  export function toggleGrouping() {
+    setInboxDisplayMode(nextGroupingMode(inboxDisplayMode))
   }
 
   function toggleInboxGroup(groupID: string) {
@@ -488,7 +492,7 @@
       else groups.set(id, { id, label, icon, category, recipient, conversations: [conversation] })
     }
 
-    for (const conversation of conversations) {
+    for (const conversation of displayedConversations) {
       const basis = frozenGroupBasis.get(rowKey(conversation)) ?? conversation
 
       if (inboxDisplayMode === 'categories') {
@@ -510,9 +514,6 @@
           : undefined
         const groupID = recipient ? `${category.id}:${recipient.toLowerCase()}` : category.id
         add(groupID, category.label, category.icon, category.id, conversation, recipient)
-      } else if (inboxDisplayMode === 'priority') {
-        const isPriority = (basis.unreadCount || 0) > 0 || basis.isStarred
-        add(isPriority ? 'priority' : 'other', isPriority ? $_('inbox.priority') : $_('inbox.other'), isPriority ? 'mdi:lightning-bolt-outline' : 'mdi:inbox-outline', isPriority ? 'priority' : 'other', conversation)
       } else {
         const day = dayGroupFor(basis.latestDate, getLanguage() || 'en', { today: $_('inbox.today'), yesterday: $_('inbox.yesterday') })
         add(day.id, day.label, 'mdi:calendar-blank-outline', 'chronological', conversation)
@@ -521,9 +522,7 @@
 
     const order = inboxDisplayMode === 'categories'
       ? ['people', 'notifications', 'news', 'read']
-      : inboxDisplayMode === 'priority'
-        ? ['priority', 'other']
-        : []
+      : []
     return [...groups.values()].sort((a, b) => {
       if (order.length === 0) return 0
       return order.indexOf(a.category) - order.indexOf(b.category)
@@ -542,14 +541,16 @@
     }
   })())
 
-  const filterOptions = $derived([
-    { value: '', label: $_('messageList.filterAll') },
-    { value: 'unread', label: $_('messageList.filterUnread'), separator: true },
-    // Vaatii minua is the Later queue (owner 2026-12-04): one list, one name.
-    { value: 'readLater', label: $_('messageList.filterNeedsMe') },
+  const triageSegments = $derived([
+    { value: '', label: $_('triage.all'), shortcut: 'list.filterAll', active: !filterMode || (filterMode !== 'unread' && filterMode !== 'readLater') },
+    { value: 'unread', label: $_('messageList.filterUnread'), shortcut: 'list.filterUnread', active: filterMode === 'unread' },
+    { value: 'readLater', label: $_('messageList.filterNeedsMe'), shortcut: 'list.filterReadLater', active: filterMode === 'readLater' },
+  ])
+  const extraFilterOptions = $derived([
     { value: 'starred', label: $_('messageList.filterStarred') },
     { value: 'attachments', label: $_('messageList.filterAttachments') },
   ])
+  const extraFilterActive = $derived(filterMode === 'starred' || filterMode === 'attachments')
 
   type SearchSource = 'local' | 'server'
 
@@ -1882,7 +1883,8 @@
       : listError
   )
   const visibleErrorKind = $derived(isSearchMode ? searchErrorKind : listErrorKind)
-  const canUseInboxDisplay = $derived(folderType === 'inbox' && !isSearchMode && !filterMode)
+  // Grouping applies in every folder and view (#448); search has its own layout.
+  const canUseInboxDisplay = $derived(!isSearchMode)
 
   // The list shared by rendering, keyboard navigation and action follow-up.
   // Inbox cards deliberately omit collapsed and "Show all" rows, so using the
@@ -3207,26 +3209,11 @@
           <Icon icon="mdi:dock-left" class="w-5 h-5 text-muted-foreground" />
         </button>
       {/if}
-        {#if folderType === 'inbox'}
-          <button
-            class="group -ml-2 rounded-lg px-2 py-1 text-left transition-colors hover:bg-muted/70"
-            onclick={() => (showInboxDisplayPicker = true)}
-            aria-haspopup="dialog"
-            data-native-action="list.group" aria-label={$_('inbox.chooseDisplay')}
-          >
-            <span class="flex items-center gap-1 text-base font-semibold text-foreground whitespace-nowrap">
-              {$_('sidebar.inbox')}
-              <Icon icon="mdi:chevron-down" class="h-4 w-4 text-muted-foreground transition-transform group-hover:translate-y-px" />
-            </span>
-            <span class="block text-xs text-muted-foreground">{inboxDisplayLabel}</span>
-          </button>
-        {:else}
-          <div class="min-w-0">
-            <h2 class="truncate font-semibold text-foreground" title={folderName}>{folderName}</h2>
-          </div>
-          {#if isTriageScopeId(folderId) && triageScope && onTriageScopeChange}
-            <TriageScopeMenu scope={triageScope} onChange={onTriageScopeChange} onFoldersSaved={() => void loadConversations(undefined, 'replace')} />
-          {/if}
+        <div class="min-w-0">
+          <h2 class="truncate font-semibold text-foreground" title={headerTitle}>{headerTitle}</h2>
+        </div>
+        {#if isTriageScopeId(folderId) && triageScope && onTriageScopeChange}
+          <TriageScopeMenu scope={triageScope} onChange={onTriageScopeChange} onFoldersSaved={() => void loadConversations(undefined, 'replace')} />
         {/if}
         <span class="spark-list-unread text-sm text-muted-foreground whitespace-nowrap">
           {$_('messageList.unread', { values: { count: unreadCount } })}
@@ -3312,138 +3299,97 @@
 
 
   {#if folderId && !allMailSearch && !isVirtualFolderView}
-    <!-- What is shown (#448): one token for the active view; ⌘D cycles
-         Kaikki → Lukemattomat → Vaatii minua, ✕ returns to Kaikki. -->
-    <div class="flex items-center gap-2 border-b border-border px-3 pb-2" aria-label={$_('messageList.quickFilters')}>
-      <span class="inline-flex items-center rounded-md text-xs {filterMode ? 'bg-primary/15 text-primary' : 'bg-muted text-muted-foreground'}">
-        <DropdownMenu.Root>
-          <DropdownMenu.Trigger
-            class="inline-flex items-center gap-1 rounded-md px-2 py-1 font-medium hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            data-native-action="list.filters"
-            title={withShortcut($_('shortcuts.action.triageCycle'), 'list.triageCycle')}
-            aria-label={`${$_('messageList.filter')}: ${filterMode ? filterLabel : $_('messageList.filterAll')}`}
-          >
-            {filterMode ? filterLabel : $_('messageList.filterAll')}
-            <Icon icon="mdi:chevron-down" class="h-3.5 w-3.5" />
-          </DropdownMenu.Trigger>
-          <DropdownMenu.Portal>
-            <DropdownMenu.Content
-              side="bottom"
-              align="start"
-              sideOffset={4}
-              class="z-50 min-w-[180px] rounded-md border bg-popover p-1 text-popover-foreground shadow-md"
-            >
-              {#each filterOptions as opt (opt.value ?? opt.label)}
-                {#if opt.separator}
-                  <DropdownMenu.Separator class="-mx-1 my-1 h-px bg-border" />
-                {/if}
-                <DropdownMenu.Item
-                  onSelect={() => chooseView(opt.value)}
-                  class="relative flex cursor-default select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none focus:bg-accent focus:text-accent-foreground"
-                >
-                  <Icon icon="mdi:check" class="w-4 h-4 mr-2 {filterMode === opt.value ? '' : 'invisible'}" />
-                  {opt.label}
-                </DropdownMenu.Item>
-              {/each}
-            </DropdownMenu.Content>
-          </DropdownMenu.Portal>
-        </DropdownMenu.Root>
-        {#if filterMode}
+    <!-- #448 header: which messages (⌘D, the main control), then how they are
+         grouped (⌘⇧D, a quiet link). Extra filters and the help card follow. -->
+    <div class="border-b border-border px-3 pb-2" aria-label={$_('messageList.quickFilters')}>
+      <div class="flex gap-1 rounded-[10px] bg-muted/60 p-1" role="group" aria-label={withShortcut($_('listHeader.show'), 'list.triageCycle')} data-list-view-bar>
+        {#each triageSegments as segment (segment.value)}
           <button
             type="button"
-            class="rounded-md p-1 hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            aria-label={$_('messageList.clearFilter')}
-            title={$_('messageList.clearFilter')}
-            onclick={() => chooseView('')}
-          >
-            <Icon icon="mdi:close" class="h-3.5 w-3.5" />
-          </button>
-        {/if}
-      </span>
-    </div>
-  {/if}
-
-  {#if showInboxDisplayPicker}
-    <div class="absolute inset-0 z-40 flex items-start justify-center p-3 pt-[clamp(3.75rem,9vh,5rem)]">
-      <button
-        type="button"
-        class="absolute inset-0 cursor-default bg-background/78 backdrop-blur-sm"
-        aria-label={$_('aria.dismiss')}
-        onclick={() => (showInboxDisplayPicker = false)}
-      ></button>
-
-      <dialog
-        open
-        class="relative z-10 m-0 w-full max-w-[420px] overflow-hidden rounded-[18px] border border-border/80 bg-card/95 p-0 text-left shadow-[0_20px_65px_rgba(0,0,0,0.36)] backdrop-blur-xl"
-        aria-labelledby="inbox-display-title"
-      >
-        <div class="flex items-start justify-between gap-3 border-b border-border/65 px-4 py-3.5">
-          <div class="flex min-w-0 items-start gap-3">
-            <span class="flex h-9 w-9 flex-none items-center justify-center rounded-xl bg-primary/10 text-primary">
-              <Icon icon="mdi:inbox-multiple-outline" class="h-[18px] w-[18px]" />
-            </span>
-            <div class="min-w-0">
-              <h3 id="inbox-display-title" class="text-[16px] font-semibold leading-5 text-foreground">
-                {$_('inbox.displayTitle')}
-              </h3>
-              <p class="mt-0.5 text-[12px] leading-4 text-muted-foreground">
-                {$_('inbox.displayDescription')}
-              </p>
-            </div>
-          </div>
-
-          <button
-            class="-mr-1 rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-            onclick={() => (showInboxDisplayPicker = false)}
-            aria-label={$_('aria.dismiss')}
-          >
-            <Icon icon="mdi:close" class="h-[18px] w-[18px]" />
-          </button>
-        </div>
-
-        <div
-          class="grid gap-2 p-3"
-          style="grid-template-columns: repeat(auto-fit, minmax(108px, 1fr));"
+            class="min-w-0 flex-1 truncate rounded-[7px] px-1 py-1.5 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring {segment.active ? 'bg-primary font-semibold text-primary-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}"
+            aria-pressed={segment.active}
+            title={withShortcut(segment.label, segment.shortcut)}
+            onclick={() => chooseView(segment.value)}
+          >{segment.label}</button>
+        {/each}
+      </div>
+      <div class="mt-1.5 flex h-6 min-w-0 items-center gap-2 px-1">
+        <button
+          type="button"
+          class="inline-flex min-w-0 items-center gap-1.5 rounded px-0.5 text-xs text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          data-list-grouping
+          data-native-action="list.group"
+          title={withShortcut($_('listHeader.groupingHint'), 'list.groupToggle')}
+          aria-label={`${$_('listHeader.grouping')}: ${inboxDisplayLabel}`}
+          onclick={toggleGrouping}
         >
-          {#each inboxDisplayOptions as option (option.id)}
+          <Icon icon={inboxDisplayMode === 'categories' ? 'mdi:account-group-outline' : 'mdi:calendar-blank-outline'} class="h-3.5 w-3.5 shrink-0" />
+          <span class="truncate">{inboxDisplayLabel}</span>
+          <Icon icon="mdi:swap-vertical" class="h-3.5 w-3.5 shrink-0" />
+        </button>
+        {#if extraFilterActive}
+          <span class="inline-flex h-6 items-center rounded-md bg-primary/15 pl-2 text-xs text-primary">
+            {filterLabel}
             <button
-              aria-pressed={inboxDisplayMode === option.id}
-              class="group relative min-h-[132px] rounded-[14px] border p-2.5 text-left transition-all duration-150 {inboxDisplayMode === option.id ? 'border-primary/80 bg-primary/[0.075] shadow-[0_0_0_1px_hsl(var(--primary)/0.14)]' : 'border-border/80 bg-muted/[0.14] hover:border-primary/40 hover:bg-muted/40'}"
-              onclick={() => setInboxDisplayMode(option.id)}
-            >
-              <div class="flex min-h-5 items-center justify-between gap-2">
-                {#if option.id === 'categories'}
-                  <span class="inline-flex items-center gap-1 rounded-full border border-primary/20 bg-primary/[0.07] px-1.5 py-[2px] text-[9px] font-medium uppercase leading-none tracking-[0.07em] text-primary">
-                    <span class="h-1 w-1 rounded-full bg-primary"></span>
-                    {$_('inbox.mostUsed')}
-                  </span>
-                {:else}
-                  <span></span>
-                {/if}
-
-                {#if inboxDisplayMode === option.id}
-                  <span class="flex h-[18px] w-[18px] items-center justify-center rounded-full bg-primary text-primary-foreground">
-                    <Icon icon="mdi:check" class="h-3 w-3" />
-                  </span>
-                {/if}
-              </div>
-
-              <span class="mt-2 flex h-10 items-center justify-center rounded-[10px] border border-border/55 bg-background/45 text-muted-foreground transition-colors group-hover:text-primary {inboxDisplayMode === option.id ? 'border-primary/20 bg-primary/[0.05] text-primary' : ''}">
-                <Icon icon={option.icon} class="h-6 w-6" />
-              </span>
-
-              <span class="mt-2 block text-[12.5px] font-semibold leading-4 text-foreground">
-                {option.label}
-              </span>
-              <span class="mt-1 block text-[10.5px] leading-[14px] text-muted-foreground">
-                {option.description}
-              </span>
-            </button>
-          {/each}
+              type="button"
+              class="rounded-md p-0.5 hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              aria-label={$_('messageList.clearFilter')}
+              title={$_('messageList.clearFilter')}
+              onclick={() => setFilter('')}
+            ><Icon icon="mdi:close" class="h-3.5 w-3.5" /></button>
+          </span>
+        {/if}
+        <div class="ml-auto flex shrink-0 items-center gap-0.5">
+          <DropdownMenu.Root>
+            <DropdownMenu.Trigger
+              class="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring {extraFilterActive ? 'text-primary' : ''}"
+              data-native-action="list.filters"
+              aria-label={$_('listHeader.moreFilters')}
+              title={$_('listHeader.moreFilters')}
+            ><Icon icon="mdi:filter-variant" class="h-4 w-4" /></DropdownMenu.Trigger>
+            <DropdownMenu.Portal>
+              <DropdownMenu.Content side="bottom" align="end" sideOffset={4} class="z-50 min-w-[180px] rounded-md border bg-popover p-1 text-popover-foreground shadow-md">
+                {#each extraFilterOptions as opt (opt.value)}
+                  <DropdownMenu.Item
+                    onSelect={() => setFilter(filterMode === opt.value ? '' : opt.value)}
+                    class="relative flex cursor-default select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none focus:bg-accent focus:text-accent-foreground"
+                  >
+                    <Icon icon="mdi:check" class="mr-2 h-4 w-4 {filterMode === opt.value ? '' : 'invisible'}" />
+                    {opt.label}
+                  </DropdownMenu.Item>
+                {/each}
+              </DropdownMenu.Content>
+            </DropdownMenu.Portal>
+          </DropdownMenu.Root>
+          <DropdownMenu.Root>
+            <DropdownMenu.Trigger
+              class="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              aria-label={$_('listHeader.help')}
+              title={$_('listHeader.help')}
+            ><Icon icon="mdi:information-outline" class="h-4 w-4" /></DropdownMenu.Trigger>
+            <DropdownMenu.Portal>
+              <DropdownMenu.Content side="bottom" align="end" sideOffset={4} class="z-50 w-[300px] space-y-2 rounded-md border bg-popover p-3 text-xs text-popover-foreground shadow-md">
+                <p class="text-sm font-semibold">{$_('listHeader.show')}</p>
+                {#each triageSegments as segment (segment.value)}
+                  <p class="flex justify-between gap-2"><span>{segment.label}</span><kbd class="text-muted-foreground">{formatShortcut(segment.shortcut)}</kbd></p>
+                {/each}
+                <p class="flex justify-between gap-2 text-muted-foreground"><span>{$_('listHeader.cycle')}</span><kbd>{formatShortcut('list.triageCycle')}</kbd></p>
+                <div class="h-px bg-border"></div>
+                <p class="text-sm font-semibold">{$_('listHeader.grouping')}</p>
+                {#each inboxDisplayOptions as option (option.id)}
+                  <p><span class="font-medium">{option.label}</span> – <span class="text-muted-foreground">{option.description}</span></p>
+                {/each}
+                <p class="flex justify-between gap-2 text-muted-foreground"><span>{$_('listHeader.switch')}</span><kbd>{formatShortcut('list.groupToggle')}</kbd></p>
+                <div class="h-px bg-border"></div>
+                <p class="text-muted-foreground">{$_('listHeader.appliesEverywhere')}</p>
+              </DropdownMenu.Content>
+            </DropdownMenu.Portal>
+          </DropdownMenu.Root>
         </div>
-      </dialog>
+      </div>
     </div>
   {/if}
+
 
   <!-- Active filter chip (top-tab Unread already has a selected tab) -->
 

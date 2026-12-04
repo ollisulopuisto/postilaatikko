@@ -77,7 +77,7 @@
       {
         "label": "Detach Composer",
         "id": "composer.detach",
-        "key": "⌘⇧D",
+        "key": "⌘⇧O",
         "shortcutId": "composer.detach"
       },
       {
@@ -237,7 +237,7 @@
           {
             "label": "Later",
             "id": "filter.readLater",
-            "key": "⌘⌥4",
+            "key": "⌘⌥3",
             "shortcutId": "list.filterReadLater"
           },
           {
@@ -251,8 +251,10 @@
         "id": "list.sort"
       },
       {
-        "label": "Inbox Display…",
-        "id": "list.group"
+        "label": "Group by Day / Sender",
+        "id": "list.group",
+        "key": "⌘⇧D",
+        "shortcutId": "list.groupToggle"
       },
       {
         "label": "-"

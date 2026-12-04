@@ -2121,7 +2121,7 @@
       e.preventDefault()
       handleSend()
     }
-    if ((e.key === 'D' || e.key === 'd') && e.shiftKey && (e.ctrlKey || e.metaKey)) {
+    if ((e.key === 'O' || e.key === 'o') && e.shiftKey && (e.ctrlKey || e.metaKey)) {
       e.preventDefault()
       handlePopOut()
     }

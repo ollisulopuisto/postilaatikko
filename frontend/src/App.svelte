@@ -1796,6 +1796,7 @@
     'nav.accountPrev': () => { sidebarRef?.focusAdjacentAccount(-1); setFocusedPane('sidebar') },
     'nav.accountNext': () => { sidebarRef?.focusAdjacentAccount(1); setFocusedPane('sidebar') },
     'list.triageCycle': () => { contextPaneMode = 'messages'; messageListRef?.cycleTriageFilter() },
+    'list.groupToggle': () => { contextPaneMode = 'messages'; messageListRef?.toggleGrouping() },
     'list.filterAll': () => messageListRef?.applyQuickFilter(''),
     'list.filterUnread': () => messageListRef?.applyQuickFilter('unread'),
     'list.filterReadLater': () => messageListRef?.applyQuickFilter('readLater'),

@@ -92,11 +92,10 @@
         <Icon icon="mdi:view-dashboard-outline" class="h-4 w-4 text-primary" />
         <h3 id="inbox-view-title" class="text-sm font-semibold text-foreground">{$_('inbox.displayTitle')}</h3>
       </div>
-      <div class="grid grid-cols-3 gap-2">
+      <div class="grid grid-cols-2 gap-2">
         {#each [
-          { id: 'priority', label: $_('inbox.priority'), icon: 'mdi:lightning-bolt-outline' },
-          { id: 'categories', label: $_('inbox.categories'), icon: 'mdi:shape-outline' },
-          { id: 'chronological', label: $_('inbox.chronological'), icon: 'mdi:format-list-bulleted' },
+          { id: 'chronological', label: $_('listHeader.byDay'), icon: 'mdi:calendar-blank-outline' },
+          { id: 'categories', label: $_('listHeader.bySender'), icon: 'mdi:account-group-outline' },
         ] as option (option.id)}
           <button type="button" class="inbox-view-option" class:inbox-view-option-active={displayMode === option.id} onclick={() => updateDisplayMode(option.id as InboxDisplayMode)}>
             <Icon icon={option.icon} class="h-5 w-5" />

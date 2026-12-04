@@ -33,9 +33,10 @@ test('Needs me (the Later queue) is kept through folder switches',{skip:!browser
     await page.getByRole('button',{name:'Projects fixture',exact:true}).click()
     await page.waitForFunction(()=>window.calls.filter(x=>x.name==='GetConversations').at(-1)?.args[1]==='projects-a')
     assert.equal((await last())[5],'readLater','folder change retains mode')
-    await page.getByRole('button',{name:'All',exact:true}).click()
+    // The fixture's own controls come first; the list's view bar has the same names.
+    await page.getByRole('button',{name:'All',exact:true}).first().click()
     await page.getByText('Other mail',{exact:true}).waitFor();assert.equal((await last())[5],'')
-    await page.getByRole('button',{name:'Needs me',exact:true}).click()
+    await page.getByRole('button',{name:'Needs me',exact:true}).first().click()
     await page.getByText('Read, saved for later',{exact:true}).waitFor()
     for(const lang of ['en','fi']){
       await page.evaluate(async lang=>{await(await import('/src/lib/i18n/index.ts')).initI18n(lang)},lang)
@@ -66,9 +67,8 @@ test('real App keeps Needs me through folder navigation and into All folders',{s
 
     await page.goto('http://127.0.0.1:5209',{waitUntil:'domcontentloaded'})
     await page.locator('[data-mail-row-key]').first().waitFor({timeout:30000})
-    // The view token (#448): open it and choose Needs me, the Later queue.
-    await page.getByRole('button',{name:'Filter: All messages',exact:true}).click()
-    await page.getByRole('menuitem',{name:'Needs me',exact:true}).click()
+    // The view bar (#448): Needs me is the Later queue.
+    await page.locator('[data-list-view-bar]').getByRole('button',{name:'Needs me',exact:true}).click()
     await page.waitForFunction(()=>window.backendCalls.some(([name,args])=>name==='GetUnifiedFolderConversations'&&args[4]==='readLater'))
     // Call the existing app navigation event, the same boundary used by palette/pins.
     await page.evaluate(()=>window.dispatchEvent(new CustomEvent('postilaatikko:navigate',{detail:{id:'projects-fixture',kind:'folder',name:'Projects',accountId:'demo',folderId:'projects',path:'Projects'}})))
@@ -105,8 +105,7 @@ test('All folders scope: account, without notifications, folder picker, view kep
     await page.locator('[data-mail-row-key]').first().waitFor({timeout:30000})
     await unified('triage')
     // Choose Needs me first: the scope change must keep it.
-    await page.getByRole('button',{name:'Filter: All messages',exact:true}).click()
-    await page.getByRole('menuitem',{name:'Needs me',exact:true}).click()
+    await page.locator('[data-list-view-bar]').getByRole('button',{name:'Needs me',exact:true}).click()
     await page.getByRole('button',{name:'Scope: All accounts',exact:true}).click()
     await page.getByRole('menuitem',{name:'Work',exact:true}).click()
     await page.waitForFunction(()=>window.backendCalls.some(([name,args])=>name==='GetUnifiedFolderConversations'&&args[0]==='triage@work'&&args[4]==='readLater'))

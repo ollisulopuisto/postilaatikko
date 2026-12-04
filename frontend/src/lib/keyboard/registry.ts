@@ -236,9 +236,10 @@ export const CORE_SHORTCUTS: ShortcutDef[] = [
   { id: 'list.open', label: 'shortcuts.action.listOpen', group: 'messageList', combos: ['Enter', 'o'], panes: MAIL, predicates: [KEY.LIST_OPEN], inline: app('Enter', 'o') },
   { id: 'list.selectAll', label: 'shortcuts.action.listSelectAll', group: 'messageList', combos: ['Mod+a'], panes: MAIL, predicates: [KEY.LIST_SELECT_ALL], dispatch: true },
   { id: 'list.triageCycle', label: 'shortcuts.action.triageCycle', group: 'messageList', combos: ['Mod+d'], panes: MAIL, dispatch: true, menu: 'View' },
+  { id: 'list.groupToggle', label: 'shortcuts.action.groupToggle', group: 'messageList', combos: ['Mod+Shift+d'], panes: MAIL, dispatch: true, menu: 'View' },
   { id: 'list.filterAll', label: 'shortcuts.action.filterAll', group: 'messageList', combos: ['Mod+Alt+1'], panes: MAIL, dispatch: true },
   { id: 'list.filterUnread', label: 'shortcuts.action.filterUnread', group: 'messageList', combos: ['Mod+Alt+2'], panes: MAIL, dispatch: true },
-  { id: 'list.filterReadLater', label: 'shortcuts.action.filterReadLater', group: 'messageList', combos: ['Mod+Alt+4', 'Mod+Alt+3'], panes: MAIL, dispatch: true },
+  { id: 'list.filterReadLater', label: 'shortcuts.action.filterReadLater', group: 'messageList', combos: ['Mod+Alt+3'], panes: MAIL, dispatch: true },
   { id: 'list.contextMenu', label: 'shortcuts.action.contextMenu', group: 'messageList', combos: ['ContextMenu', 'RightAlt'], panes: MAIL, inline: app('ContextMenu', 'Alt', 'AltRight') },
   { id: 'list.escape', label: 'shortcuts.action.escape', group: 'messageList', combos: ['Escape', 'u'], panes: MAIL, dispatch: true, inline: app('Escape'), legacy: ['Escape'] },
 
@@ -271,7 +272,7 @@ export const CORE_SHORTCUTS: ShortcutDef[] = [
   // Composer (only while the composer is open)
   { id: 'composer.send', icon: 'mdi:send', label: 'shortcuts.action.send', group: 'composer', combos: ['Mod+Enter'], panes: MAIL, inline: composer('Enter') },
   { id: 'composer.attach', icon: 'mdi:paperclip', label: 'shortcuts.action.attach', group: 'composer', combos: ['Alt+a'], panes: MAIL, inline: composer('a') },
-  { id: 'composer.detach', label: 'shortcuts.action.detach', group: 'composer', combos: ['Mod+Shift+d'], panes: MAIL, inline: composer('d', 'D') },
+  { id: 'composer.detach', label: 'shortcuts.action.detach', group: 'composer', combos: ['Mod+Shift+o'], panes: MAIL, inline: composer('o', 'O') },
   { id: 'composer.toolbar', label: 'shortcuts.action.toolbar', group: 'composer', combos: ['Alt+t'], panes: MAIL, inline: composer('t') },
   { id: 'composer.pgp', label: 'shortcuts.action.pgp', group: 'composer', combos: ['Alt+p'], panes: MAIL, inline: composer('p', 's', 'S', 'e', 'E') },
   { id: 'composer.smime', label: 'shortcuts.action.smime', group: 'composer', combos: ['Alt+s'], panes: MAIL, inline: composer('s') },

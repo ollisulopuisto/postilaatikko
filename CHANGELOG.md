@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- List header (#448): one bar says which messages you see (Kaikki / Lukemattomat / Vaatii minua; ⌘D cycles, ⌘⌥1–3 jump), and a quiet link under it says how they are grouped (by day or by sender; ⌘⇧D switches). Grouping now works in every folder and view, on All folders too, and also inside Unread and Needs me. Starred and attachments are in the filter menu; ⓘ lists the keys.
+- The inbox chevron and its "Inbox display" dialog are gone, and so is the Priority grouping (a stored Priority choice becomes by day). Settings → Inbox offers by day / by sender.
+- Keys: ⌘⇧D now switches grouping; Detach Composer moved to ⌘⇧O (⌘⇧N is New Mail Window); the old ⌘⌥4 alias for Needs me is gone (use ⌘⌥3).
+
 - Favourites in the left rail: right-click removes one. A favourite whose folder no longer exists (for example after the mailbox service re-synced its folders) is dimmed, says so in its tooltip, and asks to be removed instead of opening an empty "couldn't load" list.
 
 ## Postilaatikko 2026.12.04.2

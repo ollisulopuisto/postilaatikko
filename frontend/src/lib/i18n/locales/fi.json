@@ -74,6 +74,18 @@
     "foldersTitle": "Ilmoituskansiot",
     "foldersExplanation": "Kaikki kansiot jättää nämä (ja niiden alikansiot) pois, kun \"Ilman ilmoituksia\" on päällä. Valitset ne itse, esimerkiksi kansiot, joihin Gmailin suodattimet ohjaavat GitHubin viestit."
   },
+  "listHeader": {
+    "show": "Näytä",
+    "grouping": "Ryhmittely",
+    "byDay": "Päivän mukaan",
+    "bySender": "Lähettäjän mukaan",
+    "groupingHint": "Vaihda ryhmittely: päivän / lähettäjän mukaan",
+    "moreFilters": "Lisäsuodattimet",
+    "help": "Mitä nämä tekevät",
+    "cycle": "Kierrä",
+    "switch": "Vaihda",
+    "appliesEverywhere": "Molemmat koskevat valittua kansiota tai laajuutta ja säilyvät, kun vaihdat kansiota."
+  },
   "triage": {
     "allFolders": "Kaikki kansiot",
     "needsMe": "Odottaa minua",
@@ -1622,6 +1634,7 @@
       "archive": "Arkistoi",
       "archiveAndMarkRead": "Arkistoi ja merkitse luetuksi",
       "triageCycle": "Vaihda triagea: Kaikki → Lukemattomat → Vaatii minua",
+      "groupToggle": "Vaihda ryhmittely (päivä / lähettäjä)",
       "readLater": "Käsittele myöhemmin",
       "replyLater": "Lisää myöhemmäksi",
       "spam": "Merkitse roskapostiksi",
