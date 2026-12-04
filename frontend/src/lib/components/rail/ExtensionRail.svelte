@@ -1,5 +1,5 @@
 <script lang="ts">
-  let { onSearch = () => {}, onAddVirtualFolder = () => {}, onRevealContext = () => {}, onHideContext = () => {}, foldersOpen = false, onCloseWindow }: { onSearch?: () => void; onAddVirtualFolder?: () => void; onRevealContext?: () => void; onHideContext?: () => void; foldersOpen?: boolean; onCloseWindow?: () => void } = $props()
+  let { onSearch = () => {}, onAddVirtualFolder = () => {}, onRevealContext = () => {}, onHideContext = () => {}, foldersOpen = false }: { onSearch?: () => void; onAddVirtualFolder?: () => void; onRevealContext?: () => void; onHideContext?: () => void; foldersOpen?: boolean } = $props()
   import RailButton from './RailButton.svelte'
   import { getRailTabs } from '$lib/stores/extensionRegistry.svelte'
   import { getActiveExtension, setActiveExtension } from '$lib/stores/uiState.svelte'

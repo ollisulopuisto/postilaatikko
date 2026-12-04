@@ -2844,7 +2844,6 @@
           isFlashing={isPaneFlashing('messageList')}
           showFolderToggle={false}
           onToggleSidebar={showFolderBrowser}
-          showQuickFilters={false}
         />
       </div>
     </section>

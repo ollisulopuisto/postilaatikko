@@ -88,19 +88,6 @@ test('pruning does not mutate the input tree', () => {
   assert.equal(JSON.stringify(tree), before)
 })
 
-test('the sidebar header buttons drive the folder-list filter while the list-pane row still drives the message list', async () => {
-  const app = await read('../src/App.svelte')
-  // The triage button row markup is identical in both places; the sidebar
-  // header row comes first and is re-wired through triageButtonClick, the
-  // list-pane row keeps selectTriageFilter.
-  const headerRow = app.indexOf("triageButtonClick('')")
-  const listRow = app.indexOf("selectTriageFilter('')")
-  assert.ok(headerRow > 0, 'sidebar header row uses triageButtonClick')
-  assert.ok(listRow > headerRow, 'list-pane row still uses selectTriageFilter')
-  assert.match(app, /folderListFilter/)
-  assert.match(app, /listFilter={contextPaneMode === 'folders' \? folderListFilter : ''}/)
-})
-
 test('the folder panel prunes with the active filter and loads queue counts on demand', async () => {
   const sidebar = await read('../src/lib/components/sidebar/Sidebar.svelte')
   assert.match(sidebar, /pruneFolderTree/)

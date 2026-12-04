@@ -89,7 +89,6 @@
     showFolderToggle?: boolean
     onToggleSidebar?: () => void
     triageFilter?: '' | 'unread' | 'needsMe' | 'readLater' | 'replyLater'
-    showQuickFilters?: boolean
     onFilterChange?: (mode: string) => void
   }
 
@@ -115,7 +114,6 @@
     onToggleSidebar,
     triageFilter,
     onFilterChange,
-    showQuickFilters = true,
   }: Props = $props()
 
   // State
