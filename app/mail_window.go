@@ -57,6 +57,12 @@ func newMailWindowEvent(name string, data []any) (ipc.Message, error) {
 
 func (a *App) bridgeMailWindowEvents() {
 	log := logging.WithComponent("app.mail-window")
+	// Wails exits the process when EventsOn gets a context it did not create
+	// (tests, headless startup). Without a hook, bridge only a Wails context.
+	if a.runtimeEventSubscriber == nil && (a.ctx == nil || a.ctx.Value("events") == nil) {
+		log.Debug().Msg("No Wails runtime context; window events not bridged")
+		return
+	}
 	for _, name := range mailWindowEvents {
 		subscribe := a.runtimeEventSubscriber
 		if subscribe == nil {
