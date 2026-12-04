@@ -89,7 +89,7 @@ On macOS, `⌘` works wherever `Ctrl` is listed below, unless macOS reserves the
 | `Ctrl+Shift+R` (macOS `⌘⇧R`) / `a` | Reply all |
 | `f` / `Ctrl+L` (macOS `⌘L`) | Forward |
 | `e` / `Ctrl+E` (macOS `⌘E`) | Archive and mark as read |
-| `l` / `Ctrl+U` (macOS `⌘U`) / `Shift+L` (macOS `⇧L`) / `Ctrl+I` (macOS `⌘I`) | Save for later |
+| `l` / `Ctrl+U` (macOS `⌘U`) / `Shift+L` (macOS `⇧L`) / `Ctrl+I` (macOS `⌘I`) | Deal with later |
 | `h` | Snooze conversation |
 | `!` / `Ctrl+J` (macOS `⌘J`) | Mark as spam |
 | `#` / `Delete` (macOS `⌦`) / `Backspace` (macOS `⌫`) / `d` | Move to trash |

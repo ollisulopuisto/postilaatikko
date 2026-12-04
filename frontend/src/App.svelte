@@ -447,7 +447,6 @@
       selectedFolderId = scope.folderId
       selectedFolderName = scope.folderName || 'Inbox'
       selectedFolderType = scope.folderType
-      if (scope.folderType === 'triage') triageStatus = 'all'
       selectedThreadId = null
       selectedConversationAccountId = null
       selectedConversationFolderId = null
@@ -1156,7 +1155,6 @@
       if (accountExists && !accountStore.folderCatalog[uiState.selectedAccountId]?.some(f => f.id === uiState.selectedFolderId && f.hidden)) {
         selectedAccountId = uiState.selectedAccountId
         selectedFolderId = uiState.selectedFolderId
-        if (uiState.selectedAccountId === 'unified' && uiState.selectedFolderType === 'triage') triageStatus = 'all'
         selectedFolderName = restoredFolderName(uiState.selectedAccountId, uiState.selectedFolderType, uiState.selectedFolderId, uiState.selectedFolderName)
         selectedFolderType = uiState.selectedFolderType
 
@@ -1424,7 +1422,6 @@
   // Top-level special folders are synthetic aggregate views; child rows keep
   // selecting their real account/folder pair.
   function handleUnifiedSpecialFolderSelect(folderType: string, displayName: string) {
-    if (folderType === 'triage') triageStatus = 'all'
     returnToPrimaryContextForFolderNavigation()
     contextPaneMode = 'messages'
     clearInlineAttachmentCache()
@@ -2829,6 +2826,7 @@
           bind:this={messageListRef}
           triageFilter={triageStatus === 'all' ? '' : triageStatus}
           onFilterChange={(mode) => (listFilterMode = mode)}
+          onTriageSelect={(mode) => { contextPaneMode = 'messages'; triageStatus = mode || 'all' }}
           accountId={selectedAccountId}
           folderId={selectedFolderId}
           folderName={selectedAccountId === 'unified' && selectedFolderType === 'triage' ? $_('triage.allFolders') : selectedFolderName}

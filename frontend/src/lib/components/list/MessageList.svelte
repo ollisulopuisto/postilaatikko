@@ -90,6 +90,9 @@
     onToggleSidebar?: () => void
     triageFilter?: '' | 'unread' | 'needsMe' | 'readLater' | 'replyLater'
     onFilterChange?: (mode: string) => void
+    // Triage views (Kaikki, Lukemattomat, Vaatii minua) are kept by the parent
+    // across folders and scopes (#448); other filters stay local to this list.
+    onTriageSelect?: (mode: '' | 'unread' | 'readLater') => void
   }
 
   let {
@@ -114,6 +117,7 @@
     onToggleSidebar,
     triageFilter,
     onFilterChange,
+    onTriageSelect,
   }: Props = $props()
 
   // State
@@ -245,7 +249,6 @@
   // The top triage tab already displays Unread. List-local filters still
   // need their removable chip because they have no selected top tab.
   let filterViaTriage = $state(false)
-  const showFilterChip = $derived(Boolean(filterMode) && !(['unread', 'needsMe'].includes(filterMode) && filterViaTriage))
 
   type InboxDisplayGroup = {
     id: string
@@ -2324,11 +2327,20 @@
     loadConversations(undefined, 'replace')
   }
 
+  // Triage views go through the parent so they persist; other filters are local.
+  function chooseView(mode: string) {
+    if (onTriageSelect && (mode === '' || mode === 'unread' || mode === 'readLater')) {
+      onTriageSelect(mode)
+      return
+    }
+    setFilter(mode)
+  }
+
   // ⌘D (#448): Kaikki → Lukemattomat → Vaatii minua → Kaikki.
   export function cycleTriageFilter() {
     const current = (filterMode || 'all') as TriageView
     const next = nextTriageView(current)
-    setFilter(next === 'all' ? '' : next)
+    chooseView(next === 'all' ? '' : next)
   }
 
   export function setQuickFilter(mode: '' | 'unread' | 'needsMe' | 'readLater' | 'replyLater') {
@@ -3316,7 +3328,7 @@
                   <DropdownMenu.Separator class="-mx-1 my-1 h-px bg-border" />
                 {/if}
                 <DropdownMenu.Item
-                  onSelect={() => setFilter(opt.value)}
+                  onSelect={() => chooseView(opt.value)}
                   class="relative flex cursor-default select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none focus:bg-accent focus:text-accent-foreground"
                 >
                   <Icon icon="mdi:check" class="w-4 h-4 mr-2 {filterMode === opt.value ? '' : 'invisible'}" />
@@ -3330,9 +3342,9 @@
           <button
             type="button"
             class="rounded-md p-1 hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            aria-label={$_('messageList.filterAll')}
-            title={$_('messageList.filterAll')}
-            onclick={() => setFilter('')}
+            aria-label={$_('messageList.clearFilter')}
+            title={$_('messageList.clearFilter')}
+            onclick={() => chooseView('')}
           >
             <Icon icon="mdi:close" class="h-3.5 w-3.5" />
           </button>
@@ -3424,18 +3436,6 @@
   {/if}
 
   <!-- Active filter chip (top-tab Unread already has a selected tab) -->
-  {#if showFilterChip}
-    <div class="flex items-center gap-2 px-4 py-1.5 border-b border-border bg-muted/30">
-      <span class="text-xs text-muted-foreground">{$_('messageList.filterLabel')}:</span>
-      <button
-        class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs bg-primary/10 text-primary hover:bg-primary/20 transition-colors"
-        onclick={() => setFilter('')}
-      >
-        {filterLabel}
-        <Icon icon="mdi:close" class="w-3 h-3" />
-      </button>
-    </div>
-  {/if}
 
   <!-- Empty Trash bar (only shown when viewing trash folder with messages, not in search mode) -->
   {#if (!allMailSearch && folderType === 'trash') && totalCount > 0 && !isSearchMode}
@@ -3764,7 +3764,7 @@
               </button>
               {#if group.conversations.some((conversation: any) => (conversation.unreadCount || 0) > 0)}
                 <!-- Says what it does and to how much (#448), instead of a bare ✓. -->
-                <button type="button" class="shrink-0 rounded px-1.5 py-0.5 text-xs text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" onclick={(event) => markInboxGroupDone(group, event)}>
+                <button type="button" class="shrink-0 rounded px-1.5 py-0.5 text-xs text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label={$_('messageList.markSectionReadNamed', { values: { section: group.label } })} onclick={(event) => markInboxGroupDone(group, event)}>
                   {$_('messageList.markSectionRead')}
                 </button>
               {/if}
