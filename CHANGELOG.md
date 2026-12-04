@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- The view bar shows how much is waiting: Unread and Needs me carry exact counts for the folder or scope (All has none). Sender groups show their unread count ("2+" while more can still load). The title's "N unread" line is gone.
 - A new mail window that cannot finish starting now says which step stalled ("Postilaatikko: settings timed out after 15 s") instead of staying blank on "Opening mail…". The status line names each step while it runs.
 
 - Message tabs in the title strip now start at the reading pane's left edge and follow the list divider, instead of starting over the message list (#448).
