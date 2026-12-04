@@ -14,6 +14,15 @@ export function triageScopeId(scope: TriageScope): string {
   return `triage${scope.accountId ? `@${scope.accountId}` : ''}${scope.quiet ? ':quiet' : ''}`
 }
 
+// The id to send: a saved account that no longer exists falls back to all
+// accounts, but only once the accounts are known (they load after startup).
+export function effectiveTriageScopeId(scope: TriageScope, accountIds: string[]): string {
+  if (scope.accountId && accountIds.length > 0 && !accountIds.includes(scope.accountId)) {
+    return triageScopeId({ ...scope, accountId: '' })
+  }
+  return triageScopeId(scope)
+}
+
 export function isTriageScopeId(id: string | null | undefined): boolean {
   return id === 'triage' || !!id?.startsWith('triage@') || !!id?.startsWith('triage:')
 }
@@ -33,7 +42,8 @@ export function loadTriageScope(accountIds: string[], storage: ScopeStorage | un
     const raw = storage?.getItem(STORAGE_KEY)
     if (!raw) return { ...DEFAULT_SCOPE }
     const value = JSON.parse(raw) as Partial<TriageScope>
-    const accountId = typeof value.accountId === 'string' && accountIds.includes(value.accountId) ? value.accountId : ''
+    const known = accountIds.length === 0 || accountIds.includes(value.accountId as string)
+    const accountId = typeof value.accountId === 'string' && known ? value.accountId : ''
     return { accountId, quiet: value.quiet === true }
   } catch {
     return { ...DEFAULT_SCOPE }
