@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 - CI: run the Send later dialog browser test (`sendLaterService.browser.test.mjs`) in the UI browser regressions step (#427).
+- CI: added `TestLinuxScheduledSendE2E` to the Linux helper systemd job to verify pairing, scheduling 10 s ahead, and single-message delivery (#427).
 - Scheduling a message through the paired mailbox service now removes the draft and its undo history once the helper confirms the job, warning if cleanup fails (#427).
 - Retrying a Send later request over the paired mailbox service now reuses the same idempotency key so a lost reply cannot schedule the message twice (#427).
 - The Scheduled pane shows a mailbox-service message only under the account it was scheduled for (#427).

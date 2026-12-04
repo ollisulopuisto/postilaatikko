@@ -153,7 +153,7 @@ jobs:
           POSTI_HELPER_E2E_VERSION: v0.0.0.ci
         run: |
           systemctl --user show-environment >/dev/null
-          CGO_ENABLED=0 go test -count=1 -v -run TestLinuxSetupPairAndAddAccount ./cmd/postilaatikko-helper
+          CGO_ENABLED=0 go test -count=1 -v -run 'TestLinuxSetupPairAndAddAccount|TestLinuxScheduledSendE2E' ./cmd/postilaatikko-helper
       - name: Service log on failure
         if: failure()
         run: journalctl --user -u postilaatikko-helper.service --no-pager | tail -100
