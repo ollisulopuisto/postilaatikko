@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Favourites in the left rail: right-click removes one. A favourite whose folder no longer exists (for example after the mailbox service re-synced its folders) is dimmed, says so in its tooltip, and asks to be removed instead of opening an empty "couldn't load" list.
+
 ## Postilaatikko 2026.12.04.2
 
 - All folders has a scope token (#448): All accounts or one account, and "Without notifications", which leaves out the folders you mark in "Choose notification folders…" (and their subfolders). The choice is remembered, and the Unread / Needs me view stays on when you switch scope.

@@ -1447,6 +1447,9 @@
     "shuttingDown": "Shutting down..."
   },
   "navigation": {
+    "favoriteMissingConfirm": "“{name}” no longer exists in this account (it may have been renamed, deleted or re-synced). Remove it from favourites?",
+    "favoriteMissing": "Folder no longer available",
+    "removeFavorite": "Remove from favourites",
     "virtualCard": "Virtual folders",
     "mailCard": "Mail",
     "moreCard": "More",

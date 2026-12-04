@@ -4,11 +4,23 @@
   import { getRailTabs } from '$lib/stores/extensionRegistry.svelte'
   import { getActiveExtension, setActiveExtension } from '$lib/stores/uiState.svelte'
   import { navigationCards as nav } from '$lib/stores/navigationCards.svelte'
-  import { shortcutIndex } from '$lib/sidebar/cards'
+  import { shortcutIndex, isMissingFolderEntry, type NavigationEntry } from '$lib/sidebar/cards'
+  import { removeFavorite } from '$lib/sidebar/favorites'
+  import { accountStore } from '$lib/stores/accounts.svelte'
+  import { ContextMenu } from 'bits-ui'
+  import { ConfirmDialog } from '$lib/components/ui/confirm-dialog'
   import { _ } from '$lib/i18n'
   import { executeCommand } from '$lib/stores/commandPalette.svelte'
   import { withShortcut } from '$lib/keyboard/format'
   let draggedQuickId = $state<string | null>(null)
+  let missingToRemove = $state<NavigationEntry | null>(null)
+  const accountIds = $derived(accountStore.accounts.map(item => item.account.id))
+  const missing = (entry: NavigationEntry) => isMissingFolderEntry(entry, accountStore.folderCatalog, accountIds)
+  // A missing folder would only fail to load: offer to remove it instead.
+  function openQuick(entry: NavigationEntry) {
+    if (missing(entry)) { missingToRemove = entry; return }
+    nav.navigate(entry)
+  }
   const mac = /Mac|iPhone|iPad/.test(navigator.platform)
   const systemIcons: Record<string, string> = {
     inbox: 'mdi:inbox-outline', starred: 'mdi:pin-outline', drafts: 'mdi:file-outline',
@@ -35,7 +47,7 @@
     const target = event.target as HTMLElement | null
     if (target instanceof Element && target.closest('input, textarea, select, [contenteditable="true"]')) return
     const index = shortcutIndex(event, mac), entry = nav.quick[index]
-    if (entry) { event.preventDefault(); event.stopPropagation(); nav.navigate(entry) }
+    if (entry) { event.preventDefault(); event.stopPropagation(); openQuick(entry) }
   }
   function startQuickDrag(id: string, event: DragEvent) {
     draggedQuickId = id
@@ -57,11 +69,14 @@
   <RailButton icon="mdi:email" label="Mail" active={getActiveExtension() === 'mail'} onclick={() => setActiveExtension('mail')} />
   <RailButton icon="mdi:folder-multiple-outline" label={withShortcut($_('shortcuts.action.folders'), 'app.folders')} active={foldersOpen} onclick={() => void executeCommand('app.folders')} />
   {#each nav.quick as entry, index (entry.id)}
+    {@const gone = missing(entry)}
+    <ContextMenu.Root>
+    <ContextMenu.Trigger class="block {gone ? 'opacity-40' : ''}">
     <RailButton
       icon={quickIcon(entry)}
       initial={entry.kind === 'folder' || entry.kind === 'virtual' ? favoriteInitial(entry.name) : undefined}
       color={entry.kind === 'folder' || entry.kind === 'virtual' ? favoriteColor(entry.id) : undefined}
-      label={index < 9 ? `${entry.name} (${mac ? '⌘' : 'Ctrl+'}${index + 1}) · ${$_('navigation.dragQuick')}` : `${entry.name} · ${$_('navigation.dragQuick')}`}
+      label={gone ? `${entry.name} · ${$_('navigation.favoriteMissing')}` : index < 9 ? `${entry.name} (${mac ? '⌘' : 'Ctrl+'}${index + 1}) · ${$_('navigation.dragQuick')}` : `${entry.name} · ${$_('navigation.dragQuick')}`}
       active={false}
       quickId={entry.id}
       draggable
@@ -69,8 +84,17 @@
       ondragover={event => event.preventDefault()}
       ondrop={event => dropQuick(entry.id, event)}
       ondragend={() => draggedQuickId = null}
-      onclick={() => nav.navigate(entry)}
+      onclick={() => openQuick(entry)}
     />
+    </ContextMenu.Trigger>
+    <ContextMenu.Portal>
+      <ContextMenu.Content class="z-50 min-w-[180px] rounded-md border bg-popover p-1 text-popover-foreground shadow-md">
+        <ContextMenu.Item onSelect={() => removeFavorite(entry, gone)} class="relative flex cursor-default select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none focus:bg-accent focus:text-accent-foreground">
+          {$_('navigation.removeFavorite')}
+        </ContextMenu.Item>
+      </ContextMenu.Content>
+    </ContextMenu.Portal>
+    </ContextMenu.Root>
   {/each}
   {#if nav.state.showApps}
     {#each getRailTabs() as tab (tab.extensionId)}
@@ -79,3 +103,11 @@
   {/if}
   <div class="mt-auto border-t border-border pt-2"><RailButton icon="mdi:plus" label="Add virtual folder" active={false} onclick={onAddVirtualFolder} /></div>
 </nav>
+<ConfirmDialog
+  open={missingToRemove !== null}
+  title={$_('navigation.favoriteMissing')}
+  description={$_('navigation.favoriteMissingConfirm', { values: { name: missingToRemove?.name || '' } })}
+  confirmLabel={$_('navigation.removeFavorite')}
+  onConfirm={() => { if (missingToRemove) removeFavorite(missingToRemove, true); missingToRemove = null }}
+  onCancel={() => (missingToRemove = null)}
+/>
