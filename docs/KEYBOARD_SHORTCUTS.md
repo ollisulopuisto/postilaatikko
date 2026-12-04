@@ -27,7 +27,7 @@ On macOS, `⌘` works wherever `Ctrl` is listed below, unless macOS reserves the
 | `c` / `Ctrl+N` (macOS `⌘N`) | New message |
 | `/` / `Ctrl+S` (macOS `⌘S`) / `Ctrl+Shift+F` (macOS `⌘⇧F`) | Search |
 | `Ctrl+F` (macOS `⌘F`) | Find in message |
-| `Ctrl+0` (macOS `⌘0`) | Show folder tree or message list |
+| `Ctrl+§` (macOS `⌘§`) | Show folder tree or message list |
 | `z` / `Ctrl+Z` (macOS `⌘Z`) | Undo last action |
 | `Ctrl+Shift+A` (macOS `⌘⇧A`) | Sync all accounts (again to cancel) |
 | `Ctrl+Shift+S` (macOS `⌘⇧S`) | Sync current folder (again to cancel) |

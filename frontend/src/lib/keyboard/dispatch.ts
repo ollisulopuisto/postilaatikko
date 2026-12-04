@@ -4,7 +4,7 @@
 // that entry's id. There are no per-key switch cases in the host for the
 // commands that go through here.
 
-import { CORE_SHORTCUTS, type ShortcutDef } from './registry'
+import { CORE_SHORTCUTS, getShortcut, type ShortcutDef } from './registry'
 import { parseCombo } from './format'
 import { LAYOUT_SYMBOL } from './shortcuts'
 
@@ -14,6 +14,13 @@ const NAMED: Record<string, string> = { Space: ' ' }
 
 function isWordKey(key: string): boolean {
   return key.length > 1 || /[a-z0-9]/i.test(key)
+}
+
+/** True when the event matches any key the registry binds to this command.
+ *  Handlers use this instead of comparing e.key, so a rebinding in the
+ *  registry reaches them too. */
+export function matchesShortcut(e: KeyboardEvent, id: string): boolean {
+  return getShortcut(id)?.combos.some((combo) => matchCombo(e, combo)) ?? false
 }
 
 /** True when the event is exactly this combo. Mod is Ctrl or Cmd. */

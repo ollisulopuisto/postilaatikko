@@ -12,7 +12,7 @@
   import { LAYOUT_SYMBOL } from '$lib/keyboard/shortcuts'
   import WindowControls from '$lib/components/common/WindowControls.svelte'
   import { toggleMaximise } from '$lib/windowState.svelte'
-  import { resolveShortcut } from '$lib/keyboard/dispatch'
+  import { matchesShortcut, resolveShortcut } from '$lib/keyboard/dispatch'
   import type { CommandId } from '$lib/keyboard/registry'
   import './lib/iconify-offline'
   import { clearCache as clearInlineAttachmentCache } from './lib/stores/inlineAttachmentCache'
@@ -1329,7 +1329,7 @@
         return KEY_HANDLERS[id] ? KEY_HANDLERS[id]() : executeCommand(id)
       }, () => mail() && ((getFocusedPane()==='viewer' && !!viewerRef?.nativeMailReady()) || (id==='mail.deletePermanently' ? listActionAvailable('mail.trash') : id.startsWith('mail.') && ['mail.archive','mail.archiveAndMarkRead','mail.spam','mail.trash','mail.star','mail.markRead','mail.markUnread','mail.toggleRead'].includes(id) ? listActionAvailable(id) : selectedThreadId!==null)))
     }
-    for (const [id,key] of Object.entries({'filter.all':'list.filterAll','filter.unread':'list.filterUnread','filter.readLater':'list.filterReadLater','nav.accountPrev':'nav.accountPrev','nav.accountNext':'nav.accountNext'})) {
+    for (const [id,key] of Object.entries({'filter.all':'list.filterAll','filter.cycle':'list.triageCycle','filter.unread':'list.filterUnread','filter.readLater':'list.filterReadLater','nav.accountPrev':'nav.accountPrev','nav.accountNext':'nav.accountNext'})) {
       add(id, () => KEY_HANDLERS[key](), mail)
     }
     add('nav.back', () => navigateMessageHistory(-1), mail)
@@ -1844,7 +1844,7 @@
           closeWorkspaceTab(activeMailWorkspace)
           return
         }
-        if (e.key === '§' && !e.shiftKey) {
+        if (matchesShortcut(e, 'app.folders')) {
           e.preventDefault()
           toggleFolderBrowser()
           return
