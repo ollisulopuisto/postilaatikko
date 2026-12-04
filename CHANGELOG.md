@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- New mail appears in the list you are looking at without pressing sync: with a paired mailbox service, the app follows its change stream, so the visible folder, the unified views and saved views reload when the service syncs new mail, and the Later queues refresh when they change elsewhere. A dropped connection reconnects and catches up.
+
 ## Postilaatikko 2026.12.05.1
 
 - Punakynä without Terminal: Settings → Composer → Spellcheck has "Install Punakynä", which downloads Punakynä.app from its GitHub release and installs it in Applications. It installs only an app signed by our Apple developer team, accepted by Gatekeeper (notarized), matching the release checksum and version. An installed Punakynä.app is updated automatically (checked daily, applied while it is not running), and Settings shows its version with "Check for updates". Postilaatikko prefers Punakynä.app over a `uv tool` install. Needs the first Punakynä.app release (punakyna PRs #63 and #64 and the signing secrets).

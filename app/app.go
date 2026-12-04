@@ -975,6 +975,8 @@ func (a *App) startRemoteWorkspace(ctx context.Context) {
 		log.Warn().Err(err).Msg("Remote mailbox service client could not be initialized")
 	}
 	a.startPendingReceiptReconciler(ctx)
+	// New mail and other helper-side changes reach the UI without a manual sync.
+	a.startMailboxEventRelay(ctx)
 	// Extra mail and reader windows forward their calls to this window over
 	// IPC; without it "Uusi posti-ikkuna" fails in remote mode.
 	a.initIPC(ctx)
