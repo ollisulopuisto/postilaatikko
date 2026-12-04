@@ -89,6 +89,7 @@
   const formatOptions = $derived([
     { value: 'rich', label: $_('settings.composerFormatRich') },
     { value: 'plain', label: $_('settings.composerFormatPlain') },
+    { value: 'markdown', label: $_('settings.composerFormatMarkdown') },
   ])
 
   const readReceiptResponseOptions = $derived([

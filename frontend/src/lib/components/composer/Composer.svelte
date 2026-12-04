@@ -5,6 +5,7 @@
   import type { Editor } from '@tiptap/core'
   import { createComposerEditor } from './composerEditor'
   import PlainTextEditor from './PlainTextEditor.svelte'
+  import { renderMarkdownEmail } from '$lib/composer/markdown'
   // @ts-ignore - Wails generated imports
   import { smtp, account, app, settings } from '../../../../wailsjs/go/models'
   // @ts-ignore - Wails runtime for events
@@ -207,7 +208,11 @@
   let securityMode = $state<'pgp' | 'smime' | null>(null)
 
   // Plain text mode toggle (default from user setting, can be toggled per-message)
-  let isPlainTextMode = $state(getComposerFormat() === 'plain')
+  let isPlainTextMode = $state(getComposerFormat() !== 'rich')
+  // Markdown: written in the plain editor; sent with the Markdown as the text
+  // part and an HTML part rendered from it (owner 2026-12-05).
+  let isMarkdownMode = $state(getComposerFormat() === 'markdown')
+  let markdownPreview = $state(false)
   let plainTextContent = $state('')  // Store plain text when in plain text mode
   let plainTextRef = $state<{ focus: () => void; insertText: (text: string) => void } | null>(null)  // PlainTextEditor instance (plain text mode)
   let initialRichBody = ''  // original reply/forward rich body (images restored), for plain->rich reprocess
@@ -707,9 +712,10 @@
     let textContent: string
 
     if (isPlainTextMode) {
-      // In plain text mode, we only have plain text
+      // Plain text: text part only. Markdown: the source is the text part and
+      // the HTML part is rendered from it.
       textContent = plainTextContent
-      htmlContent = ''  // No HTML version when composing in plain text
+      htmlContent = isMarkdownMode ? addParagraphStyles(renderMarkdownEmail(plainTextContent)) : ''
     } else {
       // In rich text mode, we have both
       // Collect any untracked pasted images (WebKitGTK webkit-fake-url, etc.),
@@ -2061,13 +2067,27 @@
     let html: string
     if (!draftId && initialRichBody && hasQuote) {
       const intro = getUserComposedText().trim()
-      html = (intro ? plainTextToHtml(intro) : '') + initialRichBody
+      html = (intro ? (isMarkdownMode ? renderMarkdownEmail(intro) : plainTextToHtml(intro)) : '') + initialRichBody
     } else {
-      html = plainTextToHtml(plainTextContent)
+      html = isMarkdownMode ? renderMarkdownEmail(plainTextContent) : plainTextToHtml(plainTextContent)
     }
     editor?.commands.setContent(stripParagraphStyles(html))
     isPlainTextMode = false
+    isMarkdownMode = false
+    markdownPreview = false
     editor?.commands.focus('start')
+    scheduleDraftSave()
+  }
+
+  // Format menu: rich text, plain text or Markdown.
+  function setComposeFormat(next: 'rich' | 'plain' | 'markdown') {
+    if (next === 'rich') {
+      if (isPlainTextMode) togglePlainTextMode()
+      return
+    }
+    if (!isPlainTextMode) togglePlainTextMode()
+    isMarkdownMode = next === 'markdown'
+    if (!isMarkdownMode) markdownPreview = false
     scheduleDraftSave()
   }
 
@@ -2814,7 +2834,10 @@
           bind:this={toolbarRef}
           {editor}
           {isPlainTextMode}
-          onTogglePlainText={togglePlainTextMode}
+          format={isMarkdownMode ? 'markdown' : isPlainTextMode ? 'plain' : 'rich'}
+          onSetFormat={setComposeFormat}
+          {markdownPreview}
+          onTogglePreview={() => (markdownPreview = !markdownPreview)}
           onInsertImage={insertImage}
         />
       </div>
@@ -2840,7 +2863,12 @@
            {#if}/{:else}. Unmounting the editor <div> orphaned the TipTap
            instance, so a later switch back to rich text wrote into a dead
            editor and the body vanished. -->
-      <div class="h-full {isPlainTextMode ? '' : 'hidden'}">
+      {#if isMarkdownMode && markdownPreview}
+        <!-- What the recipient sees: the rendered HTML part. -->
+        <!-- eslint-disable-next-line svelte/no-at-html-tags -- renderMarkdownEmail escapes raw HTML and keeps only http(s)/mailto links -->
+        <div class="markdown-preview prose prose-sm dark:prose-invert max-w-none h-full overflow-auto px-4 py-3" data-markdown-preview>{@html renderMarkdownEmail(plainTextContent)}</div>
+      {/if}
+      <div class="h-full {isPlainTextMode && !(isMarkdownMode && markdownPreview) ? '' : 'hidden'}">
         <PlainTextEditor
           bind:this={plainTextRef}
           bind:value={plainTextContent}
@@ -2880,7 +2908,10 @@
           bind:this={toolbarRef}
           {editor}
           {isPlainTextMode}
-          onTogglePlainText={togglePlainTextMode}
+          format={isMarkdownMode ? 'markdown' : isPlainTextMode ? 'plain' : 'rich'}
+          onSetFormat={setComposeFormat}
+          {markdownPreview}
+          onTogglePreview={() => (markdownPreview = !markdownPreview)}
           onInsertImage={insertImage}
         />
       </div>

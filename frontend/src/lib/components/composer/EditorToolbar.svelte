@@ -3,15 +3,23 @@
   import type { Editor } from '@tiptap/core'
   import { _ } from '$lib/i18n'
   import { withShortcut } from '$lib/keyboard/format'
+  import { DropdownMenu } from 'bits-ui'
 
   interface Props {
     editor: Editor | null
     isPlainTextMode?: boolean
-    onTogglePlainText?: () => void
+    // Owner 2026-12-05: rich text, plain text or Markdown (written as plain
+    // text, sent with an HTML part rendered from it).
+    format?: 'rich' | 'plain' | 'markdown'
+    onSetFormat?: (format: 'rich' | 'plain' | 'markdown') => void
+    markdownPreview?: boolean
+    onTogglePreview?: () => void
     onInsertImage?: () => void
   }
 
-  let { editor, isPlainTextMode = false, onTogglePlainText, onInsertImage }: Props = $props()
+  let { editor, isPlainTextMode = false, format = isPlainTextMode ? 'plain' : 'rich', onSetFormat, markdownPreview = false, onTogglePreview, onInsertImage }: Props = $props()
+  const formatIcon = $derived(format === 'markdown' ? 'mdi:language-markdown-outline' : format === 'plain' ? 'mdi:text' : 'mdi:format-text')
+  const formatLabel = $derived(format === 'markdown' ? $_('editor.markdown') : format === 'plain' ? $_('editor.plainText') : $_('editor.richText'))
 
   // Hint mode state (Alt+T shows numbered hints on buttons)
   let hintMode = $state(false)
@@ -533,18 +541,48 @@
   <!-- Spacer -->
   <div class="flex-1"></div>
 
-  <!-- Plain text toggle -->
-  <div class="relative">
+  <!-- Message format: rich text, plain text or Markdown -->
+  {#if format === 'markdown'}
     <button
-      onclick={onTogglePlainText}
+      type="button"
       class="p-1.5 rounded hover:bg-muted transition-colors flex items-center gap-1.5 text-xs"
-      class:bg-muted={isPlainTextMode}
-      tabindex="-1"
-      data-native-action="format.mode" title={isPlainTextMode ? $_('editor.switchToRichText') : $_('editor.switchToPlainText')}
+      class:bg-muted={markdownPreview}
+      aria-pressed={markdownPreview}
+      onclick={onTogglePreview}
+      title={$_('editor.markdownPreview')}
     >
-      <Icon icon={isPlainTextMode ? 'mdi:format-text' : 'mdi:text'} class="w-5 h-5" />
-      <span class="hidden sm:inline">{isPlainTextMode ? $_('editor.richText') : $_('editor.plainText')}</span>
+      <Icon icon="mdi:eye-outline" class="w-5 h-5" />
+      <span class="hidden sm:inline">{$_('editor.markdownPreview')}</span>
     </button>
+  {/if}
+  <div class="relative">
+    <DropdownMenu.Root>
+      <DropdownMenu.Trigger
+        class="p-1.5 rounded hover:bg-muted transition-colors flex items-center gap-1.5 text-xs"
+        tabindex={-1}
+        data-native-action="format.mode"
+        aria-label={`${$_('editor.format')}: ${formatLabel}`}
+        title={$_('editor.format')}
+      >
+        <Icon icon={formatIcon} class="w-5 h-5" />
+        <span class="hidden sm:inline">{formatLabel}</span>
+        <Icon icon="mdi:chevron-down" class="w-3.5 h-3.5" />
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Portal>
+        <DropdownMenu.Content side="bottom" align="end" sideOffset={4} class="z-50 min-w-[200px] rounded-md border bg-popover p-1 text-popover-foreground shadow-md">
+          {#each [['rich', 'editor.richText', 'mdi:format-text'], ['plain', 'editor.plainText', 'mdi:text'], ['markdown', 'editor.markdown', 'mdi:language-markdown-outline']] as [value, label, icon] (value)}
+            <DropdownMenu.Item
+              class="relative flex cursor-default select-none items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-none focus:bg-accent focus:text-accent-foreground"
+              onSelect={() => onSetFormat?.(value as 'rich' | 'plain' | 'markdown')}
+            >
+              <Icon icon="mdi:check" class="h-4 w-4 {format === value ? '' : 'invisible'}" />
+              <Icon {icon} class="h-4 w-4" />
+              {$_(label)}
+            </DropdownMenu.Item>
+          {/each}
+        </DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Root>
     {#if hintMode}
       <span class="absolute -top-1 -left-1 bg-primary text-primary-foreground text-[10px] font-bold w-4 h-4 flex items-center justify-center rounded z-20">f</span>
     {/if}
