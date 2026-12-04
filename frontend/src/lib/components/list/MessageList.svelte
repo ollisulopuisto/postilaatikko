@@ -541,10 +541,11 @@
     }
   })())
 
+  let viewCounts = $state<{ unread: number | null; readLater: number | null }>({ unread: null, readLater: null })
   const triageSegments = $derived([
-    { value: '', label: $_('triage.all'), shortcut: 'list.filterAll', active: !filterMode || (filterMode !== 'unread' && filterMode !== 'readLater') },
-    { value: 'unread', label: $_('messageList.filterUnread'), shortcut: 'list.filterUnread', active: filterMode === 'unread' },
-    { value: 'readLater', label: $_('messageList.filterNeedsMe'), shortcut: 'list.filterReadLater', active: filterMode === 'readLater' },
+    { value: '', label: $_('triage.all'), shortcut: 'list.filterAll', active: !filterMode || (filterMode !== 'unread' && filterMode !== 'readLater'), count: null as number | null },
+    { value: 'unread', label: $_('messageList.filterUnread'), shortcut: 'list.filterUnread', active: filterMode === 'unread', count: viewCounts.unread },
+    { value: 'readLater', label: $_('messageList.filterNeedsMe'), shortcut: 'list.filterReadLater', active: filterMode === 'readLater', count: viewCounts.readLater },
   ])
   const extraFilterOptions = $derived([
     { value: 'starred', label: $_('messageList.filterStarred') },
@@ -2363,9 +2364,35 @@
   })
 
   // Calculate total unread count
-  const unreadCount = $derived(
-    conversations.reduce((sum, c) => sum + (c.unreadCount || 0), 0)
-  )
+
+  // Exact per-view counts for the view bar (#448): Lukemattomat and Vaatii
+  // minua show how much is waiting in this folder or scope. Kaikki has none.
+  let viewCountsKey = ''
+  let viewCountsTimer: ReturnType<typeof setTimeout> | undefined
+  async function loadViewCounts() {
+    if (!folderId || isVirtualFolderView || allMailSearch) { viewCounts = { unread: null, readLater: null }; return }
+    const key = `${accountId}:${folderId}`
+    viewCountsKey = key
+    const count = (filter: string) => (isUnifiedView ? GetUnifiedFolderCount(folderId!, filter) : GetConversationCount(accountId!, folderId!, filter))
+      .then(value => (typeof value === 'number' ? value : null))
+      .catch(() => null)
+    const [unread, readLater] = await Promise.all([count('unread'), count('readLater')])
+    if (viewCountsKey === key) viewCounts = { unread, readLater }
+  }
+  $effect(() => {
+    // Recount after the list changes (load, sync, read/Later changes), debounced.
+    void conversations; void accountId; void folderId
+    clearTimeout(viewCountsTimer)
+    viewCountsTimer = setTimeout(() => void loadViewCounts(), 300)
+    return () => clearTimeout(viewCountsTimer)
+  })
+
+  // Unread rows in a group; "+" while more rows can still load into it.
+  function groupUnreadLabel(group: { conversations: message.Conversation[] }): string {
+    const unread = group.conversations.filter(conversation => (conversation.unreadCount || 0) > 0).length
+    if (unread === 0) return ''
+    return conversations.length < totalCount ? `${unread}+` : String(unread)
+  }
 
   // Reference to the list container for scrolling
   let listContainerRef = $state<HTMLDivElement | null>(null)
@@ -3215,9 +3242,6 @@
         {#if isTriageScopeId(folderId) && triageScope && onTriageScopeChange}
           <TriageScopeMenu scope={triageScope} onChange={onTriageScopeChange} onFoldersSaved={() => void loadConversations(undefined, 'replace')} />
         {/if}
-        <span class="spark-list-unread text-sm text-muted-foreground whitespace-nowrap">
-          {$_('messageList.unread', { values: { count: unreadCount } })}
-        </span>
     </div>
     <div class="flex shrink-0 items-center gap-1">
       {#if isVirtualFolderView && !isSearchMode}
@@ -3309,8 +3333,9 @@
             class="min-w-0 flex-1 truncate rounded-[7px] px-1 py-1.5 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring {segment.active ? 'bg-primary font-semibold text-primary-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}"
             aria-pressed={segment.active}
             title={withShortcut(segment.label, segment.shortcut)}
+            aria-label={segment.count ? `${segment.label}, ${segment.count}` : segment.label}
             onclick={() => chooseView(segment.value)}
-          >{segment.label}</button>
+          >{segment.label}{#if segment.count}<span class="ml-1.5 text-[11px] font-normal tabular-nums opacity-75" data-view-count={segment.value} aria-hidden="true">{segment.count}</span>{/if}</button>
         {/each}
       </div>
       <div class="mt-1.5 flex h-6 min-w-0 items-center gap-2 px-1">
@@ -3714,7 +3739,7 @@
               <button class="flex min-w-0 flex-1 items-center gap-2 text-left" onclick={() => toggleInboxGroup(group.id)} aria-expanded={!collapsedInboxGroups.has(group.id)}>
                 <span class="inbox-category-icon"><Icon icon={group.icon} class="h-4 w-4" /></span>
                 <span class="min-w-0 flex-1">
-                  <span class="block text-sm font-semibold text-foreground">{group.label}</span>
+                  <span class="flex items-baseline gap-1.5 text-sm font-semibold text-foreground">{group.label}{#if groupUnreadLabel(group)}<span class="text-xs font-normal tabular-nums text-muted-foreground" data-group-unread title={$_('messageList.unread', { values: { count: groupUnreadLabel(group) } })}>{groupUnreadLabel(group)}</span>{/if}</span>
                   {#if group.recipient}<span class="mt-0.5 block truncate text-xs text-muted-foreground">{group.recipient}</span>{/if}
                 </span>
               </button>

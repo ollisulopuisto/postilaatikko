@@ -34,3 +34,9 @@ test('the header: a segmented view bar, a quiet grouping link, no folder-name ch
   assert.doesNotMatch(line, /folderType === 'inbox'/)
   assert.doesNotMatch(line, /filterMode/)
 })
+
+test('sender groups show their unread count, with + while more rows can load', async () => {
+  const list = await read('../src/lib/components/list/MessageList.svelte')
+  assert.match(list, /data-group-unread/)
+  assert.match(list, /function groupUnreadLabel\(/)
+})
