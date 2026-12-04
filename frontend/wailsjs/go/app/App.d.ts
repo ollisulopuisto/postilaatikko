@@ -447,6 +447,8 @@ export function GetMicrosoftSharedMailboxes(arg1:string):Promise<Array<account.A
 
 export function GetNativeTitleBar():Promise<boolean>;
 
+export function GetNotificationFolders():Promise<Array<v1.NotificationFolder>>;
+
 export function GetOAuthBuildStatus():Promise<app.OAuthBuildStatus>;
 
 export function GetOAuthCredsChoices(arg1:string,arg2:string):Promise<app.OAuthCredsChoices>;
@@ -924,6 +926,8 @@ export function SetMessageListDensity(arg1:string):Promise<void>;
 export function SetMessageListSortOrder(arg1:string):Promise<void>;
 
 export function SetNativeTitleBar(arg1:boolean):Promise<void>;
+
+export function SetNotificationFolders(arg1:string,arg2:Array<string>,arg3:boolean):Promise<void>;
 
 export function SetOAuthCreds(arg1:string,arg2:string,arg3:string):Promise<void>;
 

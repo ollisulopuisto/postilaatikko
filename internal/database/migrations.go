@@ -2107,4 +2107,14 @@ var migrations = []Migration{
  END;
  INSERT OR IGNORE INTO conversation_summary_dirty SELECT folder_id, COALESCE(thread_id, id) FROM messages;
  `},
+	// Scope presets (#448): folders the owner marks as notifications. "Ilman
+	// ilmoituksia" leaves them (and their subfolders) out of All folders
+	// without hiding them anywhere else.
+	{Version: 89, SQL: `
+ CREATE TABLE IF NOT EXISTS notification_folders (
+   account_id TEXT NOT NULL,
+   folder_id TEXT NOT NULL REFERENCES folders(id) ON DELETE CASCADE,
+   PRIMARY KEY (account_id, folder_id)
+ );
+ `},
 }

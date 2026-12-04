@@ -35,3 +35,32 @@ func (r *SyncRuntime) SetFolderVisibility(ctx context.Context, accountID string,
 	}
 	return nil
 }
+
+// NotificationFolders lists the folders marked as notifications (#448).
+func (r *SyncRuntime) NotificationFolders(context.Context) ([]v1.NotificationFolder, error) {
+	if r == nil || r.folders == nil {
+		return nil, fmt.Errorf("mailbox runtime is not open")
+	}
+	marks, err := r.folders.NotificationFolders()
+	if err != nil {
+		return nil, err
+	}
+	out := make([]v1.NotificationFolder, 0, len(marks))
+	for _, mark := range marks {
+		out = append(out, v1.NotificationFolder{AccountID: mark.AccountID, FolderID: mark.FolderID})
+	}
+	return out, nil
+}
+
+// SetNotificationFolders marks or unmarks an account's folders as
+// notifications and tells desktops that folder views changed.
+func (r *SyncRuntime) SetNotificationFolders(_ context.Context, accountID string, ids []string, notification bool) error {
+	if r == nil || r.folders == nil {
+		return fmt.Errorf("mailbox runtime is not open")
+	}
+	if err := r.folders.SetNotificationFolders(accountID, ids, notification); err != nil {
+		return err
+	}
+	r.publishChange(v1.EventFoldersChanged, accountID, "")
+	return nil
+}

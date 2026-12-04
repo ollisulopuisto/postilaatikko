@@ -313,8 +313,8 @@ func (o *mailboxReadOperations) messageInScope(msg *message.Message, scope views
 	case views.ScopeFolder:
 		return msg.AccountID == scope.AccountID && msg.FolderID == scope.FolderID, nil
 	case views.ScopeUnifiedFolder:
-		if scope.FolderType == "triage" {
-			folders, err := triage.DefaultFolderScope(o.runtime.accounts, o.runtime.folders)
+		if opts, ok := triage.ParseScopeType(scope.FolderType); ok {
+			folders, err := triage.FolderScope(o.runtime.accounts, o.runtime.folders, opts)
 			if err != nil {
 				return false, err
 			}

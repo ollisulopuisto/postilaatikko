@@ -4873,6 +4873,20 @@ export namespace v1 {
 	    }
 	}
 	
+	export class NotificationFolder {
+	    accountId: string;
+	    folderId: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new NotificationFolder(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.accountId = source["accountId"];
+	        this.folderId = source["folderId"];
+	    }
+	}
 	export class OperationReceipt {
 	    operationId: string;
 	    state: string;

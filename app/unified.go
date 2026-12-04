@@ -15,8 +15,8 @@ import (
 // unified navigation type. GetSpecialFolder is deliberately the single source
 // of truth: it honors an account's configured path before folder_type.
 func (a *App) unifiedSpecialFolders(folderType string) ([]*folder.Folder, error) {
-	if folderType == "triage" {
-		return triage.DefaultFolderScope(a.accountStore, a.folderStore)
+	if opts, ok := triage.ParseScopeType(folderType); ok {
+		return triage.FolderScope(a.accountStore, a.folderStore, opts)
 	}
 	if folderType == "replyLater" || folderType == "readLater" || folderType == "snoozed" {
 		accounts, err := a.accountStore.List()
@@ -202,7 +202,7 @@ func sharedUnifiedScope(folderType string) (views.Scope, bool) {
 }
 
 func isRemoteUnifiedFolderType(folderType string) bool {
-	if folderType == "triage" || folderType == "readLater" || folderType == "replyLater" {
+	if _, preset := triage.ParseScopeType(folderType); preset || folderType == "readLater" || folderType == "replyLater" {
 		return true
 	}
 	switch folder.Type(folderType) {
