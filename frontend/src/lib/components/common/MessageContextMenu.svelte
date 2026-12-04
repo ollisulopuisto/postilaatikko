@@ -56,6 +56,8 @@
     isRead: boolean
     onActionComplete?: (autoSelectNext?: boolean, actedThreadIds?: string[], actedMessageIds?: string[]) => void
     onReply?: (mode: 'reply' | 'reply-all' | 'forward', messageId: string) => void
+    // Opens this conversation in a new tab (single conversation only).
+    onOpenInTab?: () => void
     onOpenChange?: (open: boolean) => void
     children?: Snippet
   }
@@ -74,6 +76,7 @@
     isRead,
     onActionComplete,
     onReply,
+    onOpenInTab,
     onOpenChange,
     children,
   }: Props = $props()
@@ -487,6 +490,13 @@
   </ContextMenuPrimitive.Trigger>
 
   <ContextMenuContent>
+    {#if onOpenInTab}
+      <ContextMenuItem onSelect={() => onOpenInTab?.()}>
+        <Icon icon="mdi:tab-plus" class="mr-2 h-4 w-4" />
+        {$_('mailWindow.newTab')}
+      </ContextMenuItem>
+      <ContextMenuSeparator />
+    {/if}
     <!-- Reply actions (single message only) -->
     {#if canReply}
       <ContextMenuItem onSelect={handleReply}>
