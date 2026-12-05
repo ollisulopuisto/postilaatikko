@@ -37,7 +37,7 @@
  * provide a fully styled WebKit scrollbar instead of relying on the native
  * overlay appearance. */
 .message-list-scroll {
-  overflow-y: scroll !important;
+  overflow-y: auto !important;
   scrollbar-gutter: stable !important;
   scrollbar-color: #5d626c transparent !important;
   scrollbar-width: thin;
