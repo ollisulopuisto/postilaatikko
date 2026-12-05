@@ -6,6 +6,7 @@
 </script>
 
 <script lang="ts">
+  import { acceptSuggestions } from './recipientSuggestions'
   import { getContext } from 'svelte'
   import Icon from '@iconify/svelte'
   // @ts-ignore - Wails generated imports
@@ -54,7 +55,12 @@
 
     try {
       const results = await doSearchContacts(query, 10)
-      suggestions = results || []
+      suggestions = acceptSuggestions(results, {
+        query,
+        currentQuery: inputValue,
+        focused: document.activeElement === inputElement,
+        recipients,
+      })
       showSuggestions = suggestions.length > 0
       selectedIndex = -1
     } catch (err) {
@@ -250,6 +256,11 @@
   }
 
   function handleBlur() {
+    // A pending search must not reopen the list once the user has moved on.
+    if (debounceTimer) {
+      clearTimeout(debounceTimer)
+      debounceTimer = null
+    }
     // Delay hiding to allow click on suggestion (mousedown-based selection
     // runs before blur and clears inputValue, so the auto-commit below becomes
     // a no-op for that path).

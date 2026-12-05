@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- Docked composer: the sender at the bottom shows the address (names repeat across accounts, so the name alone didn't say which account sends), and its list always opens upward instead of off the bottom of the window.
+- Recipient suggestions no longer pop up after you've moved on to the message body (a search that finished late reopened the list), and an address already added isn't suggested again.
+
 - "Uusi posti-ikkuna" works on a real account folder or a saved view when the mailbox lives on the helper (Cube): it failed with "mail folders unavailable" because the window looked the folder up in a local table that a remote workspace doesn't have. It now asks the helper.
 
 ## Postilaatikko 2026.12.05.2
