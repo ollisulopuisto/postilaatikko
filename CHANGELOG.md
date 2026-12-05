@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## Postilaatikko 2026.12.05.4
+
 - Accounts on the helper (Cube): adding, editing, removing and defaulting a sender address (e.g. a Gmail "send as" alias) now works. "Lisää sähköpostiosoite" used to hang, because the call went to a local account table that a remote workspace doesn't have. The helper has new routes for this (account.manage grant), and an address can only be changed through the account that owns it.
 
 - Conversation view: plain HTML mail (Markdown sent from Postilaatikko, ordinary Gmail/Apple Mail messages: no colours, tables, images or stylesheets of their own) now reads like a plain-text message in the app's colours and type, dark mode included. It used to sit on a thin white sheet with no margins. Designed mail keeps its white canvas.
