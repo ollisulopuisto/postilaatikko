@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Message list: no more white strip beside a short list, such as the empty All Mail search that the sidebar search icon opens. The scrollbar appears only when the list actually scrolls, and its space stays reserved so rows don't shift.
+
 - Punakynä fixes that add punctuation (", koska") now replace the space before the word too, so accepting one no longer leaves "kanssa , koska" (which Punakynä then flagged as an extra space).
 
 - Account settings → Kansiot: one scrollbar instead of two (the folder list no longer scrolls inside the scrolling dialog); the bulk buttons stay at the bottom while you scroll.
