@@ -17,7 +17,9 @@ test('conversation mode no longer strips authored email styles', () => {
 })
 
 test('compact iframe CSS keeps email typography and element colors', () => {
-  const compactBlock = body.slice(body.indexOf('${compact ?'), body.indexOf("` : ''}", body.indexOf('${compact ?')))
+  // Designed (non-simple) mail keeps this canvas; simple mail uses simpleBubbleStyles().
+  const start = body.indexOf('compact ? `html { color-scheme: normal; }')
+  const compactBlock = body.slice(start, body.indexOf("` : ''}", start))
   assert.ok(compactBlock.length > 0, 'compact CSS block found')
   // No blanket strip of inline presentation in bubble mode.
   assert.doesNotMatch(compactBlock, /body \* \{/)

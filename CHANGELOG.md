@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- Conversation view: plain HTML mail (Markdown sent from Postilaatikko, ordinary Gmail/Apple Mail messages: no colours, tables, images or stylesheets of their own) now reads like a plain-text message in the app's colours and type, dark mode included. It used to sit on a thin white sheet with no margins. Designed mail keeps its white canvas.
+- Reply and forward headers give the original's time in your time zone ("12:22:56 PM EET"), not UTC.
+
 ## Postilaatikko 2026.12.05.3
 
 - Search: the field no longer shrinks to a sliver in a narrow list: the result count / "Haetaan…" moved to its own line under the field, and the field keeps a minimum width. The searching state is said once (the count is replaced by "Haetaan…" while a search runs, instead of "0 tulosta · Haetaan…"), and the server-search link just reads "Hae ladatusta postista".
