@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## Postilaatikko 2026.12.05.2
+
 - The composer is a Markdown composer by default: it renders as you write (Obsidian-style), with Source to show the Markdown. HTML is the second choice, picked in Settings → Composer only; the composer no longer has a format menu, and plain text is folded into Markdown (a saved "plain text" choice opens as Markdown). Replies and forwards quote the original as Markdown (links, emphasis and lists kept, images left out); HTML signatures arrive as Markdown; drafts reopen with their Markdown. ⌘B and ⌘I wrap the selection in ** and *. The native menu item is now "Show Markdown Source".
 
 - CI: pull requests no longer wait for the scarce macOS runner. The native-menu tests run on pushes to main (when relevant), before every draft DMG (a failing run blocks the DMG), nightly at 03:17 Helsinki, and on demand ("macOS tests" workflow).
