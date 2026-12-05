@@ -58,3 +58,18 @@ test('conversation avatars use local fallback and disappear with expanded detail
   assert.doesNotMatch(source, /getFaviconUrl|google\.com\/s2/)
   assert.match(source, /getShowViewerCircles\(\) && !expandedHeaders.has\(msg.id\)/)
 })
+
+test('a thread between two of my own accounts alternates: only the reading account is me', async () => {
+  const { readerSelf } = await import(`data:text/javascript;base64,${Buffer.from(outputText).toString('base64')}`)
+  const allMine = email => ['olli@gmail.example', 'olli@peliteoria.example'].includes(email)
+  const isSelf = readerSelf(['Olli@Peliteoria.example'], allMine)
+  const result = bubbleLayout([message('a', 'Olli <olli@gmail.example>'), message('b', 'olli@peliteoria.example')], isSelf)
+  assert.equal(result.get('a').side, 'left')
+  assert.equal(result.get('b').side, 'right')
+  assert.equal(readerSelf([], allMine)('olli@gmail.example'), true, 'unknown reading account falls back to all of my addresses')
+})
+
+test('the viewer decides sides from the reading account\'s own addresses', async () => {
+  const viewer = await readFile(new URL('../src/lib/components/viewer/ConversationViewer.svelte', import.meta.url), 'utf8')
+  assert.match(viewer, /bubbleLayout\(readerMessages, readerSelf\(readingAccountEmails/)
+})
