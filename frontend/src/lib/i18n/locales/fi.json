@@ -345,6 +345,7 @@
     "unread": "({count} lukematonta)",
     "clearSearch": "Tyhjennä haku",
     "noResults": "Ei tuloksia haulle ”{query}”",
+    "searchPrompt": "Kirjoita, mitä haet. Hakuoperaattoreilla voit rajata lähettäjän, päivän tai liitteet.",
     "filterReadLater": "Vaatii minua",
     "filterNeedsMe": "Vaatii minua",
     "clearFilter": "Poista suodatin",

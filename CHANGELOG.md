@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Search: an empty search (e.g. from the left-column search icon) invites you to type and points at the search operators, instead of saying "Ei tuloksia haulle """. The "0 tulosta" count and the save/sort row appear only once there is a query.
+
 - Settings → Viestinkirjoitus: after "Tarkista päivitykset", Punakynä's version shows once (e.g. "Punakynä 0.1.30 on ajan tasalla.") instead of on two lines, and the dictionary list scrolls with the dialog, so there is one scrollbar instead of two.
 
 ## Postilaatikko 2026.12.05.5
