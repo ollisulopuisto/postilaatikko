@@ -8,7 +8,7 @@ async function load(relative) {
   const { outputText } = ts.transpileModule(await read(relative), { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } })
   return import(`data:text/javascript;base64,${Buffer.from(outputText).toString('base64')}`)
 }
-const { codePointToUtf16, usableSuggestions, isFinnishParagraph } = await load('../src/lib/proofread/logic.ts')
+const { codePointToUtf16, usableSuggestions, isFinnishParagraph, spacesToAbsorb } = await load('../src/lib/proofread/logic.ts')
 
 test('Punakynä code point offsets map to editor (UTF-16) offsets', () => {
   const text = 'Hei 👋 virhe virhe'
@@ -62,4 +62,19 @@ test('Settings installs or updates Punakynä.app without Terminal', async () => 
     const strings = JSON.parse(await read(`../src/lib/i18n/locales/${locale}.json`)).proofreader
     for (const key of ['install', 'installing', 'checkUpdates', 'installed', 'upToDate', 'installFailed', 'appVersion']) assert.ok(strings[key], `${locale} ${key}`)
   }
+})
+
+test('a fix that starts with punctuation takes the space before it, so ", koska" does not leave "kanssa , koska"', () => {
+  assert.equal(spacesToAbsorb('asian kanssa ', ', koska'), 1)
+  assert.equal(spacesToAbsorb('sanoi  ', '. Sitten'), 2)
+  assert.equal(spacesToAbsorb('asian kanssa ', 'koska'), 0, 'a word replacement keeps the space')
+  assert.equal(spacesToAbsorb('asian kanssa', ', koska'), 0, 'nothing to absorb')
+  assert.equal(spacesToAbsorb('rivi\n', ', koska'), 0, 'never joins lines')
+})
+
+const plugin = await read('../src/lib/proofread/plugin.ts')
+const checkers = await read('../src/lib/composer/markdownEditor/checkers.ts')
+test('both editors apply the absorbed spaces when replacing', () => {
+  assert.match(plugin, /spacesToAbsorb\(/)
+  assert.match(checkers, /spacesToAbsorb\(/)
 })

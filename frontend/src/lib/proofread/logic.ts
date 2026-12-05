@@ -44,3 +44,14 @@ export function usableSuggestions(text: string, suggestions: ProofSuggestion[], 
     return !skipWords.has(text.slice(toUnits(s.start), toUnits(s.end)))
   })
 }
+
+/**
+ * How many spaces before a flagged range a replacement should take over.
+ * Punakynä marks only the word ("koska") but suggests ", koska"; replacing
+ * just the word would leave "kanssa , koska". Absorbs spaces and tabs only,
+ * never a line break, and only when the fix starts with punctuation.
+ */
+export function spacesToAbsorb(before: string, replacement: string): number {
+  if (!/^[,.;:!?)\]]/.test(replacement)) return 0
+  return /[ \t]*$/.exec(before)?.[0].length ?? 0
+}
