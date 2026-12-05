@@ -1005,7 +1005,7 @@ func (a *App) PrepareReply(messageID, mode string) (*smtp.ComposeMessage, error)
 	msg.RepairDisplayText()
 
 	// Build the quoted body
-	dateStr := msg.Date.Format("Mon, Jan 2 2006 at 3:04:05 PM MST")
+	dateStr := citationDate(msg.Date)
 	sender := msg.FromEmail
 	if msg.FromName != "" {
 		sender = msg.FromName + " <" + msg.FromEmail + ">"
@@ -1550,4 +1550,10 @@ func readerContentID(msg *message.Message) string {
 		return msg.CachedBodySourceID
 	}
 	return msg.ID
+}
+
+// citationDate formats an original message's time for reply and forward
+// headers in the local zone; stored dates are UTC.
+func citationDate(t time.Time) string {
+	return t.In(time.Local).Format("Mon, Jan 2 2006 at 3:04:05 PM MST")
 }

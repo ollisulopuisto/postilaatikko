@@ -1,6 +1,7 @@
 <script lang="ts">
   import { viewportPopup } from '../../utils/viewportPopup'
   import { adaptEmailDarkMode } from '../../utils/emailDarkMode'
+  import { isSimpleEmailHtml } from '../../utils/simpleEmailHtml'
   import { messageFind, highlightMessageText } from './messageFind.svelte'
   import LaterQueueButton from '../common/LaterQueueButton.svelte'
   import Icon from '@iconify/svelte'
@@ -161,6 +162,22 @@
     const styles = getComputedStyle(document.documentElement)
     const bg = styles.getPropertyValue('--background').trim()
     return bg ? `hsl(${bg})` : '#000'
+  }
+
+  // Simple mail in a bubble reads like plain text: app colours, size and font.
+  function simpleBubbleStyles(): string {
+    const styles = getComputedStyle(document.documentElement)
+    const fg = styles.getPropertyValue('--foreground').trim()
+    const scheme = styles.colorScheme.trim() === 'dark' ? 'dark' : 'light'
+    // color-scheme stays "normal" like the iframe element's own: a mismatch
+    // makes WebKit paint the frame opaque instead of transparent.
+    return `html { color-scheme: normal; background: transparent; }
+      html, body { margin: 0 !important; padding: 0 !important; }
+      body { background: transparent; font-family: system-ui, sans-serif; font-size: 14px; line-height: 1.5; color: ${fg ? `hsl(${fg})` : 'inherit'}; }
+      a { color: ${scheme === 'dark' ? '#60a5fa' : '#2563eb'}; }
+      blockquote:not([style]), blockquote { color: inherit; opacity: 0.75; }
+      body pre, body code { font-family: ui-monospace, monospace; }
+      pre:not([style]) { background: rgba(127, 127, 127, 0.15); }`
   }
 
   function buildIframeContent(html: string, applyDarken: boolean): string {
@@ -454,7 +471,7 @@
     blockquote:not([style]) { margin: 0.5em 0; padding-left: 1em; border-left: 3px solid #e5e7eb; color: #6b7280; }
     pre:not([style]) { background: #f3f4f6; padding: 0.5em; border-radius: 4px; overflow-x: auto; }
     /* Conversation bubbles use app colors without a separate white page. */
-    ${compact ? `html { color-scheme: normal; }
+    ${compact && isSimpleEmailHtml(html) ? simpleBubbleStyles() : compact ? `html { color-scheme: normal; }
       /* Render on a white canvas like Gmail and Traditional mode: many HTML
          emails paint white inner cards but leave heading/body text unstyled,
          expecting the default near-black on white. A transparent canvas with
