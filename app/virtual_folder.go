@@ -31,7 +31,7 @@ func (a *App) GetVirtualFolders() ([]*virtualfolder.VirtualFolder, error) {
 		if status.Connected {
 			return a.mailboxService.virtualFolders(ctx)
 		}
-		if status.ErrorCode != "service_unavailable" {
+		if status.ErrorCode != "service_unavailable" || a.mailboxService.isRemote() || a.virtualFolderStore == nil {
 			return nil, fmt.Errorf("load virtual folders from mailbox service: %s", status.Message)
 		}
 	}

@@ -189,3 +189,42 @@ func TestRemoteManualFolderRefreshIsANoOp(t *testing.T) {
 		t.Fatalf("SyncFolder in remote-helper mode: %v", err)
 	}
 }
+
+// A new mail window on a real folder or a saved view must resolve its scope
+// through the helper: a remote workspace has no local folder or view stores.
+func TestRemoteMailWindowScopeResolvesThroughHelper(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/v1/folders":
+			_ = json.NewEncoder(w).Encode(v1.Response[[]v1.FolderSummary]{Data: []v1.FolderSummary{{ID: "folder-a", AccountID: "account-a", Name: "Saapuneet", Path: "INBOX", Type: "inbox"}}})
+		case "/v1/views":
+			_ = json.NewEncoder(w).Encode(v1.Response[[]*virtualfolder.VirtualFolder]{Data: []*virtualfolder.VirtualFolder{{ID: "view-a", Name: "Saved"}}})
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer server.Close()
+	app := &App{
+		ctx:               context.Background(),
+		remoteServiceMode: true,
+		mailboxService: &mailboxServiceConnector{
+			client:     automationclient.New(automationclient.Config{Endpoint: server.URL, Token: "device-token"}),
+			statusFunc: func(context.Context) MailboxServiceStatus { return MailboxServiceStatus{Connected: true} },
+		},
+	}
+	name, kind, err := app.mailWindowScope("account-a", "folder-a", "")
+	if err != nil || name != "Saapuneet" || kind != "inbox" {
+		t.Fatalf("folder scope = %q %q %v", name, kind, err)
+	}
+	if _, _, err := app.mailWindowScope("account-b", "folder-a", ""); err == nil {
+		t.Fatal("folder of another account was accepted")
+	}
+	name, kind, err = app.mailWindowScope("account-a", "view-a", "virtual")
+	if err != nil || name != "Saved" || kind != "virtual" {
+		t.Fatalf("view scope = %q %q %v", name, kind, err)
+	}
+	if _, _, err := app.mailWindowScope("account-a", "missing", "virtual"); err == nil {
+		t.Fatal("missing view was accepted")
+	}
+}

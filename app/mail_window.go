@@ -91,6 +91,45 @@ func validateMailWindowFolder(accountID string, f *folder.Folder) error {
 	return nil
 }
 
+// mailWindowScope resolves a saved view or an account folder to its name and
+// type. It reads through GetFolders/GetVirtualFolders so a remote workspace,
+// which has no local folder or view stores, asks the helper.
+func (a *App) mailWindowScope(accountID, folderID, folderType string) (string, string, error) {
+	if folderType == "virtual" {
+		if a.virtualFolderStore == nil && a.mailboxService == nil {
+			return "", "", errors.New("virtual folders unavailable")
+		}
+		views, err := a.GetVirtualFolders()
+		if err != nil {
+			return "", "", err
+		}
+		for _, view := range views {
+			if view != nil && view.ID == folderID {
+				return view.Name, "virtual", nil
+			}
+		}
+		return "", "", errors.New("virtual folder unavailable")
+	}
+	if a.folderStore == nil && a.mailboxService == nil {
+		return "", "", errors.New("mail folders unavailable")
+	}
+	folders, err := a.GetFolders(accountID)
+	if err != nil {
+		return "", "", err
+	}
+	var found *folder.Folder
+	for _, f := range folders {
+		if f != nil && f.ID == folderID {
+			found = f
+			break
+		}
+	}
+	if err := validateMailWindowFolder(accountID, found); err != nil {
+		return "", "", err
+	}
+	return found.Name, string(found.Type), nil
+}
+
 // OpenMailWindow opens an independent mail list using the existing parent services.
 // Empty scope opens All Inboxes. It never starts another sync engine or database.
 func (a *App) OpenMailWindow(accountID, folderID, folderName, folderType, threadID, threadAccountID, threadFolderID, searchQuery string) error {
@@ -100,38 +139,19 @@ func (a *App) OpenMailWindow(accountID, folderID, folderName, folderType, thread
 	if accountID == "" || folderID == "" {
 		accountID, folderID, folderName, folderType = "unified", "inbox", "", "inbox"
 	}
-	switch {
-	case folderType == "virtual":
-		if a.virtualFolderStore == nil {
-			return errors.New("virtual folders unavailable")
-		}
-		view, err := a.virtualFolderStore.Get(folderID)
-		if err != nil {
-			return err
-		}
-		if view == nil {
-			return errors.New("virtual folder unavailable")
-		}
-		folderName = view.Name
-	case accountID == "unified":
+	if accountID == "unified" && folderType != "virtual" {
 		switch folderID {
 		case "inbox", "sent", "drafts", "trash", "spam", "archive", "all", "starred", "replyLater", "readLater", "snoozed":
 		default:
 			return errors.New("unknown unified folder")
 		}
 		folderType = folderID
-	default:
-		if a.folderStore == nil {
-			return errors.New("mail folders unavailable")
-		}
-		f, err := a.folderStore.Get(folderID)
+	} else {
+		name, kind, err := a.mailWindowScope(accountID, folderID, folderType)
 		if err != nil {
 			return err
 		}
-		if err := validateMailWindowFolder(accountID, f); err != nil {
-			return err
-		}
-		folderName, folderType = f.Name, string(f.Type)
+		folderName, folderType = name, kind
 	}
 	executable, err := os.Executable()
 	if err != nil {
