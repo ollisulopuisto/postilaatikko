@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## Postilaatikko 2026.12.05.3
+
 - Search: the field no longer shrinks to a sliver in a narrow list: the result count / "Haetaan…" moved to its own line under the field, and the field keeps a minimum width. The searching state is said once (the count is replaced by "Haetaan…" while a search runs, instead of "0 tulosta · Haetaan…"), and the server-search link just reads "Hae ladatusta postista".
 
 - Docked composer: the sender at the bottom shows the address (names repeat across accounts, so the name alone didn't say which account sends), and its list always opens upward instead of off the bottom of the window.
