@@ -22,6 +22,23 @@
   let host: HTMLDivElement
   let view: EditorView | null = null
   const preview = new Compartment()
+
+  // ⌘B / ⌘I wrap the selection in Markdown markers (or remove them), as in
+  // Obsidian; with no selection they insert a pair and put the cursor inside.
+  function wrap(marker: string) {
+    return (target: EditorView) => {
+      const { from, to } = target.state.selection.main
+      const doc = target.state.doc
+      const before = doc.sliceString(Math.max(0, from - marker.length), from)
+      const after = doc.sliceString(to, to + marker.length)
+      if (before === marker && after === marker) {
+        target.dispatch({ changes: [{ from: from - marker.length, to: from }, { from: to, to: to + marker.length }], selection: { anchor: from - marker.length, head: to - marker.length } })
+        return true
+      }
+      target.dispatch({ changes: [{ from, insert: marker }, { from: to, insert: marker }], selection: { anchor: from + marker.length, head: to + marker.length } })
+      return true
+    }
+  }
   const previewFor = (m: 'live' | 'source') => (m === 'live' ? livePreview : [])
 
   onMount(() => {
@@ -34,7 +51,7 @@
           preview.of(previewFor(mode)),
           markdownCheckers,
           history(),
-          keymap.of([...defaultKeymap, ...historyKeymap]),
+          keymap.of([{ key: 'Mod-b', run: wrap('**') }, { key: 'Mod-i', run: wrap('*') }, ...defaultKeymap, ...historyKeymap]),
           EditorView.lineWrapping,
           placeholderExt(placeholder),
           EditorView.contentAttributes.of({ 'aria-label': placeholder, spellcheck: 'false' }),

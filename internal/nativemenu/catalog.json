@@ -725,7 +725,7 @@
         "id": "format.image"
       },
       {
-        "label": "Rich / Plain Text",
+        "label": "Show Markdown Source",
         "id": "format.mode"
       },
       {

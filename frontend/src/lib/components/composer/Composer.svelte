@@ -7,6 +7,7 @@
   import PlainTextEditor from './PlainTextEditor.svelte'
   import MarkdownEditor from '$lib/composer/markdownEditor/MarkdownEditor.svelte'
   import { renderMarkdownEmail } from '$lib/composer/markdown'
+  import { effectiveComposerFormat, htmlToMarkdown } from '$lib/composer/htmlToMarkdown'
   // @ts-ignore - Wails generated imports
   import { smtp, account, app, settings } from '../../../../wailsjs/go/models'
   // @ts-ignore - Wails runtime for events
@@ -209,15 +210,16 @@
   let securityMode = $state<'pgp' | 'smime' | null>(null)
 
   // Plain text mode toggle (default from user setting, can be toggled per-message)
-  let isPlainTextMode = $state(getComposerFormat() !== 'rich')
+  // Owner 2026-12-05: the Markdown composer by default; HTML only when chosen
+  // in Settings (the old plain-text choice is Markdown).
+  let isPlainTextMode = $state(effectiveComposerFormat(getComposerFormat()) === 'markdown')
   // Markdown: the live-preview editor; sent with the Markdown as the text
   // part and an HTML part rendered from it (owner 2026-12-05).
   // markdownPreview = true shows the Markdown source instead of the live view.
-  let isMarkdownMode = $state(getComposerFormat() === 'markdown')
+  let isMarkdownMode = $state(effectiveComposerFormat(getComposerFormat()) === 'markdown')
   let markdownPreview = $state(false)
   let plainTextContent = $state('')  // Store plain text when in plain text mode
   let plainTextRef = $state<{ focus: () => void; insertText: (text: string) => void } | null>(null)  // PlainTextEditor instance (plain text mode)
-  let initialRichBody = ''  // original reply/forward rich body (images restored), for plain->rich reprocess
 
   // Component refs
   let toolbarRef = $state<{ focus: () => void } | null>(null)
@@ -1282,7 +1284,7 @@
     }
 
     if (isPlainTextMode) {
-      const signatureText = (profile.signatureText || htmlToPlainText(profile.signatureHtml || '')).trim()
+      const signatureText = (profile.signatureText || (isMarkdownMode && profile.signatureHtml ? htmlToMarkdown(profile.signatureHtml) : htmlToPlainText(profile.signatureHtml || ''))).trim()
       if (!signatureText) {
         lastAppliedSignatureKey = choiceKey
         lastAutoPlainSignatureText = ''
@@ -1601,16 +1603,12 @@
       editor.commands.focus('start')
     }
 
-    // Keep the original rich quote/forward body (images already restored) so a
-    // later plain -> rich switch can reprocess the original instead of the
-    // lossy plain-text conversion (which permanently drops images).
-    initialRichBody = htmlBody
-
-    // Plaintext mode shows a textarea bound to plainTextContent (not the editor),
-    // so seed it with the backend's plaintext quote — otherwise replies/forwards
-    // open with an empty body when the composer defaults to plaintext.
+    // The Markdown composer: a draft reopens with its saved Markdown; a reply or
+    // forward quotes the original converted from its HTML (links, emphasis and
+    // lists kept, images left out), falling back to the plain-text quote.
     if (isPlainTextMode) {
-      plainTextContent = initialMessage.text_body || ''
+      const fromHtml = !draftId && initialMessage.html_body ? htmlToMarkdown(initialMessage.html_body) : ''
+      plainTextContent = fromHtml || initialMessage.text_body || ''
     }
 
     // Check for blocked remote images in quoted content.
@@ -2044,53 +2042,6 @@
       onDropFilePaths: handleDroppedFilePaths,
       onShiftTab: () => document.getElementById('composer-subject')?.focus(),
     })
-  }
-
-  // Toggle between rich text and plain text mode. Both surfaces stay mounted
-  // (the template toggles visibility), so the editor is always live and
-  // setContent lands reliably — no async, no teardown, no race.
-  function togglePlainTextMode() {
-    // Rich -> plain
-    if (!isPlainTextMode) {
-      plainTextContent = htmlToPlainText(editor?.getHTML() || '')
-      isPlainTextMode = true
-      scheduleDraftSave()
-      return
-    }
-    // Plain -> rich. Plain text can't carry images, and converting the degraded
-    // plain text back to HTML would drop them permanently. So for a FRESH
-    // reply/forward, REPROCESS the original: keep the user's typed intro but
-    // restore the original rich quote/forward body (with images). Skipped for
-    // drafts (whose saved body already includes the intro) and when the quote
-    // boundary is gone, to avoid duplicating the body — those fall back to a
-    // straight plain-text conversion.
-    const FWD_SEPARATOR = '---------- Forwarded message ----------'
-    const hasQuote = /^.*wrote:\s*$/m.test(plainTextContent) || plainTextContent.includes(FWD_SEPARATOR)
-    let html: string
-    if (!draftId && initialRichBody && hasQuote) {
-      const intro = getUserComposedText().trim()
-      html = (intro ? (isMarkdownMode ? renderMarkdownEmail(intro) : plainTextToHtml(intro)) : '') + initialRichBody
-    } else {
-      html = isMarkdownMode ? renderMarkdownEmail(plainTextContent) : plainTextToHtml(plainTextContent)
-    }
-    editor?.commands.setContent(stripParagraphStyles(html))
-    isPlainTextMode = false
-    isMarkdownMode = false
-    markdownPreview = false
-    editor?.commands.focus('start')
-    scheduleDraftSave()
-  }
-
-  // Format menu: rich text, plain text or Markdown.
-  function setComposeFormat(next: 'rich' | 'plain' | 'markdown') {
-    if (next === 'rich') {
-      if (isPlainTextMode) togglePlainTextMode()
-      return
-    }
-    if (!isPlainTextMode) togglePlainTextMode()
-    isMarkdownMode = next === 'markdown'
-    if (!isMarkdownMode) markdownPreview = false
-    scheduleDraftSave()
   }
 
   function focusFormattingToolbar() {
@@ -2836,8 +2787,7 @@
           bind:this={toolbarRef}
           {editor}
           {isPlainTextMode}
-          format={isMarkdownMode ? 'markdown' : isPlainTextMode ? 'plain' : 'rich'}
-          onSetFormat={setComposeFormat}
+          {isMarkdownMode}
           {markdownPreview}
           onTogglePreview={() => (markdownPreview = !markdownPreview)}
           onInsertImage={insertImage}
@@ -2919,8 +2869,7 @@
           bind:this={toolbarRef}
           {editor}
           {isPlainTextMode}
-          format={isMarkdownMode ? 'markdown' : isPlainTextMode ? 'plain' : 'rich'}
-          onSetFormat={setComposeFormat}
+          {isMarkdownMode}
           {markdownPreview}
           onTogglePreview={() => (markdownPreview = !markdownPreview)}
           onInsertImage={insertImage}

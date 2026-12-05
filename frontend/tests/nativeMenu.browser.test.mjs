@@ -230,7 +230,9 @@ test('real App native menus reuse navigation and isolate Calendar, Contacts and 
     assert.equal(await enabled('mail.trash'),false)
     assert.equal(await enabled('composer.send'),false)
     await invoke('composer.toolbar')
-    await page.waitForFunction(()=>window.states.at(-1)?.enabled.includes('format.bold'))
+    // The Markdown composer is the default (owner 2026-12-05): its toolbar
+    // offers the Source toggle through the native menu.
+    await page.waitForFunction(()=>window.states.at(-1)?.enabled.includes('format.mode'))
     await page.screenshot({path:join(captureDir,'postilaatikko-native-menus-detached-composer.png')})
     // Extension leave must finalize deferred reads without destroying the viewer.
     await page.goto('http://127.0.0.1:5189',{waitUntil:'domcontentloaded'})

@@ -30,3 +30,19 @@ func TestComposerFormatAcceptsMarkdown(t *testing.T) {
 		t.Fatal("unknown format accepted")
 	}
 }
+
+// Owner 2026-12-05: the Markdown composer is the default; HTML is the second
+// choice.
+func TestComposerFormatDefaultsToMarkdown(t *testing.T) {
+	db, err := database.Open(filepath.Join(t.TempDir(), "d.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if err := db.Migrate(); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := NewStore(db).GetComposerFormat(); got != ComposerFormatMarkdown {
+		t.Fatalf("default = %q, want markdown", got)
+	}
+}

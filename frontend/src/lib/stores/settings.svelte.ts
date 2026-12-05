@@ -3,6 +3,7 @@
 
 // @ts-ignore - wailsjs path
 import { GetMessageListDensity, GetMessageListSortOrder, GetThemeMode, GetShowTitleBar, GetRunBackground, GetStartHidden, GetAutostart, GetLanguage, GetComposerMode, GetMailtoMode, GetComposerFormat, GetNativeTitleBar, GetAlwaysLoadImages, GetStripTrackingParams, GetDarkMailContent, GetDarkComposerBody, GetAccentBarUnread, GetShowMessageListCircles, GetShowMessageListProfilePics, GetAlwaysShowMessageCheckbox, GetShowViewerCircles, GetSpellcheckEnabled, GetSpellcheckLanguages, GetSpellcheckCustomWords, GetMarkAsReadDelay } from '../../../wailsjs/go/app/App'
+import { effectiveComposerFormat } from '$lib/composer/htmlToMarkdown'
 import { setLocale as setI18nLocale } from '$lib/i18n'
 import { loadDateFnsLocale, getDateFnsLocale } from '$lib/i18n/dateFnsLocale'
 import type { Locale } from 'date-fns'
@@ -36,7 +37,7 @@ let spellcheckCustomWords = $state<string[]>([])
 let language = $state<string>('')
 let composerMode = $state<ComposerMode>('inline')
 let mailtoMode = $state<ComposerMode>('inline')
-let composerFormat = $state<ComposerFormat>('rich')
+let composerFormat = $state<ComposerFormat>('markdown')
 let nativeTitleBar = $state<boolean>(false)
 let alwaysLoadImages = $state<boolean>(false)
 let stripTrackingParams = $state<boolean>(true)
@@ -297,7 +298,7 @@ export async function loadSettings(): Promise<ThemeMode> {
     autostart = autoSt ?? false
     composerMode = (compMode as ComposerMode) || 'inline'
     mailtoMode = (mailMode as ComposerMode) || 'inline'
-    composerFormat = (compFormat as ComposerFormat) || 'rich'
+    composerFormat = effectiveComposerFormat(compFormat as string)
     nativeTitleBar = nativeTB ?? false
     alwaysLoadImages = alwaysImages ?? false
     stripTrackingParams = stripTracking ?? true // Default to true

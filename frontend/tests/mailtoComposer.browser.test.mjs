@@ -15,7 +15,7 @@ test('rich composer displays text-only mailto body literally, without loading HT
     await page.evaluate(async()=>{
       window.runtime={EventsOnMultiple:()=>()=>{},EventsOff:()=>{}};window.go={app:{App:new Proxy({}, {get:()=>async()=>[]})}};await import('/src/app.css');await(await import('/src/lib/i18n/index.ts')).initI18n('en')
       const api=new Proxy({getIdentities:async()=>[],getAllAccountIdentities:async()=>[],getAccount:async()=>({}),draftHistoryTree:async()=>({nodes:[]}),draftHistoryState:async()=>'',draftHistoryCommit:async()=>'',getSendLaterSetup:async()=>({configured:false})},{get:(t,k)=>t[k]|| (async()=>[])})
-      const{mount}=await import('/test-mount.js');const Composer=(await import('/src/lib/components/composer/Composer.svelte')).default
+      ;(await import('/src/lib/stores/settings.svelte.ts')).setComposerFormat('rich');const{mount}=await import('/test-mount.js');const Composer=(await import('/src/lib/components/composer/Composer.svelte')).default
       mount(Composer,{target:document.querySelector('#fixture'),props:{accountId:'fixture',api,initialMessage:{to:[{address:'to@example.test'}],cc:[{address:'cc@example.test'}],bcc:[{address:'bcc@example.test'}],subject:'Postilaatikko mailto test',text_body:'Sent from Postilaatikko via a mailto link\n<img src="https://evil.example/image"><script>evil()</script>',html_body:'',attachments:[]}}})
     })
     const editor=page.locator('.composer-editor');await editor.waitFor();await page.waitForTimeout(500);assert.ok((await editor.innerText()).includes('Sent from Postilaatikko via a mailto link'));assert.ok((await editor.innerText()).includes('<img src='));assert.equal(await editor.locator('img,script').count(),0);assert.equal(remote,false);assert.ok(await page.getByText('bcc@example.test').first().isVisible(),'prefilled Bcc must be visible');await page.screenshot({path:captures+'/mailto-rich-body.png'})
@@ -67,7 +67,7 @@ test('Punakynä underlines Finnish text and its replacement fixes it',{skip:!bro
       const app={GetProofreaderStatus:async()=>({enabled:true,installed:true,running:false,path:'/fake',error:''}),Proofread:proofread}
       window.runtime={EventsOnMultiple:()=>()=>{},EventsOff:()=>{}};window.go={app:{App:new Proxy(app,{get:(t,k)=>t[k]||(async()=>[])})}};await import('/src/app.css');await(await import('/src/lib/i18n/index.ts')).initI18n('en')
       const api=new Proxy({getIdentities:async()=>[],getAllAccountIdentities:async()=>[],getAccount:async()=>({}),draftHistoryTree:async()=>({nodes:[]}),draftHistoryState:async()=>'',draftHistoryCommit:async()=>'',getSendLaterSetup:async()=>({configured:false})},{get:(t,k)=>t[k]||(async()=>[])})
-      const{mount}=await import('/test-mount.js');const Composer=(await import('/src/lib/components/composer/Composer.svelte')).default
+      ;(await import('/src/lib/stores/settings.svelte.ts')).setComposerFormat('rich');const{mount}=await import('/test-mount.js');const Composer=(await import('/src/lib/components/composer/Composer.svelte')).default
       const Menu=(await import('/src/lib/spellcheck/SpellSuggestionMenu.svelte')).default
       mount(Menu,{target:document.querySelector('#menu')})
       mount(Composer,{target:document.querySelector('#fixture'),props:{accountId:'fixture',api,initialMessage:{to:[],subject:'Oikoluku',text_body:'Tämä on virhe virhe.\nKirjotin tämän eilen.',html_body:'',attachments:[]}}})
@@ -101,13 +101,13 @@ test('Markdown format: live editor and source toggle, and the sent message carri
     await page.evaluate(async()=>{
       window.sent=[]
       window.runtime={EventsOnMultiple:()=>()=>{},EventsOff:()=>{}};window.go={app:{App:new Proxy({}, {get:()=>async()=>[]})}};await import('/src/app.css');await(await import('/src/lib/i18n/index.ts')).initI18n('en')
-      ;(await import('/src/lib/stores/settings.svelte.ts')).setComposerFormat('markdown')
       const identity={id:'i1',accountId:'fixture',email:'me@example.test',name:'Me',isDefault:true}
       const api=new Proxy({getIdentities:async()=>[identity],getAllAccountIdentities:async()=>[{account:{id:'fixture',email:'me@example.test',name:'Me'},identities:[identity]}],getAccount:async()=>({id:'fixture',email:'me@example.test'}),draftHistoryTree:async()=>({nodes:[]}),draftHistoryState:async()=>'',draftHistoryCommit:async()=>'',getSendLaterSetup:async()=>({configured:false}),sendMessage:async(account,message)=>{window.sent.push(message)}},{get:(t,k)=>k==='queuePendingSend'?undefined:(t[k]||(async()=>[]))})
       const{mount}=await import('/test-mount.js');const Composer=(await import('/src/lib/components/composer/Composer.svelte')).default
       mount(Composer,{target:document.querySelector('#fixture'),props:{accountId:'fixture',api,initialMessage:{to:[{address:'to@example.test'}],subject:'Markdown',text_body:'# Otsikko\n\n**lihava** ja [linkki](https://example.test)',html_body:'',attachments:[]}}})
     })
-    await page.getByRole('button',{name:'Message format: Markdown',exact:true}).waitFor()
+    // Markdown is the default composer (owner 2026-12-05).
+    await page.locator('[data-markdown-editor]').waitFor()
     // The composer's Markdown editor renders live; Source shows the Markdown.
     const editor=page.locator('[data-markdown-editor] .cm-content')
     await editor.locator('.cm-md-h1',{hasText:'Otsikko'}).waitFor()
@@ -146,6 +146,13 @@ test('Markdown editor: live preview hides markers away from the cursor; source s
     await page.keyboard.press('Enter')
     await page.keyboard.type('loppu')
     assert.equal(await page.locator('[data-value]').textContent(),'# Otsikko\nTämä on **lihava** sana.\nloppu','the value is plain Markdown')
+    // ⌘B wraps the selection in ** (Ctrl in this headless Chromium), and again removes it.
+    await page.keyboard.press('Shift+Home')
+    await page.keyboard.press('ControlOrMeta+b')
+    assert.equal(await page.locator('[data-value]').textContent(),'# Otsikko\nTämä on **lihava** sana.\n**loppu**')
+    await page.keyboard.press('ControlOrMeta+b')
+    assert.equal(await page.locator('[data-value]').textContent(),'# Otsikko\nTämä on **lihava** sana.\nloppu')
+    await page.keyboard.press('End')
     // Cursor on the last line: the bold and heading markers are hidden.
     const visible=await content.innerText()
     assert.ok(!visible.includes('**'),`markers hidden: ${JSON.stringify(visible)}`)
