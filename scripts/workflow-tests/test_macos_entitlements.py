@@ -12,7 +12,10 @@ ENTITLEMENTS = 'build/darwin/entitlements.plist'
 
 
 def jobs(name):
-    return yaml.safe_load((ROOT / '.github/workflows' / name).read_text())['jobs']
+    # Jobs with their own steps; a job that calls a reusable workflow
+    # (e.g. macos-tests.yml) runs no shell here.
+    all_jobs = yaml.safe_load((ROOT / '.github/workflows' / name).read_text())['jobs']
+    return {key: job for key, job in all_jobs.items() if 'steps' in job}
 
 
 class EntitlementWorkflowTests(unittest.TestCase):
