@@ -1055,3 +1055,67 @@ func (r *SyncRuntime) expireSnoozes(now time.Time) error {
 	}
 	return err
 }
+
+// identityOf returns an identity only when it belongs to accountID.
+func (r *SyncRuntime) identityOf(accountID, identityID string) (*account.Identity, error) {
+	identity, err := r.accounts.GetIdentity(identityID)
+	if err != nil {
+		return nil, err
+	}
+	if identity == nil || identity.AccountID != accountID {
+		return nil, v1.InvalidRequest("Sender address not found in this account", nil)
+	}
+	return identity, nil
+}
+
+// CreateIdentity adds a sender address to an account.
+func (r *SyncRuntime) CreateIdentity(accountID string, config account.IdentityConfig) (*account.Identity, error) {
+	if r == nil || r.accounts == nil {
+		return nil, errors.New("always-on runtime is not open")
+	}
+	r.accountMutationMu.Lock()
+	defer r.accountMutationMu.Unlock()
+	if _, err := r.accounts.Get(accountID); err != nil {
+		return nil, err
+	}
+	return r.accounts.CreateIdentity(accountID, &config)
+}
+
+// UpdateIdentity changes one sender address of an account.
+func (r *SyncRuntime) UpdateIdentity(accountID, identityID string, config account.IdentityConfig) (*account.Identity, error) {
+	if r == nil || r.accounts == nil {
+		return nil, errors.New("always-on runtime is not open")
+	}
+	r.accountMutationMu.Lock()
+	defer r.accountMutationMu.Unlock()
+	if _, err := r.identityOf(accountID, identityID); err != nil {
+		return nil, err
+	}
+	return r.accounts.UpdateIdentity(identityID, &config)
+}
+
+// DeleteIdentity removes a sender address (never the default one).
+func (r *SyncRuntime) DeleteIdentity(accountID, identityID string) error {
+	if r == nil || r.accounts == nil {
+		return errors.New("always-on runtime is not open")
+	}
+	r.accountMutationMu.Lock()
+	defer r.accountMutationMu.Unlock()
+	if _, err := r.identityOf(accountID, identityID); err != nil {
+		return err
+	}
+	return r.accounts.DeleteIdentity(identityID)
+}
+
+// SetDefaultIdentity makes one sender address the account's default.
+func (r *SyncRuntime) SetDefaultIdentity(accountID, identityID string) error {
+	if r == nil || r.accounts == nil {
+		return errors.New("always-on runtime is not open")
+	}
+	r.accountMutationMu.Lock()
+	defer r.accountMutationMu.Unlock()
+	if _, err := r.identityOf(accountID, identityID); err != nil {
+		return err
+	}
+	return r.accounts.SetDefaultIdentity(accountID, identityID)
+}

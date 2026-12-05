@@ -706,21 +706,94 @@ func (a *App) GetIdentity(identityID string) (*account.Identity, error) {
 
 // CreateIdentity creates a new email identity for an account
 func (a *App) CreateIdentity(accountID string, config account.IdentityConfig) (*account.Identity, error) {
+	ctx := a.accountContext()
+	client, useService, err := a.accountServiceClient(ctx, true)
+	if err != nil {
+		return nil, err
+	}
+	if useService {
+		return client.CreateIdentity(ctx, accountID, config, accountMutationKey())
+	}
+	if a.accountStore == nil {
+		return nil, errors.New("accounts unavailable")
+	}
 	return a.accountStore.CreateIdentity(accountID, &config)
+}
+
+// identityAccountID finds the account that owns an identity through the
+// helper, which addresses identities under their account.
+func (a *App) identityAccountID(ctx context.Context, client *automationclient.Client, identityID string) (string, error) {
+	accounts, err := client.GetAccounts(ctx)
+	if err != nil {
+		return "", err
+	}
+	for _, acc := range accounts {
+		identities, err := client.GetIdentities(ctx, acc.ID)
+		if err != nil {
+			return "", err
+		}
+		for _, identity := range identities {
+			if identity != nil && identity.ID == identityID {
+				return acc.ID, nil
+			}
+		}
+	}
+	return "", fmt.Errorf("identity not found: %s", identityID)
 }
 
 // UpdateIdentity updates an existing identity
 func (a *App) UpdateIdentity(identityID string, config account.IdentityConfig) (*account.Identity, error) {
+	ctx := a.accountContext()
+	client, useService, err := a.accountServiceClient(ctx, true)
+	if err != nil {
+		return nil, err
+	}
+	if useService {
+		accountID, err := a.identityAccountID(ctx, client, identityID)
+		if err != nil {
+			return nil, err
+		}
+		return client.UpdateIdentity(ctx, accountID, identityID, config, accountMutationKey())
+	}
+	if a.accountStore == nil {
+		return nil, errors.New("accounts unavailable")
+	}
 	return a.accountStore.UpdateIdentity(identityID, &config)
 }
 
 // DeleteIdentity deletes an identity (cannot delete the default identity)
 func (a *App) DeleteIdentity(identityID string) error {
+	ctx := a.accountContext()
+	client, useService, err := a.accountServiceClient(ctx, true)
+	if err != nil {
+		return err
+	}
+	if useService {
+		accountID, err := a.identityAccountID(ctx, client, identityID)
+		if err != nil {
+			return err
+		}
+		return client.DeleteIdentity(ctx, accountID, identityID, accountMutationKey())
+	}
+	if a.accountStore == nil {
+		return errors.New("accounts unavailable")
+	}
 	return a.accountStore.DeleteIdentity(identityID)
 }
 
 // SetDefaultIdentity sets an identity as the default for sending
 func (a *App) SetDefaultIdentity(accountID, identityID string) error {
+	ctx := a.accountContext()
+	client, useService, err := a.accountServiceClient(ctx, true)
+	if err != nil {
+		return err
+	}
+	if useService {
+		return client.SetDefaultIdentity(ctx, accountID, identityID, accountMutationKey())
+	}
+	if a.accountStore == nil {
+		return errors.New("accounts unavailable")
+	}
 	return a.accountStore.SetDefaultIdentity(accountID, identityID)
 }
 
