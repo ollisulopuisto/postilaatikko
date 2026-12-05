@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- "Uusi posti-ikkuna" works on a real account folder or a saved view when the mailbox lives on the helper (Cube): it failed with "mail folders unavailable" because the window looked the folder up in a local table that a remote workspace doesn't have. It now asks the helper.
+
 ## Postilaatikko 2026.12.05.2
 
 - The composer is a Markdown composer by default: it renders as you write (Obsidian-style), with Source to show the Markdown. HTML is the second choice, picked in Settings → Composer only; the composer no longer has a format menu, and plain text is folded into Markdown (a saved "plain text" choice opens as Markdown). Replies and forwards quote the original as Markdown (links, emphasis and lists kept, images left out); HTML signatures arrive as Markdown; drafts reopen with their Markdown. ⌘B and ⌘I wrap the selection in ** and *. The native menu item is now "Show Markdown Source".
