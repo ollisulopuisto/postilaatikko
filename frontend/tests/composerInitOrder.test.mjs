@@ -31,3 +31,10 @@ test('open and retry pick the sender through one shared selection (reply identit
   assert.doesNotMatch(retry, /identities\[0\]/, 'retry must not re-pick a sender on its own')
   assert.ok(onMount.includes('await loadAndSelectIdentity()'), 'open path must use the shared function')
 })
+
+test('the docked composer sender shows the address and opens upward, inside the window', () => {
+  const compact = composer.slice(composer.indexOf('{#if isCompact}\n        <div class="max-w-'))
+  const picker = compact.slice(0, compact.indexOf('</Select.Root>'))
+  assert.match(picker, /\{identity\.email\}/, 'names repeat across accounts; the address tells them apart')
+  assert.match(picker, /<Select\.Content side="top" align="end"/, 'the footer picker must open upward so its list stays on screen')
+})

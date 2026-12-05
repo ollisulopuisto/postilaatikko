@@ -2914,19 +2914,19 @@
       {/if}
       <div class="flex-1"></div>
       {#if isCompact}
-        <div class="max-w-[180px] min-w-0">
+        <div class="max-w-[260px] min-w-0">
           <Select.Root value={selectedIdentityId} onValueChange={handleIdentityChange}>
             <Select.Trigger data-native-action="composer.identity" class="h-7 max-w-full px-1 border-0 bg-transparent shadow-none focus:ring-0 text-xs text-muted-foreground">
               <Select.Value placeholder={$_('composer.selectIdentity')}>
                 {#if selectedIdentityId}
                   {@const identity = identities.find(i => i.id === selectedIdentityId)}
                   {#if identity}
-                    <span class="truncate" title={identity.email}>{identity.name || identity.email}</span>
+                    <span class="truncate" title="{identity.name} <{identity.email}>">{identity.email}</span>
                   {/if}
                 {/if}
               </Select.Value>
             </Select.Trigger>
-            <Select.Content>
+            <Select.Content side="top" align="end">
               {#if allGroups.length > 0}
                 {#each allGroups as group (group.account?.id)}
                   <Select.Group>
