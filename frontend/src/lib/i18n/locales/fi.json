@@ -139,7 +139,8 @@
     "checkUpdates": "Tarkista päivitykset",
     "installed": "Punakynä {version} asennettu.",
     "upToDate": "Punakynä {version} on ajan tasalla.",
-    "installFailed": "Punakynän asennus epäonnistui: {error}"
+    "installFailed": "Punakynän asennus epäonnistui: {error}",
+    "noRelease": "Punakynä.appista ei ole vielä julkaistua versiota. Asenna se Päätteessä (ohje yllä) tai yritä myöhemmin."
   },
   "spellcheck": {
     "title": "Oikoluku",

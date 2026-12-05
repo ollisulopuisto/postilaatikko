@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -206,5 +207,16 @@ func TestFindCommandPrefersTheApp(t *testing.T) {
 	t.Cleanup(func() { appPaths = old })
 	if got, err := FindCommand(); err != nil || got != launcher {
 		t.Fatalf("FindCommand = %q, %v; want the app's launcher", got, err)
+	}
+}
+
+// Before the first Punakynä.app release, GitHub answers 404: say that, not
+// "404 Not Found", so the settings can tell the user plainly.
+func TestNoReleaseYetIsNamed(t *testing.T) {
+	srv := httptest.NewServer(http.NotFoundHandler())
+	defer srv.Close()
+	u, _ := newTestUpdater(t, srv, &fakeMac{team: TeamID, gatekeep: true, mounted: t.TempDir()}, "")
+	if _, err := u.Update(context.Background()); !errors.Is(err, ErrNoRelease) {
+		t.Fatalf("err = %v, want ErrNoRelease", err)
 	}
 }

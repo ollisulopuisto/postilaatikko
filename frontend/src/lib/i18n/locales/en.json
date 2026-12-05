@@ -139,7 +139,8 @@
     "checkUpdates": "Check for updates",
     "installed": "Punakynä {version} installed.",
     "upToDate": "Punakynä {version} is up to date.",
-    "installFailed": "Installing Punakynä failed: {error}"
+    "installFailed": "Installing Punakynä failed: {error}",
+    "noRelease": "Punakynä.app has no published release yet. Install it in Terminal (see above) or try again later."
   },
   "spellcheck": {
     "title": "Spellcheck",

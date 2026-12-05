@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- Account settings → Kansiot: one scrollbar instead of two (the folder list no longer scrolls inside the scrolling dialog); the bulk buttons stay at the bottom while you scroll.
+- HTML editor: the spelling checker no longer underlines quoted text in replies (Punakynä and the Markdown editor already skipped it).
+- "Asenna Punakynä" before the first Punakynä.app release says there is no release yet, instead of "404 Not Found".
+
 ## Postilaatikko 2026.12.05.4
 
 - Accounts on the helper (Cube): adding, editing, removing and defaulting a sender address (e.g. a Gmail "send as" alias) now works. "Lisää sähköpostiosoite" used to hang, because the call went to a local account table that a remote workspace doesn't have. The helper has new routes for this (account.manage grant), and an address can only be changed through the account that owns it.
