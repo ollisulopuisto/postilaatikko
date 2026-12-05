@@ -152,6 +152,15 @@ type AccountMutationOperations interface {
 	AddSharedMailbox(context.Context, SharedMailboxMutation) (*account.Account, error)
 }
 
+// IdentityMutationOperations changes an account's sender addresses. Every call
+// names the owning account; an identity of another account is not found.
+type IdentityMutationOperations interface {
+	CreateIdentity(accountID string, config account.IdentityConfig) (*account.Identity, error)
+	UpdateIdentity(accountID, identityID string, config account.IdentityConfig) (*account.Identity, error)
+	DeleteIdentity(accountID, identityID string) error
+	SetDefaultIdentity(accountID, identityID string) error
+}
+
 // AccountOAuthMutationOperations accepts helper-owned OAuth callback material.
 type AccountOAuthMutationOperations interface {
 	SetAccountOAuthCredentials(string, OAuthCredentialMutation) error
@@ -367,6 +376,9 @@ func (h *AccountMutationHandler) MountRoutes(mux RouteMux, requireCap func(http.
 			}{req.IDs}, http.StatusOK, CodeInternal, "Could not reorder accounts", err
 		})
 	})
+	if identities, ok := h.operations.(IdentityMutationOperations); ok {
+		h.mountIdentityRoutes(mux, identities, requireCap)
+	}
 	mux.HandleFunc("POST /v1/accounts/shared-mailboxes", func(w http.ResponseWriter, r *http.Request) {
 		if !requireCap(w, r, CapabilityAccountManage) {
 			return
@@ -503,4 +515,65 @@ func faultCode(err error) ErrorCode {
 		return fault.Code
 	}
 	return ""
+}
+
+type identityMutationRequest struct {
+	AccountID  string                 `json:"accountId"`
+	IdentityID string                 `json:"identityId,omitempty"`
+	Config     account.IdentityConfig `json:"config"`
+}
+
+func (h *AccountMutationHandler) mountIdentityRoutes(mux RouteMux, ops IdentityMutationOperations, requireCap func(http.ResponseWriter, *http.Request, Capability) bool) {
+	mux.HandleFunc("POST /v1/accounts/{accountID}/identities", func(w http.ResponseWriter, r *http.Request) {
+		if !requireCap(w, r, CapabilityAccountManage) {
+			return
+		}
+		var cfg account.IdentityConfig
+		if !h.decode(w, r, &cfg) {
+			return
+		}
+		accountID := r.PathValue("accountID")
+		h.mutate(w, r, identityMutationRequest{AccountID: accountID, Config: cfg}, func() (any, int, ErrorCode, string, error) {
+			identity, err := ops.CreateIdentity(accountID, cfg)
+			return identity, http.StatusCreated, CodeInternal, "Could not add sender address", err
+		})
+	})
+	mux.HandleFunc("PUT /v1/accounts/{accountID}/identities/{identityID}", func(w http.ResponseWriter, r *http.Request) {
+		if !requireCap(w, r, CapabilityAccountManage) {
+			return
+		}
+		var cfg account.IdentityConfig
+		if !h.decode(w, r, &cfg) {
+			return
+		}
+		accountID, identityID := r.PathValue("accountID"), r.PathValue("identityID")
+		h.mutate(w, r, identityMutationRequest{AccountID: accountID, IdentityID: identityID, Config: cfg}, func() (any, int, ErrorCode, string, error) {
+			identity, err := ops.UpdateIdentity(accountID, identityID, cfg)
+			return identity, http.StatusOK, CodeInternal, "Could not update sender address", err
+		})
+	})
+	mux.HandleFunc("DELETE /v1/accounts/{accountID}/identities/{identityID}", func(w http.ResponseWriter, r *http.Request) {
+		if !requireCap(w, r, CapabilityAccountManage) {
+			return
+		}
+		accountID, identityID := r.PathValue("accountID"), r.PathValue("identityID")
+		h.mutate(w, r, identityMutationRequest{AccountID: accountID, IdentityID: identityID}, func() (any, int, ErrorCode, string, error) {
+			err := ops.DeleteIdentity(accountID, identityID)
+			return struct {
+				Deleted bool `json:"deleted"`
+			}{true}, http.StatusOK, CodeInternal, "Could not remove sender address", err
+		})
+	})
+	mux.HandleFunc("PUT /v1/accounts/{accountID}/identities/{identityID}/default", func(w http.ResponseWriter, r *http.Request) {
+		if !requireCap(w, r, CapabilityAccountManage) {
+			return
+		}
+		accountID, identityID := r.PathValue("accountID"), r.PathValue("identityID")
+		h.mutate(w, r, identityMutationRequest{AccountID: accountID, IdentityID: identityID}, func() (any, int, ErrorCode, string, error) {
+			err := ops.SetDefaultIdentity(accountID, identityID)
+			return struct {
+				Default string `json:"default"`
+			}{identityID}, http.StatusOK, CodeInternal, "Could not set the default sender address", err
+		})
+	})
 }

@@ -1379,3 +1379,37 @@ func (c *Client) scheduledSend(ctx context.Context, method, path string, body an
 	}
 	return &response.Data, nil
 }
+
+// CreateIdentity adds a sender address to a helper-owned account.
+func (c *Client) CreateIdentity(ctx context.Context, accountID string, config account.IdentityConfig, idempotencyKey string) (*account.Identity, error) {
+	return c.identityMutation(ctx, http.MethodPost, "/v1/accounts/"+url.PathEscape(accountID)+"/identities", config, idempotencyKey)
+}
+
+// UpdateIdentity changes one sender address of a helper-owned account.
+func (c *Client) UpdateIdentity(ctx context.Context, accountID, identityID string, config account.IdentityConfig, idempotencyKey string) (*account.Identity, error) {
+	return c.identityMutation(ctx, http.MethodPut, "/v1/accounts/"+url.PathEscape(accountID)+"/identities/"+url.PathEscape(identityID), config, idempotencyKey)
+}
+
+// DeleteIdentity removes a sender address; the default one cannot be removed.
+func (c *Client) DeleteIdentity(ctx context.Context, accountID, identityID, idempotencyKey string) error {
+	_, err := c.doRequest(ctx, http.MethodDelete, "/v1/accounts/"+url.PathEscape(accountID)+"/identities/"+url.PathEscape(identityID), nil, idempotencyKey)
+	return err
+}
+
+// SetDefaultIdentity makes one sender address the account's default.
+func (c *Client) SetDefaultIdentity(ctx context.Context, accountID, identityID, idempotencyKey string) error {
+	_, err := c.doRequest(ctx, http.MethodPut, "/v1/accounts/"+url.PathEscape(accountID)+"/identities/"+url.PathEscape(identityID)+"/default", nil, idempotencyKey)
+	return err
+}
+
+func (c *Client) identityMutation(ctx context.Context, method, path string, config account.IdentityConfig, idempotencyKey string) (*account.Identity, error) {
+	data, err := c.doRequest(ctx, method, path, config, idempotencyKey)
+	if err != nil {
+		return nil, err
+	}
+	var resp v1.Response[account.Identity]
+	if err := json.Unmarshal(data, &resp); err != nil {
+		return nil, err
+	}
+	return &resp.Data, nil
+}

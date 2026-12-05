@@ -60,6 +60,8 @@ func mountAllV1Routes(mux *recordingMux) {
 		calendar:       stubCalendar{},
 		events:         stubEvents{},
 		scheduledSends: stubScheduledSends{},
+		// Production passes the runtime, which also implements identity mutations.
+		accountMutations: &SyncRuntime{},
 	})
 }
 
@@ -120,6 +122,10 @@ var classifiedRoutes = []routeClassification{
 	{pattern: "DELETE /v1/accounts/{accountID}", checks: []routeCheck{{http.MethodDelete, "/v1/accounts/acc1", false}}},
 	{pattern: "PATCH /v1/accounts/{accountID}/enabled", checks: []routeCheck{{http.MethodPatch, "/v1/accounts/acc1/enabled", false}}},
 	{pattern: "PUT /v1/accounts/order", checks: []routeCheck{{http.MethodPut, "/v1/accounts/order", false}}},
+	post("POST /v1/accounts/{accountID}/identities", false),
+	{pattern: "PUT /v1/accounts/{accountID}/identities/{identityID}", checks: []routeCheck{{http.MethodPut, "/v1/accounts/acc1/identities/id1", false}}},
+	{pattern: "DELETE /v1/accounts/{accountID}/identities/{identityID}", checks: []routeCheck{{http.MethodDelete, "/v1/accounts/acc1/identities/id1", false}}},
+	{pattern: "PUT /v1/accounts/{accountID}/identities/{identityID}/default", checks: []routeCheck{{http.MethodPut, "/v1/accounts/acc1/identities/id1/default", false}}},
 	post("POST /v1/accounts/shared-mailboxes", false),
 	// Folder mutations and visibility.
 	post("/v1/folders/sync", false),
