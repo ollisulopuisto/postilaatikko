@@ -3,7 +3,7 @@
   import { onMount, onDestroy, tick, untrack } from 'svelte'
   import Icon from '@iconify/svelte'
   // @ts-ignore - wailsjs bindings
-  import { GetReaderIdentityEmails, GetConversation, GetReadReceiptResponsePolicy, SendReadReceipt, IgnoreReadReceipt, GetMessageSource, ProcessSMIMEMessage, ProcessPGPMessage, FetchMessageBodyForAccount } from '../../../../wailsjs/go/app/App'
+  import { GetReaderIdentityEmails, GetIdentities, GetConversation, GetReadReceiptResponsePolicy, SendReadReceipt, IgnoreReadReceipt, GetMessageSource, ProcessSMIMEMessage, ProcessPGPMessage, FetchMessageBodyForAccount } from '../../../../wailsjs/go/app/App'
   // @ts-ignore - wailsjs bindings
   import { MoveToInboxWithUndo, GetAccounts, MoveToFolderWithUndo, CopyToFolder, MarkAsRead, MarkAsUnread, Star, Unstar, ArchiveWithUndo, ArchiveAndMarkReadWithUndo, RemoveFromInboxWithUndo, TrashWithUndo, MarkAsSpamWithUndo, MarkAsNotSpamWithUndo, DeletePermanently, ResolveMailActionTarget, UndoOperation } from '../../../../wailsjs/go/app/App'
   // @ts-ignore - wailsjs path
@@ -14,9 +14,9 @@
   import ConversationMessage from './ConversationMessage.svelte'
   import InlineReply from './InlineReply.svelte'
   import { reactionLayout } from './reactionLayout'
-  import { bubbleLayout, senderAddress } from './bubbleLayout'
+  import { bubbleLayout, readerSelf, senderAddress } from './bubbleLayout'
   import { deduplicateMessages } from './deduplicateMessages'
-  import { isConfiguredAccountEmail } from '$lib/stores/accounts.svelte'
+  import { accountStore, isConfiguredAccountEmail } from '$lib/stores/accounts.svelte'
   import ReaderModeToggle from './ReaderModeToggle.svelte'
   import { canExtract } from './replyContent'
   import { openTimelineAtTarget, captureScrollAnchor, holdScrollAnchor } from './timelineScroll'
@@ -1857,7 +1857,20 @@
       : readerMessages
   )
 
-  const bubbles = $derived(bubbleLayout(readerMessages, email => isConfiguredAccountEmail(email) || ownEmails.has(email)))
+  // The account this conversation is read in is "me"; my other accounts are
+  // the other side, so mail between two of my own accounts still alternates.
+  const readingAccountId = $derived(accountId || conversation?.messages?.[0]?.accountId || '')
+  let readingAccountEmails = $state<string[]>([])
+  $effect(() => {
+    const id = readingAccountId
+    readingAccountEmails = []
+    if (!id) return
+    const accountEmail = accountStore.accounts.find(item => item.account.id === id)?.account.email
+    GetIdentities(id)
+      .then(identities => { if (id === readingAccountId) readingAccountEmails = [accountEmail, ...(identities || []).map(identity => identity.email)].filter((email): email is string => !!email) })
+      .catch(() => { if (id === readingAccountId && accountEmail) readingAccountEmails = [accountEmail] })
+  })
+  const bubbles = $derived(bubbleLayout(readerMessages, readerSelf(readingAccountEmails, email => isConfiguredAccountEmail(email) || ownEmails.has(email))))
 
   // Reference to the scrollable content area
   let contentContainerRef = $state<HTMLDivElement | null>(null)

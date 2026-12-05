@@ -37,3 +37,12 @@ export function bubbleLayout(messages: BubbleMessage[], isSelf: (email: string) 
 export function isRowOpenTarget(target: EventTarget | null, row: EventTarget | null): boolean {
   return target instanceof Element && target.closest('button, a, input, [role="checkbox"], [data-row-action]') === null && row instanceof Element
 }
+
+/** Who counts as "me" in a conversation: the addresses of the account the
+ * conversation is read in. Mail from my other accounts is shown as the other
+ * side, so a thread between two of my own accounts still alternates. Without
+ * that account's addresses, any of my addresses counts. */
+export function readerSelf(readingAccountEmails: string[] | null | undefined, fallback: (email: string) => boolean) {
+  const own = new Set((readingAccountEmails || []).map(senderAddress).filter(Boolean))
+  return own.size ? (email: string) => own.has(senderAddress(email)) : fallback
+}
