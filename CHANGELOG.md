@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Punakynä fixes that add punctuation (", koska") now replace the space before the word too, so accepting one no longer leaves "kanssa , koska" (which Punakynä then flagged as an extra space).
+
 - Account settings → Kansiot: one scrollbar instead of two (the folder list no longer scrolls inside the scrolling dialog); the bulk buttons stay at the bottom while you scroll.
 - HTML editor: the spelling checker no longer underlines quoted text in replies (Punakynä and the Markdown editor already skipped it).
 - "Asenna Punakynä" before the first Punakynä.app release says there is no release yet, instead of "404 Not Found".

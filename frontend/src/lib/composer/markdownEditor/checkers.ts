@@ -8,7 +8,7 @@ import { StateEffect, StateField, type Range } from '@codemirror/state'
 import { Decoration, type DecorationSet, EditorView, ViewPlugin, type ViewUpdate } from '@codemirror/view'
 import { maskedParagraphs } from './masking'
 import { proofreader } from '$lib/proofread/client'
-import { codePointToUtf16, isFinnishParagraph, usableSuggestions, type ProofSuggestion } from '$lib/proofread/logic'
+import { codePointToUtf16, isFinnishParagraph, spacesToAbsorb, usableSuggestions, type ProofSuggestion } from '$lib/proofread/logic'
 import { spellcheck } from '$lib/spellcheck/client'
 import { spellMenu } from '$lib/spellcheck/menu.svelte'
 import { addCustomWord } from '$lib/spellcheck/settings'
@@ -97,7 +97,9 @@ function hitAt(view: EditorView, pos: number): { from: number; to: number; spec:
 function openMenu(view: EditorView, hit: { from: number; to: number; spec: Spec }, x: number, y: number, rerun: () => void): void {
   const word = view.state.sliceDoc(hit.from, hit.to)
   const replace = (replacement: string) => {
-    view.dispatch({ changes: { from: hit.from, to: hit.to, insert: replacement } })
+    const line = view.state.doc.lineAt(hit.from)
+    const from = hit.from - spacesToAbsorb(view.state.sliceDoc(line.from, hit.from), replacement)
+    view.dispatch({ changes: { from, to: hit.to, insert: replacement } })
     view.focus()
   }
   const common = {

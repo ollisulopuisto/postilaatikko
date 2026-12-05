@@ -10,7 +10,7 @@ import { Decoration, DecorationSet } from '@tiptap/pm/view'
 import type { EditorView } from '@tiptap/pm/view'
 import type { Node as PMNode } from '@tiptap/pm/model'
 import { proofreader } from './client'
-import { codePointToUtf16, isFinnishParagraph, usableSuggestions, type ProofSuggestion } from './logic'
+import { codePointToUtf16, isFinnishParagraph, spacesToAbsorb, usableSuggestions, type ProofSuggestion } from './logic'
 import { spellMenu } from '$lib/spellcheck/menu.svelte'
 import { addCustomWord } from '$lib/spellcheck/settings'
 import { getSpellcheckCustomWords } from '$lib/stores/settings.svelte'
@@ -117,7 +117,9 @@ function openMenu(view: EditorView, hit: { from: number; to: number; suggestion:
     canAdd: hit.suggestion.category === 'spelling',
     suggestions: hit.suggestion.replacements ?? [],
     onReplace: replacement => {
-      const tr = view.state.tr.insertText(replacement, hit.from, hit.to)
+      const lineStart = view.state.doc.resolve(hit.from).start()
+      const from = hit.from - spacesToAbsorb(view.state.doc.textBetween(lineStart, hit.from, '\n'), replacement)
+      const tr = view.state.tr.insertText(replacement, from, hit.to)
       tr.setSelection(TextSelection.create(tr.doc, tr.mapping.map(returnPos)))
       view.dispatch(tr)
       view.focus()
