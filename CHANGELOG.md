@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Settings → Viestinkirjoitus: after "Tarkista päivitykset", Punakynä's version shows once (e.g. "Punakynä 0.1.30 on ajan tasalla.") instead of on two lines, and the dictionary list scrolls with the dialog, so there is one scrollbar instead of two.
+
 ## Postilaatikko 2026.12.05.5
 
 - Conversation (bubble) view: only the account you are reading in counts as you. Mail from your other accounts now sits on the other side, so a thread between, say, your Gmail and Peliteoria addresses alternates instead of stacking everything on the right.

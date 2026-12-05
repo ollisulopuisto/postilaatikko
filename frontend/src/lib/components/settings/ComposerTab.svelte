@@ -272,12 +272,12 @@ uv tool install git+https://github.com/ollisulopuisto/punakyna</code>
           </details>
         {:else if proofreaderStatus?.appVersion}
           <p class="mt-1 text-xs text-muted-foreground">
-            {$_('proofreader.appVersion', { values: { version: proofreaderStatus.appVersion } })}
+            {installMessage && !installFailed ? installMessage : $_('proofreader.appVersion', { values: { version: proofreaderStatus.appVersion } })}
             <button type="button" class="ml-1 text-primary hover:underline disabled:opacity-50" disabled={installing} onclick={installPunakyna}>{installing ? $_('proofreader.installing') : $_('proofreader.checkUpdates')}</button>
           </p>
         {/if}
-        {#if installMessage}
-          <p class="mt-1 text-xs {installFailed ? 'text-destructive' : 'text-muted-foreground'}" role="status">{installMessage}</p>
+        {#if installMessage && installFailed}
+          <p class="mt-1 text-xs text-destructive" role="status">{installMessage}</p>
         {/if}
         {#if proofreaderStatus?.installed && proofreaderStatus?.error}
           <p class="mt-1 text-xs text-destructive" role="alert">{$_('proofreader.failed', { values: { error: proofreaderStatus.error } })}</p>
@@ -288,7 +288,7 @@ uv tool install git+https://github.com/ollisulopuisto/punakyna</code>
 
     <div class="space-y-2 {spellcheckEnabled ? '' : 'opacity-50 pointer-events-none'}">
       <Label>{$_('spellcheck.languages')}</Label>
-      <div class="space-y-1 max-h-48 overflow-y-auto rounded-md border border-border p-2">
+      <div class="space-y-1 rounded-md border border-border p-2">
         {#each dictLanguages as lang (lang.code)}
           <div class="flex items-center justify-between px-1 py-1">
             <span class="text-sm">{lang.name}</span>
