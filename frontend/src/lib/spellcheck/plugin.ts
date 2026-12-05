@@ -41,6 +41,8 @@ type WordHit = { word: string; from: number; to: number }
 function collectWords(doc: PMNode): WordHit[] {
   const hits: WordHit[] = []
   doc.descendants((node, pos) => {
+    // Quoted text is someone else's writing (a reply's original): not checked.
+    if (node.type.name === 'blockquote') return false
     if (!node.isText || !node.text) return
     const text = node.text
     WORD_RE.lastIndex = 0

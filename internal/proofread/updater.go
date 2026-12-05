@@ -74,6 +74,9 @@ type release struct {
 	} `json:"assets"`
 }
 
+// ErrNoRelease means Punakynä.app has no published release yet.
+var ErrNoRelease = errors.New("punakyna: no release published yet")
+
 // Latest returns the newest released version and its DMG and checksum URLs.
 func (u *Updater) latest(ctx context.Context) (version, dmgName, dmgURL, sumsURL string, err error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.API+releasePath, nil)
@@ -86,6 +89,9 @@ func (u *Updater) latest(ctx context.Context) (version, dmgName, dmgURL, sumsURL
 		return "", "", "", "", fmt.Errorf("punakyna release: %w", err)
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode == http.StatusNotFound {
+		return "", "", "", "", ErrNoRelease
+	}
 	if resp.StatusCode != http.StatusOK {
 		return "", "", "", "", fmt.Errorf("punakyna release: %s", resp.Status)
 	}

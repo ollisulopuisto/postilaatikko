@@ -58,7 +58,7 @@
     </select>
   </div>
   {#if error}<p class="text-sm text-destructive" role="alert">{error}</p>{/if}
-  <div class="max-h-80 overflow-auto divide-y divide-border rounded-md border border-border" aria-busy={busy}>
+  <div class="divide-y divide-border rounded-md border border-border" aria-busy={busy}>
     {#each visible as item (item.id)}
       {@const dependencies = folderDependencies([item.id], views, rules)}
       <div class="flex items-start gap-3 p-3" data-folder-row={item.id}>
@@ -73,7 +73,7 @@
       </div>
     {:else}<p class="p-4 text-sm text-muted-foreground">{$_(busy ? 'common.loading' : 'folderVisibility.noFolders')}</p>{/each}
   </div>
-  <div class="flex flex-wrap gap-2">
+  <div class="sticky bottom-0 z-10 flex flex-wrap gap-2 border-t border-border bg-background py-2">
     <Button variant="ghost" size="sm" disabled={busy} onclick={() => selected = [...new Set([...selected, ...visible.map(item => item.id)])]}>{$_('folderVisibility.selectAll')}</Button>
     <Button variant="ghost" size="sm" disabled={busy} onclick={() => selected = []}>{$_('folderVisibility.selectNone')}</Button>
     <Button variant="outline" size="sm" disabled={busy || !selected.length} onclick={() => show(selected, false)}>{$_('folderVisibility.showSelected')}</Button>

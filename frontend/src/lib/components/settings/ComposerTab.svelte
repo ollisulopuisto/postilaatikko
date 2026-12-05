@@ -65,7 +65,9 @@
       proofreader.reset()
     } catch (error) {
       installFailed = true
-      installMessage = $_('proofreader.installFailed', { values: { error: String(error) } })
+      installMessage = String(error).includes('no release published yet')
+        ? $_('proofreader.noRelease')
+        : $_('proofreader.installFailed', { values: { error: String(error) } })
     } finally {
       installing = false
     }
