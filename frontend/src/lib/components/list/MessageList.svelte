@@ -3204,7 +3204,7 @@
         <input bind:this={searchInputRef} bind:value={searchQuery} oninput={handleSearchInput} onkeydown={handleSearchKeydown} type="search" aria-label={$_('searchUI.searchMessages')} placeholder={$_('searchUI.searchMessagesPlaceholder')} class="min-w-[7rem] flex-1 bg-transparent px-1 py-1 text-sm focus:outline-none" />
         <button type="button" class="shrink-0 rounded px-1.5 py-0.5 text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label={$_('searchUI.closeSearch')} onclick={clearSearch}>×</button>
       </div>
-      <span role="status" class="text-xs text-muted-foreground" data-search-status>{isSearching || isServerSearching ? $_('searchUI.searching') : allMailSearch && virtualQueryCursor ? `${searchResults.length}+` : $_('searchUI.resultCount', { values: { count: allMailSearch ? searchResults.length : activeCount } })}</span>
+      <span role="status" class="text-xs text-muted-foreground" data-search-status>{isSearching || isServerSearching ? $_('searchUI.searching') : !searchQuery.trim() ? '' : allMailSearch && virtualQueryCursor ? `${searchResults.length}+` : $_('searchUI.resultCount', { values: { count: allMailSearch ? searchResults.length : activeCount } })}</span>
       <button type="button" data-native-action="list.refresh" class="sr-only" onclick={refreshActiveSearch}>Refresh search</button>
       {#if allMailSearch || isVirtualFolderView || (searchSource === 'server' && preferServerSearch)}{#if allMailSearch || isVirtualFolderView || (searchSource === 'server' && preferServerSearch)}<SearchOperators compact limited={!allMailSearch} onInsert={insertSearchOperator} />{/if}{/if}
       {#if !allMailSearch && preferServerSearch && !isVirtualFolderView && !(isUnifiedView && folderId !== 'inbox')}
@@ -3214,7 +3214,7 @@
           <button type="button" class="text-xs text-primary hover:underline" onclick={startServerSearch}>{$_('searchUI.searchServerToo')}</button>
         {/if}
       {/if}
-      {#if allMailSearch}
+      {#if allMailSearch && searchQuery.trim()}
         <div class="flex flex-wrap items-center gap-2 text-xs">
           <button type="button" data-native-action="list.saveSearch" class="rounded border border-border px-3 py-2 text-sm disabled:opacity-50" disabled={!searchQuery.trim() || !!searchAccountScope || !!filterMode} title={filterMode ? $_('searchUI.clearFiltersHint') : searchAccountScope ? $_('searchUI.saveScopeHint') : $_('searchUI.saveFolder')} onclick={() => virtualFoldersStore.requestSaveSearch(searchQuery.trim())}>{$_('searchUI.save')}</button>
           <label class="flex items-center gap-1 text-muted-foreground">{$_('searchUI.sortLoaded')} <select bind:value={searchSort} onchange={() => searchResults = sortSearchRows(searchResults)} class="rounded border border-border bg-background p-1"><option value="newest">{$_('searchUI.newest')}</option><option value="oldest">{$_('searchUI.oldestLoaded')}</option></select></label>
@@ -3610,7 +3610,11 @@
       {:else if searchResults.length === 0}
         <div class="flex flex-col items-center justify-center h-full text-muted-foreground">
           <Icon icon="mdi:magnify" class="w-12 h-12 mb-2" />
-          <p>{$_('messageList.noResults', { values: { query: searchQuery } })}</p>
+          {#if !searchQuery.trim()}
+            <p>{$_('messageList.searchPrompt')}</p>
+          {:else}
+            <p>{$_('messageList.noResults', { values: { query: searchQuery } })}</p>
+          {/if}
           {#if virtualQueryCursor}
             <button class="mt-3 rounded px-3 py-2 text-sm text-primary hover:underline" disabled={isSearching} onclick={() => loadMoreSearchResults()}>
               {isSearching ? $_('common.loading') : $_('messageList.loadMore', {values:{remaining:1}})}

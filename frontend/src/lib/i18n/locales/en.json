@@ -345,6 +345,7 @@
     "unread": "({count} unread)",
     "clearSearch": "Clear search",
     "noResults": "No results found for \"{query}\"",
+    "searchPrompt": "Type what you are looking for. Search operators narrow it down by sender, date or attachments.",
     "filterReadLater": "Needs me",
     "filterNeedsMe": "Needs me",
     "clearFilter": "Clear filter",
