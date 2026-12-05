@@ -135,7 +135,7 @@ test('global Ctrl+Z publishes the returned operation ID for snapshot restoration
 test('search is one field with a scope token, refresh, a server link and one explicit close', () => {
   const workspace = messageListSource.slice(messageListSource.indexOf('{#if showSearch}'), messageListSource.indexOf('<!-- Header -->'))
   assert.match(workspace, /searchUI\.searchMessages/)
-  assert.match(workspace, /class="min-w-0 flex-1 bg-transparent/)
+  assert.match(workspace, /class="min-w-\[7rem\] flex-1 bg-transparent/)
   assert.match(workspace, /searchUI\.scope/)
   assert.match(workspace, /onWidenSearch\?\.\(searchQuery\)/)
   assert.match(workspace, /onclick=\{refreshActiveSearch\}/)

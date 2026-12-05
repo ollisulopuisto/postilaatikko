@@ -3201,10 +3201,10 @@
             <button type="button" class="ml-1 rounded p-0.5 hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label={$_('messageList.filterAll')} onclick={() => setFilter('')}><Icon icon="mdi:close" class="h-3 w-3" /></button>
           </span>
         {/if}
-        <input bind:this={searchInputRef} bind:value={searchQuery} oninput={handleSearchInput} onkeydown={handleSearchKeydown} type="search" aria-label={$_('searchUI.searchMessages')} placeholder={$_('searchUI.searchMessagesPlaceholder')} class="min-w-0 flex-1 bg-transparent px-1 py-1 text-sm focus:outline-none" />
-        <span role="status" class="shrink-0 whitespace-nowrap text-xs text-muted-foreground">{allMailSearch && virtualQueryCursor ? `${searchResults.length}+` : $_('searchUI.resultCount', { values: { count: allMailSearch ? searchResults.length : activeCount } })}{isSearching || isServerSearching ? ` · ${$_('searchUI.searching')}` : ''}</span>
+        <input bind:this={searchInputRef} bind:value={searchQuery} oninput={handleSearchInput} onkeydown={handleSearchKeydown} type="search" aria-label={$_('searchUI.searchMessages')} placeholder={$_('searchUI.searchMessagesPlaceholder')} class="min-w-[7rem] flex-1 bg-transparent px-1 py-1 text-sm focus:outline-none" />
         <button type="button" class="shrink-0 rounded px-1.5 py-0.5 text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label={$_('searchUI.closeSearch')} onclick={clearSearch}>×</button>
       </div>
+      <span role="status" class="text-xs text-muted-foreground" data-search-status>{isSearching || isServerSearching ? $_('searchUI.searching') : allMailSearch && virtualQueryCursor ? `${searchResults.length}+` : $_('searchUI.resultCount', { values: { count: allMailSearch ? searchResults.length : activeCount } })}</span>
       <button type="button" data-native-action="list.refresh" class="sr-only" onclick={refreshActiveSearch}>Refresh search</button>
       {#if allMailSearch || isVirtualFolderView || (searchSource === 'server' && preferServerSearch)}{#if allMailSearch || isVirtualFolderView || (searchSource === 'server' && preferServerSearch)}<SearchOperators compact limited={!allMailSearch} onInsert={insertSearchOperator} />{/if}{/if}
       {#if !allMailSearch && preferServerSearch && !isVirtualFolderView && !(isUnifiedView && folderId !== 'inbox')}

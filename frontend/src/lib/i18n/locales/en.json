@@ -14,7 +14,7 @@
     "closeSearch": "Close search",
     "resultCount": "{count, plural, one {# result} other {# results}}",
     "searchServerToo": "Not found? Search the server too",
-    "searchLocalInstead": "Searching the server · search downloaded mail instead",
+    "searchLocalInstead": "Search downloaded mail instead",
     "edit": "Edit",
     "done": "Done",
     "save": "Save",

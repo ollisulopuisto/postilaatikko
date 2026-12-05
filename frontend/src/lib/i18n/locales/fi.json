@@ -14,7 +14,7 @@
     "closeSearch": "Sulje haku",
     "resultCount": "{count, plural, one {# tulos} other {# tulosta}}",
     "searchServerToo": "Etkö löytänyt? Hae myös palvelimelta",
-    "searchLocalInstead": "Haetaan palvelimelta · hae ladatusta postista",
+    "searchLocalInstead": "Hae ladatusta postista",
     "edit": "Muokkaa",
     "done": "Valmis",
     "save": "Tallenna",
