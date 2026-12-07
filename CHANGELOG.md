@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## Postilaatikko 2026.12.07.4
+
 - The message toolbar fits on one row again. "Käsittele myöhemmin" and the Keskustelu/Perinteinen switch are now icons; hover for the name. The reading-mode icon shows the current mode, and clicking it switches to the other.
 
 ## Postilaatikko 2026.12.07.3
