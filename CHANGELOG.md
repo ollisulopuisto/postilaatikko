@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## Postilaatikko 2026.12.07.3
+
 - "Uusi posti-ikkuna" still stalled step by step in 2026.12.07.2 ("ui state", then "theme timed out after 15 s"). The main app answered a window's requests one at a time, so one slow request held up all the rest; it now answers them independently (composer requests stay in order). Any request that takes over 2 s is now written to the window's log in `~/Library/Caches/Aerion/logs/`.
 
 ## Postilaatikko 2026.12.07.2
