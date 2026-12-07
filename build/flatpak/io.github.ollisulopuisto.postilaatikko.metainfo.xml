@@ -310,7 +310,7 @@
   </provides>
 
   <releases>
-    <release version="2026.12.07.5" date="2026-12-05"/>
+    <release version="2026.12.07.6" date="2026-12-05"/>
     <release version="2026.12.01.4" date="2026-12-01"/>
     <release version="2026.12.01.3" date="2026-12-01"/>
     <release version="2026.12.01.2" date="2026-12-01"/>
