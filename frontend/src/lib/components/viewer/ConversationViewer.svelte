@@ -2116,7 +2116,7 @@
       <div class="flex flex-wrap items-center gap-2">
         {#if showBackButton}
           <button
-            class="viewer-toolbar-action p-2 rounded-md hover:bg-muted transition-all duration-150 hover:-translate-y-0.5 hover:scale-105 hover:shadow-sm active:translate-y-0 active:scale-95 mr-1"
+            class="viewer-toolbar-action p-2 rounded-md hover:bg-muted transition-colors duration-150 mr-1"
             data-tooltip={$_('responsive.back')}
             aria-label={$_('aria.backToList')}
             onclick={onBack}
@@ -2126,7 +2126,7 @@
           <div class="w-px h-5 bg-border mx-1"></div>
         {/if}
         <button
-          class="viewer-toolbar-action p-2 rounded-md bg-muted/70 hover:bg-muted transition-all duration-150 hover:-translate-y-0.5 hover:scale-105 hover:shadow-sm active:translate-y-0 active:scale-95"
+          class="viewer-toolbar-action p-2 rounded-md bg-muted/70 hover:bg-muted transition-colors duration-150"
           data-tooltip={$_('common.done')}
           aria-label={$_('common.done')}
           onclick={handleDone}
@@ -2136,7 +2136,7 @@
           <Icon icon="mdi:check" class="w-5 h-5 text-muted-foreground" />
         </button>
         <button
-          class="viewer-toolbar-action p-2 rounded-md hover:bg-muted transition-all duration-150 hover:-translate-y-0.5 hover:scale-105 hover:shadow-sm active:translate-y-0 active:scale-95"
+          class="viewer-toolbar-action p-2 rounded-md hover:bg-muted transition-colors duration-150"
           data-tooltip={withShortcut($_('viewer.reply'), 'mail.reply')}
           aria-label={$_('viewer.reply')}
           aria-keyshortcuts={ariaKeyshortcuts('mail.reply')}
@@ -2145,7 +2145,7 @@
           <Icon icon="mdi:reply" class="w-5 h-5 text-muted-foreground" />
         </button>
         <button
-          class="viewer-toolbar-action p-2 rounded-md hover:bg-muted transition-all duration-150 hover:-translate-y-0.5 hover:scale-105 hover:shadow-sm active:translate-y-0 active:scale-95"
+          class="viewer-toolbar-action p-2 rounded-md hover:bg-muted transition-colors duration-150"
           data-tooltip={withShortcut($_('viewer.replyAll'), 'mail.replyAll')}
           aria-label={$_('viewer.replyAll')}
           aria-keyshortcuts={ariaKeyshortcuts('mail.replyAll')}
@@ -2154,7 +2154,7 @@
           <Icon icon="mdi:reply-all" class="w-5 h-5 text-muted-foreground" />
         </button>
         <button
-          class="viewer-toolbar-action p-2 rounded-md hover:bg-muted transition-all duration-150 hover:-translate-y-0.5 hover:scale-105 hover:shadow-sm active:translate-y-0 active:scale-95"
+          class="viewer-toolbar-action p-2 rounded-md hover:bg-muted transition-colors duration-150"
           data-tooltip={withShortcut($_('viewer.forward'), 'mail.forward')}
           aria-label={$_('viewer.forward')}
           aria-keyshortcuts={ariaKeyshortcuts('mail.forward')}
@@ -2171,7 +2171,7 @@
           </button>
         {/if}
         <button
-          class="viewer-toolbar-action p-2 rounded-md hover:bg-muted transition-all duration-150 hover:-translate-y-0.5 hover:scale-105 hover:shadow-sm active:translate-y-0 active:scale-95"
+          class="viewer-toolbar-action p-2 rounded-md hover:bg-muted transition-colors duration-150"
           data-tooltip={withShortcut($_('shortcuts.action.archiveAndMarkRead'), 'mail.archiveAndMarkRead')}
           aria-label={$_('shortcuts.action.archiveAndMarkRead')}
           aria-keyshortcuts={ariaKeyshortcuts('mail.archiveAndMarkRead')}
@@ -2181,7 +2181,7 @@
           <Icon icon="mdi:archive-outline" class="w-5 h-5 text-muted-foreground" />
         </button>
         <button
-          class="viewer-toolbar-action p-2 rounded-md hover:bg-muted transition-all duration-150 hover:-translate-y-0.5 hover:scale-105 hover:shadow-sm active:translate-y-0 active:scale-95"
+          class="viewer-toolbar-action p-2 rounded-md hover:bg-muted transition-colors duration-150"
           data-tooltip={withShortcut($_(isTrashFolder ? 'viewer.deletePermanently' : 'viewer.delete'), isTrashFolder ? 'mail.deletePermanently' : 'mail.trash')}
           aria-label={$_(isTrashFolder ? 'viewer.deletePermanently' : 'viewer.delete')}
           onclick={handleDelete}
@@ -2190,7 +2190,7 @@
           <Icon icon={isTrashFolder ? 'mdi:delete-forever' : 'mdi:delete-outline'} class="w-5 h-5 text-muted-foreground" />
         </button>
         <button
-          class="viewer-toolbar-action p-2 rounded-md hover:bg-muted transition-all duration-150 hover:-translate-y-0.5 hover:scale-105 hover:shadow-sm active:translate-y-0 active:scale-95"
+          class="viewer-toolbar-action p-2 rounded-md hover:bg-muted transition-colors duration-150"
           data-tooltip={isSpamFolder ? $_('viewer.markAsNotSpam') : withShortcut($_('viewer.markAsSpam'), 'mail.spam')}
           aria-label={$_(isSpamFolder ? 'viewer.markAsNotSpam' : 'viewer.markAsSpam')}
           onclick={handleSpam}
@@ -2202,7 +2202,7 @@
         <div class="w-px h-5 bg-border mx-1"></div>
 
         <button
-          class="viewer-toolbar-action p-2 rounded-md hover:bg-muted transition-all duration-150 hover:-translate-y-0.5 hover:scale-105 hover:shadow-sm active:translate-y-0 active:scale-95"
+          class="viewer-toolbar-action p-2 rounded-md hover:bg-muted transition-colors duration-150"
           data-tooltip={withShortcut($_(allStarred ? 'viewer.removeStar' : 'viewer.star'), 'mail.star')}
           aria-label={$_(allStarred ? 'viewer.removeStar' : 'viewer.star')}
           onclick={handleStar}
@@ -2210,7 +2210,7 @@
           <Icon icon={allStarred ? 'mdi:star' : 'mdi:star-outline'} class="w-5 h-5 {allStarred ? 'text-yellow-500' : 'text-muted-foreground'}" />
         </button>
         <button
-          class="viewer-toolbar-action p-2 rounded-md hover:bg-muted transition-all duration-150 hover:-translate-y-0.5 hover:scale-105 hover:shadow-sm active:translate-y-0 active:scale-95"
+          class="viewer-toolbar-action p-2 rounded-md hover:bg-muted transition-colors duration-150"
           data-tooltip={withShortcut($_(allRead ? 'viewer.markAsUnread' : 'viewer.markAsRead'), allRead ? 'mail.markUnread' : 'mail.markRead')}
           aria-label={$_(allRead ? 'viewer.markAsUnread' : 'viewer.markAsRead')}
           onclick={handleMarkRead}
@@ -2225,7 +2225,7 @@
         <ReaderModeToggle mode={readerMode} onChange={switchReaderMode} />
         {#if readerMode === 'traditional' && conversation.messages && conversation.messages.length > 1}
           <button
-            class="viewer-toolbar-action p-2 rounded-md hover:bg-muted transition-all duration-150 hover:-translate-y-0.5 hover:scale-105 hover:shadow-sm active:translate-y-0 active:scale-95"
+            class="viewer-toolbar-action p-2 rounded-md hover:bg-muted transition-colors duration-150"
             data-tooltip={$_('viewer.expandAll')}
             aria-label={$_('viewer.expandAll')}
             data-native-action="viewer.expand" onclick={expandAll}
@@ -2233,7 +2233,7 @@
             <Icon icon="mdi:unfold-more-horizontal" class="w-5 h-5 text-muted-foreground" />
           </button>
           <button
-            class="viewer-toolbar-action p-2 rounded-md hover:bg-muted transition-all duration-150 hover:-translate-y-0.5 hover:scale-105 hover:shadow-sm active:translate-y-0 active:scale-95"
+            class="viewer-toolbar-action p-2 rounded-md hover:bg-muted transition-colors duration-150"
             data-tooltip={$_('viewer.collapseAll')}
             aria-label={$_('viewer.collapseAll')}
             data-native-action="viewer.collapse" onclick={collapseAll}
@@ -2242,7 +2242,7 @@
           </button>
         {/if}
         <button
-          class="viewer-toolbar-action p-2 rounded-md hover:bg-muted transition-all duration-150 hover:-translate-y-0.5 hover:scale-105 hover:shadow-sm active:translate-y-0 active:scale-95"
+          class="viewer-toolbar-action p-2 rounded-md hover:bg-muted transition-colors duration-150"
           data-tooltip={withShortcut(inFocusMode && focusModeKind === 'thread' ? $_('viewer.exitFocus') : $_('viewer.focusThread'), 'viewer.threadFocus')}
           aria-label={inFocusMode && focusModeKind === 'thread' ? $_('viewer.exitFocus') : $_('viewer.focusThread')}
           data-native-action="viewer.focus" onclick={onToggleThreadFocus}
@@ -2250,7 +2250,7 @@
           <Icon icon={inFocusMode && focusModeKind === 'thread' ? 'mdi:target-variant' : 'mdi:target'} class="w-5 h-5 text-muted-foreground" />
         </button>
         <button
-          class="viewer-toolbar-action p-2 rounded-md hover:bg-muted transition-all duration-150 hover:-translate-y-0.5 hover:scale-105 hover:shadow-sm active:translate-y-0 active:scale-95"
+          class="viewer-toolbar-action p-2 rounded-md hover:bg-muted transition-colors duration-150"
           data-tooltip={$_('viewer.print')}
           aria-label={$_('viewer.print')}
           data-native-action="viewer.print" onclick={handlePrint}

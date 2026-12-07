@@ -20,7 +20,7 @@
 
 <button
   type="button"
-  class="viewer-toolbar-action reader-mode-toggle p-2 rounded-md hover:bg-muted transition-all duration-150 hover:-translate-y-0.5 hover:scale-105 hover:shadow-sm active:translate-y-0 active:scale-95"
+  class="viewer-toolbar-action reader-mode-toggle p-2 rounded-md hover:bg-muted transition-colors duration-150"
   data-reader-mode={mode}
   data-tooltip={label}
   aria-label={label}
