@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- "Uusi posti-ikkuna" still stalled step by step in 2026.12.07.2 ("ui state", then "theme timed out after 15 s"). The main app answered a window's requests one at a time, so one slow request held up all the rest; it now answers them independently (composer requests stay in order). Any request that takes over 2 s is now written to the window's log in `~/Library/Caches/Aerion/logs/`.
+
 ## Postilaatikko 2026.12.07.2
 
 - "Uusi posti-ikkuna" still went blank with "settings timed out after 15 s" in 2026.12.07.1. Settings are now kept in memory once read, so a new window no longer waits for database connections that sync or search are holding. If settings or window state are still slow, the window opens with default preferences instead of staying blank.
