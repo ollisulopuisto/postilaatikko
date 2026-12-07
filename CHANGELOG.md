@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## Postilaatikko 2026.12.07.1
+
 - "Uusi posti-ikkuna" no longer stays blank with "settings timed out after 15 s" while mail is syncing. Settings and the image allowlist are now read from the database's read-only connections, which sync cannot tie up.
 
 - Reader: a message no longer stays on "Ladataan viestin sisältöä…" until you switch tabs. If the conversation reloaded (e.g. after a sync or marking it read) while the body was downloading, the finished body was thrown away; it is now kept and shown. Each body is downloaded once and shared by tabs and extra mail windows.
