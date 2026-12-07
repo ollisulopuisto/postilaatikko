@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## Postilaatikko 2026.12.07.13
+
 - A search limited to one account can be saved as a virtual folder. The Tallenna button used to be greyed out whenever the search was limited to an account; now it opens the save dialog with all of that account's folders selected.
 - Printing keeps text readable. Backgrounds still don't print, so text that only showed up against one (white text on a coloured button, for example) used to come out pale grey on white paper; it now prints dark. Other text colours stay as the sender set them.
 
