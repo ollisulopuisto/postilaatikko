@@ -33,11 +33,11 @@
 
 <button style:width={variant === 'toolbar' ? 'auto' : undefined} style:padding-inline={variant === 'toolbar' ? '0.5rem' : undefined} type="button" data-native-action={nativeMenu && variant==='toolbar' ? 'mail.readLater' : undefined}
   class="{inQueue ? 'text-primary bg-primary/15' : ''} inline-flex whitespace-nowrap shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring {variant === 'row' ? `h-6 w-6 ${inQueue ? 'text-primary' : 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100'}` : variant === 'menu' ? 'w-full justify-start gap-2 px-3 py-2 text-sm' : 'viewer-toolbar-action p-2'}"
-  title={withShortcut(label, shortcut)} aria-label={label} aria-pressed={inQueue} aria-busy={busy} aria-keyshortcuts={ariaKeyshortcuts(shortcut)}
+  title={variant === 'toolbar' ? undefined : withShortcut(label, shortcut)} data-tooltip={variant === 'toolbar' ? withShortcut(label, shortcut) : undefined} aria-label={label} aria-pressed={inQueue} aria-busy={busy} aria-keyshortcuts={ariaKeyshortcuts(shortcut)}
   role={variant === 'menu' ? 'menuitem' : undefined}
   disabled={busy || !queue.ready || !accountId || accountId === 'unified' || accountId === 'virtual' || !conversationId}
   onclick={toggle} onkeydown={event => event.stopPropagation()}
 >
   <Icon icon={busy ? 'mdi:loading' : 'mdi:bookmark-outline'} class="{variant === 'toolbar' ? 'size-5' : 'size-4'} {busy ? 'animate-spin' : ''} {inQueue ? 'text-primary' : ''}" />
-  {#if variant === 'menu'}{label}<ShortcutHint id={shortcut} />{:else if variant === 'toolbar'}<span class="ml-1 text-sm">{inQueue ? $_('readLater.remove') : $_('readLater.title')}</span>{/if}
+  {#if variant === 'menu'}{label}<ShortcutHint id={shortcut} />{/if}
 </button>

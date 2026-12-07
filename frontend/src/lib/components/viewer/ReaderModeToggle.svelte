@@ -1,9 +1,11 @@
 <script lang="ts">
-  // Always-visible switch between the two ways to read a thread. A pair of
-  // pressed-state buttons rather than a hidden menu: the way back to the whole
-  // message must never take a search.
+  // Always-visible switch between the two ways to read a thread: one icon
+  // button that shows the current mode and switches to the other, so the way
+  // back to the whole message never takes a search. The name shows on hover;
+  // text labels wrapped the viewer toolbar onto two rows.
+  import Icon from '@iconify/svelte'
   import { _ } from '$lib/i18n'
-  import { READER_MODES, type ReaderMode } from './readerMode'
+  import type { ReaderMode } from './readerMode'
 
   interface Props {
     mode: ReaderMode
@@ -11,28 +13,18 @@
   }
 
   let { mode, onChange }: Props = $props()
+  const next = $derived<ReaderMode>(mode === 'conversation' ? 'traditional' : 'conversation')
+  const name = (option: ReaderMode) => option === 'conversation' ? $_('viewer.readerConversation') : $_('viewer.readerTraditional')
+  const label = $derived(`${$_('viewer.readerMode')}: ${name(mode)} → ${name(next)}`)
 </script>
 
-<div
-  class="inline-flex shrink-0 flex-wrap items-center rounded-md border border-border p-0.5 text-xs"
-  role="group"
-  aria-label={$_('viewer.readerMode')}
+<button
+  type="button"
+  class="viewer-toolbar-action reader-mode-toggle p-2 rounded-md hover:bg-muted transition-all duration-150 hover:-translate-y-0.5 hover:scale-105 hover:shadow-sm active:translate-y-0 active:scale-95"
+  data-reader-mode={mode}
+  data-tooltip={label}
+  aria-label={label}
+  onclick={() => onChange(next)}
 >
-  {#each READER_MODES as option (option)}
-    <button
-      type="button"
-      class="reader-mode-option whitespace-nowrap rounded px-2 py-1 transition-colors {mode === option ? 'bg-muted text-foreground font-medium' : 'text-muted-foreground hover:text-foreground'}"
-      aria-pressed={mode === option}
-      data-reader-mode={option}
-      onclick={() => {
-        if (mode !== option) onChange(option)
-      }}
-    >
-      {option === 'conversation' ? $_('viewer.readerConversation') : $_('viewer.readerTraditional')}
-    </button>
-  {/each}
-</div>
-
-<style>
-  .reader-mode-option { position: relative; min-width: max-content; flex: 0 0 auto; width: auto !important; padding: 0.25rem 0.5rem !important; }
-</style>
+  <Icon icon={mode === 'conversation' ? 'mdi:chat-outline' : 'mdi:email-outline'} class="w-5 h-5 text-muted-foreground" />
+</button>
