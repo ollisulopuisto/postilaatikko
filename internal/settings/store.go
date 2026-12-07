@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"strconv"
+	"sync"
 
 	"github.com/ollisulopuisto/postilaatikko/internal/database"
 	"github.com/ollisulopuisto/postilaatikko/internal/logging"
@@ -156,6 +157,12 @@ const DefaultMarkAsReadDelay = 1000
 type Store struct {
 	db  *database.DB
 	log zerolog.Logger
+
+	// Settings change only through Set in this process, so values once read
+	// are kept here. A detached window's ~25 setting reads then never queue
+	// behind sync or search holding every database connection.
+	mu    sync.RWMutex
+	known map[string]string
 }
 
 // NewStore creates a new settings store
@@ -171,15 +178,34 @@ func (s *Store) Get(key string) (string, error) {
 	if s == nil || s.db == nil {
 		return "", fmt.Errorf("settings store is not initialized")
 	}
-	var value string
+	s.mu.RLock()
+	value, ok := s.known[key]
+	s.mu.RUnlock()
+	if ok {
+		return value, nil
+	}
 	err := s.db.Reader().QueryRow("SELECT value FROM settings WHERE key = ?", key).Scan(&value)
 	if err == sql.ErrNoRows {
-		return "", nil
+		value, err = "", nil
 	}
 	if err != nil {
 		return "", fmt.Errorf("failed to get setting %s: %w", key, err)
 	}
+	// A Set that finished while this read ran holds the newer value.
+	s.remember(key, value, false)
 	return value, nil
+}
+
+func (s *Store) remember(key, value string, replace bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.known == nil {
+		s.known = make(map[string]string)
+	}
+	if _, ok := s.known[key]; ok && !replace {
+		return
+	}
+	s.known[key] = value
 }
 
 // Set sets a setting value
@@ -191,6 +217,7 @@ func (s *Store) Set(key, value string) error {
 	if err != nil {
 		return fmt.Errorf("failed to set setting %s: %w", key, err)
 	}
+	s.remember(key, value, true)
 
 	s.log.Debug().Str("key", key).Str("value", value).Msg("Setting updated")
 	return nil

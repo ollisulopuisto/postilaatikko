@@ -4,7 +4,7 @@ import './lib/iconify-offline'
 import { mount } from 'svelte'
 import { initI18n } from './lib/i18n'
 import MailWindowApp from './MailWindowApp.svelte'
-import { loadSettings } from './lib/stores/settings.svelte'
+import { loadSettings, type ThemeMode } from './lib/stores/settings.svelte'
 import { loadUIState } from './lib/stores/uiState.svelte'
 import { initTheme } from './lib/stores/theme.svelte'
 import { loadImageAllowlist } from './lib/stores/imageAllowlist.svelte'
@@ -33,8 +33,11 @@ async function bootstrap() {
   // database work, leaving a blank window until the IPC deadline expires.
   host.go.app.App = createMailWindowBackend(backend, {})
   await bootStep('translations', () => initI18n(), { onStep })
-  const theme = await bootStep('settings', () => loadSettings(), { onStep })
-  await bootStep('ui state', () => Promise.all([loadUIState(), loadImageAllowlist()]), { onStep })
+  // Preferences have defaults: a slow read opens the window with those
+  // rather than leaving it blank.
+  const onFallback = (error: Error) => console.warn('[mail-window]', error.message)
+  const theme = await bootStep('settings', () => loadSettings(), { onStep, fallback: (): ThemeMode => 'system', onFallback })
+  await bootStep('ui state', async () => { await Promise.all([loadUIState(), loadImageAllowlist()]) }, { onStep, fallback: () => undefined, onFallback })
   await bootStep('theme', () => initTheme(theme, GetSystemTheme), { onStep })
   installNativeMenu()
   mount(MailWindowApp, { target: document.getElementById('app')!, props: { config } })
