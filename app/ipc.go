@@ -63,8 +63,19 @@ func (a *App) handleIPCMessage(clientID string, msg ipc.Message) {
 		Msg("Received IPC message")
 
 	switch msg.Type {
-	case readerCallType, mailWindowCallType, composerCallType:
+	case composerCallType:
+		// Composer calls stay in order: an autosave must not land after send.
 		a.handleReaderCall(clientID, msg)
+
+	case readerCallType, mailWindowCallType:
+		// Answer each call on its own goroutine. The read loop delivers one
+		// window's messages in order, so handling them inline let one slow
+		// call stall every later call and left new windows blank. Replies
+		// carry the request ID.
+		go func() {
+			defer recoverPanic("app.ipc", "window call")
+			a.handleReaderCall(clientID, msg)
+		}()
 
 	case ipc.TypeMessageSent:
 		var payload ipc.MessageSentPayload

@@ -116,7 +116,9 @@ func (r *ReaderApp) Call(operation string, args json.RawMessage) (any, error) {
 	}
 	ctx, cancel := context.WithTimeout(r.ctx, 2*time.Minute)
 	defer cancel()
+	started := time.Now()
 	reply, err := r.client.SendAndWait(ctx, request)
+	logSlowWindowCall(os.Stderr, operation, time.Since(started), err)
 	if err != nil {
 		return nil, err
 	}
@@ -404,4 +406,18 @@ func (a *App) readerMethods() map[string]any {
 		"UndoOperation":                 a.UndoOperation,
 		"Unstar":                        a.Unstar,
 	}
+}
+
+// logSlowWindowCall writes calls slower than 2 s to the window's stderr, which
+// the main app saves as <cache>/logs/<kind>-window.log, so a stalled window
+// shows which call it waited on.
+func logSlowWindowCall(w io.Writer, operation string, took time.Duration, err error) {
+	if took < 2*time.Second {
+		return
+	}
+	line := fmt.Sprintf("%s slow window call %s took %s", time.Now().Format(time.RFC3339), operation, took.Round(time.Second))
+	if err != nil {
+		line += ": " + err.Error()
+	}
+	_, _ = fmt.Fprintln(w, line)
 }
