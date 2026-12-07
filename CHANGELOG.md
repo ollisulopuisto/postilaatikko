@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- The bar that appears when you select conversations shows "5 valittu" again instead of a sliver, and no longer runs past the list's edges. Its buttons are now icons; hover for the name.
+
 ## Postilaatikko 2026.12.07.6
 
 - The "N uutta tai muuttunutta" pill counted each new mail twice: once for itself and once for the old conversation it pushed off the end of the loaded list. Five new mails now show 5.
