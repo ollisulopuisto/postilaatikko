@@ -51,7 +51,7 @@ test('the print view runs no scripts and loads nothing remote unless images are 
 test('names and addresses are escaped', () => {
   const evil = buildPrintDocument({ subject: '<script>x</script>', span: '', allowRemoteImages: false, labels,
     messages: [{ from: { name: '<b>x</b>', email: 'a@b' }, to: [], cc: [], bcc: [], date: 'd', bodyHtml: '', attachments: [{ filename: '<img>', size: 1 }] }] })
-  assert.doesNotMatch(evil, /<script>|<b>x<\/b>|Liite: <img>/)
+  assert.doesNotMatch(evil, /<script|<b>x<\/b>|Liite: <img/i)
 })
 
 test('remote images are blocked with a placeholder; data images stay', () => {
