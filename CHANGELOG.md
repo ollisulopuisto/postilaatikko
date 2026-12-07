@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## Postilaatikko 2026.12.07.6
+
 - The "N uutta tai muuttunutta" pill counted each new mail twice: once for itself and once for the old conversation it pushed off the end of the loaded list. Five new mails now show 5.
 
 ## Postilaatikko 2026.12.07.5
