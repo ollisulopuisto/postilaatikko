@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## Postilaatikko 2026.12.07.5
+
 - Message toolbar buttons no longer lift, grow or cast a shadow on hover; they only show a grey hover background.
 
 ## Postilaatikko 2026.12.07.4
