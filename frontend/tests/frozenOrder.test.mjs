@@ -71,3 +71,24 @@ test('live headers stay bounded to frozen rows plus the current backend window',
     assert.ok(state.live.every(row => base.some(item => key(item) === key(row)) || next.some(item => key(item) === key(row))))
   }
 })
+
+// 2026-12-07: five new mails showed "10 uutta tai muuttunutta". The list loads
+// one page; the five oldest rows that fell off the page's end were counted as
+// removed. Rows pushed past a full page are not changes.
+test('rows pushed off the end of a full page by new arrivals are not counted', () => {
+  const row = n => ({ accountId: 'one', threadId: `t${n}`, unreadCount: 0 })
+  const page = [1, 2, 3, 4, 5, 6, 7, 8].map(row)
+  const state = freezeOrder(page, clone)
+  const arrivals = [101, 102, 103, 104, 105].map(row)
+  const next = updateFrozenOrder(state, [...arrivals, ...page.slice(0, 3)], key, signature)
+  assert.equal(next.changed.length, 5)
+})
+
+test('a row removed from inside a full page still counts', () => {
+  const row = n => ({ accountId: 'one', threadId: `t${n}`, unreadCount: 0 })
+  const page = [1, 2, 3, 4, 5, 6, 7, 8].map(row)
+  const state = freezeOrder(page, clone)
+  // t2 was archived elsewhere; t9 moved up to fill the page.
+  const next = updateFrozenOrder(state, [1, 3, 4, 5, 6, 7, 8, 9].map(row), key, signature)
+  assert.deepEqual(next.changed.sort(), [key(row(2)), key(row(9))].sort())
+})

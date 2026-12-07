@@ -7,7 +7,19 @@ export function updateFrozenOrder<T>(state: FrozenOrder<T>, incoming: T[], key: 
   const before = new Map(state.baseline.map(row => [key(row), signature(row)]))
   const after = new Map(incoming.map(row => [key(row), signature(row)]))
   const changed = new Set<string>()
-  for (const [id, value] of before) if (after.get(id) !== value) changed.add(id)
+  // The list loads one page. When new rows arrive at the top of a full page,
+  // the same number of oldest rows fall off its end: they moved past the page,
+  // they did not change. Counting them doubled "N new or changed".
+  const pushedOff = new Set<string>()
+  const arrivals = incoming.filter(row => !before.has(key(row))).length
+  if (incoming.length >= state.baseline.length) {
+    for (let i = state.baseline.length - 1; i >= 0 && pushedOff.size < arrivals; i--) {
+      const id = key(state.baseline[i])
+      if (after.has(id)) break
+      pushedOff.add(id)
+    }
+  }
+  for (const [id, value] of before) if (!pushedOff.has(id) && after.get(id) !== value) changed.add(id)
   for (const [id, value] of after) if (before.get(id) !== value) changed.add(id)
   // A date/sort-key change can reorder equal-looking rows too.
   const baselineKeys = state.baseline.map(key)
