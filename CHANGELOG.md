@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## Postilaatikko 2026.12.07.2
+
 - "Uusi posti-ikkuna" still went blank with "settings timed out after 15 s" in 2026.12.07.1. Settings are now kept in memory once read, so a new window no longer waits for database connections that sync or search are holding. If settings or window state are still slow, the window opens with default preferences instead of staying blank.
 
 ## Postilaatikko 2026.12.07.1
