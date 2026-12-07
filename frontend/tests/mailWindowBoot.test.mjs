@@ -29,3 +29,20 @@ test('every awaited startup step in the mail window is named', async () => {
     assert.ok(boot.includes(`bootStep('${name}'`), `step ${name} is wrapped`)
   }
 })
+
+// 2026.12.07.1: a window still went blank with "settings timed out after
+// 15 s". Preferences have defaults, so a slow settings or UI-state read must
+// open the window with those instead of stopping it.
+test('a step with a fallback opens with the fallback when it times out', async () => {
+  const warned = []
+  const value = await bootStep('settings', () => new Promise(() => {}), { timeoutMs: 30, fallback: () => 'system', onFallback: error => warned.push(error.message) })
+  assert.equal(value, 'system')
+  assert.match(warned[0], /settings timed out/)
+})
+
+test('settings and ui state fall back in the mail window; config does not', async () => {
+  const boot = await read('../src/mailWindow.ts')
+  assert.match(boot, /bootStep\('settings',[^\n]*fallback/)
+  assert.match(boot, /bootStep\('ui state',[^\n]*fallback/)
+  assert.doesNotMatch(boot, /bootStep\('config',[^\n]*fallback/)
+})
