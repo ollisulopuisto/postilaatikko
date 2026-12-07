@@ -46,9 +46,23 @@ func (e *Engine) gmailBody(ctx context.Context, c *gmail.Client, m *message.Mess
 		}
 		contentType := partHeader(part, "Content-Type")
 		_, params, _ := mime.ParseMediaType(contentType)
-		disposition, _, _ := mime.ParseMediaType(partHeader(part, "Content-Disposition"))
-		if part.Filename != "" || disposition == "attachment" || (disposition == "inline" && partHeader(part, "Content-ID") != "") {
-			att := &message.Attachment{ID: uuid.NewSHA1(uuid.NameSpaceURL, []byte(m.ID+":"+part.PartID+":"+part.Body.AttachmentID)).String(), MessageID: m.ID, Filename: part.Filename, ContentType: part.MIMEType, Size: part.Body.Size, ContentID: strings.Trim(partHeader(part, "Content-ID"), "<>"), IsInline: disposition == "inline"}
+		disposition, dispParams, _ := mime.ParseMediaType(partHeader(part, "Content-Disposition"))
+		mimeType := strings.ToLower(part.MIMEType)
+		// Like the raw MIME parser: any leaf that is not text, not a container
+		// and not a signature is a file, even without a filename or disposition
+		// (Outlook often names a file only in Content-Type).
+		implicitFile := len(part.Parts) == 0 && mimeType != "" && !strings.HasPrefix(mimeType, "text/") &&
+			!strings.HasPrefix(mimeType, "multipart/") && mimeType != reactions.GoogleMIME && !isSignaturePart(mimeType) &&
+			(part.Body.AttachmentID != "" || part.Body.Size > 0 || part.Body.Data != "")
+		if part.Filename != "" || disposition == "attachment" || (disposition == "inline" && partHeader(part, "Content-ID") != "") || implicitFile {
+			filename := part.Filename
+			if filename == "" {
+				filename = dispParams["filename"]
+			}
+			if filename == "" {
+				filename = params["name"]
+			}
+			att := &message.Attachment{ID: uuid.NewSHA1(uuid.NameSpaceURL, []byte(m.ID+":"+part.PartID+":"+part.Body.AttachmentID)).String(), MessageID: m.ID, Filename: filename, ContentType: part.MIMEType, Size: part.Body.Size, ContentID: strings.Trim(partHeader(part, "Content-ID"), "<>"), IsInline: disposition == "inline"}
 			if att.Filename == "" {
 				att.Filename = "attachment"
 			}

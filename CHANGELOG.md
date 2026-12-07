@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Gmail accounts: a file attached without a file name in its header (common from Outlook, for example an Excel sheet) no longer disappears from the message. The list showed a paperclip but the message had no attachment. Messages already opened keep the old result until their content is downloaded again.
+
 ## Postilaatikko 2026.12.07.7
 
 - The bar that appears when you select conversations shows "5 valittu" again instead of a sliver, and no longer runs past the list's edges. Its buttons are now icons; hover for the name.
