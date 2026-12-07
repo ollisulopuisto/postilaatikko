@@ -51,13 +51,13 @@
   tabindex="-1"
   onkeydown={handleKeydown}
 >
-  <span class="mr-auto min-w-0 truncate px-1 text-xs font-medium text-foreground sm:text-sm">
+  <span class="mr-auto shrink-0 whitespace-nowrap px-1 text-xs font-medium text-foreground sm:text-sm">
     {$_('messageList.selectedCount', { values: { count } })}
   </span>
   {#each primaryActions as action, index (action.id)}
     <button
       type="button"
-      class="inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-md px-2 text-xs text-muted-foreground transition-colors {attached ? 'hover:bg-amber-500/20 hover:text-amber-700 focus-visible:bg-amber-500/20' : 'hover:bg-muted hover:text-foreground'} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-sm"
+      class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-xs text-muted-foreground transition-colors {attached ? 'hover:bg-amber-500/20 hover:text-amber-700 focus-visible:bg-amber-500/20' : 'hover:bg-muted hover:text-foreground'} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-sm"
       title={action.shortcut ? withShortcut(action.label, action.shortcut) : action.label}
       aria-label={action.label}
       aria-keyshortcuts={action.shortcut ? ariaKeyshortcuts(action.shortcut) : undefined}
@@ -66,7 +66,7 @@
       onclick={() => action.id === 'mail.moveTo' ? onMove() : onAction(action.id)}
     >
       <Icon icon={action.icon} class="h-4 w-4" />
-      <span class={attached ? 'hidden sm:inline' : 'sr-only'}>{action.label}</span>
+      <span class="sr-only">{action.label}</span>
     </button>
   {/each}
   <DropdownMenu.Root>
