@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## Postilaatikko 2026.12.07.10
+
 - The print button works on macOS: it opens the standard print dialog with the open conversation. It used to do nothing, because the app's web view ignores web page printing.
 
 ## Postilaatikko 2026.12.07.9
