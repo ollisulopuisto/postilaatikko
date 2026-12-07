@@ -754,6 +754,8 @@ export function PreviewFilterRule(arg1:mailfilter.Rule):Promise<number>;
 
 export function PreviewMailboxPairingCode(arg1:string):Promise<app.PairingCodePreview>;
 
+export function PrintHTML(arg1:string,arg2:string):Promise<void>;
+
 export function ProcessPGPMessage(arg1:string):Promise<app.PGPViewResult>;
 
 export function ProcessSMIMEMessage(arg1:string):Promise<app.SMIMEViewResult>;

@@ -3,7 +3,7 @@
   import { onMount, onDestroy, tick, untrack } from 'svelte'
   import Icon from '@iconify/svelte'
   // @ts-ignore - wailsjs bindings
-  import { GetReaderIdentityEmails, GetIdentities, GetConversation, GetReadReceiptResponsePolicy, SendReadReceipt, IgnoreReadReceipt, GetMessageSource, ProcessSMIMEMessage, ProcessPGPMessage, FetchMessageBodyForAccount } from '../../../../wailsjs/go/app/App'
+  import { GetReaderIdentityEmails, GetIdentities, GetConversation, GetReadReceiptResponsePolicy, SendReadReceipt, IgnoreReadReceipt, GetMessageSource, ProcessSMIMEMessage, ProcessPGPMessage, FetchMessageBodyForAccount, PrintHTML } from '../../../../wailsjs/go/app/App'
   // @ts-ignore - wailsjs bindings
   import { MoveToInboxWithUndo, GetAccounts, MoveToFolderWithUndo, CopyToFolder, MarkAsRead, MarkAsUnread, Star, Unstar, ArchiveWithUndo, ArchiveAndMarkReadWithUndo, RemoveFromInboxWithUndo, TrashWithUndo, MarkAsSpamWithUndo, MarkAsNotSpamWithUndo, DeletePermanently, ResolveMailActionTarget, UndoOperation } from '../../../../wailsjs/go/app/App'
   // @ts-ignore - wailsjs path
@@ -1720,7 +1720,7 @@
     }
   }
 
-  function printDocument(subject: string, blocks: string[]) {
+  async function printDocument(subject: string, blocks: string[]) {
     const doc = `<!DOCTYPE html><html><head><meta charset="utf-8">
       <style>
         body { font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color: #000; background: #fff; margin: 0; padding: 0; font-size: 12px; line-height: 1.45; }
@@ -1736,6 +1736,15 @@
 
 </style></head>
       <body><h1>${escapeHtmlText(subject)}</h1>${blocks.join('')}</body></html>`
+
+    // macOS: WKWebView ignores window.print(), so the app prints natively.
+    // Other platforms report it unsupported and use the iframe below.
+    try {
+      await PrintHTML(doc, subject)
+      return
+    } catch (err) {
+      if (!String(err).includes('not supported')) console.error('Native print failed, trying the web view:', err)
+    }
 
     const frame = document.createElement('iframe')
     frame.setAttribute('aria-hidden', 'true')
@@ -1759,10 +1768,6 @@
   async function handlePrint() {
     // Print only the messages currently rendered (those with an EmailBody).
     const msgs = visibleMessages.filter((m) => emailBodyRefs[m.id])
-    if (msgs.length === 0) {
-      window.print()
-      return
-    }
     const blocks: string[] = []
     for (const m of msgs) {
       let body: string
@@ -1773,7 +1778,7 @@
       }
       blocks.push(buildPrintBlock(m, body))
     }
-    printDocument(conversation?.subject ?? '', blocks)
+    await printDocument(conversation?.subject ?? '', blocks)
   }
 
   // Read receipt handling

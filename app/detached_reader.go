@@ -375,6 +375,7 @@ func (a *App) readerMethods() map[string]any {
 		"GetSpellcheckLanguages":        a.GetSpellcheckLanguages,
 		"GetStartHidden":                a.GetStartHidden,
 		"GetSystemTheme":                a.GetSystemTheme,
+		"PrintHTML":                     a.PrintHTML,
 		"GetThemeMode":                  a.GetThemeMode,
 		"GetUIState":                    a.GetUIState,
 		"IgnoreReadReceipt":             a.IgnoreReadReceipt,
