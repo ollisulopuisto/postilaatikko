@@ -108,8 +108,8 @@ test('body fetch skips hidden duplicate copies even when given the full raw thre
   const handler = viewer.statements.find(node => ts.isFunctionDeclaration(node) && node.name?.text === 'fetchUnfetchedBodies')
   const js = ts.transpileModule(handler.getText(viewer), { compilerOptions: { module: ts.ModuleKind.ESNext } }).outputText
   const calls = []
-  const fetch = new Function('readerMessages', 'conversation', 'FetchMessageBodyForAccount', 'const viewGeneration = 0; let bodyFetchErrors = {};\n' + js + '\nreturn fetchUnfetchedBodies')(
-    readerMessages, { messages }, async (accountId, id) => { calls.push([accountId, id]); return null },
+  const fetch = new Function('readerMessages', 'conversation', 'FetchMessageBodyForAccount', 'fetchBodyOnce', 'const viewGeneration = 0; let bodyFetchErrors = {};\n' + js + '\nreturn fetchUnfetchedBodies')(
+    readerMessages, { messages }, async (accountId, id) => { calls.push([accountId, id]); return null }, (_accountId, _id, fetcher) => fetcher(),
   )
   await fetch(messages)
   assert.deepEqual(calls, [['a', 'visible']])

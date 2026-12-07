@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Reader: a message no longer stays on "Ladataan viestin sisältöä…" until you switch tabs. If the conversation reloaded (e.g. after a sync or marking it read) while the body was downloading, the finished body was thrown away; it is now kept and shown. Each body is downloaded once and shared by tabs and extra mail windows.
+
 ## Postilaatikko 2026.12.06.1
 
 - Search: an empty search (e.g. from the left-column search icon) invites you to type and points at the search operators, instead of saying "Ei tuloksia haulle """. The "0 tulosta" count and the save/sort row appear only once there is a query.

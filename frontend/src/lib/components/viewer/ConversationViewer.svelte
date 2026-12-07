@@ -15,6 +15,7 @@
   import InlineReply from './InlineReply.svelte'
   import { reactionLayout } from './reactionLayout'
   import { bubbleLayout, readerSelf, senderAddress } from './bubbleLayout'
+  import { fetchBodyOnce, withFetchedBodies } from './bodyFetch'
   import { deduplicateMessages } from './deduplicateMessages'
   import { accountStore, isConfiguredAccountEmail } from '$lib/stores/accounts.svelte'
   import ReaderModeToggle from './ReaderModeToggle.svelte'
@@ -584,7 +585,7 @@
     // Check if we have a recent snapshot for instant display
     const cached = threadId && folderId ? getThreadSnapshot(targetAccountId, folderId, threadId) : null
     if (cached) {
-      conversation = cached
+      conversation = withFetchedConversation(cached)
       // Auto-expand unread messages and the last message from cache
       if (cached.messages) {
         const newExpanded = new Set<string>()
@@ -690,7 +691,7 @@
 
       // Something changed — update conversation, preserving scroll position
       const scrollTop = contentContainerRef?.scrollTop ?? 0
-      conversation = updated
+      conversation = withFetchedConversation(updated)
 
       // Expand any new unread messages
       if (conversation.messages) {
@@ -703,6 +704,7 @@
         expandedMessages = newExpanded
         processSMIMEMessages(conversation.messages)
         processPGPMessages(conversation.messages)
+        void fetchUnfetchedBodies(readerMessages)
       }
 
       await tick()
@@ -729,7 +731,7 @@
         setThreadSnapshot(accountId, fid, tid, result)
       }
 
-      conversation = result
+      conversation = withFetchedConversation(result)
 
       // Auto-expand unread messages and the last message
       if (conversation?.messages) {
@@ -754,6 +756,8 @@
     } catch (err) {
       console.error('Failed to load conversation:', err)
       if (generation === viewGeneration && !conversation) error = $_('viewer.failedToLoad')
+      // The cached copy stays on screen; its missing bodies still need downloading.
+      if (generation === viewGeneration && conversation) void fetchUnfetchedBodies(readerMessages)
     } finally {
       // A newer load owns the loading state; leave it alone.
       if (generation === viewGeneration) {
@@ -837,6 +841,13 @@
   // Fetch bodies on-demand for messages that don't have them yet
   let bodyFetchErrors = $state<Record<string, string>>({})
 
+  function withFetchedConversation<T extends messageModels.Conversation | null>(value: T): T {
+    const current = value?.messages
+    if (!value || !current) return value
+    const messages = withFetchedBodies(current)
+    return (messages.some((m, i) => m !== current[i]) ? { ...value, messages } : value) as T
+  }
+
   async function fetchUnfetchedBodies(messages: messageModels.Message[]) {
     const generation = viewGeneration
     let refreshedConversation = false
@@ -847,11 +858,10 @@
       if ((msg as any).bodyFetched === false && !msg.bodyHtml && !msg.bodyText) {
         bodyFetchErrors = { ...bodyFetchErrors, [msg.id]: '' }
         try {
-          const updated = await FetchMessageBodyForAccount(msg.accountId, msg.id)
-          if (generation !== viewGeneration) {
-            continue
-          }
-          // Update the message in the conversation if still viewing
+          const updated = await fetchBodyOnce(msg.accountId, msg.id, () => FetchMessageBodyForAccount(msg.accountId, msg.id))
+          // Apply even if the conversation reloaded meanwhile: the body is the
+          // same, and dropping it left the loading spinner up until the next
+          // full reload. A different conversation simply has no such message.
           if (conversation?.messages) {
             const idx = conversation.messages.findIndex(m => m.id === msg.id)
             if (idx >= 0 && updated) {
@@ -861,9 +871,7 @@
             }
           }
         } catch (err) {
-          if (generation !== viewGeneration) {
-            continue
-          }
+          if (!conversation?.messages?.some(m => m.id === msg.id)) continue
           console.error('Failed to fetch body for message:', msg.id, err)
           // Rate limits, network failures and authorization errors do not mean
           // this message was deleted. Keep its header and offer an explicit retry.
