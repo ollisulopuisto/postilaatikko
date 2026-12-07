@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## Postilaatikko 2026.12.07.11
+
 - Printing has a new layout. The toolbar print button prints the whole thread, and each message has its own print button. Nothing in the messages is shortened: every message prints in full, with quotes, signatures, every address, the date and its attachments listed. Only the layout is compact: the subject once at the top, and two header lines per message instead of a table. Blocked remote images stay blocked in print too.
 
 ## Postilaatikko 2026.12.07.10
