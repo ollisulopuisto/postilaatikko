@@ -6,7 +6,7 @@
   import { createComposerEditor } from './composerEditor'
   import PlainTextEditor from './PlainTextEditor.svelte'
   import MarkdownEditor from '$lib/composer/markdownEditor/MarkdownEditor.svelte'
-  import { renderMarkdownEmail } from '$lib/composer/markdown'
+  import { renderMarkdownEmail, styleMarkdownEmail } from '$lib/composer/markdown'
   import { effectiveComposerFormat, htmlToMarkdown } from '$lib/composer/htmlToMarkdown'
   // @ts-ignore - Wails generated imports
   import { smtp, account, app, settings } from '../../../../wailsjs/go/models'
@@ -719,7 +719,7 @@
       // Plain text: text part only. Markdown: the source is the text part and
       // the HTML part is rendered from it.
       textContent = plainTextContent
-      htmlContent = isMarkdownMode ? addParagraphStyles(renderMarkdownEmail(plainTextContent)) : ''
+      htmlContent = isMarkdownMode ? styleMarkdownEmail(renderMarkdownEmail(plainTextContent)) : ''
     } else {
       // In rich text mode, we have both
       // Collect any untracked pasted images (WebKitGTK webkit-fake-url, etc.),

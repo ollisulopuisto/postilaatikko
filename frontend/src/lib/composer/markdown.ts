@@ -38,3 +38,30 @@ export function renderMarkdownEmail(source: string): string {
   const clean = source.replace(/\u200B/g, '')
   return marked.parse(clean, { async: false }) as string
 }
+
+// Inline styles, because many mail clients drop <style> blocks. Owner
+// 2026-12-07: readable size and line spacing, a blank line between paragraphs.
+const FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif"
+const BLOCK_STYLES: Record<string, string> = {
+  p: 'margin:0 0 1em',
+  ul: 'margin:0 0 1em;padding-left:1.5em',
+  ol: 'margin:0 0 1em;padding-left:1.5em',
+  li: 'margin:0 0 0.25em',
+  blockquote: 'margin:0 0 1em;padding:0 0 0 0.75em;border-left:3px solid #d0d7de;color:#57606a',
+  h1: 'margin:0 0 0.5em;font-size:1.5em;line-height:1.25',
+  h2: 'margin:0 0 0.5em;font-size:1.3em;line-height:1.25',
+  h3: 'margin:0 0 0.5em;font-size:1.15em;line-height:1.25',
+  pre: 'margin:0 0 1em;padding:0.75em;background:#f6f8fa;border-radius:6px;overflow:auto;font-size:13px;line-height:1.45',
+  hr: 'margin:1em 0;border:0;border-top:1px solid #d0d7de',
+}
+
+/** Wrap rendered Markdown in email-safe inline styles. */
+export function styleMarkdownEmail(html: string): string {
+  const styled = html
+    .replace(/<(p|ul|ol|li|blockquote|h1|h2|h3|pre|hr)(?=[\s>/])/g, (tag, name: string) => `${tag} style="${BLOCK_STYLES[name]}"`)
+    .replace(/<code>/g, '<code style="font-size:0.9em;background:#f6f8fa;padding:0.1em 0.3em;border-radius:4px">')
+    // Code inside <pre> keeps the block's look.
+    .replace(/(<pre [^>]*>)<code style="[^"]*">/g, '$1<code>')
+    .replace(/\n(?=<|$)/g, '')
+  return `<div style="font-family:${FONT};font-size:15px;line-height:1.5">${styled}</div>`
+}

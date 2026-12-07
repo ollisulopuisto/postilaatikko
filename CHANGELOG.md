@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Mail written in Markdown looks cleaner for recipients: a readable 15 px system font with 1.5 line spacing, a blank line's worth of space between paragraphs, and tidy lists, quotes, headings and code. Paragraphs used to run together with no gap.
+
 ## Postilaatikko 2026.12.07.8
 
 - Gmail accounts: a file attached without a file name in its header (common from Outlook, for example an Excel sheet) no longer disappears from the message. The list showed a paperclip but the message had no attachment. Messages already opened keep the old result until their content is downloaded again.
