@@ -113,7 +113,7 @@
   import { runMessageMutation, runArchiveMutation } from '$lib/components/list/mutationInFlight'
   import { messageAnimations } from '$lib/stores/messageAnimations.svelte'
   // @ts-ignore - wailsjs path
-  import { PrepareComposerReply, GetPendingMailto, GetDraftForEdit, DeleteDraft, ClearDraftHistory, SendMessageWithDraftGuard, DispatchRemotePendingSend, CancelPendingSend, CompletePendingSend, DismissFilterSuggestion, MarkFilterSuggestionCreated, ListPendingSends, MarkAsRead, MarkAsUnread, Star, Unstar, ArchiveWithUndo, ArchiveAndMarkReadWithUndo, MarkAsSpamWithUndo, MarkAsNotSpamWithUndo, ResolveMailActionTarget, GetMessage, UndoOperation, UndoLatestWithResult, SyncMailboxActionEvents, GetTermsAccepted, SetTermsAccepted, RefreshWindowConstraints, AcceptCertificate, GetStartHiddenActive, CloseWindow, QuitApp, RequestQuitApp, CancelQuitAppRequest, OpenComposerWindow, OpenMailWindow, OpenReaderWindow, GetSystemTheme, NotifyStartupComplete, GetOAuthBuildStatus, GetOAuthWarningDisabled, SetOAuthWarningDisabled, GetLastSeenVersion, SetLastSeenVersion, GetAppInfo, GetWindowDecorationStatus } from '../wailsjs/go/app/App.js'
+  import { PrepareComposerReply, GetPendingMailto, GetDraftForEdit, DeleteDraft, ClearDraftHistory, SendMessageWithDraftGuard, DispatchRemotePendingSend, CancelPendingSend, CompletePendingSend, DismissFilterSuggestion, MarkFilterSuggestionCreated, ListPendingSends, MarkAsRead, MarkAsUnread, Star, Unstar, ArchiveWithUndo, ArchiveAndMarkReadWithUndo, MarkAsSpamWithUndo, MarkAsNotSpamWithUndo, ResolveMailActionTarget, GetMessage, UndoOperation, UndoLatestWithResult, SyncMailboxActionEvents, GetTermsAccepted, SetTermsAccepted, RefreshWindowConstraints, AcceptCertificate, GetStartHiddenActive, CloseWindow, QuitApp, RequestQuitApp, CancelQuitAppRequest, OpenComposerWindow, OpenReaderWindow, GetSystemTheme, NotifyStartupComplete, GetOAuthBuildStatus, GetOAuthWarningDisabled, SetOAuthWarningDisabled, GetLastSeenVersion, SetLastSeenVersion, GetAppInfo, GetWindowDecorationStatus } from '../wailsjs/go/app/App.js'
   // @ts-ignore - wailsjs path
   import { smtp, folder, certificate, operations } from '../wailsjs/go/models'
   // @ts-ignore - wailsjs runtime
@@ -1304,7 +1304,11 @@
       add(id, () => executeCommand(id), () => noComposer() && (id==='app.search' ? mail() || !!getPaneNav('messageList')?.focusSearch : id.startsWith('view.') || ['app.preferences','app.shortcuts','theme.toggle'].includes(id) || mail()))
     }
     add('view.scheduled', () => setActiveExtension('scheduled'))
-    add('window.new',()=>OpenMailWindow(selectedAccountId || '', selectedFolderId || '', selectedFolderName, selectedFolderType || 'inbox', selectedThreadId || '', selectedConversationAccountId || '', selectedConversationFolderId || '', messageListRef?.getSearchQuery() || ''),mail)
+    // Shelved 2026-12-07: "Uusi posti-ikkuna" opens a blank window ("Opening mail… settings").
+    // To restore, re-import OpenMailWindow, uncomment this, the toolbar button below, the button and command in
+    // MailWindowApp.svelte, and put back in internal/nativemenu/catalog.json (File menu, last item):
+    //   { "label": "New Mail Window…", "id": "window.new", "key": "⌘⇧N" }
+    // add('window.new',()=>OpenMailWindow(selectedAccountId || '', selectedFolderId || '', selectedFolderName, selectedFolderType || 'inbox', selectedThreadId || '', selectedConversationAccountId || '', selectedConversationFolderId || '', messageListRef?.getSearchQuery() || ''),mail)
     add('nav.folderFirst',()=>sidebarRef?.selectFirstFolder(),mail)
     add('nav.folderLast',()=>sidebarRef?.selectLastFolder(),mail)
     add('nav.toggleAccount',()=>sidebarRef?.toggleFocusedAccount(),mail)
@@ -2735,9 +2739,11 @@
             </div>
           {/each}
         </div>
+        <!-- Shelved 2026-12-07 (blank mail window); see 'window.new' above.
         <button class="flex shrink-0 items-center gap-1 rounded px-2 py-1 text-xs text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" title={$_('mailWindow.newWindow')} aria-label={$_('mailWindow.newWindow')} onclick={() => OpenMailWindow(selectedAccountId || '', selectedFolderId || '', selectedFolderName, selectedFolderType || 'inbox', selectedThreadId || '', selectedConversationAccountId || '', selectedConversationFolderId || '', messageListRef?.getSearchQuery() || '').catch(error => toasts.error(String(error)))}>
             <Icon icon="mdi:open-in-new" width="16" />{$_('mailWindow.newWindow')}
         </button>
+        -->
       </div>
     {/if}
     {#if getActiveExtension() === 'mail'}
