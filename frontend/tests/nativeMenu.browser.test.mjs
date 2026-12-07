@@ -223,7 +223,7 @@ test('real App native menus reuse navigation and isolate Calendar, Contacts and 
     assert.equal(await page.evaluate(()=>window.backendCalls.filter(([name])=>name==='DeletePermanently').length),0)
     await page.goto('http://127.0.0.1:5189/mail-window.html',{waitUntil:'domcontentloaded'})
     await page.waitForFunction(()=>window.states.at(-1)?.enabled.includes('nav.next'))
-    assert.equal(await enabled('window.new'),true)
+    // window.new was shelved on 2026-12-07 (tests/mailWindowHidden.test.mjs).
     await page.goto('http://127.0.0.1:5189/composer.html',{waitUntil:'domcontentloaded'})
     await page.locator('[data-composer-root]').waitFor()
     await page.waitForFunction(()=>window.states.at(-1)?.enabled.includes('composer.attach'))

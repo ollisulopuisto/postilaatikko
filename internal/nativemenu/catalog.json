@@ -85,11 +85,6 @@
         "id": "app.close",
         "key": "⌘W",
         "shortcutId": "app.closeTab"
-      },
-      {
-        "label": "New Mail Window…",
-        "id": "window.new",
-        "key": "⌘⇧N"
       }
     ]
   },

@@ -335,7 +335,7 @@
     const available=()=>active&&mailActive&&!document.querySelector('[data-composer-root]')
     const listActive=()=>available()&&!readerTab&&getFocusedPane()==='messageList'
     const commands:Record<string,()=>unknown>={
-      'app.close':Quit,'window.new':newWindow,'app.compose':compose,'app.search':()=>openAllMail(),'app.find':findInMessage,
+      'app.close':Quit,/* 'window.new':newWindow, (shelved 2026-12-07) */'app.compose':compose,'app.search':()=>openAllMail(),'app.find':findInMessage,
       'nav.next':()=>list?.selectNext(),'nav.prev':()=>list?.selectPrevious(),'nav.first':()=>list?.selectFirst(),'nav.last':()=>list?.selectLast(),
       'nav.open':()=>list?.openSelected(),'nav.toggleCheck':()=>list?.toggleCheck(),'nav.checkAll':()=>list?.selectAll(),
       'nav.nextCheck':()=>list?.selectNextWithCheck(),'nav.prevCheck':()=>list?.selectPreviousWithCheck(),
@@ -381,7 +381,9 @@
       {#if !scopes.some(scope => scopeKey(scope) === currentKey)}<option value={currentKey}>{label(windowState.scope)}</option>{/if}
       {#each scopes as scope (scopeKey(scope))}<option value={scopeKey(scope)}>{label(scope)}</option>{/each}
     </select>
+    <!-- Shelved 2026-12-07 (blank mail window):
     <button class="rounded p-2 hover:bg-muted" title={$_('mailWindow.newWindow')} aria-label={$_('mailWindow.newWindow')} onclick={newWindow}><Icon icon="mdi:open-in-new" width="20" /></button>
+    -->
     <button class="rounded p-2 hover:bg-muted" title={$_('mailWindow.compose')} aria-label={$_('mailWindow.compose')} onclick={compose}><Icon icon="mdi:pencil" width="20" /></button>
     <label class="width-control text-xs">{$_('mailWindow.listWidth')}<input type="range" min="280" max="600" step="10" bind:value={listWidth} /></label>
     {#if windowState.thread}<button class="rounded p-2 hover:bg-muted" onclick={() => readerOnly = !readerOnly} aria-pressed={readerOnly} title={$_('mailWindow.focus')} aria-label={$_('mailWindow.focus')}><Icon icon="mdi:arrow-expand" width="20" /></button>{/if}
