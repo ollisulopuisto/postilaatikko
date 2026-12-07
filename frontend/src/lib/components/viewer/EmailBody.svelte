@@ -9,6 +9,7 @@
   import { GetInlineAttachmentsForAccount, AddImageAllowlist, OpenURL, SetAlwaysLoadImages, ResolveLinkViaCloudflareDNS } from '../../../../wailsjs/go/app/App'
   import { linkifyText, isAllowedEmailURL } from '../../utils/emailLinks'
   import { hasBlockedRemoteImages, restoreBlockedImages } from '../../utils/blockedImages'
+  import { blockRemoteImages, CSS_REMOTE_URL_PATTERN } from '../../utils/remoteImages'
   import { getCached, setCache, getCacheGeneration } from '../../stores/inlineAttachmentCache'
   import { isImageAllowedSync, refreshImageAllowlist } from '$lib/stores/imageAllowlist.svelte'
   import { setFocusedPane, focusPreviousPane, focusNextPane } from '$lib/stores/keyboard.svelte'
@@ -86,21 +87,13 @@
   // to constantly re-render and consume excessive (>100%) CPU cycles.
   const loadingPlaceholder = `data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='80' viewBox='0 0 120 80'%3E%3Crect fill='%23f3f4f6' width='120' height='80' rx='4'/%3E%3Cg transform='translate(60,35)'%3E%3Ccircle cx='0' cy='0' r='10' fill='none' stroke='%239ca3af' stroke-width='2' stroke-dasharray='16 8'/%3E%3C/g%3E%3Ctext x='60' y='62' text-anchor='middle' fill='%239ca3af' font-size='9' font-family='sans-serif'%3ELoading...%3C/text%3E%3C/svg%3E`
 
-  // Regex pattern for CSS url() with remote http(s) URLs.
-  // Handles all quote styles: raw ' or ", decimal &#39;/&#34;, hex &#x27;/&#x22;, named &apos;/&quot;
-  const CSS_QUOTE = `(?:['"]|&#(?:39|x27|34|x22);|&(?:apos|quot);)?`
-  const CSS_REMOTE_URL_PATTERN = `url\\(\\s*${CSS_QUOTE}\\s*https?://[^)]*?${CSS_QUOTE}\\s*\\)`
-
   // Bolt optimization: Pre-compile regular expressions once instead of recompiling
   // `new RegExp(CSS_REMOTE_URL_PATTERN)` on every email render or derived state calculation.
   // Pre-compiled regexes eliminate repeated regex compilation overhead in the reader hot path.
   const REMOTE_IMG_RE = /<img[^>]+src=["'](https?:\/\/[^"']+)["']/i
   const CSS_REMOTE_URL_RE = new RegExp(CSS_REMOTE_URL_PATTERN, 'i')
-  const CSS_REMOTE_URL_GLOBAL_RE = new RegExp(CSS_REMOTE_URL_PATTERN, 'gi')
   const BG_ATTR_RE = /\bbackground\s*=\s*["'](https?:\/\/[^"']+)["']/i
   const CID_IMG_RE = /src=["']cid:([^"']+)["']/gi
-  const BLOCK_IMG_RE = /(<img[^>]+)src=["'](https?:\/\/[^"']+)["']([^>]*>)/gi
-  const BG_ATTR_GLOBAL_RE = /\bbackground\s*=\s*["'](https?:\/\/[^"']+)["']/gi
 
   function checkForRemoteImages(html: string): boolean {
     if (!html) return false
@@ -128,25 +121,8 @@
     // Backend uses bluemonday in sync fetch and ParseDecryptedBody.
     let processed = processCidReferences(html)
     if (blockImages) {
-      // Block <img> tags with remote sources
-      BLOCK_IMG_RE.lastIndex = 0
-      processed = processed.replace(
-        BLOCK_IMG_RE,
-        (match, before, src, after) => {
-          const placeholder = `data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='60' viewBox='0 0 100 60'%3E%3Crect fill='%23e5e7eb' width='100' height='60'/%3E%3Ctext x='50' y='35' text-anchor='middle' fill='%239ca3af' font-size='10' font-family='sans-serif'%3EImage blocked%3C/text%3E%3C/svg%3E`
-          return `${before}src="${placeholder}" data-blocked-src="${encodeURIComponent(src)}"${after}`
-        }
-      )
-      // Block remote URLs in CSS url() references (covers background-image, background, etc.)
-      // Handles all quote encodings: raw, decimal entities, hex entities, named entities
-      CSS_REMOTE_URL_GLOBAL_RE.lastIndex = 0
-      processed = processed.replace(CSS_REMOTE_URL_GLOBAL_RE, 'url()')
-      // Block HTML background attribute with remote URLs
-      BG_ATTR_GLOBAL_RE.lastIndex = 0
-      processed = processed.replace(
-        BG_ATTR_GLOBAL_RE,
-        'background=""'
-      )
+      // Same blocking as the printout (lib/utils/remoteImages).
+      processed = blockRemoteImages(processed)
     } else {
       // HTML from the reply extractor arrives with remote images already blocked
       // (placeholder plus data-original-src); loading images puts the address back.

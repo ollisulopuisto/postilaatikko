@@ -454,6 +454,8 @@
     "expandAll": "Expand All",
     "collapseAll": "Collapse All",
     "print": "Print",
+    "printMessage": "Print message",
+    "printAttachment": "Attachment",
     "editDraft": "Edit Draft",
     "copyEmail": "Click to copy email address",
     "copySource": "Copy source",
