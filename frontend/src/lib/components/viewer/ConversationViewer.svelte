@@ -3,7 +3,7 @@
   import { onMount, onDestroy, tick, untrack } from 'svelte'
   import Icon from '@iconify/svelte'
   // @ts-ignore - wailsjs bindings
-  import { GetReaderIdentityEmails, GetIdentities, GetConversation, GetReadReceiptResponsePolicy, SendReadReceipt, IgnoreReadReceipt, GetMessageSource, ProcessSMIMEMessage, ProcessPGPMessage, FetchMessageBodyForAccount, PrintHTML } from '../../../../wailsjs/go/app/App'
+  import { GetReaderIdentityEmails, GetIdentities, GetConversation, GetReadReceiptResponsePolicy, SendReadReceipt, IgnoreReadReceipt, GetMessageSource, ProcessSMIMEMessage, ProcessPGPMessage, FetchMessageBodyForAccount, PrintHTML, GetInlineAttachmentsForAccount, GetMessageAttachments } from '../../../../wailsjs/go/app/App'
   // @ts-ignore - wailsjs bindings
   import { MoveToInboxWithUndo, GetAccounts, MoveToFolderWithUndo, CopyToFolder, MarkAsRead, MarkAsUnread, Star, Unstar, ArchiveWithUndo, ArchiveAndMarkReadWithUndo, RemoveFromInboxWithUndo, TrashWithUndo, MarkAsSpamWithUndo, MarkAsNotSpamWithUndo, DeletePermanently, ResolveMailActionTarget, UndoOperation } from '../../../../wailsjs/go/app/App'
   // @ts-ignore - wailsjs path
@@ -16,6 +16,8 @@
   import { reactionLayout } from './reactionLayout'
   import { bubbleLayout, readerSelf, senderAddress } from './bubbleLayout'
   import { fetchBodyOnce, withFetchedBodies } from './bodyFetch'
+  import { buildPrintDocument, type PrintMessage, type PrintAttachment } from './printLayout'
+  import { blockRemoteImages } from '$lib/utils/remoteImages'
   import { deduplicateMessages } from './deduplicateMessages'
   import { accountStore, isConfiguredAccountEmail } from '$lib/stores/accounts.svelte'
   import ReaderModeToggle from './ReaderModeToggle.svelte'
@@ -39,7 +41,9 @@
   import { withShortcut, ariaKeyshortcuts } from '$lib/keyboard/format'
   import { _ } from '$lib/i18n'
   import { isDialogGuardActive, onDialogGuardChange, dialogGuardOpen, dialogGuardClose } from '$lib/stores/dialogGuard'
-  import { getShowViewerCircles, getDarkMailContent, getMarkAsReadDelay } from '$lib/stores/settings.svelte'
+  import { getShowViewerCircles, getDarkMailContent, getMarkAsReadDelay, getAlwaysLoadImages } from '$lib/stores/settings.svelte'
+  import { isImageAllowedSync } from '$lib/stores/imageAllowlist.svelte'
+  import { linkifyText } from '$lib/utils/emailLinks'
   import { getIsDarkActive } from '$lib/stores/theme.svelte'
   import { contactPhotos } from '$lib/stores/contactPhotos.svelte'
   import { PendingReadOnLeave } from './pendingReadOnLeave'
@@ -1632,25 +1636,74 @@
     }
   }
 
-  function escapeHtmlText(s: string): string {
-    return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+  // Print (owner 2026-12-07): the toolbar prints the thread, a message's own
+  // printer button prints that message. Printing is often proof, so content is
+  // never shortened; printLayout only makes the headers compact.
+  async function printableBody(original: messageModels.Message): Promise<{ html: string; remoteImages: boolean }> {
+    let msg = original
+    if ((msg as any).bodyFetched === false && !msg.bodyHtml && !msg.bodyText) {
+      try {
+        const fetched = await fetchBodyOnce(msg.accountId, msg.id, () => FetchMessageBodyForAccount(msg.accountId, msg.id))
+        if (fetched) msg = { ...msg, bodyHtml: fetched.bodyHtml, bodyText: fetched.bodyText } as messageModels.Message
+      } catch (err) {
+        console.warn('Print: message content unavailable', msg.id, err)
+      }
+    }
+    const pgp = msg.hasPGP ? pgpResults[msg.id] : undefined
+    const smime = msg.hasSMIME ? smimeResults[msg.id] : undefined
+    const html = pgp ? pgp.bodyHtml : smime ? smime.bodyHtml : msg.bodyHtml
+    const text = pgp ? pgp.bodyText : smime ? smime.bodyText : msg.bodyText
+    const remoteImages = getAlwaysLoadImages() || isImageAllowedSync(msg.fromEmail) || messagesWithImagesLoaded.has(msg.id)
+    if (html) {
+      let out = html
+      if (/src=["']cid:/i.test(out)) {
+        try {
+          const inline = (await GetInlineAttachmentsForAccount(msg.accountId, msg.cachedBodySourceId || msg.id)) || {}
+          out = out.replace(/src=["']cid:([^"']+)["']/gi, (match, cid) => inline[cid] ? `src="${inline[cid]}"` : match)
+        } catch (err) {
+          console.warn('Print: inline images unavailable', msg.id, err)
+        }
+      }
+      return { html: remoteImages ? out : blockRemoteImages(out), remoteImages }
+    }
+    return { html: text ? `<div style="white-space:pre-wrap">${linkifyText(text)}</div>` : '', remoteImages: false }
   }
 
-  function printRecipientsRow(label: string, raw: string | undefined): string {
-    const list = parseRecipients(raw)
-    if (list.length === 0) return ''
-    const people = list.map((r) => escapeHtmlText(formatEmailForCopy(r.name, r.email))).join(', ')
-    return `<tr><td class="lbl">${label}</td><td>${people}</td></tr>`
+  async function printableAttachments(msg: messageModels.Message): Promise<PrintAttachment[]> {
+    if (!msg.hasAttachments) return []
+    try {
+      const list = await GetMessageAttachments(msg.accountId, msg.cachedBodySourceId || msg.id)
+      return (list || []).filter(a => !a.isInline).map(a => ({ filename: a.filename, size: a.size }))
+    } catch (err) {
+      console.warn('Print: attachment list unavailable', msg.id, err)
+      return []
+    }
   }
 
-  function buildPrintBlock(msg: messageModels.Message, bodyHtml: string): string {
-    const header = `<table class="hdr">
-      <tr><td class="lbl">From</td><td>${escapeHtmlText(formatEmailForCopy(msg.fromName, msg.fromEmail))}</td></tr>
-      ${printRecipientsRow('To', msg.toList)}
-      ${printRecipientsRow('Cc', msg.ccList)}
-      <tr><td class="lbl">Date</td><td>${escapeHtmlText(formatDate(msg.date))}</td></tr>
-    </table>`
-    return `<section class="msg">${header}<div class="body">${bodyHtml}</div></section>`
+  async function printMessages(msgs: messageModels.Message[]) {
+    if (msgs.length === 0) return
+    const messages: PrintMessage[] = []
+    let allowRemoteImages = false
+    for (const msg of msgs) {
+      const body = await printableBody(msg)
+      allowRemoteImages ||= body.remoteImages
+      messages.push({
+        from: { name: msg.fromName, email: msg.fromEmail },
+        to: parseRecipients(msg.toList),
+        cc: parseRecipients(msg.ccList),
+        bcc: parseRecipients(msg.bccList),
+        date: formatDate(msg.date),
+        bodyHtml: body.html,
+        attachments: await printableAttachments(msg),
+      })
+    }
+    const thread = msgs.length > 1
+    const subject = (thread ? conversation?.subject : msgs[0].subject) || conversation?.subject || ''
+    const span = thread
+      ? `${$_('viewer.threadCount', { values: { count: msgs.length } })} · ${formatDate(msgs[0].date)} – ${formatDate(msgs[msgs.length - 1].date)}`
+      : formatDate(msgs[0].date)
+    const labels = { to: $_('composer.to'), cc: $_('composer.cc'), bcc: $_('composer.bcc'), attachment: $_('viewer.printAttachment') }
+    await printDocument(subject, buildPrintDocument({ subject, span, messages, labels, allowRemoteImages }))
   }
 
   // --- Add to Calendar handoff (P-022) -----------------------------------------
@@ -1720,23 +1773,7 @@
     }
   }
 
-  async function printDocument(subject: string, blocks: string[]) {
-    const doc = `<!DOCTYPE html><html><head><meta charset="utf-8">
-      <style>
-        body { font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color: #000; background: #fff; margin: 0; padding: 0; font-size: 12px; line-height: 1.45; }
-        h1 { font-size: 15px; margin: 0 0 14px; }
-        .msg { margin-bottom: 20px; }
-        .msg + .msg { border-top: 2px solid #ddd; padding-top: 14px; }
-        .hdr { border-collapse: collapse; margin-bottom: 10px; font-size: 11px; }
-        .hdr td { vertical-align: top; padding: 1px 0; }
-        .hdr td.lbl { color: #555; font-weight: 600; padding-right: 12px; white-space: nowrap; }
-        .body { font-size: 12px; }
-        .body img { max-width: 100%; height: auto; }
-        @page { margin: 14mm; }
-
-</style></head>
-      <body><h1>${escapeHtmlText(subject)}</h1>${blocks.join('')}</body></html>`
-
+  async function printDocument(subject: string, doc: string) {
     // macOS: WKWebView ignores window.print(), so the app prints natively.
     // Other platforms report it unsupported and use the iframe below.
     try {
@@ -1766,19 +1803,8 @@
   }
 
   async function handlePrint() {
-    // Print only the messages currently rendered (those with an EmailBody).
-    const msgs = visibleMessages.filter((m) => emailBodyRefs[m.id])
-    const blocks: string[] = []
-    for (const m of msgs) {
-      let body: string
-      try {
-        body = await emailBodyRefs[m.id].getPrintableHtml()
-      } catch {
-        body = ''
-      }
-      blocks.push(buildPrintBlock(m, body))
-    }
-    await printDocument(conversation?.subject ?? '', blocks)
+    // The whole thread (or the focused message in message focus mode).
+    await printMessages(visibleMessages)
   }
 
   // Read receipt handling
@@ -2512,6 +2538,14 @@
                         onclick={(e) => { e.stopPropagation(); onToggleMessageFocus?.(msg.id) }}
                       >
                         <Icon icon={isFocusedMsg ? 'mdi:target-variant' : 'mdi:target'} class="w-4 h-4 text-muted-foreground" />
+                      </button>
+                      <button
+                        class="p-1 rounded hover:bg-muted transition-colors"
+                        title={$_('viewer.printMessage')}
+                        aria-label={$_('viewer.printMessage')}
+                        onclick={(e) => { e.stopPropagation(); void printMessages([msg]) }}
+                      >
+                        <Icon icon="mdi:printer-outline" class="w-4 h-4 text-muted-foreground" />
                       </button>
                       <Icon
                         icon={isExpanded ? 'mdi:chevron-up' : 'mdi:chevron-down'}

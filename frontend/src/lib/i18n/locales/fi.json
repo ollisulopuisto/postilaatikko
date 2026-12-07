@@ -454,6 +454,8 @@
     "expandAll": "Laajenna kaikki",
     "collapseAll": "Tiivistä kaikki",
     "print": "Tulosta",
+    "printMessage": "Tulosta viesti",
+    "printAttachment": "Liite",
     "editDraft": "Muokkaa luonnosta",
     "copyEmail": "Kopioi sähköpostiosoite napsauttamalla",
     "copySource": "Kopioi lähdekoodi",
