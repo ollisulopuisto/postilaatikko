@@ -17,6 +17,7 @@
   import { bubbleLayout, readerSelf, senderAddress } from './bubbleLayout'
   import { fetchBodyOnce, withFetchedBodies } from './bodyFetch'
   import { buildPrintDocument, type PrintMessage, type PrintAttachment } from './printLayout'
+  import { withReadablePrintColors } from './printColors'
   import { blockRemoteImages } from '$lib/utils/remoteImages'
   import { deduplicateMessages } from './deduplicateMessages'
   import { accountStore, isConfiguredAccountEmail } from '$lib/stores/accounts.svelte'
@@ -1774,6 +1775,8 @@
   }
 
   async function printDocument(subject: string, doc: string) {
+    // Backgrounds don't print; text that only read on one is darkened.
+    doc = await withReadablePrintColors(doc)
     // macOS: WKWebView ignores window.print(), so the app prints natively.
     // Other platforms report it unsupported and use the iframe below.
     try {
