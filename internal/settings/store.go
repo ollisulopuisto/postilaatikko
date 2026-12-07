@@ -172,7 +172,7 @@ func (s *Store) Get(key string) (string, error) {
 		return "", fmt.Errorf("settings store is not initialized")
 	}
 	var value string
-	err := s.db.QueryRow("SELECT value FROM settings WHERE key = ?", key).Scan(&value)
+	err := s.db.Reader().QueryRow("SELECT value FROM settings WHERE key = ?", key).Scan(&value)
 	if err == sql.ErrNoRows {
 		return "", nil
 	}

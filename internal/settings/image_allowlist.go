@@ -87,7 +87,7 @@ func (s *ImageAllowlistStore) IsAllowed(email string) (bool, error) {
 	domain := parts[1]
 
 	var count int
-	err := s.db.QueryRow(`
+	err := s.db.Reader().QueryRow(`
 		SELECT COUNT(*) FROM image_allowlist
 		WHERE (type = 'sender' AND value = ?)
 		   OR (type = 'domain' AND value = ?)
@@ -102,7 +102,7 @@ func (s *ImageAllowlistStore) IsAllowed(email string) (bool, error) {
 
 // List returns all allowlist entries
 func (s *ImageAllowlistStore) List() ([]*AllowlistEntry, error) {
-	rows, err := s.db.Query(`
+	rows, err := s.db.Reader().Query(`
 		SELECT id, type, value, created_at
 		FROM image_allowlist
 		ORDER BY created_at DESC
