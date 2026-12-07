@@ -3,7 +3,7 @@
 ## [Unreleased]
 
 - Bubble reading mode now hides quoted history and signatures again when the app runs against the mail helper. The split was being attempted on the desktop, which holds no mail, so every bubble showed the whole original with all its quotes.
-- In bubble mode, mail you sent from an address that isn't the reading account's own (another of your accounts or an alias) now sits on the right instead of the left.
+- In bubble mode, mail you sent from an address that isn't the reading account's own (another of your accounts or an alias) now sits on the right instead of the left. With the mail helper, aliases from Settings → Accounts now count as yours too; before, the reader's list of your addresses came back empty in that mode.
 - The reading-mode button is now a two-part toggle with both modes always visible (bubbles and list), the current one highlighted. The list icon replaces the envelope that looked like "mark as read".
 
 ## Postilaatikko 2026.12.07.13

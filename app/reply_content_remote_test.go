@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"github.com/ollisulopuisto/postilaatikko/internal/account"
 	automationclient "github.com/ollisulopuisto/postilaatikko/internal/automation/client"
 	v1 "github.com/ollisulopuisto/postilaatikko/internal/automation/v1"
 	"github.com/ollisulopuisto/postilaatikko/internal/email/replycontent"
@@ -59,5 +60,39 @@ func TestRemoteGetReplyContentUsesHelperExtraction(t *testing.T) {
 	}
 	if gotMode != v1.FetchCachedOnly {
 		t.Fatalf("mode = %q, want cached-only when fetch is false", gotMode)
+	}
+}
+
+// The bubble reader puts mail from any of my addresses on the right. In helper
+// mode the desktop has no account store, so the list must come from the helper,
+// aliases (identities) included.
+func TestRemoteReaderIdentityEmailsIncludeHelperAliases(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/v1/accounts":
+			_ = json.NewEncoder(w).Encode(v1.Response[[]v1.AccountSummary]{Data: []v1.AccountSummary{{ID: "account-a", Name: "A", Email: "me@gmail.example", Enabled: true}}})
+		case "/v1/accounts/account-a/identities":
+			_ = json.NewEncoder(w).Encode(v1.Response[[]*account.Identity]{Data: []*account.Identity{{ID: "id-1", AccountID: "account-a", Email: "me@iki.example"}}})
+		default:
+			t.Errorf("unexpected remote request: %s", r.URL)
+			http.NotFound(w, r)
+		}
+	}))
+	defer server.Close()
+	app := &App{
+		ctx:               context.Background(),
+		remoteServiceMode: true,
+		mailboxService: &mailboxServiceConnector{
+			client:     automationclient.New(automationclient.Config{Endpoint: server.URL, Token: "device-token"}),
+			statusFunc: func(context.Context) MailboxServiceStatus { return MailboxServiceStatus{Connected: true} },
+		},
+	}
+	emails, err := app.GetReaderIdentityEmails()
+	if err != nil {
+		t.Fatalf("GetReaderIdentityEmails: %v", err)
+	}
+	if len(emails) != 2 || emails[0] != "me@gmail.example" || emails[1] != "me@iki.example" {
+		t.Fatalf("emails = %v", emails)
 	}
 }
