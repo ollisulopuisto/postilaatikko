@@ -352,6 +352,7 @@
   export function openVirtualFolderDialog(item: virtualfolder.VirtualFolder | null = null) {
     pendingVirtualFolderQuery = ''
     pendingVirtualFolderFolderId = null
+    pendingVirtualFolderAccountId = null
     editingVirtualFolder = item
     showVirtualFolderDialog = true
   }
@@ -376,6 +377,7 @@
   // bar via the store; this sidebar owns the dialog.
   let pendingVirtualFolderQuery = $state('')
   let pendingVirtualFolderFolderId = $state<string | null>(null)
+  let pendingVirtualFolderAccountId = $state<string | null>(null)
   $effect(() => {
     const request = virtualFoldersStore.saveSearchRequest
     if (!request) return
@@ -383,6 +385,7 @@
     editingVirtualFolder = null
     pendingVirtualFolderQuery = request.query
     pendingVirtualFolderFolderId = request.folderId
+    pendingVirtualFolderAccountId = request.accountId
     showVirtualFolderDialog = true
   })
 
@@ -925,6 +928,7 @@
   accounts={accountStore.accounts}
   initialSearchQuery={pendingVirtualFolderQuery}
   initialFolderId={pendingVirtualFolderFolderId}
+  initialAccountId={pendingVirtualFolderAccountId}
   onRefreshFolders={refreshVirtualFolderFolders}
   onSave={async value => {
     const before = new Set(virtualFoldersStore.folders.map(item => item.id))

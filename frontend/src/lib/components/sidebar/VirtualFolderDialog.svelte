@@ -6,7 +6,7 @@
   import { _ } from '$lib/i18n'
   import type { AccountWithFolders } from '$lib/stores/accounts.svelte'
   import type { folder, virtualfolder } from '../../../../wailsjs/go/models'
-  import { filterFolders } from '$lib/sidebar/folderSearch'
+  import { accountFolderIds, filterFolders } from '$lib/sidebar/folderSearch'
 
   interface Props {
     open: boolean
@@ -15,6 +15,8 @@
     // Prefill when creating a virtual folder from an active search.
     initialSearchQuery?: string
     initialFolderId?: string | null
+    /** A search limited to one account: preselect all of its folders. */
+    initialAccountId?: string | null
     onRefreshFolders: () => Promise<void>
     onSave: (value: {
       id: string
@@ -30,8 +32,8 @@
     }) => Promise<void>
   }
 
-  let { open = $bindable(false), virtualFolder, accounts, initialSearchQuery = '', initialFolderId = null, onRefreshFolders, onSave }: Props = $props()
-  const compactSave = $derived(!virtualFolder && !!initialSearchQuery && !initialFolderId)
+  let { open = $bindable(false), virtualFolder, accounts, initialSearchQuery = '', initialFolderId = null, initialAccountId = null, onRefreshFolders, onSave }: Props = $props()
+  const compactSave = $derived(!virtualFolder && !!initialSearchQuery && !initialFolderId && !initialAccountId)
   let name = $state('')
   let selectedIDs = $state<string[]>([])
   let folderMode = $state('include')
@@ -74,7 +76,10 @@
       if (!virtualFolder && initialFolderId && !selectedIDs.includes(initialFolderId)) {
         selectedIDs = [...selectedIDs, initialFolderId]
       }
-      folderMode = virtualFolder?.folderMode || (initialSearchQuery && !initialFolderId ? 'exclude' : 'include')
+      if (!virtualFolder && initialAccountId) {
+        selectedIDs = [...new Set([...selectedIDs, ...accountFolderIds(accounts, initialAccountId)])]
+      }
+      folderMode = virtualFolder?.folderMode || (initialSearchQuery && !initialFolderId && !initialAccountId ? 'exclude' : 'include')
       readStatus = virtualFolder?.readStatus || 'all'
       replyStatus = virtualFolder?.replyStatus || 'all'
       starStatus = virtualFolder?.starStatus || 'all'

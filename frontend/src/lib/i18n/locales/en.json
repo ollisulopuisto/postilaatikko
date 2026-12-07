@@ -19,7 +19,6 @@
     "done": "Done",
     "save": "Save",
     "selectedScope": "Selected account, all folders",
-    "saveScopeHint": "Choose all accounts before saving this search",
     "saveFolder": "Save as virtual folder",
     "searchMessages": "Search messages",
     "searchMessagesPlaceholder": "Search messages...",

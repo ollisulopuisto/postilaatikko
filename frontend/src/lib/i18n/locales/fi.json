@@ -19,7 +19,6 @@
     "done": "Valmis",
     "save": "Tallenna",
     "selectedScope": "Valittu tili, kaikki kansiot",
-    "saveScopeHint": "Valitse kaikki tilit ennen haun tallennusta",
     "saveFolder": "Tallenna virtuaalikansioksi",
     "searchMessages": "Hae viestejä",
     "searchMessagesPlaceholder": "Hae viestejä...",

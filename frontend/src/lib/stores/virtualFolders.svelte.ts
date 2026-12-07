@@ -15,13 +15,13 @@ class VirtualFoldersStore {
   loading = $state(false)
   // A "save search as virtual folder" request from the message list; the
   // sidebar owns the dialog and consumes this.
-  saveSearchRequest = $state<{ query: string; folderId: string | null } | null>(null)
+  saveSearchRequest = $state<{ query: string; folderId: string | null; accountId: string | null } | null>(null)
   private loaded = false
   private eventsInitialized = false
   private refreshTimer: ReturnType<typeof setTimeout> | undefined
 
-  requestSaveSearch(query: string, folderId: string | null = null): void {
-    this.saveSearchRequest = { query, folderId }
+  requestSaveSearch(query: string, folderId: string | null = null, accountId: string | null = null): void {
+    this.saveSearchRequest = { query, folderId, accountId: accountId || null }
   }
 
   clearSaveSearchRequest(): void {

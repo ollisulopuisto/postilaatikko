@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- A search limited to one account can be saved as a virtual folder. The Tallenna button used to be greyed out whenever the search was limited to an account; now it opens the save dialog with all of that account's folders selected.
+
 ## Postilaatikko 2026.12.07.12
 
 - "Uusi posti-ikkuna" (New Mail Window, ⌘⇧N) is hidden for now: on macOS it kept opening a blank window stuck on "Opening mail… settings". The button, the File menu item and the command are gone; the code stays in place, commented out, for a later fix. Tabs and detaching a conversation into its own reader window still work.

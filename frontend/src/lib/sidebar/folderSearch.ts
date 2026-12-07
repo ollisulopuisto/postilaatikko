@@ -50,3 +50,19 @@ export function folderChoices(accountId: string, accountName: string, accountEma
   visit(trees)
   return result
 }
+
+interface AccountFolders { account: { id: string }; folders?: FolderSearchNode[] | null }
+
+// Every folder of one account, nested ones included: the same set an
+// account-wide search covers. Used to save such a search as a virtual folder.
+export function accountFolderIds(accounts: AccountFolders[], accountId: string): string[] {
+  const ids: string[] = []
+  const visit = (nodes: FolderSearchNode[] | null | undefined) => {
+    for (const node of nodes || []) {
+      if (node.folder) ids.push(node.folder.id)
+      visit(node.children)
+    }
+  }
+  visit(accounts.find(item => item.account.id === accountId)?.folders)
+  return ids
+}
