@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## Postilaatikko 2026.12.07.7
+
 - The bar that appears when you select conversations shows "5 valittu" again instead of a sliver, and no longer runs past the list's edges. Its buttons are now icons; hover for the name.
 
 ## Postilaatikko 2026.12.07.6
