@@ -45,6 +45,7 @@
   let showVirtualFolderDialog = $state(false)
   let pendingSearchQuery = $state('')
   let pendingSearchFolderId = $state<string | null>(null)
+  let pendingSearchAccountId = $state<string | null>(null)
   let list = $state<MessageList | undefined>(undefined)
   let showGlobalSearch = $state(false)
   let globalSearchQuery = $state('')
@@ -366,6 +367,7 @@
     virtualFoldersStore.clearSaveSearchRequest()
     pendingSearchQuery = request.query
     pendingSearchFolderId = request.folderId
+    pendingSearchAccountId = request.accountId
     showVirtualFolderDialog = true
   })
 </script>
@@ -447,7 +449,7 @@
 <!-- The primary window's App hosts the shared dialog; a detached window has to host its own. -->
 {#if !embedded}<SnoozeDialog bind:open={snoozeDialog.open} targets={snoozeDialog.targets} onDone={(autoSelectNext) => list?.handleActionComplete(autoSelectNext)} />{/if}
 <VirtualFolderDialog bind:open={showVirtualFolderDialog} virtualFolder={null} accounts={accountStore.accounts}
-  initialSearchQuery={pendingSearchQuery} initialFolderId={pendingSearchFolderId}
+  initialSearchQuery={pendingSearchQuery} initialFolderId={pendingSearchFolderId} initialAccountId={pendingSearchAccountId}
   onRefreshFolders={loadNavigation}
   onSave={async value => { await virtualFoldersStore.save(value as virtualfolder.VirtualFolder); await loadNavigation() }} />
 <style>
