@@ -1446,6 +1446,10 @@ export function PreviewMailboxPairingCode(arg1) {
   return window['go']['app']['App']['PreviewMailboxPairingCode'](arg1);
 }
 
+export function PrintHTML(arg1, arg2) {
+  return window['go']['app']['App']['PrintHTML'](arg1, arg2);
+}
+
 export function ProcessPGPMessage(arg1) {
   return window['go']['app']['App']['ProcessPGPMessage'](arg1);
 }

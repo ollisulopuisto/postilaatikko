@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- The print button works on macOS: it opens the standard print dialog with the open conversation. It used to do nothing, because the app's web view ignores web page printing.
+
 ## Postilaatikko 2026.12.07.9
 
 - Mail written in Markdown looks cleaner for recipients: a readable 15 px system font with 1.5 line spacing, a blank line's worth of space between paragraphs, and tidy lists, quotes, headings and code. Paragraphs used to run together with no gap.
