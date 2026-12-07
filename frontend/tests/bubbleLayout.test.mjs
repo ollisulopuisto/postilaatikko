@@ -73,3 +73,16 @@ test('the viewer decides sides from the reading account\'s own addresses', async
   const viewer = await readFile(new URL('../src/lib/components/viewer/ConversationViewer.svelte', import.meta.url), 'utf8')
   assert.match(viewer, /bubbleLayout\(readerMessages, readerSelf\(readingAccountEmails/)
 })
+
+test('my mail sent from an address outside the reading account still sits on the right', async () => {
+  const { readerSelf } = await import(`data:text/javascript;base64,${Buffer.from(outputText).toString('base64')}`)
+  const allMine = email => ['olli@gmail.example', 'olli@iki.example'].includes(email)
+  const rows = [message('a', 'peer@example.com'), message('b', 'Olli <olli@iki.example>'), message('c', 'peer@example.com')]
+  // Read in the Gmail account, but I wrote from my iki address: no message is
+  // from the reading account, so any of my addresses counts as me.
+  const isSelf = readerSelf(['olli@gmail.example'], allMine, rows.map(row => row.fromEmail))
+  const result = bubbleLayout(rows, isSelf)
+  assert.equal(result.get('a').side, 'left')
+  assert.equal(result.get('b').side, 'right')
+  assert.equal(result.get('c').side, 'left')
+})

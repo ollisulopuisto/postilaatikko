@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- Bubble reading mode now hides quoted history and signatures again when the app runs against the mail helper. The split was being attempted on the desktop, which holds no mail, so every bubble showed the whole original with all its quotes.
+- In bubble mode, mail you sent from an address that isn't the reading account's own (another of your accounts or an alias) now sits on the right instead of the left.
+- The reading-mode button is now a two-part toggle with both modes always visible (bubbles and list), the current one highlighted. The list icon replaces the envelope that looked like "mark as read".
+
 ## Postilaatikko 2026.12.07.13
 
 - A search limited to one account can be saved as a virtual folder. The Tallenna button used to be greyed out whenever the search was limited to an account; now it opens the save dialog with all of that account's folders selected.
