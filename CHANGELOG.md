@@ -5,6 +5,7 @@
 - Bubble reading mode now hides quoted history and signatures again when the app runs against the mail helper. The split was being attempted on the desktop, which holds no mail, so every bubble showed the whole original with all its quotes.
 - In bubble mode, mail you sent from an address that isn't the reading account's own (another of your accounts or an alias) now sits on the right instead of the left. With the mail helper, aliases from Settings → Accounts now count as yours too; before, the reader's list of your addresses came back empty in that mode.
 - The reading-mode button is now a two-part toggle with both modes always visible (bubbles and list), the current one highlighted. The list icon replaces the envelope that looked like "mark as read".
+- Gmail accounts have a "Tuo Gmailista" (Import from Gmail) button under Settings → Tilit → the account → Identiteetti. It reads the addresses set up in Gmail's "Send mail as" list and adds the verified ones that aren't identities yet, with their Gmail display names. Nothing is changed in Gmail. It uses the account's existing Google sign-in and works with the mail helper too.
 
 ## Postilaatikko 2026.12.07.13
 

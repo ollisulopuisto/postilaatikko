@@ -1124,6 +1124,10 @@
     "removeTrustedCertDescription": "This certificate will no longer be trusted. Future connections to this server may require you to accept the certificate again."
   },
   "identity": {
+    "importFromGmail": "Import from Gmail",
+    "gmailImported": "Added {count} addresses from Gmail",
+    "gmailNothingNew": "No new addresses in Gmail",
+    "gmailImportFailed": "Could not read addresses from Gmail: {error}",
     "emailAddresses": "Email Addresses",
     "emailAddressesHelp": "Manage email addresses you can send from and their signatures",
     "addEmailAddress": "Add Email Address",

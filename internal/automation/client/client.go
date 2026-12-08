@@ -20,6 +20,7 @@ import (
 	v1 "github.com/ollisulopuisto/postilaatikko/internal/automation/v1"
 	"github.com/ollisulopuisto/postilaatikko/internal/contact"
 	coreapi "github.com/ollisulopuisto/postilaatikko/internal/core/api/v1"
+	"github.com/ollisulopuisto/postilaatikko/internal/gmail"
 	"github.com/ollisulopuisto/postilaatikko/internal/mailfilter"
 	"github.com/ollisulopuisto/postilaatikko/internal/message"
 	"github.com/ollisulopuisto/postilaatikko/internal/operations"
@@ -215,6 +216,20 @@ func (c *Client) GetIdentities(ctx context.Context, accountID string) ([]*accoun
 		return nil, err
 	}
 	var response v1.Response[[]*account.Identity]
+	if err := json.Unmarshal(data, &response); err != nil {
+		return nil, err
+	}
+	return response.Data, nil
+}
+
+// GetGmailSendAs lists a Gmail account's "Send mail as" addresses, read by the
+// helper with the account's Google token.
+func (c *Client) GetGmailSendAs(ctx context.Context, accountID string) ([]gmail.SendAs, error) {
+	data, err := c.doRequest(ctx, http.MethodGet, "/v1/accounts/"+url.PathEscape(accountID)+"/gmail/send-as", nil, "")
+	if err != nil {
+		return nil, err
+	}
+	var response v1.Response[[]gmail.SendAs]
 	if err := json.Unmarshal(data, &response); err != nil {
 		return nil, err
 	}
