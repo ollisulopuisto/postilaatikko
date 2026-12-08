@@ -6,7 +6,7 @@
   import { laterQueue as replyLaterQueue } from '$lib/stores/later.svelte'
   import { laterQueue as readLaterQueue } from '$lib/stores/later.svelte'
   import { navigationCards } from '$lib/stores/navigationCards.svelte'
-  import type { NavigationEntry } from '$lib/sidebar/cards'
+  import { matchVirtualFolders, type NavigationEntry } from '$lib/sidebar/cards'
   import { folderChoices, filterFolders } from '$lib/sidebar/folderSearch'
   import { pruneFolderTree, folderMatches, type FolderListFilter } from '$lib/sidebar/folderListFilter'
   import { folderQueueCounts } from '$lib/stores/folderQueueCounts.svelte'
@@ -188,6 +188,7 @@
   let showSettingsDialog = $state(false)
   let showAllFolders = $state(false)
   let allFoldersQuery = $state('')
+  const panelVirtualFolders = $derived(matchVirtualFolders(virtualFoldersStore.folders, allFoldersQuery))
   let allFoldersSearchInput = $state<HTMLInputElement | null>(null)
   const allFolderChoices = $derived(accountStore.accounts.flatMap(item => folderChoices(item.account.id, item.account.name, item.account.email, item.folders)))
   const queueCounts = $derived(folderQueueCounts.counts)
@@ -832,6 +833,41 @@
           type="search" placeholder={$_('contextMenu.searchFolders')} class="w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground" />
       </div>
       <div class="sidebar-all-folders-scroll scrollbar-thin">
+          {#if panelVirtualFolders.length > 0}
+            <section aria-labelledby="all-folders-virtual-heading" class="pb-2">
+              <h3 id="all-folders-virtual-heading" class="px-4 pt-1 pb-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{$_('navigation.virtualCard')}</h3>
+              {#each panelVirtualFolders as view (view.id)}
+                {@const quickId = `virtual:${view.id}`}
+                {@const isQuick = navigationCards.state.quick.includes(quickId)}
+                {@const unread = virtualFoldersStore.unreadCounts[view.id] || 0}
+                <div class="group flex items-center rounded-md hover:bg-muted {selectedFolderId === view.id ? 'bg-muted' : ''}" data-virtual-folder-row>
+                  <button type="button" class="flex min-w-0 flex-1 items-center gap-3 px-4 py-2 text-left rounded-md"
+                    onclick={() => { selectVirtualFolder(view); showAllFolders = false; if (treeMode) onCloseTree?.() }}>
+                    <Icon icon="mdi:filter-variant" class="h-4 w-4 shrink-0 text-muted-foreground" />
+                    <span class="min-w-0 flex-1 truncate text-sm text-foreground">{view.name}</span>
+                    {#if unread > 0}<span class="rounded-full bg-primary px-2 text-xs text-primary-foreground">{unread}</span>{/if}
+                  </button>
+                  <button type="button"
+                    class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded hover:bg-background focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring {isQuick ? 'text-amber-500' : 'text-muted-foreground/60 opacity-0 group-hover:opacity-100'}"
+                    title={$_('navigation.favorite')} aria-label={$_('navigation.favorite')} aria-pressed={isQuick}
+                    disabled={!isQuick && navigationCards.state.quick.length >= 10}
+                    onclick={() => navigationCards.toggleQuick(quickId)}>
+                    <Icon icon={isQuick ? 'mdi:star' : 'mdi:star-outline'} class="h-4 w-4" />
+                  </button>
+                  <button type="button" class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded text-muted-foreground opacity-0 group-hover:opacity-100 hover:bg-background focus-visible:opacity-100"
+                    title={$_('sidebar.editVirtualFolder')} aria-label={$_('sidebar.editVirtualFolder')}
+                    onclick={() => openVirtualFolderDialog(view)}>
+                    <Icon icon="mdi:pencil-outline" class="h-4 w-4" />
+                  </button>
+                  <button type="button" class="mr-2 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded text-muted-foreground opacity-0 group-hover:opacity-100 hover:bg-background focus-visible:opacity-100"
+                    title={$_('common.delete')} aria-label={$_('common.delete')}
+                    onclick={() => requestDeleteVirtualFolder(view)}>
+                    <Icon icon="mdi:delete-outline" class="h-4 w-4" />
+                  </button>
+                </div>
+              {/each}
+            </section>
+          {/if}
         {#if allFoldersQuery.trim()}
           {#each matchingFolders.slice(0, 200) as item (item.id)}
             <div class="group flex items-center rounded-md hover:bg-muted">
@@ -936,6 +972,11 @@
     if (pendingVirtualFolderQuery && !value.id) {
       const created = virtualFoldersStore.folders.filter(item => !before.has(item.id) && item.name === value.name && item.searchQuery === value.searchQuery)
       if (created.length === 1) selectVirtualFolder(created[0])
+    }
+    // The wide layout shows no navigation cards, so a new virtual folder goes
+    // on the rail straight away; otherwise it would be hard to find.
+    if (!value.id) {
+      for (const item of virtualFoldersStore.folders) if (!before.has(item.id)) navigationCards.addQuick(`virtual:${item.id}`)
     }
   }}
 />

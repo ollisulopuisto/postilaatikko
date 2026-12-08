@@ -84,3 +84,13 @@ export function isMissingFolderEntry(entry: NavigationEntry, catalogs: Record<st
   const catalog = catalogs[entry.accountId]
   return !!catalog && !catalog.some(item => item.id === entry.folderId)
 }
+// Puts an entry on the rail (the quick list) unless it is already there or
+// the rail is full; used so a newly saved virtual folder is reachable at once.
+export function addQuickEntry(state: NavigationCards, id: string): NavigationCards {
+  if (state.quick.includes(id) || state.quick.length >= 10) return state
+  return { ...state, quick: [...state.quick, id] }
+}
+export function matchVirtualFolders<T extends { name: string }>(folders: T[], query: string): T[] {
+  const q = query.trim().toLowerCase()
+  return q ? folders.filter(f => f.name.toLowerCase().includes(q)) : folders
+}
