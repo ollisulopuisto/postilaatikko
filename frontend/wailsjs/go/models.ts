@@ -2798,6 +2798,33 @@ export namespace folder {
 
 }
 
+export namespace gmail {
+	
+	export class SendAs {
+	    sendAsEmail: string;
+	    displayName?: string;
+	    replyToAddress?: string;
+	    isPrimary?: boolean;
+	    isDefault?: boolean;
+	    verificationStatus?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new SendAs(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.sendAsEmail = source["sendAsEmail"];
+	        this.displayName = source["displayName"];
+	        this.replyToAddress = source["replyToAddress"];
+	        this.isPrimary = source["isPrimary"];
+	        this.isDefault = source["isDefault"];
+	        this.verificationStatus = source["verificationStatus"];
+	    }
+	}
+
+}
+
 export namespace imap {
 	
 	export class Client {

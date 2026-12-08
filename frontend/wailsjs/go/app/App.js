@@ -722,6 +722,10 @@ export function GetFolders(arg1) {
   return window['go']['app']['App']['GetFolders'](arg1);
 }
 
+export function GetGmailAliases(arg1) {
+  return window['go']['app']['App']['GetGmailAliases'](arg1);
+}
+
 export function GetGmailAPIStatus(arg1) {
   return window['go']['app']['App']['GetGmailAPIStatus'](arg1);
 }

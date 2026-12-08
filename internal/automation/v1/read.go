@@ -13,6 +13,7 @@ import (
 	"github.com/ollisulopuisto/postilaatikko/internal/account"
 	"github.com/ollisulopuisto/postilaatikko/internal/email/replycontent"
 	"github.com/ollisulopuisto/postilaatikko/internal/folder"
+	"github.com/ollisulopuisto/postilaatikko/internal/gmail"
 	"github.com/ollisulopuisto/postilaatikko/internal/message"
 	"github.com/ollisulopuisto/postilaatikko/internal/views"
 	"github.com/ollisulopuisto/postilaatikko/internal/virtualfolder"
@@ -30,6 +31,12 @@ type CatalogOperations interface {
 // compose clients without returning provider credentials.
 type IdentityCatalogOperations interface {
 	GetIdentities(accountID string) ([]*account.Identity, error)
+}
+
+// GmailAliasOperations lists a Gmail account's "Send mail as" addresses, so a
+// desktop can import them as identities. Read-only; nothing is changed in Gmail.
+type GmailAliasOperations interface {
+	GmailSendAs(ctx context.Context, accountID string) ([]gmail.SendAs, error)
 }
 
 // MessageHeaderOperations defines bounded, folder-scoped header reads.
@@ -200,6 +207,24 @@ func (h *ReadHandler) mountAttachmentRoutes(mux RouteMux, requireCap func(http.R
 }
 
 func (h *ReadHandler) mountCatalogRoutes(mux RouteMux, requireCap func(http.ResponseWriter, *http.Request, Capability) bool) {
+	if aliases, ok := h.catalog.(GmailAliasOperations); ok {
+		mux.HandleFunc("GET /v1/accounts/{accountID}/gmail/send-as", func(w http.ResponseWriter, r *http.Request) {
+			if !requireCap(w, r, CapabilityMailRead) {
+				return
+			}
+			items, err := aliases.GmailSendAs(r.Context(), r.PathValue("accountID"))
+			switch {
+			case errors.Is(err, gmail.ErrNotCapable):
+				h.writeError(w, r, http.StatusConflict, CodeConflict, "Not a Gmail account signed in with Google", false)
+			case errors.Is(err, gmail.ErrReauthRequired):
+				h.writeError(w, r, http.StatusConflict, CodeCredentialRepairRequired, "Sign in to Google again for this account", false)
+			case err != nil:
+				h.writeError(w, r, http.StatusBadGateway, CodeProviderError, "Gmail did not return the send-as addresses", true)
+			default:
+				h.writeResponse(w, r, http.StatusOK, items, nil)
+			}
+		})
+	}
 	if identities, ok := h.catalog.(IdentityCatalogOperations); ok {
 		mux.HandleFunc("GET /v1/accounts/{accountID}/identities", func(w http.ResponseWriter, r *http.Request) {
 			if !requireCap(w, r, CapabilityMailRead) {

@@ -1124,6 +1124,10 @@
     "removeTrustedCertDescription": "Tähän varmenteeseen ei enää luoteta. Tulevat yhteydet tähän palvelimeen saattavat vaatia varmenteen hyväksymistä uudelleen."
   },
   "identity": {
+    "importFromGmail": "Tuo Gmailista",
+    "gmailImported": "Lisättiin {count} osoitetta Gmailista",
+    "gmailNothingNew": "Gmailissa ei ollut uusia osoitteita",
+    "gmailImportFailed": "Gmail-osoitteiden haku epäonnistui: {error}",
     "emailAddresses": "Sähköpostiosoitteet",
     "emailAddressesHelp": "Hallitse lähetysosoitteita ja niiden allekirjoituksia",
     "addEmailAddress": "Lisää sähköpostiosoite",

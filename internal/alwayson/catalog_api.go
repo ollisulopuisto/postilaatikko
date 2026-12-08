@@ -28,6 +28,9 @@ type catalogReadOperations struct {
 	folders        *folder.Store
 	virtualFolders *virtualfolder.Store
 	messages       *message.Store
+	// gmailClient is set on the helper's HTTP catalog only; it reads Gmail
+	// send-as aliases with the account's stored Google token.
+	gmailClient func(ctx context.Context, accountID string) (*gmail.Client, error)
 }
 
 // newCatalogReadOperations is the one constructor for the helper's read
@@ -45,6 +48,21 @@ func (o *catalogReadOperations) GetIdentities(accountID string) ([]*account.Iden
 		return nil, err
 	}
 	return o.accounts.GetIdentities(accountID)
+}
+
+// GmailSendAs lists the account's Gmail "Send mail as" addresses.
+func (o *catalogReadOperations) GmailSendAs(ctx context.Context, accountID string) ([]gmail.SendAs, error) {
+	if o.gmailClient == nil {
+		return nil, gmail.ErrNotCapable
+	}
+	if _, err := o.accounts.Get(accountID); err != nil {
+		return nil, err
+	}
+	client, err := o.gmailClient(ctx, accountID)
+	if err != nil {
+		return nil, err
+	}
+	return client.ListSendAs(ctx)
 }
 
 func (o *catalogReadOperations) GetFolders(accountID string) ([]*folder.Folder, error) {
@@ -749,6 +767,9 @@ func (r *SyncRuntime) MailboxReadAPIHandler() (http.Handler, error) {
 		return nil, fmt.Errorf("recover action receipts: %w", r.actionReceiptRecoveryErr)
 	}
 	operations := newCatalogReadOperations(r.accounts, r.folders, r.virtualFolders, r.messages)
+	if r.syncEngine != nil {
+		operations.gmailClient = r.syncEngine.GmailClient
+	}
 	readOperations := &mailboxReadOperations{runtime: r}
 	mailboxActions := &mailboxActionOperations{runtime: r}
 	deps := &mailboxRouteDeps{

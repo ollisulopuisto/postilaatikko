@@ -10,10 +10,11 @@
   // @ts-ignore - wailsjs path
   import { account } from '../../../../../wailsjs/go/models'
   // @ts-ignore - wailsjs path
-  import { GetIdentities, CreateIdentity, UpdateIdentity, DeleteIdentity, SetDefaultIdentity, AddMicrosoftSharedMailbox, GetMicrosoftSharedMailboxes, RemoveAccount } from '../../../../../wailsjs/go/app/App'
+  import { GetIdentities, CreateIdentity, UpdateIdentity, DeleteIdentity, SetDefaultIdentity, GetGmailAliases, AddMicrosoftSharedMailbox, GetMicrosoftSharedMailboxes, RemoveAccount } from '../../../../../wailsjs/go/app/App'
   import { Input } from '$lib/components/ui/input'
   import { Label } from '$lib/components/ui/label'
   import * as Dialog from '$lib/components/ui/dialog'
+  import { aliasesToImport } from './gmailAliases'
 
   interface Props {
     /** The account being edited */
@@ -47,6 +48,33 @@
     !editAccount?.sharedMailboxParentId &&
     (editAccount?.imapHost === 'outlook.office365.com' || editAccount?.imapHost === 'imap-mail.outlook.com')
   )
+
+  const isGmail = $derived(editAccount?.authType === 'oauth2' && editAccount?.imapHost === 'imap.gmail.com')
+  let importingGmail = $state(false)
+
+  // Adds Gmail's "Send mail as" addresses that are not identities yet. Read
+  // only on Gmail's side; each one becomes an ordinary identity here.
+  async function importGmailAliases() {
+    importingGmail = true
+    try {
+      const aliases = await GetGmailAliases(accountId)
+      const existing = [editAccount?.email || '', ...identities.map(identity => identity.email)]
+      const toAdd = aliasesToImport(aliases || [], existing, identities.find(identity => identity.isDefault)?.name || editAccount?.name || '')
+      for (const alias of toAdd) {
+        await CreateIdentity(accountId, account.IdentityConfig.createFrom({
+          email: alias.email, name: alias.name,
+          signatureEnabled: true, signatureForNew: true, signatureForReply: true, signatureForForward: true,
+          signaturePlacement: 'above', signatureSeparator: false,
+        }))
+      }
+      await loadIdentities()
+      addToast({ type: 'success', message: toAdd.length ? $_('identity.gmailImported', { values: { count: toAdd.length } }) : $_('identity.gmailNothingNew') })
+    } catch (error) {
+      addToast({ type: 'error', message: $_('identity.gmailImportFailed', { values: { error: String(error) } }) })
+    } finally {
+      importingGmail = false
+    }
+  }
 
   onMount(async () => {
     await loadIdentities()
@@ -223,10 +251,18 @@
         {$_('identity.emailAddressesHelp')}
       </p>
     </div>
-    <Button size="sm" onclick={handleAddIdentity}>
-      <Icon icon="mdi:plus" class="w-4 h-4 mr-1" />
-      {$_('identity.addEmailAddress')}
-    </Button>
+    <div class="flex items-center gap-2">
+      {#if isGmail}
+        <Button size="sm" variant="outline" onclick={importGmailAliases} disabled={importingGmail}>
+          <Icon icon={importingGmail ? 'mdi:loading' : 'mdi:google'} class="w-4 h-4 mr-1 {importingGmail ? 'animate-spin' : ''}" />
+          {$_('identity.importFromGmail')}
+        </Button>
+      {/if}
+      <Button size="sm" onclick={handleAddIdentity}>
+        <Icon icon="mdi:plus" class="w-4 h-4 mr-1" />
+        {$_('identity.addEmailAddress')}
+      </Button>
+    </div>
   </div>
 
   {#if loading}
