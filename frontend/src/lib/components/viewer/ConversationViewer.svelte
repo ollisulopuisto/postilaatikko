@@ -1912,7 +1912,7 @@
       .then(identities => { if (id === readingAccountId) readingAccountEmails = [accountEmail, ...(identities || []).map(identity => identity.email)].filter((email): email is string => !!email) })
       .catch(() => { if (id === readingAccountId && accountEmail) readingAccountEmails = [accountEmail] })
   })
-  const bubbles = $derived(bubbleLayout(readerMessages, readerSelf(readingAccountEmails, email => isConfiguredAccountEmail(email) || ownEmails.has(email))))
+  const bubbles = $derived(bubbleLayout(readerMessages, readerSelf(readingAccountEmails, email => isConfiguredAccountEmail(email) || ownEmails.has(email), readerMessages.map(message => message.fromEmail))))
 
   // Reference to the scrollable content area
   let contentContainerRef = $state<HTMLDivElement | null>(null)

@@ -40,9 +40,12 @@ export function isRowOpenTarget(target: EventTarget | null, row: EventTarget | n
 
 /** Who counts as "me" in a conversation: the addresses of the account the
  * conversation is read in. Mail from my other accounts is shown as the other
- * side, so a thread between two of my own accounts still alternates. Without
- * that account's addresses, any of my addresses counts. */
-export function readerSelf(readingAccountEmails: string[] | null | undefined, fallback: (email: string) => boolean) {
+ * side, so a thread between two of my own accounts still alternates. When no
+ * message comes from the reading account (I wrote from an alias or another
+ * account) or its addresses are unknown, any of my addresses counts. */
+export function readerSelf(readingAccountEmails: string[] | null | undefined, fallback: (email: string) => boolean, senders: string[] = []) {
   const own = new Set((readingAccountEmails || []).map(senderAddress).filter(Boolean))
-  return own.size ? (email: string) => own.has(senderAddress(email)) : fallback
+  if (!own.size) return fallback
+  const readingAccountSpeaks = senders.length === 0 || senders.some(sender => own.has(senderAddress(sender)))
+  return readingAccountSpeaks ? (email: string) => own.has(senderAddress(email)) : fallback
 }
