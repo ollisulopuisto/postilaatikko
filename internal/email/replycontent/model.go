@@ -19,7 +19,7 @@ import (
 
 // ExtractorVersion identifies the extraction rules. Stored results with another
 // version are recomputed rather than trusted.
-const ExtractorVersion = "reply-v4"
+const ExtractorVersion = "reply-v5"
 
 // BlockKind says what a block of a message body is.
 type BlockKind string
