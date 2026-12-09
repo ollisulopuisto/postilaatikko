@@ -43,6 +43,25 @@ func DeduplicateThreadMessages(messages []*Message, folderID string, matched map
 			result = append(result, msg)
 		}
 	}
+	// The list's paperclip counts every copy, so the kept copy shows
+	// attachments when any copy of the same message has them.
+	for i, selected := range result {
+		if selected.HasAttachments {
+			continue
+		}
+		rfc := normalizeMessageID(selected.MessageID)
+		if rfc == "" {
+			continue
+		}
+		for _, other := range messages {
+			if other.HasAttachments && other.AccountID == selected.AccountID && normalizeMessageID(other.MessageID) == rfc {
+				flagged := *selected
+				flagged.HasAttachments = true
+				result[i] = &flagged
+				break
+			}
+		}
+	}
 	// Reader content may come from a downloaded copy while flags and mutations
 	// keep the selected live identity. Never persist this presentation overlay.
 	for i, selected := range result {

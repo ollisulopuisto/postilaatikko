@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- A message the list marks with a paperclip now shows its attachments when opened. Gmail keeps a copy in Inbox and in All Mail; the list counted both, but the reader kept one copy, and when only the other copy knew about the attachment the reader showed none.
+
 - Virtual folders are findable again. Since the sidebar redesign the wide layout had no place that listed them, so a saved virtual folder seemed to vanish. They now appear at the top of "Kaikki kansiot" (with unread count, a star to put one on the left rail, edit and delete), the folder search filters them too, and a newly saved virtual folder is put on the left rail straight away.
 
 ## Postilaatikko 2026.12.08.1
