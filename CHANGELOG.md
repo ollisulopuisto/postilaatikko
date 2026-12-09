@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## Postilaatikko 2026.12.09.2
+
 - The reading-mode toggle is now a compact segmented control: a muted track with a raised thumb under the current mode and its icon in the accent colour. The 2026.12.09.1 version drew each half as an oversized rounded blob in solid blue.
 - In bubble mode, designed HTML mails (invoices, newsletters) get an inner margin on their white card, so text no longer touches the card's edges.
 
