@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- The reading-mode toggle is now a compact segmented control: a muted track with a raised thumb under the current mode and its icon in the accent colour. The 2026.12.09.1 version drew each half as an oversized rounded blob in solid blue.
+- In bubble mode, designed HTML mails (invoices, newsletters) get an inner margin on their white card, so text no longer touches the card's edges.
+
 ## Postilaatikko 2026.12.09.1
 
 - Bubble mode no longer runs a message's lines together. Mails written as plain lines separated by line breaks, with no paragraphs (parcel notices, many receipts), lost every line break and showed as one paragraph. Stored splits are recomputed once so already-opened mail is fixed too.
