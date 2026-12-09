@@ -102,3 +102,20 @@ func TestReaderDoesNotOverlayRowsWithPartialCryptoMetadata(t *testing.T) {
 		}
 	}
 }
+
+// The list's paperclip aggregates every copy (Inbox and All Mail); the reader
+// keeps one. If only the dropped copy carries the attachment flag, the reader
+// showed no attachments for a message the list marked as having one.
+func TestDeduplicateThreadMessagesKeepsAttachmentFlagFromAnyCopy(t *testing.T) {
+	inbox := &Message{ID: "inbox", AccountID: "a", FolderID: "inbox", MessageID: "<inv@x>", UID: 5}
+	allMail := &Message{ID: "all", AccountID: "a", FolderID: "all", MessageID: "<inv@x>", UID: 9, HasAttachments: true}
+	for _, copies := range [][]*Message{{inbox, allMail}, {allMail, inbox}} {
+		got := DeduplicateThreadMessages(copies, "inbox", nil)
+		if len(got) != 1 || got[0].ID != "inbox" || !got[0].HasAttachments {
+			t.Fatalf("attachment flag lost on the kept copy: %+v", got[0])
+		}
+	}
+	if inbox.HasAttachments {
+		t.Fatal("source row mutated")
+	}
+}
