@@ -453,6 +453,13 @@ func (w *htmlWalker) hasTailBelow(n *html.Node) bool {
 
 func (w *htmlWalker) visit(n *html.Node) {
 	if w.info[n].kind == hBlank && !isTailStart(n) {
+		// A <br> carries no text but is a line break the reader sees. In a
+		// bare fragment ("text<br/>text") it sits at the top level, between
+		// text nodes; keep it with the block it follows.
+		if n.Type == html.ElementNode && n.Data == "br" && len(w.atoms) > 0 {
+			last := &w.atoms[len(w.atoms)-1]
+			last.nodes = append(last.nodes, n)
+		}
 		return
 	}
 	if !w.tail && isTailStart(n) {

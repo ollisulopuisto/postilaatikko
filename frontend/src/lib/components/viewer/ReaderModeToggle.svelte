@@ -25,7 +25,7 @@
     aria-label={$_('viewer.readerConversation')}
     onclick={() => onChange('conversation')}
   >
-    <Icon icon="mdi:chat-outline" class="w-5 h-5" />
+    <Icon icon={mode === 'conversation' ? 'mdi:chat' : 'mdi:chat-outline'} class="w-5 h-5" />
   </button>
   <button
     type="button"
@@ -41,6 +41,7 @@
 </div>
 
 <style>
-  .reader-mode-option { color: hsl(var(--muted-foreground)); }
-  .reader-mode-option.reader-mode-active { background: hsl(var(--muted)); color: hsl(var(--foreground)); }
+  .reader-mode-toggle .reader-mode-option { color: hsl(var(--muted-foreground)); opacity: 0.75; }
+  .reader-mode-toggle .reader-mode-option:hover { opacity: 1; }
+  .reader-mode-toggle .reader-mode-option.reader-mode-active { background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); opacity: 1; }
 </style>
