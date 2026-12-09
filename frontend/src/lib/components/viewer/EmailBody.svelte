@@ -454,10 +454,13 @@
          a light inherited foreground makes that text invisible, so give the
          document a white base and dark default text instead. Nothing here is
          !important on color/background: the email's own styles always win. */
-      html, body { margin: 0 !important; padding: 0 !important; }
+      html, body { margin: 0 !important; }
+      html { padding: 0 !important; }
       html { background: #ffffff; }
       body { background: #ffffff; font-family: system-ui, sans-serif; color: #1f2328; }
-      body pre, body code { font-family: ui-monospace, monospace; }` : ''}
+      body pre, body code { font-family: ui-monospace, monospace; }
+      /* Inner margin so text doesn't run into the card's edges. */
+      body { padding: 12px 16px !important; }` : ''}
     /* Remove table/td defaults that conflict with email layouts */
   </sty` + `le>
 </head>

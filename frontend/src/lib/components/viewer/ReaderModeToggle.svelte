@@ -15,10 +15,10 @@
   let { mode, onChange }: Props = $props()
 </script>
 
-<div class="reader-mode-toggle inline-flex items-center rounded-md border border-border p-0.5" role="group" aria-label={$_('viewer.readerMode')} data-reader-mode={mode}>
+<div class="reader-mode-toggle inline-flex items-center gap-0.5 rounded-lg p-0.5" role="group" aria-label={$_('viewer.readerMode')} data-reader-mode={mode}>
   <button
     type="button"
-    class="viewer-toolbar-action reader-mode-option p-1 rounded hover:bg-muted transition-colors duration-150"
+    class="viewer-toolbar-action reader-mode-option hover:bg-muted transition-colors duration-150"
     class:reader-mode-active={mode === 'conversation'}
     aria-pressed={mode === 'conversation'}
     data-tooltip={$_('viewer.readerConversation')}
@@ -29,7 +29,7 @@
   </button>
   <button
     type="button"
-    class="viewer-toolbar-action reader-mode-option p-1 rounded hover:bg-muted transition-colors duration-150"
+    class="viewer-toolbar-action reader-mode-option hover:bg-muted transition-colors duration-150"
     class:reader-mode-active={mode === 'traditional'}
     aria-pressed={mode === 'traditional'}
     data-tooltip={$_('viewer.readerTraditional')}
@@ -41,7 +41,20 @@
 </div>
 
 <style>
-  .reader-mode-toggle .reader-mode-option { color: hsl(var(--muted-foreground)); opacity: 0.75; }
-  .reader-mode-toggle .reader-mode-option:hover { opacity: 1; }
-  .reader-mode-toggle .reader-mode-option.reader-mode-active { background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); opacity: 1; }
+  /* A segmented control: a muted track with a raised thumb under the current
+     mode. The dark toolbar forces 36px rounded squares on every button, which
+     turned each half into a blob, so the sizing is overridden here. */
+  .reader-mode-toggle { background: hsl(var(--muted)); }
+  :global(.spark-viewer-toolbar) .reader-mode-toggle .reader-mode-option {
+    width: 2rem; height: 1.75rem; padding: 0; border-radius: 0.375rem;
+    display: inline-flex; align-items: center; justify-content: center;
+    color: hsl(var(--muted-foreground)); background: transparent;
+  }
+  .reader-mode-toggle .reader-mode-option:hover { color: hsl(var(--foreground)); }
+  .reader-mode-toggle .reader-mode-option.reader-mode-active,
+  .reader-mode-toggle .reader-mode-option.reader-mode-active:hover {
+    background: hsl(var(--background)); color: hsl(var(--primary));
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.3);
+  }
+  .reader-mode-toggle .reader-mode-option :global(svg) { width: 1.125rem; height: 1.125rem; }
 </style>
