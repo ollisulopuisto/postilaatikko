@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## Postilaatikko 2026.12.09.1
+
 - Bubble mode no longer runs a message's lines together. Mails written as plain lines separated by line breaks, with no paragraphs (parcel notices, many receipts), lost every line break and showed as one paragraph. Stored splits are recomputed once so already-opened mail is fixed too.
 - The reading-mode toggle now shows the current mode clearly: that half is filled with the accent colour (and the bubble icon turns solid), the other half is dimmed.
 
