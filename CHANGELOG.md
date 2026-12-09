@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Virtual folders are findable again. Since the sidebar redesign the wide layout had no place that listed them, so a saved virtual folder seemed to vanish. They now appear at the top of "Kaikki kansiot" (with unread count, a star to put one on the left rail, edit and delete), the folder search filters them too, and a newly saved virtual folder is put on the left rail straight away.
+
 ## Postilaatikko 2026.12.08.1
 
 - Bubble reading mode now hides quoted history and signatures again when the app runs against the mail helper. The split was being attempted on the desktop, which holds no mail, so every bubble showed the whole original with all its quotes.
