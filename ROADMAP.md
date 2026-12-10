@@ -116,6 +116,10 @@ Execution order, one PR each (TASKS.md rows PERF-LIST-*):
 
 **Parked: optimistic UI for actions** (archive, read/unread, move, Later). Show the result at click time and reconcile with the helper's receipt, rolling back like Undo does. Parked 2026-12-02 because the measured lag came from lock contention, which #415 removed; actions should now return in milliseconds. Come back to it when any of these holds: the owner still feels click lag after #415 ships; helper timing logs show `/v1/actions` p95 above ~300 ms; or the desktop is used over a high-latency link (mobile tether, travel). Task: OPTIMISTIC-UI-001 in TASKS.md.
 
+### One row per Gmail message (2026-12-10)
+
+Owner approved on 2026-12-10 as the next big item. Gmail sync stores a full message row per label, so 54 % of the helper's 875k rows (44 % on the owner's MacBook) are copies; they bloat the 2.9 GB helper database, summaries and indexes, and caused the wrong-copy bugs #522, #529 and #531. Target: one row per Gmail message plus a thin label-membership table; plain IMAP unchanged. Design and measurements: `docs/decisions/2026-12-10-gmail-one-row-per-message.md`. Steps, one PR each (TASKS.md GMAIL-ONEROW-*): measure a migration on a copy of the Cube database, dual-write memberships, move readers, collapse copies, remove copy handling. Status: design drafted, step 1 not started.
+
 ### Compose as a bubble (2026-11-09)
 
 The composer becomes a bubble docked at the bottom of the conversation view. Owner decisions across three sketch rounds; the consolidated build spec is [docs/plans/2026-11-09-compose-bubble-build-spec.md](docs/plans/2026-11-09-compose-bubble-build-spec.md).
