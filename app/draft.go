@@ -97,6 +97,15 @@ func (ops *draftOps) resolveDraftReference(ref string) (*draft.Draft, *message.M
 	if err != nil || msg == nil {
 		return nil, msg, err
 	}
+	// The thread may show another copy of the draft (Gmail's All Mail).
+	// Only the Drafts copy can be adopted and later replaced on save.
+	if drafts, err := ops.folderStore.GetByType(msg.AccountID, folder.TypeDrafts); err == nil && drafts != nil && msg.FolderID != drafts.ID && msg.MessageID != "" {
+		if ids, err := ops.messageStore.GetIDsByMessageIDs(msg.AccountID, drafts.ID, []string{msg.MessageID}); err == nil && len(ids) > 0 {
+			if copyInDrafts, err := ops.messageStore.Get(ids[0]); err == nil && copyInDrafts != nil {
+				msg = copyInDrafts
+			}
+		}
+	}
 	d, err = ops.draftStore.GetByIMAPUID(msg.FolderID, msg.UID)
 	if err != nil {
 		return nil, nil, err
@@ -111,17 +120,20 @@ func (ops *draftOps) resolveDraftReference(ref string) (*draft.Draft, *message.M
 				return nil, nil, err
 			}
 			if provider != "" {
-				remote, err := c.DraftIDForMessage(ctx, provider)
-				if err != nil {
-					return nil, nil, err
-				}
-				d, err = ops.draftStore.GetByGmailID(msg.AccountID, remote)
-				if err != nil {
-					return nil, nil, err
+				// The Gmail link only finds an already-adopted draft; when
+				// the API is unreachable the Drafts copy is adopted instead.
+				if remote, err := c.DraftIDForMessage(ctx, provider); err == nil {
+					if d, err = ops.draftStore.GetByGmailID(msg.AccountID, remote); err != nil {
+						return nil, nil, err
+					}
+				} else {
+					log := logging.WithComponent("drafts")
+					log.Warn().Err(err).Msg("Gmail draft lookup failed; adopting the Drafts copy")
 				}
 			}
 		} else if !errors.Is(apiErr, gmail.ErrNotCapable) {
-			return nil, nil, apiErr
+			log := logging.WithComponent("drafts")
+			log.Warn().Err(apiErr).Msg("Gmail client unavailable for draft lookup")
 		}
 	}
 
@@ -1063,6 +1075,18 @@ func (a *App) GetDraftForEdit(ref string) (*DraftEditResult, error) {
 		d, err = a.draftOps.materializeRemoteDraft(remoteMessage)
 		if err != nil {
 			return nil, err
+		}
+	}
+	if d == nil && remoteMessage == nil && a.mailboxService != nil && a.GetMailboxServiceStatus().Connected {
+		// The reader shows the helper's copies; a ref unknown here is the helper's.
+		accounts, err := a.GetAccounts()
+		if err != nil {
+			return nil, err
+		}
+		for _, acc := range accounts {
+			if result, err := a.GetComposerDraftForEdit(acc.ID, ref); err != nil || result != nil {
+				return result, err
+			}
 		}
 	}
 	if d == nil {
