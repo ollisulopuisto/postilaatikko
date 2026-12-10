@@ -86,3 +86,36 @@ Size and timing are estimates until step 1 measures them.
   is it only a cache that can be rebuilt from the helper? To decide in step 1.
 - Overlaps PERF-LIST-KEYSET-001: unified All Mail/Archive keyset paging was
   blocked by label copies; it becomes straightforward after step 4.
+
+## Step 1 result (GMAIL-ONEROW-001, 2026-12-10)
+
+`scripts/onerow/collapse_copy.sql` run on a copy of the Cube helper
+database (online `.backup`, 112 s), at `nice 19` / idle I/O priority while
+the live helper kept running:
+
+| Measure | Result |
+|---|---|
+| Wall time, whole script incl. VACUUM | 4 min 33 s |
+| Largest steps | FTS rebuild 80 s, choosing canonical rows 42 s, memberships 33 s, VACUUM 27 s, deleting copies 23 s |
+| Peak memory | 25 MB |
+| Message rows | 874,720 -> 403,996 |
+| Membership rows | 874,720 (one per label) |
+| File size | 3.06 GB -> 1.48 GB (-52 %) |
+| Folders whose total changed | 0 |
+| Copies disagreeing on read / star / attachment | 2 / 0 / 22 |
+| Unread-count drift across folders | 2 (exactly the 2 read disagreements) |
+
+Conclusions:
+
+- The migration fits the plan: under five minutes on the Celeron at lowest
+  priority, before serving, with the helper's usual pre-migration copy as
+  the backup (needs about one database size of free disk).
+- Folder totals are reproduced exactly by memberships. The only differences
+  are 2 read flags and 22 attachment flags where copies had already drifted
+  apart; the migration takes "attachment on any copy" (as #522 does) and
+  the canonical copy's read state.
+- Not measured yet, left for step 3: `conversation_summaries` (638 MB) was
+  not rebuilt here, so its size after the change is unknown; list and
+  search results were compared only as per-folder totals, not row by row.
+- The desktop database question stays open; the MacBook copy has the same
+  shape (872k rows, 492k messages).
