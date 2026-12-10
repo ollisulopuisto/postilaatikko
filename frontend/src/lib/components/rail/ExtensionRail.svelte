@@ -1,6 +1,7 @@
 <script lang="ts">
   let { onSearch = () => {}, onAddVirtualFolder = () => {}, onRevealContext = () => {}, onHideContext = () => {}, foldersOpen = false }: { onSearch?: () => void; onAddVirtualFolder?: () => void; onRevealContext?: () => void; onHideContext?: () => void; foldersOpen?: boolean } = $props()
   import RailButton from './RailButton.svelte'
+  import RailBadgeDialog from './RailBadgeDialog.svelte'
   import { getRailTabs } from '$lib/stores/extensionRegistry.svelte'
   import { getActiveExtension, setActiveExtension } from '$lib/stores/uiState.svelte'
   import { navigationCards as nav } from '$lib/stores/navigationCards.svelte'
@@ -14,6 +15,12 @@
   import { withShortcut } from '$lib/keyboard/format'
   let draggedQuickId = $state<string | null>(null)
   let missingToRemove = $state<NavigationEntry | null>(null)
+  let badgeEntry = $state<NavigationEntry | null>(null)
+  let badgeOpen = $state(false)
+  const defaultInitial = (entry: NavigationEntry) => entry.kind === 'folder' || entry.kind === 'virtual' ? favoriteInitial(entry.name) : undefined
+  // A custom badge (Muokkaa kuvaketta) wins over the derived initials and colour.
+  const entryInitial = (entry: NavigationEntry) => nav.state.badges?.[entry.id]?.text || defaultInitial(entry)
+  const entryColor = (entry: NavigationEntry) => nav.state.badges?.[entry.id]?.color || (entryInitial(entry) ? favoriteColor(entry.id) : undefined)
   const accountIds = $derived(accountStore.accounts.map(item => item.account.id))
   const missing = (entry: NavigationEntry) => isMissingFolderEntry(entry, accountStore.folderCatalog, accountIds)
   // A missing folder would only fail to load: offer to remove it instead.
@@ -74,8 +81,8 @@
     <ContextMenu.Trigger class="block {gone ? 'opacity-40' : ''}">
     <RailButton
       icon={quickIcon(entry)}
-      initial={entry.kind === 'folder' || entry.kind === 'virtual' ? favoriteInitial(entry.name) : undefined}
-      color={entry.kind === 'folder' || entry.kind === 'virtual' ? favoriteColor(entry.id) : undefined}
+      initial={entryInitial(entry)}
+      color={entryColor(entry)}
       label={gone ? `${entry.name} · ${$_('navigation.favoriteMissing')}` : index < 9 ? `${entry.name} (${mac ? '⌘' : 'Ctrl+'}${index + 1}) · ${$_('navigation.dragQuick')}` : `${entry.name} · ${$_('navigation.dragQuick')}`}
       active={false}
       quickId={entry.id}
@@ -89,6 +96,9 @@
     </ContextMenu.Trigger>
     <ContextMenu.Portal>
       <ContextMenu.Content class="z-50 min-w-[180px] rounded-md border bg-popover p-1 text-popover-foreground shadow-md">
+        <ContextMenu.Item onSelect={() => { badgeEntry = entry; badgeOpen = true }} class="relative flex cursor-default select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none focus:bg-accent focus:text-accent-foreground">
+          {$_('navigation.editBadge')}
+        </ContextMenu.Item>
         <ContextMenu.Item onSelect={() => removeFavorite(entry, gone)} class="relative flex cursor-default select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none focus:bg-accent focus:text-accent-foreground">
           {$_('navigation.removeFavorite')}
         </ContextMenu.Item>
@@ -111,3 +121,14 @@
   onConfirm={() => { if (missingToRemove) removeFavorite(missingToRemove, true); missingToRemove = null }}
   onCancel={() => (missingToRemove = null)}
 />
+{#if badgeEntry}
+  {@const target = badgeEntry}
+  <RailBadgeDialog
+    bind:open={badgeOpen}
+    name={target.name}
+    current={nav.state.badges?.[target.id]}
+    fallbackText={defaultInitial(target) || '?'}
+    fallbackColor={favoriteColor(target.id)}
+    onSave={badge => nav.setBadge(target.id, badge)}
+  />
+{/if}
