@@ -1535,9 +1535,11 @@
       showComposer = true
     } catch (err) {
       console.error('Failed to load draft:', err)
+      // The reason is the only clue when this fails on a user's machine.
+      const reason = err instanceof Error ? err.message : String(err)
       addToast({
         type: 'error',
-        message: $_('composer.failedToLoadDraft'),
+        message: $_('composer.failedToLoadDraft') + (reason ? `: ${reason}` : ''),
       })
     }
   }
