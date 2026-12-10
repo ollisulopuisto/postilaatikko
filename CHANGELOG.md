@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## Postilaatikko 2026.12.10.2
+
 - "Muokkaa luonnosta" opens drafts written in Gmail without a remote helper too: the All Mail copy a thread shows is traced to the Drafts copy, a failing Gmail API lookup no longer blocks opening, and a draft only the connected helper knows is fetched from it.
 
 ## Postilaatikko 2026.12.10.1
