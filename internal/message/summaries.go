@@ -19,6 +19,11 @@ import (
 
 // summaryAggregateSQL computes one conversation of one folder with the same
 // visibility and aggregates as the list queries (buildConversationAggregateQueryFor).
+// summaryAggregateSQL counts a message in a folder when its row is there or
+// a Gmail ref puts it there. The ref test must stay a correlated EXISTS on
+// the ref's message_id: an IN (SELECT … WHERE folder_id = ?) list is built
+// per call from the whole folder and took 130 s instead of 28 ms for 300
+// summaries on the owner's helper database (GMAIL-ONEROW-003a).
 func summaryAggregateSQL(recipients bool) string {
 	// Newest message first, so the first participant is the latest sender
 	// (or recipient) as the list shows it; SQLite leaves aggregate order
@@ -37,7 +42,8 @@ func summaryAggregateSQL(recipients bool) string {
 		COALESCE(MAX(m.inbox_category), ''),
 		` + participants + `
 		FROM messages m
-		WHERE m.account_id = ? AND COALESCE(m.thread_id, m.id) = ? AND +m.folder_id = ?` + preferNativeGmailCopy
+		WHERE m.account_id = ?1 AND COALESCE(m.thread_id, m.id) = ?2
+		AND (+m.folder_id = ?3 OR EXISTS (SELECT 1 FROM gmail_message_refs r WHERE r.message_id = m.id AND r.folder_id = ?3))` + preferNativeGmailCopy
 }
 
 type summaryFolder struct {

@@ -2117,4 +2117,37 @@ var migrations = []Migration{
    PRIMARY KEY (account_id, folder_id)
  );
  `},
+	// One row per Gmail message (GMAIL-ONEROW-003a): a ref can put a message
+	// in a folder other than its row's folder. Keep that folder's summary
+	// dirty-marked on ref changes and on changes to the message. Until copies
+	// are collapsed every ref names its row's folder, so these mark nothing.
+	{Version: 90, SQL: `
+ CREATE TRIGGER summaries_mark_ref_folder_insert AFTER INSERT ON gmail_message_refs BEGIN
+   INSERT INTO conversation_summary_dirty (folder_id, thread_key)
+   SELECT NEW.folder_id, COALESCE(m.thread_id, m.id) FROM messages m WHERE m.id = NEW.message_id AND m.folder_id <> NEW.folder_id
+     AND NOT EXISTS (SELECT 1 FROM conversation_summary_dirty d WHERE d.folder_id = NEW.folder_id AND d.thread_key = COALESCE(m.thread_id, m.id));
+ END;
+ CREATE TRIGGER summaries_mark_ref_folder_delete AFTER DELETE ON gmail_message_refs BEGIN
+   INSERT INTO conversation_summary_dirty (folder_id, thread_key)
+   SELECT OLD.folder_id, COALESCE(m.thread_id, m.id) FROM messages m WHERE m.id = OLD.message_id AND m.folder_id <> OLD.folder_id
+     AND NOT EXISTS (SELECT 1 FROM conversation_summary_dirty d WHERE d.folder_id = OLD.folder_id AND d.thread_key = COALESCE(m.thread_id, m.id));
+ END;
+ CREATE TRIGGER summaries_mark_ref_folder_update AFTER UPDATE OF folder_id, message_id ON gmail_message_refs BEGIN
+   INSERT INTO conversation_summary_dirty (folder_id, thread_key)
+   SELECT OLD.folder_id, COALESCE(m.thread_id, m.id) FROM messages m WHERE m.id = OLD.message_id
+     AND NOT EXISTS (SELECT 1 FROM conversation_summary_dirty d WHERE d.folder_id = OLD.folder_id AND d.thread_key = COALESCE(m.thread_id, m.id));
+   INSERT INTO conversation_summary_dirty (folder_id, thread_key)
+   SELECT NEW.folder_id, COALESCE(m.thread_id, m.id) FROM messages m WHERE m.id = NEW.message_id
+     AND NOT EXISTS (SELECT 1 FROM conversation_summary_dirty d WHERE d.folder_id = NEW.folder_id AND d.thread_key = COALESCE(m.thread_id, m.id));
+ END;
+ CREATE TRIGGER summaries_mark_update_ref_folders AFTER UPDATE OF folder_id, thread_id, message_id, is_read, is_starred, date, subject, snippet,
+   from_name, from_email, to_list, has_attachments, smime_encrypted, pgp_encrypted, inbox_category ON messages BEGIN
+   INSERT INTO conversation_summary_dirty (folder_id, thread_key)
+   SELECT r.folder_id, COALESCE(OLD.thread_id, OLD.id) FROM gmail_message_refs r WHERE r.message_id = NEW.id AND r.folder_id <> NEW.folder_id
+     AND NOT EXISTS (SELECT 1 FROM conversation_summary_dirty d WHERE d.folder_id = r.folder_id AND d.thread_key = COALESCE(OLD.thread_id, OLD.id));
+   INSERT INTO conversation_summary_dirty (folder_id, thread_key)
+   SELECT r.folder_id, COALESCE(NEW.thread_id, NEW.id) FROM gmail_message_refs r WHERE r.message_id = NEW.id AND r.folder_id <> NEW.folder_id
+     AND NOT EXISTS (SELECT 1 FROM conversation_summary_dirty d WHERE d.folder_id = r.folder_id AND d.thread_key = COALESCE(NEW.thread_id, NEW.id));
+ END;
+ `},
 }
