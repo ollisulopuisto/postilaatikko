@@ -119,3 +119,19 @@ Conclusions:
   search results were compared only as per-folder totals, not row by row.
 - The desktop database question stays open; the MacBook copy has the same
   shape (872k rows, 492k messages).
+
+## Plan change: step 2 dropped (2026-12-10)
+
+Checked on the Cube copy: `gmail_message_refs` already holds exactly one
+row per (account, label folder, Gmail id); every one of the 874,720 message
+rows has its ref, and no ref disagrees with its message on folder or
+account. All writers (sync, moves, deletes) already maintain it, and the
+summary triggers watch it. A separate dual-written `message_folders`
+table would duplicate it, so:
+
+- **Step 2 is dropped.** `gmail_message_refs` is the membership table.
+- **Step 3** moves readers to join `gmail_message_refs` and group by
+  `(account_id, provider_id)` instead of counting message rows.
+- **Step 4** relaxes `gmail_message_refs.message_id UNIQUE`, points every
+  ref of a Gmail id at one canonical row and deletes the other rows. The
+  per-folder UID moves onto the ref row at that point.
