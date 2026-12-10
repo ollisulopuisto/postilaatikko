@@ -18,6 +18,7 @@ import (
 	"github.com/ollisulopuisto/postilaatikko/internal/automation/v1"
 	"github.com/ollisulopuisto/postilaatikko/internal/draft"
 	"github.com/ollisulopuisto/postilaatikko/internal/email"
+	"github.com/ollisulopuisto/postilaatikko/internal/folder"
 	"github.com/ollisulopuisto/postilaatikko/internal/logging"
 	"github.com/ollisulopuisto/postilaatikko/internal/message"
 	"github.com/ollisulopuisto/postilaatikko/internal/scheduledsend"
@@ -52,8 +53,15 @@ func (r *SyncRuntime) GetDraft(id, accountID string) (*v1.DraftDocument, error) 
 		return nil, errors.New("draft service is unavailable")
 	}
 	item, err := r.drafts.Get(id)
-	if err != nil || item == nil {
+	if err != nil {
 		return nil, err
+	}
+	if item == nil {
+		// The reader opens drafts by thread message id; a draft written
+		// elsewhere exists here only as a Drafts-folder message.
+		if item, err = r.draftForMessage(id, accountID); err != nil || item == nil {
+			return nil, err
+		}
 	}
 	if accountID != "" && item.AccountID != accountID {
 		return nil, nil
@@ -714,4 +722,58 @@ func identityID(identity *account.Identity) string {
 		return ""
 	}
 	return identity.ID
+}
+
+// draftForMessage finds or adopts the draft behind a Drafts-folder message.
+// A thread may show another copy of it (Gmail's All Mail), so that copy is
+// first traced to the Drafts folder by RFC Message-ID. Adopting keeps the
+// folder and UID, so the next save replaces that IMAP message instead of
+// leaving a duplicate. Messages outside the Drafts folder are never adopted.
+func (r *SyncRuntime) draftForMessage(id, accountID string) (*draft.Draft, error) {
+	if r.messages == nil || r.folders == nil {
+		return nil, nil
+	}
+	msg, err := r.messages.Get(id)
+	if err != nil || msg == nil || (accountID != "" && msg.AccountID != accountID) {
+		return nil, err
+	}
+	draftsFolder, err := r.folders.GetByType(msg.AccountID, folder.TypeDrafts)
+	if err != nil || draftsFolder == nil {
+		return nil, err
+	}
+	if msg.FolderID != draftsFolder.ID {
+		if msg.MessageID == "" {
+			return nil, nil
+		}
+		ids, err := r.messages.GetIDsByMessageIDs(msg.AccountID, draftsFolder.ID, []string{msg.MessageID})
+		if err != nil || len(ids) == 0 {
+			return nil, err
+		}
+		if msg, err = r.messages.Get(ids[0]); err != nil || msg == nil {
+			return nil, err
+		}
+	}
+	if existing, err := r.drafts.GetByIMAPUID(msg.FolderID, msg.UID); err != nil || existing != nil {
+		return existing, err
+	}
+	if !msg.BodyFetched {
+		return nil, errors.New("the draft's content has not been downloaded yet; open the message once and try again")
+	}
+	identityID := ""
+	if identities, err := r.accounts.GetIdentities(msg.AccountID); err == nil {
+		for _, identity := range identities {
+			if strings.EqualFold(identity.Email, msg.FromEmail) {
+				identityID = identity.ID
+				break
+			}
+		}
+	}
+	d := &draft.Draft{AccountID: msg.AccountID, IdentityID: identityID, ToList: msg.ToList, CcList: msg.CcList,
+		BccList: msg.BccList, Subject: msg.Subject, BodyHTML: msg.BodyHTML, BodyText: msg.BodyText,
+		InReplyToID: msg.InReplyTo, ReferencesList: msg.References, IMAPUID: msg.UID, FolderID: msg.FolderID,
+		SyncStatus: draft.SyncStatusSynced}
+	if err := r.drafts.Create(d); err != nil {
+		return nil, fmt.Errorf("adopt synced draft: %w", err)
+	}
+	return d, nil
 }

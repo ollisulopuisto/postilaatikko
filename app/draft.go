@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	automationclient "github.com/ollisulopuisto/postilaatikko/internal/automation/client"
+	"net/http"
 	"strings"
 	"time"
 
@@ -1077,48 +1079,53 @@ func (a *App) GetComposerDraftForEdit(accountID, ref string) (*DraftEditResult, 
 	if err != nil {
 		return nil, err
 	}
-	items, err := client.ListDrafts(ctx, accountID)
+	// Ask for the one ref: the helper also resolves a thread message id
+	// (a draft synced from Gmail) to its draft, which a list match cannot.
+	doc, err := client.GetDraft(ctx, accountID, ref)
+	if err != nil {
+		var apiErr *automationclient.APIError
+		if errors.As(err, &apiErr) && apiErr.StatusCode == http.StatusNotFound {
+			return nil, nil
+		}
+		return nil, err
+	}
+	item := *doc
+	if item.AccountID != accountID {
+		return nil, nil
+	}
+	stored := draftFromHelperDocument(&item)
+	if !a.remoteServiceMode {
+		return &DraftEditResult{DraftID: stored.ID, Revision: stored.StorageVersion, Message: a.draftToComposeMessage(stored)}, nil
+	}
+	if item.Encrypted || item.PGPEncrypted {
+		return nil, errors.New("this encrypted draft requires local cryptographic keys and is unavailable in remote mode")
+	}
+	identities, err := client.GetIdentities(ctx, accountID)
 	if err != nil {
 		return nil, err
 	}
-	for _, item := range items {
-		if item.ID == ref {
-			stored := draftFromHelperDocument(&item)
-			if !a.remoteServiceMode {
-				return &DraftEditResult{DraftID: stored.ID, Revision: stored.StorageVersion, Message: a.draftToComposeMessage(stored)}, nil
-			}
-			if item.Encrypted || item.PGPEncrypted {
-				return nil, errors.New("this encrypted draft requires local cryptographic keys and is unavailable in remote mode")
-			}
-			identities, err := client.GetIdentities(ctx, accountID)
-			if err != nil {
-				return nil, err
-			}
-			from := smtp.Address{}
-			for _, identity := range identities {
-				if identity.ID == item.Message.IdentityID {
-					from = smtp.Address{Name: identity.Name, Address: identity.Email}
-					break
-				}
-			}
-			if from.Address == "" {
-				account, err := a.GetAccount(accountID)
-				if err != nil {
-					return nil, err
-				}
-				from = smtp.Address{Name: account.Name, Address: account.Email}
-			}
-			message := item.Message
-			message.From = from
-			if len(item.AttachmentsData) > 0 {
-				if err := json.Unmarshal(item.AttachmentsData, &message.Attachments); err != nil {
-					return nil, fmt.Errorf("decode helper draft attachments: %w", err)
-				}
-			}
-			return &DraftEditResult{DraftID: stored.ID, Revision: stored.StorageVersion, Message: &message}, nil
+	from := smtp.Address{}
+	for _, identity := range identities {
+		if identity.ID == item.Message.IdentityID {
+			from = smtp.Address{Name: identity.Name, Address: identity.Email}
+			break
 		}
 	}
-	return nil, nil
+	if from.Address == "" {
+		account, err := a.GetAccount(accountID)
+		if err != nil {
+			return nil, err
+		}
+		from = smtp.Address{Name: account.Name, Address: account.Email}
+	}
+	message := item.Message
+	message.From = from
+	if len(item.AttachmentsData) > 0 {
+		if err := json.Unmarshal(item.AttachmentsData, &message.Attachments); err != nil {
+			return nil, fmt.Errorf("decode helper draft attachments: %w", err)
+		}
+	}
+	return &DraftEditResult{DraftID: stored.ID, Revision: stored.StorageVersion, Message: &message}, nil
 }
 
 // GetComposerDraft reads one helper-owned draft and decrypts its body locally.

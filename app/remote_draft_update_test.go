@@ -159,6 +159,10 @@ func TestRemoteDraftUpdateMutationLeavesIDEmpty(t *testing.T) {
 			_ = json.NewEncoder(w).Encode(v1.Response[[]v1.DraftDocument]{Data: []v1.DraftDocument{{ID: "d1", AccountID: "a", Revision: "1", UpdatedAt: time.Now().UTC().Format(time.RFC3339Nano)}}})
 			return
 		}
+		if r.Method == http.MethodGet && r.URL.Path == "/v1/drafts/d1" {
+			_ = json.NewEncoder(w).Encode(v1.Response[v1.DraftDocument]{Data: v1.DraftDocument{ID: "d1", AccountID: "a", Revision: "1", UpdatedAt: time.Now().UTC().Format(time.RFC3339Nano)}})
+			return
+		}
 		if r.Method == http.MethodGet && r.URL.Path == "/v1/accounts/a/identities" {
 			_ = json.NewEncoder(w).Encode(v1.Response[[]json.RawMessage]{Data: []json.RawMessage{}})
 			return

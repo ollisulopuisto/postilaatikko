@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- "Muokkaa luonnosta" works in helper mode for drafts written elsewhere (Gmail web, another device): the helper now finds the draft from the thread message, including when the thread shows the All Mail copy, and adopts it so saving replaces that draft instead of duplicating it. Needs the helper updated too.
 - "Luonnoksen lataaminen epäonnistui" now says why the draft could not be opened, so the failure can be traced.
 - The left rail's favourite folders can now have their own icon: right-click → "Muokkaa kuvaketta…" to set up to two letters or an emoji and pick a colour; "Palauta oletus" brings back the automatic initials.
 
