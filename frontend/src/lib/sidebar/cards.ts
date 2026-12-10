@@ -11,7 +11,32 @@ export interface NavigationEntry {
   count?: number
 }
 export interface NavigationCard { id: string; name: string; hidden: boolean; collapsed: boolean; entries: string[] }
-export interface NavigationCards { version: 1; cards: NavigationCard[]; quick: string[]; showApps: boolean }
+export interface QuickBadge { text?: string; color?: string }
+export interface NavigationCards { version: 1; cards: NavigationCard[]; quick: string[]; showApps: boolean; badges: Record<string, QuickBadge> }
+// A fixed palette keeps saved colours safe to put in a style attribute and
+// readable with white text in both themes.
+export const BADGE_COLORS = ['#b91c1c', '#c2410c', '#a16207', '#15803d', '#0f766e', '#0369a1', '#1d4ed8', '#6d28d9', '#a21caf', '#be185d', '#475569', '#57534e']
+const segmenter = typeof Intl !== 'undefined' && 'Segmenter' in Intl ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : null
+/** Keeps the first two visible characters (an emoji counts as one), upper-cased. */
+export function badgeText(raw: string): string {
+  const value = raw.trim().replace(/\s+/g, '')
+  const parts = segmenter ? Array.from(segmenter.segment(value), s => s.segment) : Array.from(value)
+  return parts.slice(0, 2).join('').toLocaleUpperCase()
+}
+function cleanBadge(raw: unknown): QuickBadge | null {
+  if (!raw || typeof raw !== 'object') return null
+  const value = raw as Record<string, unknown>, badge: QuickBadge = {}
+  const text = typeof value.text === 'string' ? badgeText(value.text) : ''
+  if (text) badge.text = text
+  if (typeof value.color === 'string' && BADGE_COLORS.includes(value.color)) badge.color = value.color
+  return badge.text || badge.color ? badge : null
+}
+export function setQuickBadge(state: NavigationCards, id: string, badge: QuickBadge): NavigationCards {
+  const badges = { ...state.badges }
+  const clean = cleanBadge(badge)
+  if (clean) badges[id] = clean; else delete badges[id]
+  return { ...state, badges }
+}
 const defaults = [ ['virtual', 'Virtual folders'], ['primary', 'Mail'], ['secondary', 'More'], ['pinned', 'Pinned folders'], ['favorites', 'Starred folders'] ]
 export function normalizeCards(raw: string, entries: NavigationEntry[]): NavigationCards {
   let saved: Partial<NavigationCards> = {}
@@ -39,7 +64,13 @@ export function normalizeCards(raw: string, entries: NavigationEntry[]): Navigat
     .filter(id => valid.has(id))
     .concat(entries.filter(e => e.kind === 'folder').map(e => e.id))
   const quick = [...new Set(Array.isArray(saved.quick) ? saved.quick.filter(id => valid.has(id)) : fallback)].slice(0, 10)
-  return { version: 1, cards, quick, showApps: saved.showApps === true }
+  const badges: Record<string, QuickBadge> = {}
+  const rawBadges = saved.badges && typeof saved.badges === 'object' ? saved.badges as Record<string, unknown> : {}
+  for (const [id, raw] of Object.entries(rawBadges)) {
+    const badge = valid.has(id) ? cleanBadge(raw) : null
+    if (badge) badges[id] = badge
+  }
+  return { version: 1, cards, quick, showApps: saved.showApps === true, badges }
 }
 export function moveEntry(state: NavigationCards, id: string, cardId: string, index: number): NavigationCards {
   if (!state.cards.some(c => c.id === cardId) || !state.cards.some(c => c.entries.includes(id))) return state
