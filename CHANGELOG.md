@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Planning only: measured the one-row-per-Gmail-message migration on a copy of the helper database (under 5 minutes, about half the size, no folder totals changed); script in `scripts/onerow/`. No behaviour change.
+
 - Planning only: design for storing each Gmail message once instead of once per label (roadmap "One row per Gmail message"); no behaviour change.
 
 ## Postilaatikko 2026.12.10.2
