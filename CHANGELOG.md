@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- "Luonnoksen lataaminen epäonnistui" now says why the draft could not be opened, so the failure can be traced.
 - The left rail's favourite folders can now have their own icon: right-click → "Muokkaa kuvaketta…" to set up to two letters or an emoji and pick a colour; "Palauta oletus" brings back the automatic initials.
 
 ## Postilaatikko 2026.12.09.2
