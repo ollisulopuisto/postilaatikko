@@ -648,8 +648,8 @@
       <button
         type="button"
         class="quick-row-action focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        title={$_(ownIsRead ? 'contextMenu.markAsUnread' : 'contextMenu.markAsRead')}
-        aria-label={$_(ownIsRead ? 'contextMenu.markAsUnread' : 'contextMenu.markAsRead')}
+        title={$_(ownIsRead ? 'shortcuts.action.markUnread' : 'shortcuts.action.markRead')}
+        aria-label={$_(ownIsRead ? 'shortcuts.action.markUnread' : 'shortcuts.action.markRead')}
         onclick={handleQuickToggleRead}
       >
         <Icon icon={ownIsRead ? 'mdi:circle-outline' : 'mdi:circle'} class="w-3.5 h-3.5" />
@@ -698,7 +698,7 @@
     {#if !getAlwaysShowMessageCheckbox() && !checked && hasUnread}
       <span
         class="absolute left-[13px] top-1/2 z-10 w-2.5 h-2.5 -translate-y-1/2 rounded-full bg-primary transition-opacity duration-150 {selectionActive ? '' : 'group-hover:opacity-0'}"
-        title={$_('contextMenu.markAsRead')}
+        title={$_('shortcuts.action.markRead')}
       ></span>
     {/if}
 

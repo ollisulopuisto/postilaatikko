@@ -61,8 +61,13 @@ export interface ShortcutInlineBinding {
 export interface ShortcutDef {
   /** Stable id, used by hint helpers: e.g. 'mail.reply'. */
   id: string
-  /** i18n key of the action label. */
+  /** i18n key of the action's name: the one text every button, menu, tab
+   * and toast uses for this command (owner 2026-12-11: no other key may
+   * name the same command). */
   label: string
+  /** i18n key of extra detail shown only where there is room for it (the
+   * command palette and shortcut help), e.g. "again to cancel". */
+  hint?: string
   /** Group id (see ShortcutGroupDef). */
   group: string
   /** Alternative combos; the first is the one shown in tooltips. */
@@ -198,8 +203,8 @@ export const CORE_SHORTCUTS: ShortcutDef[] = [
   { id: 'app.find', icon: 'mdi:card-search-outline', label: 'search.findInMessage', group: 'general', combos: ['Mod+f'], dispatch: true, menu: 'Edit', inline: app('f') },
   { id: 'app.folders', icon: 'mdi:folder-multiple-outline', label: 'shortcuts.action.folders', group: 'general', combos: ['Mod+§'], panes: MAIL, dispatch: true },
   { id: 'app.undo', icon: 'mdi:undo', label: 'shortcuts.action.undo', group: 'general', combos: ['z', 'Mod+z'], panes: MAIL, dispatch: true, inline: app('z') },
-  { id: 'app.syncAll', icon: 'mdi:refresh', label: 'shortcuts.action.syncAll', group: 'general', combos: ['Mod+Shift+a'], panes: MAIL, dispatch: true },
-  { id: 'app.syncFolder', icon: 'mdi:refresh', label: 'shortcuts.action.syncFolder', group: 'general', combos: ['Mod+Shift+s'], panes: MAIL, dispatch: true },
+  { id: 'app.syncAll', icon: 'mdi:refresh', label: 'shortcuts.action.syncAll', hint: 'shortcuts.hint.syncAll', group: 'general', combos: ['Mod+Shift+a'], panes: MAIL, dispatch: true },
+  { id: 'app.syncFolder', icon: 'mdi:refresh', label: 'shortcuts.action.syncFolder', hint: 'shortcuts.hint.syncFolder', group: 'general', combos: ['Mod+Shift+s'], panes: MAIL, dispatch: true },
   { id: 'app.nextRail', label: 'shortcuts.action.nextRail', group: 'general', combos: ['Ctrl+Tab'], inline: app('tab') },
   { id: 'app.prevRail', label: 'shortcuts.action.prevRail', group: 'general', combos: ['Ctrl+`'], inline: app('`') },
   { id: 'app.closeTab', label: 'shortcuts.action.closeTab', group: 'general', combos: ['Mod+w'], panes: MAIL, inline: app('w') },
@@ -235,7 +240,7 @@ export const CORE_SHORTCUTS: ShortcutDef[] = [
   { id: 'list.toggleCheck', label: 'shortcuts.action.listToggleCheck', group: 'messageList', combos: ['Space', 'x'], panes: MAIL, predicates: [KEY.LIST_TOGGLE_CHECK], inline: app(' ', 'x') },
   { id: 'list.open', label: 'shortcuts.action.listOpen', group: 'messageList', combos: ['Enter', 'o'], panes: MAIL, predicates: [KEY.LIST_OPEN], inline: app('Enter', 'o') },
   { id: 'list.selectAll', label: 'shortcuts.action.listSelectAll', group: 'messageList', combos: ['Mod+a'], panes: MAIL, predicates: [KEY.LIST_SELECT_ALL], dispatch: true },
-  { id: 'list.triageCycle', label: 'shortcuts.action.triageCycle', group: 'messageList', combos: ['Mod+d'], panes: MAIL, dispatch: true, menu: 'View' },
+  { id: 'list.triageCycle', label: 'shortcuts.action.triageCycle', hint: 'shortcuts.hint.triageCycle', group: 'messageList', combos: ['Mod+d'], panes: MAIL, dispatch: true, menu: 'View' },
   { id: 'list.groupToggle', label: 'shortcuts.action.groupToggle', group: 'messageList', combos: ['Mod+Shift+d'], panes: MAIL, dispatch: true, menu: 'View' },
   { id: 'list.filterAll', label: 'shortcuts.action.filterAll', group: 'messageList', combos: ['Mod+Alt+1'], panes: MAIL, dispatch: true },
   { id: 'list.filterUnread', label: 'shortcuts.action.filterUnread', group: 'messageList', combos: ['Mod+Alt+2'], panes: MAIL, dispatch: true },
@@ -274,8 +279,8 @@ export const CORE_SHORTCUTS: ShortcutDef[] = [
   { id: 'composer.attach', icon: 'mdi:paperclip', label: 'shortcuts.action.attach', group: 'composer', combos: ['Alt+a'], panes: MAIL, inline: composer('a') },
   { id: 'composer.detach', label: 'shortcuts.action.detach', group: 'composer', combos: ['Mod+Shift+o'], panes: MAIL, inline: composer('o', 'O') },
   { id: 'composer.toolbar', label: 'shortcuts.action.toolbar', group: 'composer', combos: ['Alt+t'], panes: MAIL, inline: composer('t') },
-  { id: 'composer.pgp', label: 'shortcuts.action.pgp', group: 'composer', combos: ['Alt+p'], panes: MAIL, inline: composer('p', 's', 'S', 'e', 'E') },
-  { id: 'composer.smime', label: 'shortcuts.action.smime', group: 'composer', combos: ['Alt+s'], panes: MAIL, inline: composer('s') },
+  { id: 'composer.pgp', label: 'shortcuts.action.pgp', hint: 'shortcuts.hint.pgp', group: 'composer', combos: ['Alt+p'], panes: MAIL, inline: composer('p', 's', 'S', 'e', 'E') },
+  { id: 'composer.smime', label: 'shortcuts.action.smime', hint: 'shortcuts.hint.smime', group: 'composer', combos: ['Alt+s'], panes: MAIL, inline: composer('s') },
   { id: 'composer.bold', label: 'shortcuts.action.bold', group: 'composer', combos: ['Mod+b'], panes: MAIL, external: 'TipTap' },
   { id: 'composer.italic', label: 'shortcuts.action.italic', group: 'composer', combos: ['Mod+i'], panes: MAIL, external: 'TipTap' },
   { id: 'composer.underline', label: 'shortcuts.action.underline', group: 'composer', combos: ['Mod+u'], panes: MAIL, external: 'TipTap' },
@@ -331,4 +336,10 @@ export function getShortcuts(group: string): ShortcutDef[] {
 /** True when the shortcut is live in the given rail pane. */
 export function appliesToPane(def: ShortcutDef, pane: string): boolean {
   return !def.panes || def.panes.includes(pane)
+}
+
+/** A command's name with its hint, for the palette and shortcut help. */
+export function commandText(translate: (key: string) => string, def: Pick<ShortcutDef, 'label' | 'hint'>): string {
+  const name = translate(def.label)
+  return def.hint ? `${name} — ${translate(def.hint)}` : name
 }

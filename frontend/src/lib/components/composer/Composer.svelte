@@ -2519,13 +2519,13 @@
       {#if !isCompact}
         <h2 class="text-lg font-semibold">
           {#if getDisplayMode() === 'new'}
-            {$_('composer.newMessage')}
+            {$_('shortcuts.action.compose')}
           {:else if getDisplayMode() === 'reply'}
-            {$_('composer.reply')}
+            {$_('shortcuts.action.reply')}
           {:else if getDisplayMode() === 'reply-all'}
-            {$_('composer.replyAll')}
+            {$_('shortcuts.action.replyAll')}
           {:else if getDisplayMode() === 'forward'}
-            {$_('composer.forward')}
+            {$_('shortcuts.action.forward')}
           {/if}
         </h2>
       {/if}
@@ -2552,8 +2552,8 @@
         data-native-action="composer.redo" onclick={() => void historyRedo()}
         disabled={!historyCanRedo}
         class="p-1.5 text-muted-foreground hover:text-foreground hover:bg-muted rounded-md transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-        title={withShortcut($_('composer.redo'), 'composer.redo')}
-        aria-label={$_('composer.redo')}
+        title={withShortcut($_('shortcuts.action.redo'), 'composer.redo')}
+        aria-label={$_('shortcuts.action.redo')}
       >
         <Icon icon="mdi:redo" class="w-4 h-4" />
       </button>
@@ -2605,7 +2605,7 @@
         <button
         data-native-action="composer.send" onclick={handleSend}
         disabled={sending || poppingOut || toRecipients.length === 0}
-        title={withShortcut($_('composer.send'), 'composer.send')}
+        title={withShortcut($_('shortcuts.action.send'), 'composer.send')}
         aria-keyshortcuts={ariaKeyshortcuts('composer.send')}
         class="px-4 py-1.5 text-sm font-medium text-primary-foreground bg-primary hover:bg-primary/90 rounded-md transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
       >
@@ -2617,7 +2617,7 @@
           {$_('composer.opening')}
         {:else}
           <Icon icon="mdi:send" class="w-4 h-4" />
-          {$_('composer.send')}
+          {$_('shortcuts.action.send')}
         {/if}
         </button>
       {/if}
@@ -2838,7 +2838,7 @@
           class="ml-auto px-2 py-1 text-xs font-medium rounded bg-yellow-600 text-white hover:bg-yellow-700 transition-colors"
           onclick={loadComposerImages}
         >
-          {$_('viewer.loadImages')}
+          {$_('shortcuts.action.loadImages')}
         </button>
       </div>
     {/if}
@@ -3000,8 +3000,8 @@
           data-native-action="composer.send" onclick={handleSend}
           disabled={sending || poppingOut || toRecipients.length === 0}
           class="w-9 h-9 shrink-0 inline-flex items-center justify-center rounded-full bg-primary text-primary-foreground hover:bg-primary/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-          title={withShortcut($_('composer.send'), 'composer.send')}
-          aria-label={$_('composer.send')}
+          title={withShortcut($_('shortcuts.action.send'), 'composer.send')}
+          aria-label={$_('shortcuts.action.send')}
         >
           <Icon icon={sending || poppingOut ? 'mdi:loading' : 'mdi:send'} class="w-4 h-4 {sending || poppingOut ? 'animate-spin' : ''}" />
         </button>

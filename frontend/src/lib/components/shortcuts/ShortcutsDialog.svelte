@@ -14,7 +14,7 @@
   import { dialogGuardOpen, dialogGuardClose } from '$lib/stores/dialogGuard'
   import { shortcutsOverlay } from '$lib/stores/shortcutsOverlay.svelte'
   import { getActiveExtension } from '$lib/stores/uiState.svelte'
-  import { SHORTCUTS, SHORTCUT_GROUPS, appliesToPane } from '$lib/keyboard/registry'
+  import { SHORTCUTS, SHORTCUT_GROUPS, appliesToPane, commandText } from '$lib/keyboard/registry'
   import { comboCaps, formatCombo, formatShortcut, isAvailable, isMacPlatform, spokenCombo } from '$lib/keyboard/format'
 
   const mac = isMacPlatform()
@@ -59,7 +59,7 @@
       for (const def of SHORTCUTS) {
         if (def.group !== group.id || !isAvailable(def, mac)) continue
         if (!q && !showAll && !appliesToPane(def, pane)) continue
-        const label = $_(def.label)
+        const label = commandText(key => $_(key), def)
         if (q) {
           const haystack = [
             label,

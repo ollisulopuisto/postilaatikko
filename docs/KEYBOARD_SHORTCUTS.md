@@ -29,11 +29,11 @@ On macOS, `⌘` works wherever `Ctrl` is listed below, unless macOS reserves the
 | `Ctrl+F` (macOS `⌘F`) | Find in message |
 | `Ctrl+§` (macOS `⌘§`) | Show folder tree or message list |
 | `z` / `Ctrl+Z` (macOS `⌘Z`) | Undo last action |
-| `Ctrl+Shift+A` (macOS `⌘⇧A`) | Sync all accounts (again to cancel) |
-| `Ctrl+Shift+S` (macOS `⌘⇧S`) | Sync current folder (again to cancel) |
+| `Ctrl+Shift+A` (macOS `⌘⇧A`) | Sync all accounts — again to cancel |
+| `Ctrl+Shift+S` (macOS `⌘⇧S`) | Sync folder — again to cancel |
 | `Ctrl+Tab` (macOS `⌃⇥`) | Next view on the rail |
 | `` Ctrl+` `` (macOS `` ⌃` ``) | Previous view on the rail |
-| `Ctrl+W` (macOS `⌘W`) | Close active tab |
+| `Ctrl+W` (macOS `⌘W`) | Close tab |
 | `Ctrl+Q` (macOS `⌘Q`) | Quit |
 
 ### Panes and folders
@@ -74,7 +74,7 @@ On macOS, `⌘` works wherever `Ctrl` is listed below, unless macOS reserves the
 | `Space` / `x` | Check or uncheck |
 | `Enter` (macOS `↩`) / `o` | Open |
 | `Ctrl+A` (macOS `⌘A`) | Select all messages |
-| `Ctrl+D` (macOS `⌘D`) | Cycle triage: All → Unread → Later |
+| `Ctrl+D` (macOS `⌘D`) | Cycle triage — All → Unread → Later |
 | `Ctrl+Shift+D` (macOS `⌘⇧D`) | Switch grouping (day / sender) |
 | `Ctrl+Alt+1` (macOS `⌘⌥1`) | Filter: All messages |
 | `Ctrl+Alt+2` (macOS `⌘⌥2`) | Filter: Unread |
@@ -99,8 +99,8 @@ On macOS, `⌘` works wherever `Ctrl` is listed below, unless macOS reserves the
 | `Shift+I` (macOS `⇧I`) | Mark as read |
 | `Shift+U` (macOS `⇧U`) / `Ctrl+Shift+U` (macOS `⌘⇧U`) | Mark as unread |
 | `m` | Toggle read / unread |
-| `v` / `Alt+M` (macOS `⌥M`) | Move to folder |
-| `Alt+C` (macOS `⌥C`) | Copy to folder |
+| `v` / `Alt+M` (macOS `⌥M`) | Move to folder… |
+| `Alt+C` (macOS `⌥C`) | Copy to folder… |
 
 ### Conversation viewer
 
@@ -122,8 +122,8 @@ On macOS, `⌘` works wherever `Ctrl` is listed below, unless macOS reserves the
 | `Alt+A` (macOS `⌥A`) | Attach file |
 | `Ctrl+Shift+O` (macOS `⌘⇧O`) | Open composer in its own window |
 | `Alt+T` (macOS `⌥T`) | Formatting toolbar |
-| `Alt+P` (macOS `⌥P`) | PGP mode (then S to sign, E to encrypt) |
-| `Alt+S` (macOS `⌥S`) | S/MIME mode (then S to sign, E to encrypt) |
+| `Alt+P` (macOS `⌥P`) | PGP mode — then S signs, E encrypts |
+| `Alt+S` (macOS `⌥S`) | S/MIME mode — then S signs, E encrypts |
 | `Ctrl+B` (macOS `⌘B`) | Bold |
 | `Ctrl+I` (macOS `⌘I`) | Italic |
 | `Ctrl+U` (macOS `⌘U`) | Underline |

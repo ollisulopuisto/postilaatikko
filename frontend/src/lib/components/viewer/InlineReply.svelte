@@ -36,7 +36,7 @@
   })
 </script>
 
-<section class="mt-6 mx-auto h-[min(520px,65vh)] min-h-[360px] max-w-5xl overflow-hidden rounded-xl" aria-label={$_(mode === 'reply-all' ? 'composer.replyAll' : 'composer.reply')}>
+<section class="mt-6 mx-auto h-[min(520px,65vh)] min-h-[360px] max-w-5xl overflow-hidden rounded-xl" aria-label={$_(mode === 'reply-all' ? 'shortcuts.action.replyAll' : 'shortcuts.action.reply')}>
   {#if initialMessage}
     <Composer
       {accountId}

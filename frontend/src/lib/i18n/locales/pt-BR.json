@@ -42,7 +42,6 @@
     "none": "Nenhum"
   },
   "sidebar": {
-    "compose": "Escrever",
     "inbox": "Caixa de entrada",
     "allInboxes": "Todas as caixas de entrada",
     "addAccount": "Adicionar conta",
@@ -54,7 +53,6 @@
     "notSynced": "Nao sincronizado",
     "synced": "Sincronizado {time}",
     "clickToCancel": "Clique para cancelar a sincronizacao",
-    "syncAllAccounts": "Sincronizar todas as contas",
     "syncNow": "Sincronizar agora",
     "editAccount": "Editar conta",
     "deleteAccount": "Excluir conta",
@@ -87,7 +85,6 @@
     "noMessages": "Nenhuma mensagem nesta pasta",
     "selectFolder": "Selecione uma pasta para ver as mensagens",
     "emptyTrash": "Esvaziar lixeira",
-    "syncFolder": "Sincronizar pasta",
     "forceResync": "Forcar sincronizacao",
     "syncNow": "Sincronizar agora",
     "tryAgain": "Tentar novamente",
@@ -175,18 +172,11 @@
     "noSubject": "(Sem assunto)",
     "messagesInConversation": "{count} mensagens na conversa",
     "unknown": "Desconhecido",
-    "reply": "Responder",
-    "replyAll": "Responder a todos",
-    "forward": "Encaminhar",
     "archive": "Arquivar",
     "delete": "Excluir",
-    "deletePermanently": "Excluir permanentemente",
-    "markAsSpam": "Marcar como spam",
     "markAsNotSpam": "Desmarcar spam",
     "star": "Adicionar estrela",
     "removeStar": "Remover estrela",
-    "markAsRead": "Marcar como lida",
-    "markAsUnread": "Marcar como nao lida",
     "expandAll": "Expandir tudo",
     "collapseAll": "Recolher tudo",
     "print": "Imprimir",
@@ -244,7 +234,6 @@
   },
   "composer": {
     "undo": "Undo",
-    "redo": "Redo",
     "history": "Edit history",
     "historyBranches": "Branch tips",
     "historyEmpty": "No edits yet",
@@ -267,7 +256,17 @@
   },
   "shortcuts": {
     "action": {
-      "redo": "Redo"
+      "redo": "Redo",
+      "reply": "Responder",
+      "replyAll": "Responder a todos",
+      "forward": "Encaminhar",
+      "markRead": "Marcar como lida",
+      "markUnread": "Marcar como nao lida",
+      "spam": "Marcar como spam",
+      "deletePermanently": "Excluir permanentemente",
+      "compose": "Escrever",
+      "syncFolder": "Sincronizar pasta",
+      "syncAll": "Sincronizar todas as contas"
     }
   },
   "macOSContacts": {

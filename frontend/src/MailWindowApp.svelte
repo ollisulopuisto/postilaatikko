@@ -386,7 +386,7 @@
     <!-- Shelved 2026-12-07 (blank mail window):
     <button class="rounded p-2 hover:bg-muted" title={$_('mailWindow.newWindow')} aria-label={$_('mailWindow.newWindow')} onclick={newWindow}><Icon icon="mdi:open-in-new" width="20" /></button>
     -->
-    <button class="rounded p-2 hover:bg-muted" title={$_('mailWindow.compose')} aria-label={$_('mailWindow.compose')} onclick={compose}><Icon icon="mdi:pencil" width="20" /></button>
+    <button class="rounded p-2 hover:bg-muted" title={$_('shortcuts.action.compose')} aria-label={$_('shortcuts.action.compose')} onclick={compose}><Icon icon="mdi:pencil" width="20" /></button>
     <label class="width-control text-xs">{$_('mailWindow.listWidth')}<input type="range" min="280" max="600" step="10" bind:value={listWidth} /></label>
     {#if windowState.thread}<button class="rounded p-2 hover:bg-muted" onclick={() => readerOnly = !readerOnly} aria-pressed={readerOnly} title={$_('mailWindow.focus')} aria-label={$_('mailWindow.focus')}><Icon icon="mdi:arrow-expand" width="20" /></button>{/if}
   </header>
