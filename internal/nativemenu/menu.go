@@ -5,6 +5,7 @@ import (
 	"context"
 	_ "embed"
 	"encoding/json"
+	"strings"
 	"sync"
 
 	"github.com/wailsapp/wails/v2/pkg/menu"
@@ -16,7 +17,10 @@ import (
 var catalogJSON []byte
 
 type Item struct {
-	Label    string `json:"label"`
+	Label string `json:"label"`
+	// LabelKey names a submenu or action in the app's locale files; actions
+	// with a shortcutId are named by the command registry instead.
+	LabelKey string `json:"labelKey,omitempty"`
 	ID       string `json:"id"`
 	Key      string `json:"key"`
 	Children []Item `json:"children"`
@@ -46,6 +50,21 @@ type Controller struct {
 	taskMenu  *menu.MenuItem
 	taskViews map[string]*menu.Menu
 	hints     map[*menu.MenuItem]string
+	titles    map[string][]*menu.MenuItem // submenus by label key
+	meta      map[*menu.MenuItem]itemMeta
+}
+
+type itemMeta struct {
+	key      string
+	accel    bool
+	ellipsis bool
+}
+
+// Labels are the app-language names the frontend sends for the menu bar:
+// actions by id, submenus by label key.
+type Labels struct {
+	Actions map[string]string `json:"actions"`
+	Titles  map[string]string `json:"titles"`
 }
 
 // New creates disabled native menus until a frontend publishes valid state.
@@ -55,7 +74,8 @@ func New() *Controller { return newController(false) }
 func NewComposer() *Controller { return newController(true) }
 
 func newController(nativeEdit bool) *Controller {
-	c := &Controller{items: map[string][]*menu.MenuItem{}, hints: map[*menu.MenuItem]string{}}
+	c := &Controller{items: map[string][]*menu.MenuItem{}, hints: map[*menu.MenuItem]string{},
+		titles: map[string][]*menu.MenuItem{}, meta: map[*menu.MenuItem]itemMeta{}}
 	var build func([]Item) *menu.Menu
 	build = func(items []Item) *menu.Menu {
 		result := menu.NewMenu()
@@ -69,7 +89,11 @@ func newController(nativeEdit bool) *Controller {
 				continue
 			}
 			if len(def.Children) > 0 {
-				result.Append(menu.SubMenu(def.Label, build(def.Children)))
+				sub := menu.SubMenu(def.Label, build(def.Children))
+				if def.LabelKey != "" {
+					c.titles[def.LabelKey] = append(c.titles[def.LabelKey], sub)
+				}
+				result.Append(sub)
 				continue
 			}
 			id := def.ID
@@ -96,6 +120,7 @@ func newController(nativeEdit bool) *Controller {
 				}
 			})
 			c.hints[item] = def.Key
+			c.meta[item] = itemMeta{key: def.Key, accel: accelerator != nil, ellipsis: strings.HasSuffix(def.Label, "…")}
 			item.Disabled = true
 			c.items[id] = append(c.items[id], item)
 			result.Append(item)
@@ -140,6 +165,25 @@ func (c *Controller) Start(ctx context.Context) {
 	c.ctx = ctx
 	c.mu.Unlock()
 	c.refreshNativeHints()
+	wr.EventsOn(ctx, "native-menu:labels", func(args ...interface{}) {
+		if len(args) != 1 {
+			return
+		}
+		raw, err := json.Marshal(args[0])
+		if err != nil {
+			return
+		}
+		var labels Labels
+		if json.Unmarshal(raw, &labels) != nil {
+			return
+		}
+		c.updateMu.Lock()
+		defer c.updateMu.Unlock()
+		if c.ApplyLabels(labels) {
+			wr.MenuUpdateApplicationMenu(ctx)
+			c.refreshNativeHints()
+		}
+	})
 	wr.EventsOn(ctx, "native-menu:state", func(args ...interface{}) {
 		if len(args) != 1 {
 			return
@@ -198,5 +242,44 @@ func (c *Controller) applyState(state State) bool {
 		}
 	}
 	c.mu.Unlock()
+	return changed
+}
+
+// ApplyLabels renames actions and submenus to the app language and reports
+// whether anything changed. Every copy of an action gets the same name; a
+// name for an entry that opens a dialog keeps its "…".
+func (c *Controller) ApplyLabels(labels Labels) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	changed := false
+	for id, text := range labels.Actions {
+		text = strings.TrimSpace(strings.TrimRight(strings.TrimSpace(text), ".…"))
+		if text == "" {
+			continue
+		}
+		for _, item := range c.items[id] {
+			meta := c.meta[item]
+			name := text
+			if meta.ellipsis {
+				name += "…"
+			}
+			if label := menuLabel(name, meta.key, meta.accel); item.Label != label {
+				item.Label = label
+				changed = true
+			}
+		}
+	}
+	for key, text := range labels.Titles {
+		text = strings.TrimSpace(text)
+		if text == "" {
+			continue
+		}
+		for _, sub := range c.titles[key] {
+			if sub.Label != text {
+				sub.Label = text
+				changed = true
+			}
+		}
+	}
 	return changed
 }
