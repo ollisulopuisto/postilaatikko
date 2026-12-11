@@ -140,7 +140,7 @@
           <h3>{$_('inbox.grouping')}</h3>
           <p>{$_('inbox.groupingHelp')}</p>
         </div>
-        <select value={grouping} onchange={updateGrouping} aria-label="Agrupamento de e-mails">
+        <select value={grouping} onchange={updateGrouping} aria-label={$_('inboxSettings.groupingLabel')}>
           <option value="unified">{$_('inbox.unified')}</option>
           <option value="per-account">{$_('inbox.perAccount')}</option>
         </select>
@@ -151,7 +151,7 @@
           <h3>{$_('inbox.visibleEmails')}</h3>
           <p>{$_('inbox.visibleEmailsHelp')}</p>
         </div>
-        <select value={String(visibleCount)} onchange={updateVisibleCount} aria-label="Quantidade de e-mails visíveis">
+        <select value={String(visibleCount)} onchange={updateVisibleCount} aria-label={$_('inboxSettings.visibleCountLabel')}>
           <option value="0">{$_('inbox.unlimited')}</option>
           <option value="3">{$_('inbox.emailCount', { values: { count: 3 } })}</option>
           <option value="5">{$_('inbox.emailCount', { values: { count: 5 } })}</option>

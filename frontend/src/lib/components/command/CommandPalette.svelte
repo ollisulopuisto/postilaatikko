@@ -235,7 +235,7 @@
             type="button"
             class="p-1 rounded-md text-muted-foreground hover:text-foreground transition-colors"
             onclick={() => (query = '')}
-            aria-label="Clear query"
+            aria-label={$_('commandPalette.clearQuery')}
           >
             <Icon icon="mdi:close-circle" class="w-4 h-4" />
           </button>

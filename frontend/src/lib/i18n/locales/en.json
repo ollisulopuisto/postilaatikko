@@ -1,5 +1,8 @@
 {
   "searchUI": {
+    "refresh": "Refresh search",
+    "workspace": "Search workspace",
+    "allMailDescription": "Search all accounts and folders",
     "clearFiltersHint": "Clear quick filters before saving this search",
     "allMail": "All mail",
     "allScope": "All accounts, all folders",
@@ -155,6 +158,9 @@
     "removeWord": "Remove word"
   },
   "common": {
+    "noItems": "No items.",
+    "skipAll": "Skip all",
+    "select": "Select",
     "active": "active",
     "save": "Save",
     "cancel": "Cancel",
@@ -959,6 +965,8 @@
     "failedToLoad": "Failed to load app information"
   },
   "account": {
+    "completeAuthorizationInBrowser": "Complete authorization in your browser, or cancel this request.",
+    "authorizationCancelled": "Authorization cancelled.",
     "addTitle": "Add Email Account",
     "editTitle": "Edit Account",
     "editSharedMailboxTitle": "Edit Shared Mailbox",
@@ -1128,6 +1136,10 @@
     "removeTrustedCertDescription": "This certificate will no longer be trusted. Future connections to this server may require you to accept the certificate again."
   },
   "identity": {
+    "ruleSignaturePlaceholder": "Enter this rule's signature…",
+    "signatureTextPlaceholder": "Plain text version for text-only emails…",
+    "signaturePlaceholder": "Enter your signature…",
+    "namePlaceholder": "Jane Doe",
     "importFromGmail": "Import from Gmail",
     "gmailImported": "Added {count} addresses from Gmail",
     "gmailNothingNew": "No new addresses in Gmail",
@@ -1701,6 +1713,7 @@
     }
   },
   "commandPalette": {
+    "clearQuery": "Clear query",
     "folder": "Folder",
     "searchMessages": "Search messages for \"{query}\"",
     "title": "Command palette",
@@ -1970,5 +1983,25 @@
     "inbox": "Inbox",
     "trash": "Trash",
     "reserved": "The source is locked against edits and execution while this publication exists."
+  },
+  "oauthCreds": {
+    "notConfigured": "Not configured",
+    "custom": "Custom",
+    "microsoftMail": "Microsoft Mail",
+    "googleMail": "Google Mail",
+    "title": "OAuth credentials"
+  },
+  "inboxSettings": {
+    "visibleCountLabel": "Number of visible messages",
+    "groupingLabel": "Message grouping"
+  },
+  "typeSelect": {
+    "customOption": "Custom…",
+    "cancelCustom": "Cancel custom type",
+    "backToStandard": "Back to standard types",
+    "customType": "Custom type"
+  },
+  "rail": {
+    "mail": "Mail"
   }
 }

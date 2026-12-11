@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { _ } from '$lib/i18n'
   // OAuthCredsSlotEditor — single-slot OAuth credential editor primitive.
   // Used by Aerion core's "OAuth Credentials (advanced)" section (Settings →
   // Accounts) AND by each extension's settings dialog.
@@ -205,11 +206,11 @@
         {#if loading}
           <Icon icon="mdi:loading" class="w-3.5 h-3.5 animate-spin text-muted-foreground" />
         {:else if statusBadgeKind() === 'custom'}
-          <span class="text-xs px-2 py-0.5 rounded bg-primary/15 text-primary">Custom</span>
+          <span class="text-xs px-2 py-0.5 rounded bg-primary/15 text-primary">{$_('oauthCreds.custom')}</span>
         {:else if statusBadgeKind() === 'aerion'}
           <span class="text-xs px-2 py-0.5 rounded bg-muted text-muted-foreground">Aerion</span>
         {:else}
-          <span class="text-xs px-2 py-0.5 rounded bg-destructive/15 text-destructive">Not configured</span>
+          <span class="text-xs px-2 py-0.5 rounded bg-destructive/15 text-destructive">{$_('oauthCreds.notConfigured')}</span>
         {/if}
         {#if choices?.clientIdFingerprint}
           <code class="text-xs px-1.5 py-0.5 rounded bg-muted text-muted-foreground">{choices.clientIdFingerprint}</code>
@@ -223,7 +224,7 @@
     <Label class="text-xs text-muted-foreground">Client ID/Secret:</Label>
     <Select.Root value={mode} onValueChange={setMode}>
       <Select.Trigger class="h-8 w-[220px] text-sm">
-        <Select.Value placeholder="Custom">
+        <Select.Value placeholder={$_('oauthCreds.custom')}>
           {currentChoiceLabel()}
         </Select.Value>
       </Select.Trigger>

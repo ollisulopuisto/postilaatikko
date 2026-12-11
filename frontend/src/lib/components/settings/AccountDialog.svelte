@@ -396,7 +396,7 @@
       console.error('Failed to re-authorize:', err)
       reauthorizeSuccess = false
       if (err instanceof Error && err.message === 'Authorization cancelled.') {
-        addToast({ type: 'info', message: 'Authorization cancelled.', duration: 4000 })
+        addToast({ type: 'info', message: $_('account.authorizationCancelled'), duration: 4000 })
       } else if (err instanceof Error && err.message.startsWith('Authorization timed out.')) {
         addToast({ type: 'error', message: err.message, duration: 8000 })
       } else {
@@ -606,7 +606,7 @@
           {/if}
         {/each}
         <div class="flex items-center justify-end gap-2 pt-2 border-t border-border mt-4">
-          <Button variant="ghost" onclick={skipRemainingHooks}>Skip all</Button>
+          <Button variant="ghost" onclick={skipRemainingHooks}>{$_('common.skipAll')}</Button>
         </div>
       </div>
     {:else}

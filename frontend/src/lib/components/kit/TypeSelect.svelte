@@ -12,6 +12,7 @@
   per dialog section.
 -->
 <script lang="ts" module>
+  import { _ } from '$lib/i18n'
   export type TypeOption = { value: string; label: string }
 
   export const EMAIL_TYPES: TypeOption[] = [
@@ -110,7 +111,7 @@
     <input
       type="text"
       class="flex h-9 w-full rounded-md border border-input bg-background px-2 py-1 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      placeholder="Custom type"
+      placeholder={$_('typeSelect.customType')}
       bind:value
       oninput={handleInputChange}
     />
@@ -118,8 +119,8 @@
       type="button"
       class="text-xs text-muted-foreground hover:text-foreground px-1"
       onclick={exitCustomMode}
-      title="Back to standard types"
-      aria-label="Cancel custom type"
+      title={$_('typeSelect.backToStandard')}
+      aria-label={$_('typeSelect.cancelCustom')}
     >
       ✕
     </button>
@@ -133,7 +134,7 @@
       {#each options as opt (opt.value)}
         <Select.Item value={opt.value} label={opt.label} />
       {/each}
-      <Select.Item value={CUSTOM_TYPE_SENTINEL} label="Custom…" />
+      <Select.Item value={CUSTOM_TYPE_SENTINEL} label={$_('typeSelect.customOption')} />
     </Select.Content>
   </Select.Root>
 {/if}
