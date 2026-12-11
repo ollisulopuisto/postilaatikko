@@ -501,17 +501,17 @@
     {#if canReply}
       <ContextMenuItem onSelect={handleReply}>
         <Icon icon="mdi:reply" class="mr-2 h-4 w-4" />
-        {$_('contextMenu.reply')}
+        {$_('shortcuts.action.reply')}
         <ShortcutHint id="mail.reply" />
       </ContextMenuItem>
       <ContextMenuItem onSelect={handleReplyAll}>
         <Icon icon="mdi:reply-all" class="mr-2 h-4 w-4" />
-        {$_('contextMenu.replyAll')}
+        {$_('shortcuts.action.replyAll')}
         <ShortcutHint id="mail.replyAll" />
       </ContextMenuItem>
       <ContextMenuItem onSelect={handleForward}>
         <Icon icon="mdi:share" class="mr-2 h-4 w-4" />
-        {$_('contextMenu.forward')}
+        {$_('shortcuts.action.forward')}
         <ShortcutHint id="mail.forward" />
       </ContextMenuItem>
       <ContextMenuSeparator />
@@ -553,17 +553,17 @@
     </ContextMenuItem>
     <ContextMenuItem onSelect={handleArchiveAndMarkRead}>
       <Icon icon="mdi:archive-check-outline" class="mr-2 h-4 w-4" />
-      {$_('contextMenu.archive')} + {$_('contextMenu.markAsRead')}
+      {$_('contextMenu.archive')} + {$_('shortcuts.action.markRead')}
       <ShortcutHint id="mail.archiveAndMarkRead" />
     </ContextMenuItem>
     <ContextMenuItem onSelect={handleDelete}>
       <Icon icon={isTrashFolder ? 'mdi:delete-forever' : 'mdi:delete-outline'} class="mr-2 h-4 w-4" />
-      {$_(isTrashFolder ? 'contextMenu.deletePermanently' : 'contextMenu.delete')}
+      {$_(isTrashFolder ? 'shortcuts.action.deletePermanently' : 'contextMenu.delete')}
       <ShortcutHint id={isTrashFolder ? 'mail.deletePermanently' : 'mail.trash'} />
     </ContextMenuItem>
     <ContextMenuItem onSelect={handleSpam}>
       <Icon icon={isSpamFolder ? 'mdi:email-check-outline' : 'mdi:alert-octagon-outline'} class="mr-2 h-4 w-4" />
-      {$_(isSpamFolder ? 'contextMenu.markAsNotSpam' : 'contextMenu.markAsSpam')}
+      {$_(isSpamFolder ? 'contextMenu.markAsNotSpam' : 'shortcuts.action.spam')}
       {#if !isSpamFolder}<ShortcutHint id="mail.spam" />{/if}
     </ContextMenuItem>
 
@@ -572,14 +572,14 @@
     <!-- Move to folder picker -->
     <ContextMenuItem onSelect={openMoveTo}>
       <Icon icon="mdi:folder-move-outline" class="mr-2 h-4 w-4" />
-      {$_('contextMenu.moveTo')}
+      {$_('shortcuts.action.moveTo')}
       <ShortcutHint id="mail.moveTo" />
     </ContextMenuItem>
 
     <!-- Copy to folder picker -->
     <ContextMenuItem onSelect={openCopyTo}>
       <Icon icon="mdi:content-copy" class="mr-2 h-4 w-4" />
-      {$_('contextMenu.copyTo')}
+      {$_('shortcuts.action.copyTo')}
       <ShortcutHint id="mail.copyTo" />
     </ContextMenuItem>
 
@@ -605,7 +605,7 @@
         icon={isRead ? 'mdi:email-outline' : 'mdi:email-open-outline'}
         class="mr-2 h-4 w-4"
       />
-      {$_(isRead ? 'contextMenu.markAsUnread' : 'contextMenu.markAsRead')}
+      {$_(isRead ? 'shortcuts.action.markUnread' : 'shortcuts.action.markRead')}
       <ShortcutHint id={isRead ? 'mail.markUnread' : 'mail.markRead'} />
     </ContextMenuItem>
   </ContextMenuContent>
@@ -627,7 +627,7 @@
 <!-- Folder Picker Dialog -->
 <FolderPickerDialog
   bind:open={showFolderPicker}
-  title={$_(folderPickerMode === 'move' ? 'contextMenu.moveTo' : 'contextMenu.copyTo')}
+  title={$_(folderPickerMode === 'move' ? 'shortcuts.action.moveTo' : 'shortcuts.action.copyTo')}
   initialAccountId={accountId}
   {accounts}
   excludeFolderId={currentFolderId}

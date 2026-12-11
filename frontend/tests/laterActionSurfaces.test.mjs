@@ -42,7 +42,9 @@ test('queue buttons share existing APIs, labels, ready/busy guards, hints and op
   for (const part of ['laterQueue.setWithUndo(accountId, conversationId, target)', 'undoLaterChange(result)', 'aria-pressed={inQueue}', '!queue.ready', 'withShortcut(label, shortcut)', 'ariaKeyshortcuts(shortcut)']) assert.ok(button.includes(part), part)
   for (const locale of ['en','fi']) {
     const values = JSON.parse(await read('../src/lib/i18n/locales/'+locale+'.json'))
-    for (const kind of ['readLater','replyLater']) for (const key of ['add','remove','added','removed','failed']) assert.ok(values[kind][key], `${locale}.${kind}.${key}`)
+    for (const kind of ['readLater','replyLater']) for (const key of ['remove','added','removed','failed']) assert.ok(values[kind][key], `${locale}.${kind}.${key}`)
+    // The add action is named once, by the command registry (owner 2026-12-11).
+    assert.ok(values.shortcuts.action.readLater, `${locale}.shortcuts.action.readLater`)
   }
 })
 

@@ -75,12 +75,12 @@ test('no separate triage button rows remain (the folder pane no longer reuses th
 test('composer undo/redo/send tooltips come from the keymap', async () => {
   const composer = await read('src/lib/components/composer/Composer.svelte')
   assert.ok(composer.includes("withShortcut($_('composer.undo'), 'composer.undo')"), 'undo')
-  assert.ok(composer.includes("withShortcut($_('composer.redo'), 'composer.redo')"), 'redo')
+  assert.ok(composer.includes("withShortcut($_('shortcuts.action.redo'), 'composer.redo')"), 'redo')
   // Every send button tooltip derives from the registry; none hardcodes a combo.
   const sendTitles = composer.split('\n').filter((line) => line.includes('title=') && line.includes('composer.send'))
   assert.ok(sendTitles.length >= 2, 'both send button variants found')
   for (const line of sendTitles) {
-    assert.ok(line.includes("withShortcut($_('composer.send'), 'composer.send')"), `send title via keymap: ${line.trim()}`)
+    assert.ok(line.includes("withShortcut($_('shortcuts.action.send'), 'composer.send')"), `send title via keymap: ${line.trim()}`)
   }
   assert.ok(!composer.includes('ctrlEnterToSend'), 'no hardcoded Ctrl+Enter hint remains in the composer')
   assert.ok(composer.includes("formatShortcut('composer.send')"), 'the visible send hint is derived from the keymap')
@@ -88,13 +88,13 @@ test('composer undo/redo/send tooltips come from the keymap', async () => {
 
 test('composer formatting toolbar shows bold/italic/underline bindings', async () => {
   const toolbar = await read('src/lib/components/composer/EditorToolbar.svelte')
-  assert.ok(toolbar.includes("withShortcut($_('editor.bold'), 'composer.bold')"), 'bold')
-  assert.ok(toolbar.includes("withShortcut($_('editor.italic'), 'composer.italic')"), 'italic')
-  assert.ok(toolbar.includes("withShortcut($_('editor.underline'), 'composer.underline')"), 'underline')
+  assert.ok(toolbar.includes("withShortcut($_('shortcuts.action.bold'), 'composer.bold')"), 'bold')
+  assert.ok(toolbar.includes("withShortcut($_('shortcuts.action.italic'), 'composer.italic')"), 'italic')
+  assert.ok(toolbar.includes("withShortcut($_('shortcuts.action.underline'), 'composer.underline')"), 'underline')
   const signature = await read('src/lib/components/settings/account/SignatureEditor.svelte')
-  assert.ok(signature.includes("withShortcut($_('editor.bold'), 'composer.bold')"), 'signature bold')
-  assert.ok(signature.includes("withShortcut($_('editor.italic'), 'composer.italic')"), 'signature italic')
-  assert.ok(signature.includes("withShortcut($_('editor.underline'), 'composer.underline')"), 'signature underline')
+  assert.ok(signature.includes("withShortcut($_('shortcuts.action.bold'), 'composer.bold')"), 'signature bold')
+  assert.ok(signature.includes("withShortcut($_('shortcuts.action.italic'), 'composer.italic')"), 'signature italic')
+  assert.ok(signature.includes("withShortcut($_('shortcuts.action.underline'), 'composer.underline')"), 'signature underline')
 })
 
 test('no locale hardcodes a shortcut combo that the keymap owns', async () => {
@@ -120,6 +120,6 @@ test('virtual-folder refresh and remote-image buttons show their bindings', asyn
   const list = await read('src/lib/components/list/MessageList.svelte')
   assert.ok(list.includes("withShortcut($_('messageList.refreshVirtualFolder'), 'app.syncFolder')"), 'virtual-folder refresh')
   const body = await read('src/lib/components/viewer/EmailBody.svelte')
-  assert.ok(body.includes("withShortcut($_('viewer.loadImages'), 'viewer.loadImages')"), 'load images')
+  assert.ok(body.includes("withShortcut($_('shortcuts.action.loadImages'), 'viewer.loadImages')"), 'load images')
   assert.ok(body.includes("withShortcut($_('viewer.alwaysLoad'), 'viewer.alwaysLoadImages')"), 'always-load images dropdown')
 })

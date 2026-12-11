@@ -18,7 +18,7 @@ test('message list header action buttons have accessible names (aria-label)', ()
 
   // sync options dropdown trigger has aria-label and title
   assert.ok(
-    content.includes('aria-label={$_(\'messageList.syncFolder\')}'),
+    content.includes('aria-label={$_(\'shortcuts.action.syncFolder\')}'),
     'sync options dropdown trigger should have aria-label'
   )
 

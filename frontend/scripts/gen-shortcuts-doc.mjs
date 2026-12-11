@@ -74,7 +74,7 @@ function paneNote(def, host) {
 }
 
 function table(defs, host) {
-  const rows = defs.map(def => `| ${cell(keysText(def))} | ${cell(t(def.label))}${paneNote(def, host)} |`)
+  const rows = defs.map(def => `| ${cell(keysText(def))} | ${cell(def.hint ? `${t(def.label)} — ${t(def.hint)}` : t(def.label))}${paneNote(def, host)} |`)
   return ['| Shortcut | Action |', '|----------|--------|', ...rows].join('\n')
 }
 

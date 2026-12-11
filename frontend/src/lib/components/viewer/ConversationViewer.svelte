@@ -2171,8 +2171,8 @@
         </button>
         <button
           class="viewer-toolbar-action p-2 rounded-md hover:bg-muted transition-colors duration-150"
-          data-tooltip={withShortcut($_('viewer.reply'), 'mail.reply')}
-          aria-label={$_('viewer.reply')}
+          data-tooltip={withShortcut($_('shortcuts.action.reply'), 'mail.reply')}
+          aria-label={$_('shortcuts.action.reply')}
           aria-keyshortcuts={ariaKeyshortcuts('mail.reply')}
           onclick={handleReply}
         >
@@ -2180,8 +2180,8 @@
         </button>
         <button
           class="viewer-toolbar-action p-2 rounded-md hover:bg-muted transition-colors duration-150"
-          data-tooltip={withShortcut($_('viewer.replyAll'), 'mail.replyAll')}
-          aria-label={$_('viewer.replyAll')}
+          data-tooltip={withShortcut($_('shortcuts.action.replyAll'), 'mail.replyAll')}
+          aria-label={$_('shortcuts.action.replyAll')}
           aria-keyshortcuts={ariaKeyshortcuts('mail.replyAll')}
           onclick={handleReplyAll}
         >
@@ -2189,8 +2189,8 @@
         </button>
         <button
           class="viewer-toolbar-action p-2 rounded-md hover:bg-muted transition-colors duration-150"
-          data-tooltip={withShortcut($_('viewer.forward'), 'mail.forward')}
-          aria-label={$_('viewer.forward')}
+          data-tooltip={withShortcut($_('shortcuts.action.forward'), 'mail.forward')}
+          aria-label={$_('shortcuts.action.forward')}
           aria-keyshortcuts={ariaKeyshortcuts('mail.forward')}
           onclick={handleForward}
         >
@@ -2216,8 +2216,8 @@
         </button>
         <button
           class="viewer-toolbar-action p-2 rounded-md hover:bg-muted transition-colors duration-150"
-          data-tooltip={withShortcut($_(isTrashFolder ? 'viewer.deletePermanently' : 'viewer.delete'), isTrashFolder ? 'mail.deletePermanently' : 'mail.trash')}
-          aria-label={$_(isTrashFolder ? 'viewer.deletePermanently' : 'viewer.delete')}
+          data-tooltip={withShortcut($_(isTrashFolder ? 'shortcuts.action.deletePermanently' : 'viewer.delete'), isTrashFolder ? 'mail.deletePermanently' : 'mail.trash')}
+          aria-label={$_(isTrashFolder ? 'shortcuts.action.deletePermanently' : 'viewer.delete')}
           onclick={handleDelete}
           disabled={moveMutationInFlight}
         >
@@ -2225,8 +2225,8 @@
         </button>
         <button
           class="viewer-toolbar-action p-2 rounded-md hover:bg-muted transition-colors duration-150"
-          data-tooltip={isSpamFolder ? $_('viewer.markAsNotSpam') : withShortcut($_('viewer.markAsSpam'), 'mail.spam')}
-          aria-label={$_(isSpamFolder ? 'viewer.markAsNotSpam' : 'viewer.markAsSpam')}
+          data-tooltip={isSpamFolder ? $_('viewer.markAsNotSpam') : withShortcut($_('shortcuts.action.spam'), 'mail.spam')}
+          aria-label={$_(isSpamFolder ? 'viewer.markAsNotSpam' : 'shortcuts.action.spam')}
           onclick={handleSpam}
           disabled={moveMutationInFlight}
         >
@@ -2245,8 +2245,8 @@
         </button>
         <button
           class="viewer-toolbar-action p-2 rounded-md hover:bg-muted transition-colors duration-150"
-          data-tooltip={withShortcut($_(allRead ? 'viewer.markAsUnread' : 'viewer.markAsRead'), allRead ? 'mail.markUnread' : 'mail.markRead')}
-          aria-label={$_(allRead ? 'viewer.markAsUnread' : 'viewer.markAsRead')}
+          data-tooltip={withShortcut($_(allRead ? 'shortcuts.action.markUnread' : 'shortcuts.action.markRead'), allRead ? 'mail.markUnread' : 'mail.markRead')}
+          aria-label={$_(allRead ? 'shortcuts.action.markUnread' : 'shortcuts.action.markRead')}
           onclick={handleMarkRead}
         >
           <Icon icon={allRead ? 'mdi:email-open-outline' : 'mdi:email-outline'} class="w-5 h-5 text-muted-foreground" />
@@ -2837,7 +2837,7 @@
 <!-- Move / copy folder picker for the open conversation (`v` / Alt+M / Alt+C) -->
 <FolderPickerDialog
   bind:open={showFolderPicker}
-  title={$_(folderPickerMode === 'move' ? 'contextMenu.moveTo' : 'contextMenu.copyTo')}
+  title={$_(folderPickerMode === 'move' ? 'shortcuts.action.moveTo' : 'shortcuts.action.copyTo')}
   initialAccountId={accountId || ''}
   {accounts}
   excludeFolderId={folderId || ''}
@@ -2849,7 +2849,7 @@
   bind:open={showDeleteConfirm}
   title={$_('viewer.deleteConversationTitle')}
   description={$_('viewer.deleteConversationDescription')}
-  confirmLabel={$_('viewer.deletePermanently')}
+  confirmLabel={$_('shortcuts.action.deletePermanently')}
   variant="destructive"
   onConfirm={handleConfirmPermanentDelete}
   onCancel={() => showDeleteConfirm = false}

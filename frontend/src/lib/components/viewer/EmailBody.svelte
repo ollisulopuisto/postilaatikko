@@ -923,10 +923,10 @@ ${processedHtml}
           <!-- Load Images button -->
           <button
             class="px-2 py-1 text-xs font-medium rounded bg-yellow-600 text-white hover:bg-yellow-700 transition-colors"
-            title={withShortcut($_('viewer.loadImages'), 'viewer.loadImages')}
+            title={withShortcut($_('shortcuts.action.loadImages'), 'viewer.loadImages')}
             onclick={loadImages}
           >
-            {$_('viewer.loadImages')}
+            {$_('shortcuts.action.loadImages')}
           </button>
 
           <!-- Always Load dropdown -->

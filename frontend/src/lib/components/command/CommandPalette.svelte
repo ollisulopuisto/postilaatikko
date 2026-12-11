@@ -15,7 +15,7 @@
   import { formatShortcut, isMacPlatform } from '$lib/keyboard/format'
   import { getActiveExtension } from '$lib/stores/uiState.svelte'
   import { getIsDarkActive } from '$lib/stores/theme.svelte'
-  import { CORE_COMMANDS, getCommand, getShortcut, type CommandDefinition, type CoreCommandId } from '$lib/keyboard/registry'
+  import { CORE_COMMANDS, getCommand, getShortcut, commandText, type CommandDefinition, type CoreCommandId } from '$lib/keyboard/registry'
 
   import { accountStore } from '$lib/stores/accounts.svelte'
   import { matchPaletteFolders, type PaletteFolder } from './paletteFolders'
@@ -58,7 +58,7 @@
       .filter(definition => definition.palette !== false && !!definition.category)
       .map((definition): PaletteItem => {
         const shortcut = definition.shortcutId ? getShortcut(definition.shortcutId) : undefined
-        let title = shortcut ? $_(shortcut.label) : definition.titleKey ? $_(definition.titleKey) : definition.id
+        let title = shortcut ? commandText(key => $_(key), shortcut) : definition.titleKey ? $_(definition.titleKey) : definition.id
         if (definition.dynamicTitle === 'activeView') {
           title = activeExt === definition.id.slice('view.'.length)
             ? `${title} (${$_('common.active') || 'active'})`
@@ -214,7 +214,7 @@
       onkeydown={handleKeyDown}
       role="dialog"
       aria-modal="true"
-      aria-label={$_('commandPalette.title')}
+      aria-label={$_('shortcuts.action.commandPalette')}
     >
       <!-- Search input bar -->
       <div class="flex items-center gap-3 px-4 py-3.5 border-b border-border bg-card shrink-0">
@@ -250,7 +250,7 @@
         bind:this={listEl}
         class="flex-1 min-h-0 overflow-y-auto p-2 scrollbar-thin"
         role="listbox"
-        aria-label={$_('commandPalette.title')}
+        aria-label={$_('shortcuts.action.commandPalette')}
       >
         {#if results.length === 0}
           <div class="py-12 px-4 text-center">

@@ -534,7 +534,7 @@
         onclick={toggleBold}
         class="p-1.5 rounded hover:bg-muted transition-colors"
         class:bg-muted={activeStates.bold}
-        title={withShortcut($_('editor.bold'), 'composer.bold')}
+        title={withShortcut($_('shortcuts.action.bold'), 'composer.bold')}
       >
         <Icon icon="mdi:format-bold" class="w-4 h-4" />
       </button>
@@ -543,7 +543,7 @@
         onclick={toggleItalic}
         class="p-1.5 rounded hover:bg-muted transition-colors"
         class:bg-muted={activeStates.italic}
-        title={withShortcut($_('editor.italic'), 'composer.italic')}
+        title={withShortcut($_('shortcuts.action.italic'), 'composer.italic')}
       >
         <Icon icon="mdi:format-italic" class="w-4 h-4" />
       </button>
@@ -552,7 +552,7 @@
         onclick={toggleUnderline}
         class="p-1.5 rounded hover:bg-muted transition-colors"
         class:bg-muted={activeStates.underline}
-        title={withShortcut($_('editor.underline'), 'composer.underline')}
+        title={withShortcut($_('shortcuts.action.underline'), 'composer.underline')}
       >
         <Icon icon="mdi:format-underline" class="w-4 h-4" />
       </button>

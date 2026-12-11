@@ -3104,7 +3104,7 @@
     const actions = [
       {
         id: selectedHasUnread ? 'mail.markRead' : 'mail.markUnread',
-        label: $_(selectedHasUnread ? 'viewer.markAsRead' : 'viewer.markAsUnread'),
+        label: $_(selectedHasUnread ? 'shortcuts.action.markRead' : 'shortcuts.action.markUnread'),
         icon: selectedHasUnread ? 'mdi:email-open-outline' : 'mdi:email-outline',
         shortcut: selectedHasUnread ? 'mail.markRead' : 'mail.markUnread',
       },
@@ -3128,20 +3128,20 @@
         icon: selectedHasUnstarred ? 'mdi:star-outline' : 'mdi:star-off-outline',
         shortcut: 'mail.star',
       },
-      { id: 'mail.moveTo', label: $_('contextMenu.moveTo'), icon: 'mdi:folder-move-outline', shortcut: 'mail.moveTo' },
+      { id: 'mail.moveTo', label: $_('shortcuts.action.moveTo'), icon: 'mdi:folder-move-outline', shortcut: 'mail.moveTo' },
     ]
     if (folderType !== 'trash') {
       actions.push({ id: 'mail.archiveAndMarkRead', label: $_('shortcuts.action.archiveAndMarkRead'), icon: 'mdi:archive-check-outline', shortcut: 'mail.archiveAndMarkRead' })
       actions.push({
         id: 'mail.spam',
-        label: $_(!allMailSearch && folderType === 'spam' ? 'contextMenu.markAsNotSpam' : 'contextMenu.markAsSpam'),
+        label: $_(!allMailSearch && folderType === 'spam' ? 'contextMenu.markAsNotSpam' : 'shortcuts.action.spam'),
         icon: !allMailSearch && folderType === 'spam' ? 'mdi:shield-check-outline' : 'mdi:alert-octagon-outline',
         shortcut: 'mail.spam',
       })
     }
     actions.push({
       id: 'mail.trash',
-      label: $_((!allMailSearch && folderType === 'trash') ? 'viewer.deletePermanently' : 'viewer.delete'),
+      label: $_((!allMailSearch && folderType === 'trash') ? 'shortcuts.action.deletePermanently' : 'viewer.delete'),
       icon: (!allMailSearch && folderType === 'trash') ? 'mdi:delete-forever-outline' : 'mdi:delete-outline',
       shortcut: (!allMailSearch && folderType === 'trash') ? 'mail.deletePermanently' : 'mail.trash',
     })
@@ -3274,8 +3274,8 @@
           <ContextMenu.Trigger>
             <button
               class="p-2 rounded-md hover:bg-muted transition-colors disabled:opacity-50"
-              title={withShortcut($_('messageList.syncFolder'), 'app.syncFolder')}
-              aria-label={$_('messageList.syncFolder')}
+              title={withShortcut($_('shortcuts.action.syncFolder'), 'app.syncFolder')}
+              aria-label={$_('shortcuts.action.syncFolder')}
               disabled={loading}
               onclick={syncFolder}
             >
