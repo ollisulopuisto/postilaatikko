@@ -36,7 +36,7 @@ func (s *Store) CountVirtualFolderConversations(folderIDs []string, criteria Vir
 	if len(folderIDs) == 0 {
 		return 0, nil
 	}
-	cte, args, err := virtualFolderConversationCTE(folderIDs)
+	cte, args, err := virtualFolderConversationCTE(folderIDs, s.gmailCopiesCollapsed())
 	if err != nil {
 		return 0, err
 	}
@@ -66,7 +66,7 @@ func (s *Store) SearchVirtualFolderConversations(folderIDs []string, query strin
 	if len(folderIDs) == 0 || strings.TrimSpace(query) == "" {
 		return []*ConversationSearchResult{}, 0, nil
 	}
-	cte, args, err := virtualFolderConversationCTE(folderIDs)
+	cte, args, err := virtualFolderConversationCTE(folderIDs, s.gmailCopiesCollapsed())
 	if err != nil {
 		return nil, 0, err
 	}
@@ -124,7 +124,7 @@ func (s *Store) queryVirtualFolderConversations(folderIDs []string, query string
 	if len(folderIDs) == 0 {
 		return []*ConversationSearchResult{}, nil
 	}
-	cte, args, err := virtualFolderConversationCTE(folderIDs)
+	cte, args, err := virtualFolderConversationCTE(folderIDs, s.gmailCopiesCollapsed())
 	if err != nil {
 		return nil, err
 	}
@@ -158,11 +158,23 @@ func (s *Store) queryVirtualFolderConversations(folderIDs []string, query string
 	return scanVirtualFolderSearchResults(rows, query)
 }
 
-func virtualFolderConversationCTE(folderIDs []string) (string, []any, error) {
+func virtualFolderConversationCTE(folderIDs []string, collapsed bool) (string, []any, error) {
 	if len(folderIDs) == 0 {
 		return "", nil, nil
 	}
 	placeholders := strings.TrimRight(strings.Repeat("?,", len(folderIDs)), ",")
+	// Before the collapse every membership is a row in its folder: the
+	// folder index is exact and fastest. After it, a set of member ids from
+	// Gmail refs plus rows in the folders (IMAP accounts, canonical rows);
+	// the set counts a message in several selected folders once. Measured
+	// on the owner's helper: 4.4 s vs 3.5 s today for 234 folders, 1.1 s vs
+	// 2.8 s for 78; the set shape before the collapse took 8.7 s.
+	scope, copies := "m.folder_id IN ("+placeholders+")", 1
+	if collapsed {
+		scope = "m.id IN (SELECT r.message_id FROM folders sf JOIN gmail_message_refs r ON r.account_id = sf.account_id AND r.folder_id = sf.id WHERE sf.id IN (" + placeholders +
+			") UNION ALL SELECT sm.id FROM messages sm WHERE sm.folder_id IN (" + placeholders + "))"
+		copies = 2
+	}
 	query := fmt.Sprintf(`
 		WITH scoped_messages AS (
 			SELECT m.rowid AS row_id, m.id, m.account_id, m.folder_id,
@@ -175,7 +187,7 @@ func virtualFolderConversationCTE(folderIDs []string) (string, []any, error) {
 			FROM messages m
 			INNER JOIN folders f ON f.id = m.folder_id
 			INNER JOIN accounts a ON a.id = m.account_id AND a.enabled = 1
-			WHERE m.folder_id IN (%s)
+			WHERE %s
 		), virtual_folder_conversations AS (
 			SELECT account_id, conversation_id,
 				COALESCE(MIN(subject), '') AS subject,
@@ -199,10 +211,12 @@ func virtualFolderConversationCTE(folderIDs []string) (string, []any, error) {
 			FROM scoped_messages
 			GROUP BY account_id, conversation_id
 		)
-	`, placeholders, database.UnixEpochSQL("date"))
-	args := make([]any, len(folderIDs))
-	for index, folderID := range folderIDs {
-		args[index] = folderID
+	`, scope, database.UnixEpochSQL("date"))
+	args := make([]any, 0, 2*len(folderIDs))
+	for range copies {
+		for _, folderID := range folderIDs {
+			args = append(args, folderID)
+		}
 	}
 	return query, args, nil
 }
@@ -358,7 +372,7 @@ func (s *Store) ListVirtualFolderConversationIDs(folderIDs []string, query strin
 	if len(folderIDs) == 0 {
 		return []ConversationRef{}, nil
 	}
-	cte, args, err := virtualFolderConversationCTE(folderIDs)
+	cte, args, err := virtualFolderConversationCTE(folderIDs, s.gmailCopiesCollapsed())
 	if err != nil {
 		return nil, err
 	}
@@ -476,7 +490,7 @@ func (s *Store) FilterVirtualFolderRefs(folderIDs []string, refs []ConversationR
 	if len(folderIDs) == 0 || len(refs) == 0 {
 		return []ConversationRef{}, nil
 	}
-	cte, args, err := virtualFolderConversationCTE(folderIDs)
+	cte, args, err := virtualFolderConversationCTE(folderIDs, s.gmailCopiesCollapsed())
 	if err != nil {
 		return nil, err
 	}
