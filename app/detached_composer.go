@@ -10,6 +10,7 @@ import (
 	"os"
 	"strings"
 	goSync "sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/google/uuid"
@@ -67,6 +68,17 @@ type ComposerApp struct {
 	closeMu         goSync.Mutex
 	closeAuthorized bool
 
+	// Startup shows the window at once and connects/loads in the background.
+	// ipcReady closes once the IPC connection attempt is over, initDone once
+	// the initial draft load is over; calls that need either wait for it.
+	initialize     func(context.Context)
+	initStarted    atomic.Bool
+	ipcReady       chan struct{}
+	initDone       chan struct{}
+	ipcReadyOnce   goSync.Once
+	initDoneOnce   goSync.Once
+	initialMessage *smtp.ComposeMessage // draft content loaded at startup, handed out once
+
 	// Composer state
 	originalMessage           *message.Message     // For reply/forward
 	currentDraft              *draft.Draft         // Current draft being edited
@@ -80,10 +92,14 @@ type ComposerApp struct {
 
 // NewComposerApp creates a new ComposerApp with the given configuration.
 func NewComposerApp(config ComposerConfig, debugModeFn func() bool) *ComposerApp {
-	return &ComposerApp{
+	c := &ComposerApp{
 		config:    config,
 		debugMode: debugModeFn,
 	}
+	c.ipcReady = make(chan struct{})
+	c.initDone = make(chan struct{})
+	c.initialize = c.connectAndLoad
+	return c
 }
 
 // Startup is called when the composer window starts.
@@ -107,21 +123,43 @@ func (c *ComposerApp) Startup(ctx context.Context) {
 		Str("ipcAddress", c.config.IPCAddress).
 		Msg("Composer window starting")
 
-	// Connect to main window's IPC server
+	// Connect and load in the background: the window shows at once. Each
+	// call to the main app may wait up to 2 minutes on a slow helper, and a
+	// blocking Startup kept the window invisible all that time.
+	c.initStarted.Store(true)
+	go func() {
+		defer recoverPanic("composer", "initialize")
+		defer c.markInitDone()
+		c.initialize(ctx)
+	}()
+	log.Info().Msg("Composer window started")
+}
+
+func (c *ComposerApp) connectAndLoad(ctx context.Context) {
+	log := logging.WithComponent("composer")
 	if err := c.connectIPC(ctx); err != nil {
 		log.Error().Err(err).Msg("Failed to connect to IPC server")
-		// Continue anyway - composer can still work offline
 	}
-
-	// Load initial data based on mode
+	c.markIPCReady()
 	if err := c.loadInitialData(); err != nil {
 		log.Error().Err(err).Msg("Failed to load initial data")
 	}
-
-	// Notify main window that we're ready
 	c.notifyReady()
+}
 
-	log.Info().Msg("Composer window started successfully")
+func (c *ComposerApp) markIPCReady() { c.ipcReadyOnce.Do(func() { close(c.ipcReady) }) }
+
+func (c *ComposerApp) markInitDone() {
+	c.markIPCReady()
+	c.initDoneOnce.Do(func() { close(c.initDone) })
+}
+
+// waitInit holds calls that use the startup-loaded draft until it is loaded,
+// so an early autosave cannot create a second draft.
+func (c *ComposerApp) waitInit() {
+	if c.initStarted.Load() {
+		<-c.initDone
+	}
 }
 
 // BeforeClose routes native/window-manager close requests through the
@@ -231,6 +269,12 @@ func (c *ComposerApp) handleIPCMessage(msg ipc.Message) {
 // callParent invokes one allowlisted desktop operation over the authenticated
 // IPC connection. Detached composers never open the mailbox database.
 func (c *ComposerApp) callParent(operation string, args ...any) (json.RawMessage, error) {
+	if c.initStarted.Load() {
+		select {
+		case <-c.ipcReady:
+		case <-time.After(2 * time.Minute):
+		}
+	}
 	if c.ipcClient == nil {
 		return nil, fmt.Errorf("desktop service is unavailable")
 	}
@@ -291,6 +335,7 @@ func (c *ComposerApp) loadInitialData() error {
 		}
 		if loaded != nil {
 			c.currentDraft = &draft.Draft{ID: loaded.DraftID, AccountID: c.config.AccountID, StorageVersion: loaded.Revision}
+			c.initialMessage = loaded.Message
 			c.config.DraftID = loaded.DraftID
 			log.Info().
 				Str("draftID", c.config.DraftID).
@@ -452,6 +497,7 @@ func (c *ComposerApp) NotifyStartupComplete() {
 
 // GetOriginalMessage returns the original message for reply/forward.
 func (c *ComposerApp) GetOriginalMessage() (*message.Message, error) {
+	c.waitInit()
 	if c.originalMessage != nil {
 		return c.originalMessage, nil
 	}
@@ -463,6 +509,12 @@ func (c *ComposerApp) GetOriginalMessage() (*message.Message, error) {
 
 // GetDraft returns the current draft being edited.
 func (c *ComposerApp) GetDraft() (*smtp.ComposeMessage, error) {
+	c.waitInit()
+	if c.initialMessage != nil {
+		loaded := c.initialMessage
+		c.initialMessage = nil
+		return loaded, nil
+	}
 	if c.currentDraft == nil {
 		return nil, nil
 	}
@@ -471,6 +523,7 @@ func (c *ComposerApp) GetDraft() (*smtp.ComposeMessage, error) {
 
 // PrepareReply builds a ComposeMessage for the current mode.
 func (c *ComposerApp) PrepareReply() (*smtp.ComposeMessage, error) {
+	c.waitInit()
 	if c.config.Mode == "new" || c.config.MessageID == "" {
 		// New message - return compose, optionally pre-filled from mailto URL
 		acc, err := c.GetAccount(c.config.AccountID)
@@ -540,6 +593,7 @@ func (c *ComposerApp) SearchContacts(query string, limit int) ([]*contact.Contac
 
 // SendMessage sends the composed email.
 func (c *ComposerApp) SendMessage(accountID string, msg smtp.ComposeMessage) error {
+	c.waitInit()
 	if c.pendingSendID == "" {
 		if c.currentDraft != nil && c.currentDraft.StorageVersion != "" {
 			key := "postilaatikko-send:" + c.currentDraft.ID + ":" + c.currentDraft.StorageVersion
@@ -643,6 +697,7 @@ func (c *ComposerApp) SendMessage(accountID string, msg smtp.ComposeMessage) err
 // SaveDraft saves the current compose state as a draft.
 // If existingDraftID is provided, updates that draft instead of creating a new one.
 func (c *ComposerApp) SaveDraft(accountID string, msg smtp.ComposeMessage, existingDraftID string) (*draft.Draft, error) {
+	c.waitInit()
 	if existingDraftID == "" && c.currentDraft != nil {
 		existingDraftID = c.currentDraft.ID
 	}
@@ -673,6 +728,7 @@ func (c *ComposerApp) SaveDraft(accountID string, msg smtp.ComposeMessage, exist
 // DeleteDraft deletes a draft from local DB and IMAP.
 // If draftID is empty, falls back to c.currentDraft.ID or c.config.DraftID.
 func (c *ComposerApp) DeleteDraft(draftID string) error {
+	c.waitInit()
 	if draftID == "" && c.currentDraft != nil {
 		draftID = c.currentDraft.ID
 	}
