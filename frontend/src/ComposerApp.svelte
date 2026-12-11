@@ -171,6 +171,12 @@
 
   // Request close - triggers Composer's close confirmation dialog
   function requestClose() {
+    // No editor yet (still loading, or failed to load): nothing unsaved to
+    // ask about — the draft was saved before the window opened — so close.
+    if (loading || error || !composeMode) {
+      CloseWindow()
+      return
+    }
     closeRequested = true
   }
 
