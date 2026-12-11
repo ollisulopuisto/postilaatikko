@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## Postilaatikko 2026.12.11.2
+
 - A new message's sender follows its recipients: the address you last wrote to them from, or else the account where their mail is. A note next to "Lähettäjä" says why; picking a sender by hand always wins. Replies, forwards and saved drafts keep their sender. Database update 91 builds the address history once (about 11 s on a large helper).
 - Groundwork for storing each Gmail message once: the thread view decides which messages belong to the open folder from all of a message's labels once the migration has run (no visible change before it).
 
