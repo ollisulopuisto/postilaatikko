@@ -135,3 +135,24 @@ table would duplicate it, so:
 - **Step 4** relaxes `gmail_message_refs.message_id UNIQUE`, points every
   ref of a Gmail id at one canonical row and deletes the other rows. The
   per-folder UID moves onto the ref row at that point.
+
+## Step 3b: virtual folders (2026-12-11)
+
+Measured on the Cube copies (`orig.db` today, `mig.db` collapsed), warm,
+same aggregates (per-conversation count, unread, latest date):
+
+| Virtual folder | Today | Union of refs + rows, before collapse | Set of member ids, after collapse |
+|---|---|---|---|
+| Gmail ilman github (234 folders) | 3.5 s | 8.7 s | 4.4 s |
+| Lukematon / Peliteoria (78 folders) | 2.8 s | 2.0 s | 1.1 s |
+
+Conversations are identical in every case. After the collapse a message in
+several selected folders counts once (today each copy counts).
+
+Decision: queries switch on a database flag, `summary_state` key
+`gmail_onerow_collapsed`, which step 4 sets. Before it, today's folder-index
+query stays (exact and fastest on copies). After it, the scope is
+`m.id IN (refs of the selected folders UNION ALL rows in them)`. Shapes that
+lost: driving from refs with a planner-chosen order (11 s), scanning all
+messages with a per-row `EXISTS` (60 s), and a per-call `IN` list inside a
+correlated query (see 3a).

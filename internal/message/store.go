@@ -35,6 +35,9 @@ type Store struct {
 	// synced message; the statement lives as long as the store's DB.
 	// summariesBuilt caches that conversation summaries were built once.
 	summariesBuilt atomic.Bool
+	// onerowCollapsed caches that Gmail label copies were collapsed to one
+	// row per message (GMAIL-ONEROW step 4); it only ever turns true.
+	onerowCollapsed atomic.Bool
 	// computedReads forces list/count reads onto the computed queries; the
 	// drift check and tests use it to compare against summaries.
 	computedReads atomic.Bool
@@ -4159,4 +4162,19 @@ func (s *Store) restoreReceiptDecision(m *Message) error {
 	}
 	m.ReadReceiptHandled = found
 	return nil
+}
+
+// gmailCopiesCollapsed reports whether Gmail label copies have been collapsed
+// to one row per message. Until then folder-index queries are exact and
+// faster; afterwards membership comes from gmail_message_refs.
+func (s *Store) gmailCopiesCollapsed() bool {
+	if s.onerowCollapsed.Load() {
+		return true
+	}
+	var n int
+	if err := s.rdb.QueryRow(`SELECT COUNT(*) FROM summary_state WHERE key = 'gmail_onerow_collapsed'`).Scan(&n); err != nil || n == 0 {
+		return false
+	}
+	s.onerowCollapsed.Store(true)
+	return true
 }
