@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- A message whose content had to be downloaded could stay on "Ladataan viestin sisältöä…" until you opened another message and came back; the downloaded content now replaces the spinner straight away.
+
 - Planning only: the one-row-per-Gmail-message plan reuses the existing Gmail reference table instead of adding a new one. No behaviour change.
 
 - Planning only: measured the one-row-per-Gmail-message migration on a copy of the helper database (under 5 minutes, about half the size, no folder totals changed); script in `scripts/onerow/`. No behaviour change.
