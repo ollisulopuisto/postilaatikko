@@ -2556,6 +2556,24 @@ export namespace contact {
 	        this.mediaType = source["mediaType"];
 	    }
 	}
+	export class SenderSuggestion {
+	    email: string;
+	    accountId: string;
+	    fromEmail: string;
+	    reason: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new SenderSuggestion(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.email = source["email"];
+	        this.accountId = source["accountId"];
+	        this.fromEmail = source["fromEmail"];
+	        this.reason = source["reason"];
+	    }
+	}
 
 }
 

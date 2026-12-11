@@ -298,6 +298,10 @@ func (o *contactsOperations) SearchContacts(query string, limit int) ([]v1.Conta
 	return out, nil
 }
 
+func (o *contactsOperations) SuggestSender(recipients []string) (*contact.SenderSuggestion, error) {
+	return o.runtime.contactStore.SuggestSender(recipients)
+}
+
 func (o *contactsOperations) ListLegacyContacts(limit int) ([]v1.ContactSearchResult, error) {
 	results, err := o.runtime.contactStore.List(limit)
 	if err != nil {

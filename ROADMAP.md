@@ -122,6 +122,10 @@ Owner approved on 2026-12-10 as the next big item. Gmail sync stores a full mess
 
 **On hold until the one-row migration (owner, 2026-12-10):** a message read in Gmail ("Lääke", 3.12.2026, now in Trash) still shows as unread. On the helper both its copies (Trash and All Mail) are unread, so this is a missed read-state update from Gmail, not drift between copies. Separately, 2 sent messages have read Sent copies but unread All Mail copies. Recheck after step 4.
 
+### Sender follows recipients (2026-12-11)
+
+Owner request: default to the right account per person ("work Gmail for work stuff"). A new message's From follows its recipients: the address last used to write to any of them, else the account holding their latest mail (via the folder's account). Hand-picked senders, replies, forwards and drafts are never changed. Backed by a `correspondents` table (migration 91, triggers on new messages). Status: in review; not yet tried on the owner's mail. Possible follow-up: explicit per-folder or per-domain sender rules if history guesses wrong.
+
 ### Compose as a bubble (2026-11-09)
 
 The composer becomes a bubble docked at the bottom of the conversation view. Owner decisions across three sketch rounds; the consolidated build spec is [docs/plans/2026-11-09-compose-bubble-build-spec.md](docs/plans/2026-11-09-compose-bubble-build-spec.md).

@@ -2150,4 +2150,48 @@ var migrations = []Migration{
      AND NOT EXISTS (SELECT 1 FROM conversation_summary_dirty d WHERE d.folder_id = r.folder_id AND d.thread_key = COALESCE(NEW.thread_id, NEW.id));
  END;
  `},
+	// Sender from correspondence (2026-12-11): a new message's From follows
+	// its recipients. Per address: the account and address you last wrote to
+	// them from, and the account holding their latest mail. Backfilled once
+	// (12.7 s on the owner's helper), then kept current per new message.
+	{Version: 91, SQL: `
+ CREATE TABLE IF NOT EXISTS correspondents (
+   email TEXT PRIMARY KEY,
+   sent_account_id TEXT, sent_from_email TEXT, last_sent TEXT,
+   received_account_id TEXT, last_received TEXT
+ );
+ INSERT INTO correspondents (email, sent_account_id, sent_from_email, last_sent)
+   SELECT lower(trim(CASE j.type WHEN 'object' THEN COALESCE(json_extract(j.value,'$.address'), json_extract(j.value,'$.email'), '') WHEN 'text' THEN j.value ELSE '' END)) AS e, m.account_id, lower(m.from_email), MAX(m.date)
+   FROM messages m JOIN folders f ON f.id = m.folder_id AND f.folder_type = 'sent',
+        json_each(CASE WHEN json_valid(m.to_list) THEN m.to_list ELSE '[]' END) j
+   WHERE e <> '' GROUP BY e;
+ CREATE TEMP TABLE correspondents_received AS
+   SELECT lower(m.from_email) AS e, m.account_id AS a, MAX(m.date) AS d
+   FROM messages m JOIN folders f ON f.id = m.folder_id AND f.folder_type NOT IN ('sent','drafts','trash','spam')
+   WHERE COALESCE(m.from_email, '') <> '' GROUP BY e;
+ CREATE INDEX temp.correspondents_received_e ON correspondents_received(e);
+ UPDATE correspondents SET (received_account_id, last_received) = (SELECT a, d FROM correspondents_received r WHERE r.e = correspondents.email)
+   WHERE email IN (SELECT e FROM correspondents_received);
+ INSERT INTO correspondents (email, received_account_id, last_received)
+   SELECT e, a, d FROM correspondents_received WHERE e NOT IN (SELECT email FROM correspondents);
+ DROP TABLE correspondents_received;
+ CREATE TRIGGER correspondents_on_message_insert AFTER INSERT ON messages BEGIN
+   UPDATE correspondents SET sent_account_id = NEW.account_id, sent_from_email = lower(NEW.from_email), last_sent = NEW.date
+   WHERE COALESCE(last_sent, '') <= NEW.date
+     AND EXISTS (SELECT 1 FROM folders f WHERE f.id = NEW.folder_id AND f.folder_type = 'sent')
+     AND email IN (SELECT lower(trim(CASE j.type WHEN 'object' THEN COALESCE(json_extract(j.value,'$.address'), json_extract(j.value,'$.email'), '') WHEN 'text' THEN j.value ELSE '' END)) FROM json_each(CASE WHEN json_valid(NEW.to_list) THEN NEW.to_list ELSE '[]' END) j);
+   INSERT INTO correspondents (email, sent_account_id, sent_from_email, last_sent)
+   SELECT DISTINCT lower(trim(CASE j.type WHEN 'object' THEN COALESCE(json_extract(j.value,'$.address'), json_extract(j.value,'$.email'), '') WHEN 'text' THEN j.value ELSE '' END)), NEW.account_id, lower(NEW.from_email), NEW.date FROM json_each(CASE WHEN json_valid(NEW.to_list) THEN NEW.to_list ELSE '[]' END) j
+   WHERE EXISTS (SELECT 1 FROM folders f WHERE f.id = NEW.folder_id AND f.folder_type = 'sent')
+     AND lower(trim(CASE j.type WHEN 'object' THEN COALESCE(json_extract(j.value,'$.address'), json_extract(j.value,'$.email'), '') WHEN 'text' THEN j.value ELSE '' END)) <> '' AND NOT EXISTS (SELECT 1 FROM correspondents c WHERE c.email = lower(trim(CASE j.type WHEN 'object' THEN COALESCE(json_extract(j.value,'$.address'), json_extract(j.value,'$.email'), '') WHEN 'text' THEN j.value ELSE '' END)));
+   UPDATE correspondents SET received_account_id = NEW.account_id, last_received = NEW.date
+   WHERE email = lower(NEW.from_email) AND COALESCE(last_received, '') <= NEW.date
+     AND EXISTS (SELECT 1 FROM folders f WHERE f.id = NEW.folder_id AND f.folder_type NOT IN ('sent','drafts','trash','spam'));
+   INSERT INTO correspondents (email, received_account_id, last_received)
+   SELECT lower(NEW.from_email), NEW.account_id, NEW.date
+   WHERE COALESCE(NEW.from_email, '') <> ''
+     AND EXISTS (SELECT 1 FROM folders f WHERE f.id = NEW.folder_id AND f.folder_type NOT IN ('sent','drafts','trash','spam'))
+     AND NOT EXISTS (SELECT 1 FROM correspondents c WHERE c.email = lower(NEW.from_email));
+ END;
+ `},
 }

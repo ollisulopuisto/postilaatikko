@@ -191,6 +191,7 @@ var classifiedRoutes = []routeClassification{
 	// Contacts surface.
 	post("POST /v1/contacts/search", false),
 	post("POST /v1/contacts/legacy/list", false),
+	post("POST /v1/contacts/sender-suggestion", false),
 	post("POST /v1/contacts/legacy/get", false),
 	post("POST /v1/contacts/photos", false),
 	post("POST /v1/contacts/account-photos", false),

@@ -28,6 +28,15 @@ func (f *contactsFakeOps) SearchContacts(query string, limit int) ([]ContactSear
 	return []ContactSearchResult{}, nil
 }
 
+func (f *contactsFakeOps) SuggestSender(recipients []string) (*contact.SenderSuggestion, error) {
+	for _, r := range recipients {
+		if r == "client@firm.example" {
+			return &contact.SenderSuggestion{Email: r, AccountID: "work", Reason: "received"}, nil
+		}
+	}
+	return nil, nil
+}
+
 func (f *contactsFakeOps) ListLegacyContacts(limit int) ([]ContactSearchResult, error) {
 	return []ContactSearchResult{}, nil
 }

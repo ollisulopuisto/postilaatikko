@@ -370,6 +370,12 @@ func (c *ComposerApp) GetAllAccountIdentities() ([]AccountIdentityGroup, error) 
 	return callParentValue[[]AccountIdentityGroup](c, "GetAllAccountIdentities")
 }
 
+// SuggestSender asks the main app which account a new message to these
+// recipients should come from.
+func (c *ComposerApp) SuggestSender(recipients []string) (*contact.SenderSuggestion, error) {
+	return callParentValue[*contact.SenderSuggestion](c, "SuggestSender", recipients)
+}
+
 // GetComposeMode returns the compose mode and related data.
 func (c *ComposerApp) GetComposeMode() *ComposeMode {
 	return &ComposeMode{

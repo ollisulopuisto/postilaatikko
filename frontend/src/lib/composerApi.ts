@@ -125,6 +125,9 @@ export interface ComposerApi {
    */
   getAllAccountIdentities?: () => Promise<app.AccountIdentityGroup[]>
 
+  /** Account (and address) a new message to these recipients should come from, from past correspondence. */
+  suggestSender?: (recipients: string[]) => Promise<contact.SenderSuggestion | null>
+
   /**
    * Open a detached composer window (only available in main window).
    * Returns undefined in detached composer windows.
@@ -365,6 +368,11 @@ export function createMainWindowApi(): ComposerApi {
       return GetAllAccountIdentities()
     },
 
+    suggestSender: async (recipients: string[]) => {
+      const { SuggestSender } = await import('../../wailsjs/go/app/App.js')
+      return SuggestSender(recipients)
+    },
+
     openComposerWindow: async (accountId: string, mode: string, messageId: string, draftId: string, mailtoURL?: string) => {
       const { OpenComposerWindow } = await import('../../wailsjs/go/app/App.js')
       return OpenComposerWindow(accountId, mode, messageId, draftId, mailtoURL || '')
@@ -571,6 +579,11 @@ export function createComposerWindowApi(_accountId: string): ComposerApi {
     getAllAccountIdentities: async () => {
       const { GetAllAccountIdentities } = await import('../../wailsjs/go/app/ComposerApp.js')
       return GetAllAccountIdentities()
+    },
+
+    suggestSender: async (recipients: string[]) => {
+      const { SuggestSender } = await import('../../wailsjs/go/app/ComposerApp.js')
+      return SuggestSender(recipients)
     },
   }
 }

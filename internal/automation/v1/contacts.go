@@ -104,6 +104,12 @@ type ContactsSearchRequest struct {
 	Limit int    `json:"limit,omitempty"`
 }
 
+// ContactsSenderRequest asks which account a new message to these
+// recipients should come from (POST /v1/contacts/sender-suggestion).
+type ContactsSenderRequest struct {
+	Recipients []string `json:"recipients"`
+}
+
 type ContactsListLegacyRequest struct {
 	Limit int `json:"limit,omitempty"`
 }
@@ -216,6 +222,7 @@ type ContactsMutationLedger interface {
 type ContactsOperations interface {
 	SearchContacts(query string, limit int) ([]ContactSearchResult, error)
 	ListLegacyContacts(limit int) ([]ContactSearchResult, error)
+	SuggestSender(recipients []string) (*contact.SenderSuggestion, error)
 	GetLegacyContact(id string) (*ContactSearchResult, error)
 	GetContactPhotos(emails []string) ([]contact.ContactPhoto, error)
 	GetAccountProfilePhotos(emails []string) ([]contact.ContactPhoto, error)
@@ -276,6 +283,7 @@ func MountContactsRoutes(mux RouteMux, ops ContactsOperations, ledger ContactsMu
 
 	mux.HandleFunc("POST /v1/contacts/search", read(h.search))
 	mux.HandleFunc("POST /v1/contacts/legacy/list", read(h.listLegacy))
+	mux.HandleFunc("POST /v1/contacts/sender-suggestion", read(h.suggestSender))
 	mux.HandleFunc("POST /v1/contacts/legacy/get", read(h.getLegacy))
 	mux.HandleFunc("POST /v1/contacts/photos", read(h.photos))
 	mux.HandleFunc("POST /v1/contacts/account-photos", read(h.accountPhotos))
@@ -406,6 +414,22 @@ func (h *contactsRouteHandler) listLegacy(w http.ResponseWriter, r *http.Request
 		return
 	}
 	writeContactsResponse(w, r, http.StatusOK, results)
+}
+
+func (h *contactsRouteHandler) suggestSender(w http.ResponseWriter, r *http.Request) {
+	var req ContactsSenderRequest
+	if !h.decode(w, r, &req) {
+		return
+	}
+	if len(req.Recipients) > 100 {
+		req.Recipients = req.Recipients[:100]
+	}
+	result, err := h.ops.SuggestSender(req.Recipients)
+	if err != nil {
+		writeContactsFault(w, r, err)
+		return
+	}
+	writeContactsResponse(w, r, http.StatusOK, result)
 }
 
 func (h *contactsRouteHandler) getLegacy(w http.ResponseWriter, r *http.Request) {

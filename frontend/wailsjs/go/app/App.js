@@ -2124,3 +2124,8 @@ export function GetNativeGmailWorkspace() {
 export function NativeGmailReview(arg1) {
   return window['go']['app']['App']['NativeGmailReview'](arg1);
 }
+
+
+export function SuggestSender(arg1) {
+  return window['go']['app']['App']['SuggestSender'](arg1);
+}

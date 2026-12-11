@@ -67,6 +67,7 @@
   import { getIsDarkActive } from '$lib/stores/theme.svelte'
   import { withShortcut, ariaKeyshortcuts, formatShortcut } from '$lib/keyboard/format'
   import { _ } from '$lib/i18n'
+  import { pickSuggestedIdentity, senderFollowsRecipients } from '$lib/composer/senderSuggestion'
 
   // Keep the composer message body white in dark mode unless the user opted into
   // a dark composer body — mirrors the "Dark mail content" viewer setting.
@@ -133,6 +134,11 @@
     const identity = identities.find(i => i.id === selectedIdentityId)
     return identity?.accountId || accountId
   })
+  // Sender from correspondence: a new message's From follows its recipients
+  // until the user picks a sender by hand.
+  let senderTouched = $state(false)
+  let senderNote = $state('')
+  let senderSuggestionSeq = 0
   let toRecipients = $state<smtp.Address[]>([])
   let ccRecipients = $state<smtp.Address[]>([])
   let bccRecipients = $state<smtp.Address[]>([])
@@ -1446,6 +1452,31 @@
     }
   }
 
+  function pickIdentityByHand(newIdentityId: string) {
+    senderTouched = true
+    senderNote = ''
+    handleIdentityChange(newIdentityId)
+  }
+
+  $effect(() => {
+    const recipients = [...toRecipients, ...ccRecipients].map(r => (r.address || '').trim().toLowerCase()).filter(Boolean)
+    if (senderTouched || !api.suggestSender || !senderFollowsRecipients(initialMessage as any) || recipients.length === 0) return
+    const seq = ++senderSuggestionSeq
+    const timer = setTimeout(async () => {
+      try {
+        const suggestion = await api.suggestSender!(recipients)
+        if (seq !== senderSuggestionSeq || senderTouched) return
+        const identity = pickSuggestedIdentity(identities, suggestion)
+        if (!identity || !suggestion) return
+        if (identity.id !== selectedIdentityId) handleIdentityChange(identity.id)
+        senderNote = $_(suggestion.reason === 'sent' ? 'composer.senderFromHistory.sent' : 'composer.senderFromHistory.received', { values: { recipient: suggestion.email } })
+      } catch (err) {
+        console.warn('Sender suggestion unavailable', err)
+      }
+    }, 300)
+    return () => clearTimeout(timer)
+  })
+
   // Handle identity change from the From dropdown
   function handleIdentityChange(newIdentityId: string) {
     if (newIdentityId === selectedIdentityId) return
@@ -2603,7 +2634,7 @@
       <div class="flex items-center gap-2 px-4 py-2 border-b border-border">
       <span class="text-sm text-muted-foreground w-16">{$_('composer.from')}:</span>
       <div class="flex-1">
-        <Select.Root value={selectedIdentityId} onValueChange={handleIdentityChange}>
+        <Select.Root value={selectedIdentityId} onValueChange={pickIdentityByHand}>
           <Select.Trigger data-native-action="composer.identity" class="h-8 px-0 border-0 bg-transparent shadow-none focus:ring-0">
             <Select.Value placeholder={$_('composer.selectIdentity')}>
               {#if selectedIdentityId}
@@ -2643,6 +2674,9 @@
           </Select.Content>
         </Select.Root>
       </div>
+      {#if senderNote}
+        <span class="max-w-[45%] truncate text-xs text-muted-foreground" role="status" title={senderNote}>{senderNote}</span>
+      {/if}
       </div>
     {/if}
 
@@ -2915,7 +2949,7 @@
       <div class="flex-1"></div>
       {#if isCompact}
         <div class="max-w-[260px] min-w-0">
-          <Select.Root value={selectedIdentityId} onValueChange={handleIdentityChange}>
+          <Select.Root value={selectedIdentityId} onValueChange={pickIdentityByHand}>
             <Select.Trigger data-native-action="composer.identity" class="h-7 max-w-full px-1 border-0 bg-transparent shadow-none focus:ring-0 text-xs text-muted-foreground">
               <Select.Value placeholder={$_('composer.selectIdentity')}>
                 {#if selectedIdentityId}

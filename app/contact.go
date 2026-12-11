@@ -52,6 +52,26 @@ func (a *App) SearchContacts(query string, limit int) ([]*contact.Contact, error
 	return a.contactStore.Search(query, limit)
 }
 
+// SuggestSender returns the account (and address) a new message to these
+// recipients should come from, based on past correspondence; nil if unknown.
+func (a *App) SuggestSender(recipients []string) (*contact.SenderSuggestion, error) {
+	if a.remoteContactsActive() {
+		client, err := a.remoteContactsClient()
+		if err != nil {
+			return nil, err
+		}
+		result, err := client.SuggestSender(a.ctx, recipients)
+		if err != nil {
+			return nil, remoteContactsError(err, v1.CapabilityContactsRead)
+		}
+		return result, nil
+	}
+	if err := a.requireLocalContacts(); err != nil {
+		return nil, err
+	}
+	return a.contactStore.SuggestSender(recipients)
+}
+
 // GetContact returns a single contact by ID
 func (a *App) GetContact(id string) (*contact.Contact, error) {
 	if a.remoteContactsActive() {

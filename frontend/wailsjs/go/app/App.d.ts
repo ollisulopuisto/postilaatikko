@@ -1095,3 +1095,4 @@ export function AuthorizeNativeGmailWorkspace(arg1:string,arg2:string):Promise<v
 export function GetNativeGmailWorkspace():Promise<app.NativeGmailWorkspace>;
 
 export function NativeGmailReview(arg1:app.NativeGmailReviewRequest):Promise<app.NativeGmailReviewReply>;
+export function SuggestSender(arg1:Array<string>):Promise<contact.SenderSuggestion>;

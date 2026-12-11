@@ -1154,6 +1154,16 @@ func (c *Client) SearchContacts(ctx context.Context, query string, limit int) ([
 	return resp.Data, nil
 }
 
+// SuggestSender asks the helper which account a new message to these
+// recipients should come from; nil when none of them is known.
+func (c *Client) SuggestSender(ctx context.Context, recipients []string) (*contact.SenderSuggestion, error) {
+	var resp v1.Response[*contact.SenderSuggestion]
+	if err := c.contactsPost(ctx, "/v1/contacts/sender-suggestion", v1.ContactsSenderRequest{Recipients: recipients}, "", &resp); err != nil {
+		return nil, err
+	}
+	return resp.Data, nil
+}
+
 // ListLegacyContacts lists legacy recipient contacts for autocomplete.
 func (c *Client) ListLegacyContacts(ctx context.Context, limit int) ([]v1.ContactSearchResult, error) {
 	var resp v1.Response[[]v1.ContactSearchResult]
