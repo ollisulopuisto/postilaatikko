@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Groundwork for storing each Gmail message once: folder summaries now also count a message that a Gmail label reference places in the folder (no visible change yet; every reference still matches its own copy). Database update 90 adds the matching change-tracking triggers.
+
 ## Postilaatikko 2026.12.11.1
 
 - A message whose content had to be downloaded could stay on "Ladataan viestin sisältöä…" until you opened another message and came back; the downloaded content now replaces the spinner straight away.
