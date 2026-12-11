@@ -545,6 +545,10 @@
     "addToCalendarFailed": "Could not create the calendar event"
   },
   "composer": {
+    "senderFromHistory": {
+      "sent": "Chosen because you last wrote to {recipient} from this address",
+      "received": "Chosen because mail from {recipient} is in this account"
+    },
     "newMessage": "New Message",
     "reply": "Reply",
     "replyAll": "Reply All",

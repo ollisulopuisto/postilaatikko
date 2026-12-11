@@ -148,5 +148,6 @@ export function SendMessageWithDraftGuard(arg1:string,arg2:smtp.ComposeMessage,a
 export function Shutdown(arg1:context.Context):Promise<void>;
 
 export function Startup(arg1:context.Context):Promise<void>;
+export function SuggestSender(arg1:Array<string>):Promise<contact.SenderSuggestion>;
 
 export function UpdateScheduledMessage(arg1:string,arg2:string):Promise<app.ScheduleResult>;

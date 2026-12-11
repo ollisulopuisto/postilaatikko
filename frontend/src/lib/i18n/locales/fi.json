@@ -545,6 +545,10 @@
     "addToCalendarFailed": "Kalenteritapahtumaa ei voitu luoda"
   },
   "composer": {
+    "senderFromHistory": {
+      "sent": "Valittu, koska lähetit viimeksi osoitteeseen {recipient} tältä osoitteelta",
+      "received": "Valittu, koska viestit osoitteesta {recipient} ovat tällä tilillä"
+    },
     "newMessage": "Uusi viesti",
     "reply": "Vastaa",
     "replyAll": "Vastaa kaikille",

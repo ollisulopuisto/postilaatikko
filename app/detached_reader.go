@@ -273,6 +273,7 @@ func (a *App) readerMethods() map[string]any {
 		"GetSnoozedConversations":       a.GetSnoozedConversations,
 		"GetSnoozedCount":               a.GetSnoozedCount,
 		"GetIdentities":                 a.GetIdentities,
+		"SuggestSender":                 a.SuggestSender,
 		"GetOriginalMessage":            a.GetOriginalMessage,
 		"GetComposerOriginalMessage":    a.GetComposerOriginalMessage,
 		"GetDraft":                      a.GetDraft,

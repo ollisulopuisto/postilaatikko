@@ -270,6 +270,10 @@ export function Startup(arg1) {
   return window['go']['app']['ComposerApp']['Startup'](arg1);
 }
 
+export function SuggestSender(arg1) {
+  return window['go']['app']['ComposerApp']['SuggestSender'](arg1);
+}
+
 export function UpdateScheduledMessage(arg1, arg2) {
   return window['go']['app']['ComposerApp']['UpdateScheduledMessage'](arg1, arg2);
 }
