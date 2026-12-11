@@ -470,7 +470,7 @@
   // Tooltip for the sync-all button: action plus the last successful sync time.
   const syncAllTitle = $derived.by(() => {
     const last = accountStore.lastSyncTime
-    const label = $_('sidebar.syncAllAccounts')
+    const label = $_('shortcuts.action.syncAll')
     return last
       ? `${label} (${$_('sidebar.synced', { values: { time: formatLastSyncTime(last) } })})`
       : `${label} (${$_('sidebar.notSynced')})`
@@ -730,9 +730,9 @@
 
 <div class="spark-sidebar spark-sidebar-rebuilt {sidebarDensity} {collapsed ? 'spark-sidebar-collapsed' : ''} relative flex flex-col h-full {isFlashing ? 'pane-focus-flash' : ''}">
   <div class="sidebar-rebuilt-toolbar">
-    <button type="button" class="sidebar-compose-button" onclick={onCompose} title={withShortcut($_('sidebar.compose'), 'app.compose')} aria-label={$_('sidebar.compose')} aria-keyshortcuts={ariaKeyshortcuts('app.compose')}>
+    <button type="button" class="sidebar-compose-button" onclick={onCompose} title={withShortcut($_('shortcuts.action.compose'), 'app.compose')} aria-label={$_('shortcuts.action.compose')} aria-keyshortcuts={ariaKeyshortcuts('app.compose')}>
       <Icon icon="mdi:pencil-plus-outline" class="h-5 w-5" />
-      <span data-sidebar-label>{$_('sidebar.compose')}</span>
+      <span data-sidebar-label>{$_('shortcuts.action.compose')}</span>
     </button>
     {#if showBackButton}
       <button type="button" class="sidebar-toolbar-button" title={$_('responsive.back')} aria-label={$_('aria.closeSidebar')} onclick={onBack}>
@@ -786,11 +786,11 @@
 
   <div class="sidebar-bottom-actions">
     <div class="sidebar-bottom-row" role="toolbar" aria-label={$_('sidebar.bottomActions')}>
-      <button type="button" class="sidebar-bottom-button" onclick={toggleSync} title={withShortcut(accountStore.isAnySyncing ? $_('sidebar.clickToCancel') : syncAllTitle, 'app.syncAll')} aria-label={accountStore.isAnySyncing ? $_('sidebar.clickToCancel') : $_('sidebar.syncAllAccounts')}>
+      <button type="button" class="sidebar-bottom-button" onclick={toggleSync} title={withShortcut(accountStore.isAnySyncing ? $_('sidebar.clickToCancel') : syncAllTitle, 'app.syncAll')} aria-label={accountStore.isAnySyncing ? $_('sidebar.clickToCancel') : $_('shortcuts.action.syncAll')}>
         <Icon icon={accountStore.isAnySyncing ? 'mdi:sync' : 'mdi:refresh'} class="h-5 w-5 {accountStore.isAnySyncing ? 'animate-spin' : ''}" />
       </button>
 
-      <button type="button" class="sidebar-bottom-button" data-sidebar-command-palette onclick={openCommandPalette} title={withShortcut($_('commandPalette.title'), 'app.commandPalette')} aria-label={$_('commandPalette.title')} aria-keyshortcuts={ariaKeyshortcuts('app.commandPalette')} aria-haspopup="dialog">
+      <button type="button" class="sidebar-bottom-button" data-sidebar-command-palette onclick={openCommandPalette} title={withShortcut($_('shortcuts.action.commandPalette'), 'app.commandPalette')} aria-label={$_('shortcuts.action.commandPalette')} aria-keyshortcuts={ariaKeyshortcuts('app.commandPalette')} aria-haspopup="dialog">
         <Icon icon="mdi:console-line" class="h-5 w-5" />
       </button>
 

@@ -9,7 +9,7 @@
   let { accountId, conversationId }: { accountId: string; conversationId: string } = $props()
   const inQueue = $derived(replyLaterQueue.has(accountId, conversationId))
   const busy = $derived(replyLaterQueue.isBusy(accountId, conversationId))
-  const label = $derived($_(inQueue ? 'replyLater.remove' : 'replyLater.add'))
+  const label = $derived($_(inQueue ? 'replyLater.remove' : 'shortcuts.action.readLater'))
   onMount(() => { void replyLaterQueue.load().catch(() => {}) })
 
   async function toggle(event: MouseEvent) {

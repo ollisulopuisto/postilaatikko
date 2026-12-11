@@ -126,6 +126,10 @@ Owner approved on 2026-12-10 as the next big item. Gmail sync stores a full mess
 
 Owner request: default to the right account per person ("work Gmail for work stuff"). A new message's From follows its recipients: the address last used to write to any of them, else the account holding their latest mail (via the folder's account). Hand-picked senders, replies, forwards and drafts are never changed. Backed by a `correspondents` table (migration 91, triggers on new messages). Status: in review; not yet tried on the owner's mail. Possible follow-up: explicit per-folder or per-domain sender rules if history guesses wrong.
 
+### One vocabulary (2026-12-11)
+
+Owner rule: no hard-coded UI text, and a command has one name, its registry label (`shortcuts.action.*`), with optional detail in `shortcuts.hint.*` for the palette and help. Guarded by `noHardcodedUiText.test.mjs` and `commandNamesFromRegistry.test.mjs`. Open: the native macOS menu bar takes its labels from `internal/nativemenu/catalog.json`, in English only, so the menu bar is not translated and its names are a second source.
+
 ### Compose as a bubble (2026-11-09)
 
 The composer becomes a bubble docked at the bottom of the conversation view. Owner decisions across three sketch rounds; the consolidated build spec is [docs/plans/2026-11-09-compose-bubble-build-spec.md](docs/plans/2026-11-09-compose-bubble-build-spec.md).

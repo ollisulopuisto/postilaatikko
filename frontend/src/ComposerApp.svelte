@@ -39,13 +39,13 @@
 
   // Window title based on mode + dynamic recipient/subject
   let windowTitle = $derived(() => {
-    if (!composeMode) return $_('sidebar.compose')
+    if (!composeMode) return $_('shortcuts.action.compose')
     let base: string
     switch (composeMode.mode) {
-      case 'reply': base = $_('composer.reply'); break
-      case 'reply-all': base = $_('composer.replyAll'); break
-      case 'forward': base = $_('composer.forward'); break
-      default: base = composeMode.draftId ? $_('composer.editDraft') : $_('composer.newMessage')
+      case 'reply': base = $_('shortcuts.action.reply'); break
+      case 'reply-all': base = $_('shortcuts.action.replyAll'); break
+      case 'forward': base = $_('shortcuts.action.forward'); break
+      default: base = composeMode.draftId ? $_('composer.editDraft') : $_('shortcuts.action.compose')
     }
     if (!titleTo && !titleSubject) return base
     const detail = titleTo && titleSubject

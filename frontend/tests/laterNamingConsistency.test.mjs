@@ -15,7 +15,7 @@ for (const loc of ['fi', 'en']) {
       assert.equal(value, name)
     }
     assert.ok(t.shortcuts.action.filterReadLater.endsWith(name), 'registry filter label ends with the Later name')
-    assert.ok(t.shortcuts.action.triageCycle.endsWith(name), 'triage cycle ends with the Later name')
+    assert.ok(t.shortcuts.hint.triageCycle.endsWith(name), 'triage cycle hint ends with the Later name')
     assert.ok(t.triage.needsMe.includes(name) && t.triage.needsMe.includes(t.messageList.filterUnread), 'unread-or-Later filter names both parts')
     assert.equal(t.readLater.add, t.shortcuts.action.readLater, 'the L action has one label')
   })

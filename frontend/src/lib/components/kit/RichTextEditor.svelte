@@ -112,9 +112,9 @@
 
 <div class="rte border border-border rounded bg-background focus-within:ring-2 focus-within:ring-primary/50">
   <div class="rte-toolbar flex items-center gap-0.5 border-b border-border px-1 py-0.5" class:opacity-50={disabled}>
-    <button type="button" class="rte-btn" class:active={isActive('bold')} {disabled} onclick={toggleBold} aria-label={$_('editor.bold')}><b>B</b></button>
-    <button type="button" class="rte-btn" class:active={isActive('italic')} {disabled} onclick={toggleItalic} aria-label={$_('editor.italic')}><i>I</i></button>
-    <button type="button" class="rte-btn" class:active={isActive('underline')} {disabled} onclick={toggleUnderline} aria-label={$_('editor.underline')}><u>U</u></button>
+    <button type="button" class="rte-btn" class:active={isActive('bold')} {disabled} onclick={toggleBold} aria-label={$_('shortcuts.action.bold')}><b>B</b></button>
+    <button type="button" class="rte-btn" class:active={isActive('italic')} {disabled} onclick={toggleItalic} aria-label={$_('shortcuts.action.italic')}><i>I</i></button>
+    <button type="button" class="rte-btn" class:active={isActive('underline')} {disabled} onclick={toggleUnderline} aria-label={$_('shortcuts.action.underline')}><u>U</u></button>
     <span class="rte-sep"></span>
     <button type="button" class="rte-btn" class:active={isActive('bulletList')} {disabled} onclick={toggleBullet} aria-label={$_('editor.bulletList')}>&bull;</button>
     <button type="button" class="rte-btn" class:active={isActive('orderedList')} {disabled} onclick={toggleOrdered} aria-label={$_('editor.numberedList')}>1.</button>
