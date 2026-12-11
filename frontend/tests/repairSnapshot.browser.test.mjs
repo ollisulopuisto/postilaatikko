@@ -45,7 +45,8 @@ test('real App: offline repaired body uses snapshot content and live action iden
       await page.mouse.move(25,300)
       await page.locator('[data-mail-row-key]').click()
       await page.getByText('Offline body from repaired snapshot.', {exact:true}).waitFor()
-      await page.getByRole('button', {name: 'Mark as read', exact: true}).click()
+      // The reader toolbar's button: the list row's quick action has the same name (one name per command).
+      await page.locator('button.viewer-toolbar-action[aria-label="Mark as read"]').click()
       await page.waitForFunction(() => window.calls.some(c => c.name === 'MarkAsRead'))
       const calls = await page.evaluate(() => window.calls)
       assert.ok(calls.some(c => c.name === 'MarkAsRead' && JSON.stringify(c.args).includes('msg1')), 'a real read action must target live identity')
