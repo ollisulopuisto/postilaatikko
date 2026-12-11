@@ -47,7 +47,7 @@ test('the view bar offers Vaatii minua once, as the Later queue', () => {
   assert.doesNotMatch(options, /value: 'needsMe'/)
   assert.match(options, /value: 'readLater', label: \$_\('messageList\.filterNeedsMe'\)/)
   const fi = JSON.parse(readFileSync(new URL('../src/lib/i18n/locales/fi.json', import.meta.url), 'utf8'))
-  assert.equal(fi.messageList.filterNeedsMe, 'Vaatii minua')
+  assert.equal(fi.messageList.filterNeedsMe, 'Myöhemmin')
 })
 
 test('Kaikki kansiot opens on Kaikki; ⌘D steps to Lukemattomat and Vaatii minua', () => {

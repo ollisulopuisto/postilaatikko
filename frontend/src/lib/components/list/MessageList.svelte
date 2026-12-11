@@ -3110,7 +3110,7 @@
       },
       {
         id: 'mail.readLater',
-        label: $_(selectedAllReadLater ? 'readLater.remove' : 'readLater.add'),
+        label: $_(selectedAllReadLater ? 'readLater.remove' : 'shortcuts.action.readLater'),
         icon: 'mdi:book-clock-outline',
         shortcut: 'mail.readLater',
         disabled: !selectedQueueReady,

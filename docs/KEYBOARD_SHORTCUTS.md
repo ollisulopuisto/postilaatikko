@@ -74,7 +74,7 @@ On macOS, `⌘` works wherever `Ctrl` is listed below, unless macOS reserves the
 | `Space` / `x` | Check or uncheck |
 | `Enter` (macOS `↩`) / `o` | Open |
 | `Ctrl+A` (macOS `⌘A`) | Select all messages |
-| `Ctrl+D` (macOS `⌘D`) | Cycle triage: All → Unread → Needs me |
+| `Ctrl+D` (macOS `⌘D`) | Cycle triage: All → Unread → Later |
 | `Ctrl+Shift+D` (macOS `⌘⇧D`) | Switch grouping (day / sender) |
 | `Ctrl+Alt+1` (macOS `⌘⌥1`) | Filter: All messages |
 | `Ctrl+Alt+2` (macOS `⌘⌥2`) | Filter: Unread |
@@ -90,7 +90,7 @@ On macOS, `⌘` works wherever `Ctrl` is listed below, unless macOS reserves the
 | `Ctrl+Shift+R` (macOS `⌘⇧R`) / `a` | Reply all |
 | `f` / `Ctrl+L` (macOS `⌘L`) | Forward |
 | `e` / `Ctrl+E` (macOS `⌘E`) | Archive and mark as read |
-| `l` / `Ctrl+U` (macOS `⌘U`) / `Shift+L` (macOS `⇧L`) / `Ctrl+I` (macOS `⌘I`) | Deal with later |
+| `l` / `Ctrl+U` (macOS `⌘U`) / `Shift+L` (macOS `⇧L`) / `Ctrl+I` (macOS `⌘I`) | Mark for later |
 | `h` | Snooze conversation |
 | `!` / `Ctrl+J` (macOS `⌘J`) | Mark as spam |
 | `#` / `Delete` (macOS `⌦`) / `Backspace` (macOS `⌫`) / `d` | Move to trash |
