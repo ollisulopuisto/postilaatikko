@@ -226,7 +226,7 @@
           </p>
         {/if}
         {#if reauthorizing}
-          <p class="text-xs text-muted-foreground">Complete authorization in your browser, or cancel this request.</p>
+          <p class="text-xs text-muted-foreground">{$_('account.completeAuthorizationInBrowser')}</p>
         {/if}
         {#if isGoogleOAuthAccount}
           <div class="flex gap-2 rounded-md border border-primary/30 bg-primary/5 p-3 text-xs text-muted-foreground">
@@ -280,7 +280,7 @@
         onValueChange={(v) => { syncPeriodDays = v; onSyncPeriodChange(v) }}
       >
         <Select.Trigger>
-          <Select.Value placeholder="Select">
+          <Select.Value placeholder={$_('common.select')}>
             {getSyncPeriodLabel(syncPeriodDays)}
           </Select.Value>
         </Select.Trigger>

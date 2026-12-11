@@ -1,4 +1,5 @@
 <script lang="ts" generics="T extends { id: string }">
+  import { _ } from '$lib/i18n'
   // ListPane — generic vertical list with keyboard navigation, selection, and
   // accent-bar styling. Owns its keyboard via tabindex=0 + local keydown
   // listener; stopPropagation when matched so the global App.svelte handler
@@ -295,13 +296,13 @@
       {#if loadingSnippet}
         {@render loadingSnippet()}
       {:else}
-        <p class="m-4 text-sm text-muted-foreground">Loading…</p>
+        <p class="m-4 text-sm text-muted-foreground">{$_('common.loading')}</p>
       {/if}
     {:else if items.length === 0}
       {#if empty}
         {@render empty()}
       {:else}
-        <p class="m-4 text-sm text-muted-foreground">No items.</p>
+        <p class="m-4 text-sm text-muted-foreground">{$_('common.noItems')}</p>
       {/if}
     {:else}
       {#each items as item (item.id)}

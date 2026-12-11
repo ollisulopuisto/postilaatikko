@@ -3165,7 +3165,7 @@
     <!-- One search (#448): the scope is the first thing in the field, an active
          filter the second; the local index answers first and the server is one
          link away. -->
-    <section class="shrink-0 space-y-2 border-b border-border p-3" aria-label="Search workspace">
+    <section class="shrink-0 space-y-2 border-b border-border p-3" aria-label={$_('searchUI.workspace')}>
       <div class="flex min-w-0 items-center gap-1.5 rounded-lg border-2 border-ring/60 bg-muted/30 px-2 py-1 focus-within:border-ring">
         <Icon icon="mdi:magnify" width="18" class="shrink-0 text-muted-foreground" />
         <DropdownMenu.Root>
@@ -3205,7 +3205,7 @@
         <button type="button" class="shrink-0 rounded px-1.5 py-0.5 text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label={$_('searchUI.closeSearch')} onclick={clearSearch}>×</button>
       </div>
       <span role="status" class="text-xs text-muted-foreground" data-search-status>{isSearching || isServerSearching ? $_('searchUI.searching') : !searchQuery.trim() ? '' : allMailSearch && virtualQueryCursor ? `${searchResults.length}+` : $_('searchUI.resultCount', { values: { count: allMailSearch ? searchResults.length : activeCount } })}</span>
-      <button type="button" data-native-action="list.refresh" class="sr-only" onclick={refreshActiveSearch}>Refresh search</button>
+      <button type="button" data-native-action="list.refresh" class="sr-only" onclick={refreshActiveSearch}>{$_('searchUI.refresh')}</button>
       {#if allMailSearch || isVirtualFolderView || (searchSource === 'server' && preferServerSearch)}{#if allMailSearch || isVirtualFolderView || (searchSource === 'server' && preferServerSearch)}<SearchOperators compact limited={!allMailSearch} onInsert={insertSearchOperator} />{/if}{/if}
       {#if !allMailSearch && preferServerSearch && !isVirtualFolderView && !(isUnifiedView && folderId !== 'inbox')}
         {#if searchSource === 'server'}

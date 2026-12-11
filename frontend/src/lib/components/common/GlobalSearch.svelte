@@ -47,7 +47,7 @@
       <Icon icon="mdi:magnify" width="24" class="shrink-0 text-primary" />
       <input bind:this={input} bind:value={query} aria-label={$_('searchUI.searchAll')} placeholder={$_('searchUI.searchAllPlaceholder')} type="search" class="min-w-0 flex-1 rounded border border-border bg-muted/40 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-ring" />
     </form>
-    <Dialog.Header class="sr-only"><Dialog.Title>{$_('searchUI.allMail')}</Dialog.Title><Dialog.Description>Search all accounts and folders</Dialog.Description></Dialog.Header>
+    <Dialog.Header class="sr-only"><Dialog.Title>{$_('searchUI.allMail')}</Dialog.Title><Dialog.Description>{$_('searchUI.allMailDescription')}</Dialog.Description></Dialog.Header>
     <p class="text-xs text-muted-foreground">{$_('searchUI.allScope')}</p>
     <div class="min-h-0 overflow-auto" aria-busy={busy}>
       {#if busy}<p role="status">{$_('searchUI.searching')}</p>{/if}

@@ -1,5 +1,8 @@
 {
   "searchUI": {
+    "refresh": "Päivitä haku",
+    "workspace": "Hakutyötila",
+    "allMailDescription": "Hae kaikilta tileiltä ja kaikista kansioista",
     "clearFiltersHint": "Poista pikasuodattimet ennen haun tallennusta",
     "allMail": "Kaikki posti",
     "allScope": "Kaikki tilit ja kansiot",
@@ -155,6 +158,9 @@
     "removeWord": "Poista sana"
   },
   "common": {
+    "noItems": "Ei kohteita.",
+    "skipAll": "Ohita kaikki",
+    "select": "Valitse",
     "active": "aktiivinen",
     "save": "Tallenna",
     "cancel": "Peruuta",
@@ -959,6 +965,8 @@
     "failedToLoad": "Sovellustietojen lataaminen epäonnistui"
   },
   "account": {
+    "completeAuthorizationInBrowser": "Viimeistele valtuutus selaimessa tai peru pyyntö.",
+    "authorizationCancelled": "Valtuutus peruttiin.",
     "addTitle": "Lisää sähköpostitili",
     "editTitle": "Muokkaa tiliä",
     "editSharedMailboxTitle": "Muokkaa jaettua postilaatikkoa",
@@ -1128,6 +1136,10 @@
     "removeTrustedCertDescription": "Tähän varmenteeseen ei enää luoteta. Tulevat yhteydet tähän palvelimeen saattavat vaatia varmenteen hyväksymistä uudelleen."
   },
   "identity": {
+    "ruleSignaturePlaceholder": "Kirjoita tämän säännön allekirjoitus…",
+    "signatureTextPlaceholder": "Pelkkä teksti -versio tekstimuotoisille viesteille…",
+    "signaturePlaceholder": "Kirjoita allekirjoitus…",
+    "namePlaceholder": "Matti Meikäläinen",
     "importFromGmail": "Tuo Gmailista",
     "gmailImported": "Lisättiin {count} osoitetta Gmailista",
     "gmailNothingNew": "Gmailissa ei ollut uusia osoitteita",
@@ -1701,6 +1713,7 @@
     }
   },
   "commandPalette": {
+    "clearQuery": "Tyhjennä haku",
     "folder": "Kansio",
     "searchMessages": "Hae viestejä: \"{query}\"",
     "title": "Komentovalikko",
@@ -1970,5 +1983,25 @@
     "inbox": "Saapuneet",
     "trash": "Roskakori",
     "reserved": "Suodattimen muokkaus ja suoritus on lukittu tämän julkaisun ajaksi."
+  },
+  "oauthCreds": {
+    "notConfigured": "Ei määritetty",
+    "custom": "Oma",
+    "microsoftMail": "Microsoft-posti",
+    "googleMail": "Google-posti",
+    "title": "OAuth-tunnukset"
+  },
+  "inboxSettings": {
+    "visibleCountLabel": "Näkyvien viestien määrä",
+    "groupingLabel": "Viestien ryhmittely"
+  },
+  "typeSelect": {
+    "customOption": "Oma…",
+    "cancelCustom": "Peru oma tyyppi",
+    "backToStandard": "Takaisin vakiotyyppeihin",
+    "customType": "Oma tyyppi"
+  },
+  "rail": {
+    "mail": "Posti"
   }
 }

@@ -262,7 +262,7 @@
           <Input
             id="name"
             type="text"
-            placeholder="John Smith"
+            placeholder={$_('identity.namePlaceholder')}
             bind:value={name}
             class={errors.name ? 'border-destructive' : ''}
           />
@@ -298,7 +298,7 @@
             <Label>{$_('identity.htmlSignature')}</Label>
             <SignatureEditor
               value={signatureHtml}
-              placeholder="Enter your signature..."
+              placeholder={$_('identity.signaturePlaceholder')}
               onchange={(html) => signatureHtml = html}
             />
             <p class="text-xs text-muted-foreground">
@@ -324,7 +324,7 @@
             <textarea
               id="signatureText"
               bind:value={signatureText}
-              placeholder="Plain text version for text-only emails..."
+              placeholder={$_('identity.signatureTextPlaceholder')}
               class="w-full min-h-[80px] p-3 text-sm bg-background border border-input rounded-md resize-y focus:outline-none focus:ring-2 focus:ring-ring font-mono"
             ></textarea>
             <p class="text-xs text-muted-foreground">
@@ -448,7 +448,7 @@
               </div>
               <div class="space-y-2">
                 <Label>{$_('identity.signatureRuleContent')}</Label>
-                <SignatureEditor value={rule.signatureHtml} placeholder="Enter this rule's signature..." onchange={(html) => { rule.signatureHtml = html; signatureRules = [...signatureRules] }} />
+                <SignatureEditor value={rule.signatureHtml} placeholder={$_('identity.ruleSignaturePlaceholder')} onchange={(html) => { rule.signatureHtml = html; signatureRules = [...signatureRules] }} />
                 <textarea bind:value={rule.signatureText} aria-label={$_('identity.signatureRuleContent')} placeholder={$_('identity.signatureRulePlainText')} class="w-full min-h-[60px] p-2 text-sm bg-background border border-input rounded-md resize-y font-mono"></textarea>
               </div>
               <div class="space-y-2">

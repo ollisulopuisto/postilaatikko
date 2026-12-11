@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { _ } from '$lib/i18n'
   // AerionCoreOAuthSection — Settings → Accounts disclosure section for
   // Aerion CORE's OAuth client credentials (google-mail, microsoft-mail).
   //
@@ -29,7 +30,7 @@
       icon={isExpanded ? 'mdi:chevron-down' : 'mdi:chevron-right'}
       class="w-4 h-4 text-muted-foreground"
     />
-    <span class="font-medium text-foreground">OAuth Credentials</span>
+    <span class="font-medium text-foreground">{$_('oauthCreds.title')}</span>
     <span class="text-xs text-muted-foreground">(advanced)</span>
   </button>
 
@@ -43,12 +44,12 @@
       </p>
       <OAuthCredsSlotEditor
         configID="google-mail"
-        label="Google Mail"
+        label={$_('oauthCreds.googleMail')}
         secretRequired={true}
       />
       <OAuthCredsSlotEditor
         configID="microsoft-mail"
-        label="Microsoft Mail"
+        label={$_('oauthCreds.microsoftMail')}
         secretRequired={false}
       />
     </div>
