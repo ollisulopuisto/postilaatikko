@@ -31,11 +31,13 @@
       },
       {
         "label": "Send Later…",
-        "id": "composer.sendLater"
+        "id": "composer.sendLater",
+        "labelKey": "sendLater.title"
       },
       {
         "label": "Scheduled Messages",
-        "id": "view.scheduled"
+        "id": "view.scheduled",
+        "labelKey": "menu.view_scheduled"
       },
       {
         "label": "-"
@@ -51,25 +53,31 @@
         "children": [
           {
             "label": "Open Selected Attachment",
-            "id": "attachment.open"
+            "id": "attachment.open",
+            "labelKey": "menu.attachment_open"
           },
           {
             "label": "Save Selected Attachment…",
-            "id": "attachment.save"
+            "id": "attachment.save",
+            "labelKey": "menu.attachment_save"
           },
           {
             "label": "Save All Attachments…",
-            "id": "attachment.saveAll"
+            "id": "attachment.saveAll",
+            "labelKey": "menu.attachment_saveAll"
           },
           {
             "label": "Remove Selected Attachment",
-            "id": "attachment.remove"
+            "id": "attachment.remove",
+            "labelKey": "menu.attachment_remove"
           }
-        ]
+        ],
+        "labelKey": "viewer.attachments"
       },
       {
         "label": "Print…",
-        "id": "viewer.print"
+        "id": "viewer.print",
+        "labelKey": "viewer.print"
       },
       {
         "label": "-"
@@ -86,7 +94,8 @@
         "key": "⌘W",
         "shortcutId": "app.closeTab"
       }
-    ]
+    ],
+    "labelKey": "menu.file"
   },
   {
     "label": "Edit",
@@ -105,11 +114,13 @@
       },
       {
         "label": "Undo History…",
-        "id": "edit.history"
+        "id": "edit.history",
+        "labelKey": "undoHistory.title"
       },
       {
         "label": "Draft History…",
-        "id": "composer.history"
+        "id": "composer.history",
+        "labelKey": "menu.composer_history"
       },
       {
         "label": "-"
@@ -117,22 +128,26 @@
       {
         "label": "Cut",
         "id": "edit.cut",
-        "key": "⌘X"
+        "key": "⌘X",
+        "labelKey": "menu.edit_cut"
       },
       {
         "label": "Copy",
         "id": "edit.copy",
-        "key": "⌘C"
+        "key": "⌘C",
+        "labelKey": "viewer.copy"
       },
       {
         "label": "Paste",
         "id": "edit.paste",
-        "key": "⌘V"
+        "key": "⌘V",
+        "labelKey": "menu.edit_paste"
       },
       {
         "label": "Select All",
         "id": "edit.selectAll",
-        "key": "⌘A"
+        "key": "⌘A",
+        "labelKey": "viewer.selectAll"
       },
       {
         "label": "-"
@@ -149,26 +164,31 @@
         "key": "⌘⇧F",
         "shortcutId": "app.search"
       }
-    ]
+    ],
+    "labelKey": "menu.edit"
   },
   {
     "label": "View",
     "children": [
       {
         "label": "Mail",
-        "id": "view.mail"
+        "id": "view.mail",
+        "labelKey": "rail.mail"
       },
       {
         "label": "Calendar",
-        "id": "view.calendar"
+        "id": "view.calendar",
+        "labelKey": "sidebar.calendar"
       },
       {
         "label": "Contacts",
-        "id": "view.contacts"
+        "id": "view.contacts",
+        "labelKey": "settings.contacts"
       },
       {
         "label": "Scheduled Messages",
-        "id": "view.scheduled"
+        "id": "view.scheduled",
+        "labelKey": "menu.view_scheduled"
       },
       {
         "label": "-"
@@ -187,23 +207,28 @@
       },
       {
         "label": "Expand All Messages",
-        "id": "viewer.expand"
+        "id": "viewer.expand",
+        "labelKey": "menu.viewer_expand"
       },
       {
         "label": "Collapse All Messages",
-        "id": "viewer.collapse"
+        "id": "viewer.collapse",
+        "labelKey": "menu.viewer_collapse"
       },
       {
         "label": "Reader Mode",
-        "id": "viewer.readerMode"
+        "id": "viewer.readerMode",
+        "labelKey": "menu.viewer_readerMode"
       },
       {
         "label": "Toggle Message Light / Dark",
-        "id": "viewer.messageTheme"
+        "id": "viewer.messageTheme",
+        "labelKey": "menu.viewer_messageTheme"
       },
       {
         "label": "Toggle App Light / Dark",
-        "id": "theme.toggle"
+        "id": "theme.toggle",
+        "labelKey": "menu.theme_toggle"
       },
       {
         "label": "-"
@@ -237,13 +262,16 @@
           },
           {
             "label": "More Filters…",
-            "id": "list.filters"
+            "id": "list.filters",
+            "labelKey": "listHeader.moreFilters"
           }
-        ]
+        ],
+        "labelKey": "menu.filter"
       },
       {
         "label": "Sort Newest / Oldest",
-        "id": "list.sort"
+        "id": "list.sort",
+        "labelKey": "menu.list_sort"
       },
       {
         "label": "Group by Day / Sender",
@@ -287,7 +315,8 @@
             "key": "f",
             "shortcutId": "calendar.focus"
           }
-        ]
+        ],
+        "labelKey": "menu.calendarLayout"
       },
       {
         "label": "Command Palette…",
@@ -295,7 +324,8 @@
         "key": "⌘K",
         "shortcutId": "app.commandPalette"
       }
-    ]
+    ],
+    "labelKey": "menu.view"
   },
   {
     "label": "Message",
@@ -323,7 +353,8 @@
       },
       {
         "label": "Archive",
-        "id": "mail.archive"
+        "id": "mail.archive",
+        "labelKey": "contextMenu.archive"
       },
       {
         "label": "Archive and Mark Read",
@@ -345,7 +376,8 @@
       },
       {
         "label": "Unsnooze",
-        "id": "mail.unsnooze"
+        "id": "mail.unsnooze",
+        "labelKey": "menu.mail_unsnooze"
       },
       {
         "label": "-"
@@ -397,7 +429,8 @@
       },
       {
         "label": "Move to Inbox",
-        "id": "mail.inbox"
+        "id": "mail.inbox",
+        "labelKey": "viewer.moveToInbox"
       },
       {
         "label": "Move to Folder…",
@@ -413,7 +446,8 @@
       },
       {
         "label": "Create Filter…",
-        "id": "mail.createFilter"
+        "id": "mail.createFilter",
+        "labelKey": "filters.createMenu"
       },
       {
         "label": "-"
@@ -432,35 +466,43 @@
       },
       {
         "label": "Message Details",
-        "id": "viewer.details"
+        "id": "viewer.details",
+        "labelKey": "viewer.messageDetails"
       },
       {
         "label": "View Source",
-        "id": "viewer.source"
+        "id": "viewer.source",
+        "labelKey": "viewer.viewSource"
       },
       {
         "label": "Copy Source",
-        "id": "viewer.copySource"
+        "id": "viewer.copySource",
+        "labelKey": "viewer.copySource"
       },
       {
         "label": "Copy Email Address",
-        "id": "viewer.copyAddress"
+        "id": "viewer.copyAddress",
+        "labelKey": "menu.viewer_copyAddress"
       },
       {
         "label": "Edit Draft",
-        "id": "viewer.editDraft"
+        "id": "viewer.editDraft",
+        "labelKey": "viewer.editDraft"
       },
       {
         "label": "Add to Calendar…",
-        "id": "viewer.addToCalendar"
+        "id": "viewer.addToCalendar",
+        "labelKey": "viewer.addToCalendar"
       },
       {
         "label": "Send Read Receipt",
-        "id": "viewer.receipt"
+        "id": "viewer.receipt",
+        "labelKey": "menu.viewer_receipt"
       },
       {
         "label": "Ignore Read Receipt",
-        "id": "viewer.ignoreReceipt"
+        "id": "viewer.ignoreReceipt",
+        "labelKey": "menu.viewer_ignoreReceipt"
       },
       {
         "label": "-"
@@ -476,38 +518,47 @@
           },
           {
             "label": "Edit Event…",
-            "id": "calendar.edit"
+            "id": "calendar.edit",
+            "labelKey": "menu.calendar_edit"
           },
           {
             "label": "Delete Event…",
-            "id": "calendar.delete"
+            "id": "calendar.delete",
+            "labelKey": "menu.calendar_delete"
           },
           {
             "label": "Find a Time…",
-            "id": "calendar.findTime"
+            "id": "calendar.findTime",
+            "labelKey": "menu.calendar_findTime"
           },
           {
             "label": "Invitation Response",
             "children": [
               {
                 "label": "Accept",
-                "id": "calendar.accept"
+                "id": "calendar.accept",
+                "labelKey": "menu.calendar_accept"
               },
               {
                 "label": "Maybe",
-                "id": "calendar.tentative"
+                "id": "calendar.tentative",
+                "labelKey": "menu.calendar_tentative"
               },
               {
                 "label": "Decline",
-                "id": "calendar.decline"
+                "id": "calendar.decline",
+                "labelKey": "menu.calendar_decline"
               }
-            ]
+            ],
+            "labelKey": "menu.invitationResponse"
           },
           {
             "label": "Calendar Visibility and Sources…",
-            "id": "calendar.settings"
+            "id": "calendar.settings",
+            "labelKey": "menu.calendar_settings"
           }
-        ]
+        ],
+        "labelKey": "menu.event"
       },
       {
         "label": "-"
@@ -547,11 +598,14 @@
           },
           {
             "label": "Sources and Write Access…",
-            "id": "contacts.settings"
+            "id": "contacts.settings",
+            "labelKey": "contactSource.title"
           }
-        ]
+        ],
+        "labelKey": "menu.contact"
       }
-    ]
+    ],
+    "labelKey": "menu.message"
   },
   {
     "label": "Mailbox",
@@ -570,42 +624,51 @@
       },
       {
         "label": "Refresh Search / Virtual Folder",
-        "id": "list.refresh"
+        "id": "list.refresh",
+        "labelKey": "menu.list_refresh"
       },
       {
         "label": "Save Search as Folder…",
-        "id": "list.saveSearch"
+        "id": "list.saveSearch",
+        "labelKey": "menu.list_saveSearch"
       },
       {
         "label": "Add Virtual Folder…",
-        "id": "folder.addVirtual"
+        "id": "folder.addVirtual",
+        "labelKey": "sidebar.newVirtualFolder"
       },
       {
         "label": "-"
       },
       {
         "label": "Mark All as Read",
-        "id": "folder.read"
+        "id": "folder.read",
+        "labelKey": "contextMenu.markAllAsRead"
       },
       {
         "label": "Mark All as Unread",
-        "id": "folder.unread"
+        "id": "folder.unread",
+        "labelKey": "contextMenu.markAllAsUnread"
       },
       {
         "label": "Pin / Unpin Folder",
-        "id": "folder.pin"
+        "id": "folder.pin",
+        "labelKey": "menu.folder_pin"
       },
       {
         "label": "Download Content Automatically",
-        "id": "folder.download"
+        "id": "folder.download",
+        "labelKey": "menu.folder_download"
       },
       {
         "label": "Use Default Download Policy",
-        "id": "folder.defaultDownload"
+        "id": "folder.defaultDownload",
+        "labelKey": "menu.folder_defaultDownload"
       },
       {
         "label": "Empty Trash…",
-        "id": "folder.emptyTrash"
+        "id": "folder.emptyTrash",
+        "labelKey": "messageList.emptyTrash"
       },
       {
         "label": "-"
@@ -618,38 +681,47 @@
       },
       {
         "label": "Calendar Sources…",
-        "id": "calendar.settings"
+        "id": "calendar.settings",
+        "labelKey": "menu.calendar_settings"
       },
       {
         "label": "Contact Sources…",
-        "id": "contacts.settings"
+        "id": "contacts.settings",
+        "labelKey": "contactSource.title"
       },
       {
         "label": "Scheduled Delivery",
         "children": [
           {
             "label": "Connection…",
-            "id": "scheduled.connection"
+            "id": "scheduled.connection",
+            "labelKey": "menu.scheduled_connection"
           },
           {
             "label": "Refresh Selected",
-            "id": "scheduled.refresh"
+            "id": "scheduled.refresh",
+            "labelKey": "menu.scheduled_refresh"
           },
           {
             "label": "Retry Selected",
-            "id": "scheduled.retry"
+            "id": "scheduled.retry",
+            "labelKey": "menu.scheduled_retry"
           },
           {
             "label": "Reschedule Selected…",
-            "id": "scheduled.reschedule"
+            "id": "scheduled.reschedule",
+            "labelKey": "menu.scheduled_reschedule"
           },
           {
             "label": "Cancel Selected Delivery…",
-            "id": "scheduled.cancel"
+            "id": "scheduled.cancel",
+            "labelKey": "menu.scheduled_cancel"
           }
-        ]
+        ],
+        "labelKey": "menu.scheduledDelivery"
       }
-    ]
+    ],
+    "labelKey": "menu.mailbox"
   },
   {
     "label": "Format",
@@ -674,54 +746,66 @@
       },
       {
         "label": "Strikethrough",
-        "id": "format.strike"
+        "id": "format.strike",
+        "labelKey": "editor.strikethrough"
       },
       {
         "label": "Text Color…",
-        "id": "format.color"
+        "id": "format.color",
+        "labelKey": "editor.textColor"
       },
       {
         "label": "Font Size…",
-        "id": "format.size"
+        "id": "format.size",
+        "labelKey": "editor.fontSize"
       },
       {
         "label": "-"
       },
       {
         "label": "Align Left",
-        "id": "format.left"
+        "id": "format.left",
+        "labelKey": "editor.alignLeft"
       },
       {
         "label": "Align Center",
-        "id": "format.center"
+        "id": "format.center",
+        "labelKey": "editor.alignCenter"
       },
       {
         "label": "Align Right",
-        "id": "format.right"
+        "id": "format.right",
+        "labelKey": "editor.alignRight"
       },
       {
         "label": "Bullet List",
-        "id": "format.bullets"
+        "id": "format.bullets",
+        "labelKey": "editor.bulletList"
       },
       {
         "label": "Numbered List",
-        "id": "format.numbers"
+        "id": "format.numbers",
+        "labelKey": "editor.numberedList"
       },
       {
         "label": "Quote",
-        "id": "format.quote"
+        "id": "format.quote",
+        "labelKey": "editor.quote"
       },
       {
         "label": "Insert Link…",
-        "id": "format.link"
+        "id": "format.link",
+        "labelKey": "editor.insertLink"
       },
       {
         "label": "Insert Image…",
-        "id": "format.image"
+        "id": "format.image",
+        "labelKey": "editor.insertImage"
       },
       {
         "label": "Show Markdown Source",
-        "id": "format.mode"
+        "id": "format.mode",
+        "labelKey": "menu.format_mode"
       },
       {
         "label": "Formatting Toolbar",
@@ -734,46 +818,57 @@
       },
       {
         "label": "Show Cc",
-        "id": "composer.cc"
+        "id": "composer.cc",
+        "labelKey": "menu.composer_cc"
       },
       {
         "label": "Show Bcc",
-        "id": "composer.bcc"
+        "id": "composer.bcc",
+        "labelKey": "menu.composer_bcc"
       },
       {
         "label": "Quick Replies…",
-        "id": "composer.quickReplies"
+        "id": "composer.quickReplies",
+        "labelKey": "composer.quickReplies"
       },
       {
         "label": "Sending Identity…",
-        "id": "composer.identity"
+        "id": "composer.identity",
+        "labelKey": "menu.composer_identity"
       },
       {
         "label": "Request Read Receipt",
-        "id": "composer.receipt"
+        "id": "composer.receipt",
+        "labelKey": "composer.requestReadReceipt"
       },
       {
         "label": "Security",
         "children": [
           {
             "label": "PGP Sign",
-            "id": "composer.pgpSign"
+            "id": "composer.pgpSign",
+            "labelKey": "menu.composer_pgpSign"
           },
           {
             "label": "PGP Encrypt",
-            "id": "composer.pgpEncrypt"
+            "id": "composer.pgpEncrypt",
+            "labelKey": "menu.composer_pgpEncrypt"
           },
           {
             "label": "S/MIME Sign",
-            "id": "composer.smimeSign"
+            "id": "composer.smimeSign",
+            "labelKey": "menu.composer_smimeSign"
           },
           {
             "label": "S/MIME Encrypt",
-            "id": "composer.smimeEncrypt"
+            "id": "composer.smimeEncrypt",
+            "labelKey": "menu.composer_smimeEncrypt"
           }
-        ]
+        ],
+        "labelKey": "account.security"
       }
-    ]
+    ],
+    "labelKey": "menu.format"
   },
   {
     "label": "Go",
@@ -912,11 +1007,13 @@
       },
       {
         "label": "Folder Actions…",
-        "id": "nav.folderMenu"
+        "id": "nav.folderMenu",
+        "labelKey": "menu.nav_folderMenu"
       },
       {
         "label": "Message Actions…",
-        "id": "nav.messageMenu"
+        "id": "nav.messageMenu",
+        "labelKey": "menu.nav_messageMenu"
       },
       {
         "label": "Next Item and Check",
@@ -960,7 +1057,8 @@
         "key": "↓",
         "shortcutId": "viewer.scrollDown"
       }
-    ]
+    ],
+    "labelKey": "menu.go"
   },
   {
     "label": "Window"
@@ -982,8 +1080,10 @@
       },
       {
         "label": "What's New…",
-        "id": "app.whatsNew"
+        "id": "app.whatsNew",
+        "labelKey": "menu.app_whatsNew"
       }
-    ]
+    ],
+    "labelKey": "menu.help"
   }
 ]

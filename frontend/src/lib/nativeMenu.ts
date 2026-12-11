@@ -3,8 +3,10 @@
 import catalog from '../../../internal/nativemenu/catalog.json'
 import { insertClipboardTextAtFocus } from './nativePaste'
 import { ClipboardGetText, EventsEmit, EventsOn } from '../../wailsjs/runtime/runtime'
+import { _ } from './i18n'
+import { getShortcut } from './keyboard/registry'
 
-type Definition = { label: string; id?: string; children?: Definition[] }
+type Definition = { label: string; id?: string; labelKey?: string; shortcutId?: string; children?: Definition[] }
 type Action = { run: () => unknown; available: () => boolean; token?: string }
 const ids = new Set<string>()
 function collect(items: Definition[]) { for (const item of items) { if (item.id) ids.add(item.id); if (item.children) collect(item.children) } }
@@ -14,6 +16,32 @@ const identities = new WeakMap<object, number>()
 let nextIdentity = 0
 function identity(value: object) { let id = identities.get(value); if (!id) { id = ++nextIdentity; identities.set(value, id) }; return id }
 let invalidate = () => {}
+
+/** The menu bar's names in the app language: a command is named by its
+ * registry label (the same name as everywhere else in the UI), any other
+ * entry by its locale key. Untranslatable entries keep the catalog text. */
+export function menuLabels(translate: (key: string) => string): { actions: Record<string, string>; titles: Record<string, string> } {
+  const actions: Record<string, string> = {}
+  const titles: Record<string, string> = {}
+  const name = (key: string | undefined) => {
+    if (!key) return ''
+    try { const text = translate(key); return text && text !== key ? text : '' } catch { return '' }
+  }
+  const walk = (items: Definition[]) => {
+    for (const item of items) {
+      if (item.children) {
+        const text = name(item.labelKey)
+        if (item.labelKey && text) titles[item.labelKey] = text
+        walk(item.children)
+      } else if (item.id) {
+        const text = name(item.shortcutId ? getShortcut(item.shortcutId)?.label : item.labelKey)
+        if (text) actions[item.id] = text
+      }
+    }
+  }
+  walk(catalog as Definition[])
+  return { actions, titles }
+}
 
 /** Register a view-local action; remove it when its owner unmounts. */
 export function registerMenuAction(id: string, run: () => unknown, available: () => boolean = () => true): () => void {
@@ -136,5 +164,10 @@ export function installNativeMenu() {
     changed()
   })
   changed()
-  return () => { cancel(); observer.disconnect(); document.removeEventListener('focusin', changed); if (timer) clearTimeout(timer); invalidate = () => {} }
+  // Rename the menu bar now and whenever the app language changes.
+  const stopLabels = _.subscribe(translate => {
+    const labels = menuLabels(key => translate(key))
+    if (Object.keys(labels.actions).length || Object.keys(labels.titles).length) EventsEmit('native-menu:labels', labels)
+  })
+  return () => { stopLabels(); cancel(); observer.disconnect(); document.removeEventListener('focusin', changed); if (timer) clearTimeout(timer); invalidate = () => {} }
 }

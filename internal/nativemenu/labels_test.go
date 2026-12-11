@@ -1,0 +1,51 @@
+package nativemenu
+
+import "testing"
+
+// The menu bar follows the app language (owner 2026-12-11): the frontend
+// sends translated names for actions (by id) and submenus (by label key),
+// and every copy of an action is renamed. A name that opens a dialog keeps
+// the catalog's "…" in every language.
+func TestApplyLabelsRenamesActionsAndSubmenus(t *testing.T) {
+	c := New()
+	changed := c.ApplyLabels(Labels{
+		Actions: map[string]string{"calendar.new": "Uusi tapahtuma", "mail.archive": "Arkistoi"},
+		Titles:  map[string]string{"menu.file": "Arkisto", "menu.message": "Viesti"},
+	})
+	if !changed {
+		t.Fatal("labels were not applied")
+	}
+	for _, item := range c.items["calendar.new"] {
+		if item.Label != "Uusi tapahtuma…" {
+			t.Fatalf("both New Event copies renamed with the dialog ellipsis, got %q", item.Label)
+		}
+	}
+	if got := c.items["mail.archive"][0].Label; got != "Arkistoi" {
+		t.Fatalf("archive: %q", got)
+	}
+	titles := map[string]bool{}
+	for _, top := range c.menu.Items {
+		titles[top.Label] = true
+	}
+	if !titles["Arkisto"] || !titles["Viesti"] {
+		t.Fatalf("submenu titles not renamed: %v", titles)
+	}
+	if c.ApplyLabels(Labels{Actions: map[string]string{"mail.archive": "Arkistoi"}}) {
+		t.Fatal("re-applying the same names must report no change")
+	}
+}
+
+// Every catalog entry can be named in another language: actions have an id
+// and every submenu (except the system Window menu) has a label key.
+func TestEverySubmenuHasALabelKey(t *testing.T) {
+	var walk func([]Item)
+	walk = func(items []Item) {
+		for _, item := range items {
+			if len(item.Children) > 0 && item.LabelKey == "" {
+				t.Fatalf("submenu %q has no labelKey", item.Label)
+			}
+			walk(item.Children)
+		}
+	}
+	walk(Catalog())
+}
