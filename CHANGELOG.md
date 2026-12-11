@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## Postilaatikko 2026.12.11.4
+
 - The macOS menu bar follows the app language and uses the same names as the rest of the app (Arkisto, Muokkaa, Näytä, Viesti…; "Uusi viesti", "Merkitse myöhemmäksi"). It changes along with the language setting. The system Window and app menus are still provided by macOS/Wails.
 
 - Every command now has one name, taken from the command list: buttons, menus and toasts no longer keep their own copies. Names that had drifted now agree ("Uusi viesti", "Kursivointi", "Lataa etäkuvat", "Siirrä kansioon…", "Kopioi kansioon…", "Sulje välilehti", "Synkronoi kansio"). Extra detail such as "uudelleen peruuttaa" shows only in the command palette and shortcut help. Translations in other languages were kept.
