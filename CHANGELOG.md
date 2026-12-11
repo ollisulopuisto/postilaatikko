@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- One name for the "deal with it later" list: **Myöhemmin** (English: Later). The tab, the view and messages formerly said "Vaatii minua" or "Käsittele myöhemmin"; the L key is now "Merkitse myöhemmäksi".
+
 ## Postilaatikko 2026.12.11.3
 
 - Opening a message being written in its own window ("Avaa uudessa ikkunassa") could hide it for minutes while the window waited on the helper; the window now appears at once and fills in the draft when it has loaded. It can also be closed while it is still loading; before, the close button did nothing until the draft arrived.
