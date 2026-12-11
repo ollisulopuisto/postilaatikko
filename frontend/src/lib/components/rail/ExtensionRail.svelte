@@ -72,7 +72,7 @@
 </script>
 <svelte:window onkeydown={keydown} />
 <nav class="flex flex-col items-stretch w-12 pt-2 flex-shrink-0 bg-muted/30 border-r border-border" aria-label={$_('navigation.quickAccess')} onmouseenter={onRevealContext} onmouseleave={onHideContext}>
-  <div data-search-anchor><RailButton icon="mdi:magnify" label={$_('searchUI.allMail')} active={false} onclick={onSearch} /></div>
+  <div data-search-anchor><RailButton icon="mdi:magnify" label={$_('searchUI.searchAll')} active={false} onclick={onSearch} /></div>
   <RailButton icon="mdi:email" label={$_('rail.mail')} active={getActiveExtension() === 'mail'} onclick={() => setActiveExtension('mail')} />
   <RailButton icon="mdi:folder-multiple-outline" label={withShortcut($_('shortcuts.action.folders'), 'app.folders')} active={foldersOpen} onclick={() => void executeCommand('app.folders')} />
   {#each nav.quick as entry, index (entry.id)}
