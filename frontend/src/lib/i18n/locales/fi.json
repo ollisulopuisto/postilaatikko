@@ -87,7 +87,7 @@
   },
   "triage": {
     "allFolders": "Kaikki kansiot",
-    "needsMe": "Odottaa minua",
+    "needsMe": "Lukemattomat + Myöhemmin",
     "all": "Kaikki",
     "unread": "Lukemattomat",
     "readLater": "Myöhemmin",

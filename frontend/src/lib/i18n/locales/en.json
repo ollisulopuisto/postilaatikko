@@ -87,7 +87,7 @@
   },
   "triage": {
     "allFolders": "All folders",
-    "needsMe": "Needs me",
+    "needsMe": "Unread + Later",
     "all": "All",
     "unread": "Unread",
     "readLater": "Later",

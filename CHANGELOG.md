@@ -2,7 +2,7 @@
 
 ## [Unreleased]
 
-- One name for the "deal with it later" list: **Myöhemmin** (English: Later). The tab, the view and messages formerly said "Vaatii minua" or "Käsittele myöhemmin"; the L key is now "Merkitse myöhemmäksi".
+- One name for the "deal with it later" list: **Myöhemmin** (English: Later). The tab, the view and messages formerly said "Vaatii minua" or "Käsittele myöhemmin"; the L key is now "Merkitse myöhemmäksi" in every menu. The unread-or-Later folder filter, formerly "Odottaa minua", is now "Lukemattomat + Myöhemmin". A test keeps these names in step with the command registry.
 
 ## Postilaatikko 2026.12.11.3
 

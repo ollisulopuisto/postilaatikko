@@ -520,7 +520,7 @@
     {#if queueTargets.length > 0}
       <ContextMenuItem onSelect={() => void toggleLater('readLater')} disabled={!laterActionsEnabled || laterBusy || !readLaterQueue.ready}>
         <Icon icon="mdi:book-clock-outline" class="mr-2 h-4 w-4" />
-        {$_(allReadLater ? 'readLater.remove' : 'readLater.add')}
+        {$_(allReadLater ? 'readLater.remove' : 'shortcuts.action.readLater')}
         <ShortcutHint id="mail.readLater" />
       </ContextMenuItem>
 
