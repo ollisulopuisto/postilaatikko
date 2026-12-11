@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Groundwork for storing each Gmail message once: the thread view decides which messages belong to the open folder from all of a message's labels once the migration has run (no visible change before it).
+
 - Groundwork for storing each Gmail message once: virtual folders are ready to read label memberships once the migration has run (no visible change before it).
 
 - Groundwork for storing each Gmail message once: folder summaries now also count a message that a Gmail label reference places in the folder (no visible change yet; every reference still matches its own copy). Database update 90 adds the matching change-tracking triggers.
