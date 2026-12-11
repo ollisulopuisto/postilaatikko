@@ -32,3 +32,17 @@ test('local messages without a service scope marker stay unmarked', () => {
     bodyFetched: true,
   })
 })
+
+test('a body fetched from another copy keeps the displayed message identity', () => {
+  // The helper can serve a body from another copy of the message (its
+  // cached body source). Swapping in that copy's id or folder left the
+  // displayed entry on its loading spinner until the thread was reopened.
+  const original = { id: 'inbox-copy', folderId: 'inbox', threadId: 't1', accountId: 'a', matched: true, bodyFetched: false }
+  const fetched = { id: 'allmail-copy', folderId: 'all', threadId: 't1', accountId: 'a', bodyFetched: true, bodyHtml: '<p>x</p>' }
+  const merged = preserveThreadMessageScope(original, fetched)
+  assert.equal(merged.id, 'inbox-copy')
+  assert.equal(merged.folderId, 'inbox')
+  assert.equal(merged.bodyFetched, true)
+  assert.equal(merged.bodyHtml, '<p>x</p>')
+  assert.equal(merged.matched, true)
+})
