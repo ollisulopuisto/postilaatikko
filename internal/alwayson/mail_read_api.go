@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"github.com/ollisulopuisto/postilaatikko/internal/email"
 	"github.com/ollisulopuisto/postilaatikko/internal/gmail"
+	"slices"
 	"strings"
 	"time"
 
@@ -303,15 +304,22 @@ func (o *mailboxReadOperations) matchThreadScope(ctx context.Context, ref views.
 }
 
 func (o *mailboxReadOperations) messageInScope(msg *message.Message, scope views.Scope) (bool, error) {
+	// A message can be in several folders once Gmail label copies are
+	// collapsed; every folder test below asks the whole set.
+	folderIDs, err := o.runtime.messages.MessageFolderIDs(msg)
+	if err != nil {
+		return false, err
+	}
+	inFolder := func(id string) bool { return slices.Contains(folderIDs, id) }
 	switch scope.Kind {
 	case views.ScopeAllInboxes:
 		inbox, err := resolveSpecialFolder(o.runtime.accounts, o.runtime.folders, msg.AccountID, folder.TypeInbox)
 		if err != nil {
 			return false, err
 		}
-		return inbox != nil && inbox.ID == msg.FolderID, nil
+		return inbox != nil && inFolder(inbox.ID), nil
 	case views.ScopeFolder:
-		return msg.AccountID == scope.AccountID && msg.FolderID == scope.FolderID, nil
+		return msg.AccountID == scope.AccountID && inFolder(scope.FolderID), nil
 	case views.ScopeUnifiedFolder:
 		if opts, ok := triage.ParseScopeType(scope.FolderType); ok {
 			folders, err := triage.FolderScope(o.runtime.accounts, o.runtime.folders, opts)
@@ -319,7 +327,7 @@ func (o *mailboxReadOperations) messageInScope(msg *message.Message, scope views
 				return false, err
 			}
 			for _, item := range folders {
-				if item.AccountID == msg.AccountID && item.ID == msg.FolderID {
+				if item.AccountID == msg.AccountID && inFolder(item.ID) {
 					return true, nil
 				}
 			}
@@ -346,14 +354,14 @@ func (o *mailboxReadOperations) messageInScope(msg *message.Message, scope views
 			if err != nil {
 				return false, err
 			}
-			return resolved != nil && resolved.ID == msg.FolderID, nil
+			return resolved != nil && inFolder(resolved.ID), nil
 		}
 		physical, err := resolveSpecialFolder(o.runtime.accounts, o.runtime.folders, msg.AccountID, folder.TypeArchive)
 		if err != nil || physical != nil {
-			return physical != nil && physical.ID == msg.FolderID, err
+			return physical != nil && inFolder(physical.ID), err
 		}
 		allMail, err := resolveSpecialFolder(o.runtime.accounts, o.runtime.folders, msg.AccountID, folder.TypeAll)
-		return allMail != nil && allMail.ID == msg.FolderID, err
+		return allMail != nil && inFolder(allMail.ID), err
 	case views.ScopeVirtualFolder:
 		vf, err := o.runtime.virtualFolders.Get(scope.VirtualFolderID)
 		if err != nil {
@@ -362,15 +370,14 @@ func (o *mailboxReadOperations) messageInScope(msg *message.Message, scope views
 		if vf == nil {
 			return false, fmt.Errorf("virtual folder %s not found", scope.VirtualFolderID)
 		}
+		// Include: some folder of the message is selected. Exclude: some
+		// folder of it is not excluded (as each copy was judged before).
 		member := false
-		for _, folderID := range vf.FolderIDs {
-			if folderID == msg.FolderID {
+		for _, folderID := range folderIDs {
+			if slices.Contains(vf.FolderIDs, folderID) != (vf.FolderMode == "exclude") {
 				member = true
 				break
 			}
-		}
-		if vf.FolderMode == "exclude" {
-			member = !member
 		}
 		if !member || vf.ReadStatus == "unread" && msg.IsRead || vf.ReadStatus == "read" && !msg.IsRead || vf.StarStatus == "starred" && !msg.IsStarred || vf.StarStatus == "unstarred" && msg.IsStarred || vf.ReplyStatus == "replied" && !msg.IsAnswered || vf.ReplyStatus == "unreplied" && msg.IsAnswered {
 			return false, nil

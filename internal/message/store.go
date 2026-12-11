@@ -4178,3 +4178,26 @@ func (s *Store) gmailCopiesCollapsed() bool {
 	s.onerowCollapsed.Store(true)
 	return true
 }
+
+// MessageFolderIDs returns every folder the message is in: its row's folder
+// and, once Gmail label copies are collapsed, each folder a Gmail ref places
+// it in. Before the collapse every ref names the row's own folder.
+func (s *Store) MessageFolderIDs(msg *Message) ([]string, error) {
+	folders := []string{msg.FolderID}
+	if !s.gmailCopiesCollapsed() {
+		return folders, nil
+	}
+	rows, err := s.rdb.Query(`SELECT folder_id FROM gmail_message_refs WHERE message_id = ? AND folder_id <> ?`, msg.ID, msg.FolderID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		folders = append(folders, id)
+	}
+	return folders, rows.Err()
+}
