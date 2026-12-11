@@ -1,6 +1,9 @@
 package nativemenu
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 // The menu bar follows the app language (owner 2026-12-11): the frontend
 // sends translated names for actions (by id) and submenus (by label key),
@@ -16,11 +19,12 @@ func TestApplyLabelsRenamesActionsAndSubmenus(t *testing.T) {
 		t.Fatal("labels were not applied")
 	}
 	for _, item := range c.items["calendar.new"] {
-		if item.Label != "Uusi tapahtuma…" {
+		// Linux menus also carry the shortcut after a tab; macOS shows it apart.
+		if name, _, _ := strings.Cut(item.Label, "\t"); name != "Uusi tapahtuma…" {
 			t.Fatalf("both New Event copies renamed with the dialog ellipsis, got %q", item.Label)
 		}
 	}
-	if got := c.items["mail.archive"][0].Label; got != "Arkistoi" {
+	if got, _, _ := strings.Cut(c.items["mail.archive"][0].Label, "\t"); got != "Arkistoi" {
 		t.Fatalf("archive: %q", got)
 	}
 	titles := map[string]bool{}
