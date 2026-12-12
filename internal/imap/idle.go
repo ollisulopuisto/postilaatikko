@@ -425,6 +425,11 @@ func (ic *IdleConnection) ensureConnected(ctx context.Context) error {
 		return fmt.Errorf("failed to receive greeting: %w", err)
 	}
 
+	// Coremail/NetEase: identify via IMAP ID before LOGIN (see id.go).
+	if hostRequiresIMAPID(creds.Host) {
+		sendIMAPID(client, ic.log)
+	}
+
 	// Login
 	authType := creds.AuthType
 	if authType == "" {
