@@ -70,6 +70,11 @@ func (s *Store) UpsertGmail(m *Message, providerID string) error {
 	if err != nil {
 		return err
 	}
+	if collapsed {
+		if err = rehomeGmailRow(tx, m.AccountID, id); err != nil {
+			return err
+		}
+	}
 	var storedUID int64
 	if err = tx.QueryRow(`SELECT uid FROM messages WHERE id=?`, id).Scan(&storedUID); err != nil {
 		return err
@@ -168,14 +173,15 @@ func (s *Store) pruneGmailRefs(accountID, providerID string, folderIDs []string)
 	return tx.Commit()
 }
 
-// rehomeGmailRow keeps a collapsed row's folder among its labels: it moves
-// the row to a remaining label (Drafts, Inbox, Sent first) or deletes the
-// row when no label is left.
+// rehomeGmailRow keeps a collapsed row's folder among its labels, preferring
+// Drafts, Inbox, Sent (actions that send only ids take the row's folder as
+// the label to remove), else its current folder. It deletes the row when no
+// label is left.
 func rehomeGmailRow(tx *sql.Tx, accountID, id string) error {
 	var next string
 	err := tx.QueryRow(`SELECT r.folder_id FROM gmail_message_refs r JOIN folders f ON f.id=r.folder_id
- WHERE r.message_id=? ORDER BY (r.folder_id = (SELECT folder_id FROM messages WHERE id=?)) DESC,
- CASE f.folder_type WHEN 'drafts' THEN 0 WHEN 'inbox' THEN 1 WHEN 'sent' THEN 2 ELSE 3 END, r.folder_id LIMIT 1`, id, id).Scan(&next)
+ WHERE r.message_id=? ORDER BY CASE f.folder_type WHEN 'drafts' THEN 0 WHEN 'inbox' THEN 1 WHEN 'sent' THEN 2 ELSE 3 END,
+ (r.folder_id = (SELECT folder_id FROM messages WHERE id=?)) DESC, r.folder_id LIMIT 1`, id, id).Scan(&next)
 	if err == sql.ErrNoRows {
 		_, err = tx.Exec(`DELETE FROM messages WHERE id=? AND account_id=?`, id, accountID)
 		return err

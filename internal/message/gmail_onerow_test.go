@@ -65,6 +65,21 @@ func TestGmailWritesKeepOneRowAfterCollapse(t *testing.T) {
 	if got, _ := s.Get(m.ID); !got.IsRead {
 		t.Fatal("flags from the label sync update the one row")
 	}
+	// A new message seen first under a label, then in the Inbox: the row
+	// settles in the Inbox, so Inbox actions take the Inbox label off.
+	fresh := &Message{AccountID: account, FolderID: other, MessageID: "<m3@x>", ThreadID: "gmail:t3", Date: time.Now()}
+	if err := s.UpsertGmail(fresh, "prov-3"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.UpsertGmail(&Message{AccountID: account, FolderID: inbox, MessageID: "<m3@x>", ThreadID: "gmail:t3", Date: time.Now()}, "prov-3"); err != nil {
+		t.Fatal(err)
+	}
+	if home(fresh.ID) != inbox {
+		t.Fatalf("row stays in %s, want the Inbox", home(fresh.ID))
+	}
+	if err := s.DeleteGmailProviderCopies(account, "prov-3"); err != nil {
+		t.Fatal(err)
+	}
 	inFolder, err := s.GmailFolderMessages(account, label)
 	if err != nil || inFolder["prov-1"] != m.ID {
 		t.Fatalf("label folder lists the message by ref: %v %v", inFolder, err)
