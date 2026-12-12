@@ -111,7 +111,7 @@ func (a *App) moveGmailMessages(msgs []*message.Message, dest *folder.Folder, re
 		for _, m := range group {
 			ids = append(ids, m.ID)
 		}
-		if err = a.messageStore.MoveGmailMessages(ids, dest.ID); err != nil {
+		if err = a.messageStore.MoveGmailMessages(ids, sourceID, dest.ID); err != nil {
 			return operationID, err
 		}
 		a.emitRuntimeEvent("messages:moved", map[string]any{"messageIds": ids, "destFolderId": dest.ID})

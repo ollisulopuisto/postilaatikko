@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 - One row per Gmail message (preparation, no visible change yet): search in a folder will also find messages that are there by Gmail label once copies are collapsed. Until then search works as before.
+- One row per Gmail message (preparation, no visible change yet): once copies are collapsed, Gmail sync, label changes, moves and deletes add or remove a label on the one message instead of creating or deleting copies. A message leaves the app only when it has no label left.
 
 ## Postilaatikko 2026.12.12.1
 

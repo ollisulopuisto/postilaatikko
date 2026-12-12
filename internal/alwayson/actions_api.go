@@ -862,7 +862,7 @@ func (o *mailboxActionOperations) moveGmailMessagesWithin(ctx context.Context, c
 		for _, msg := range group {
 			ids = append(ids, msg.ID)
 		}
-		if err := o.runtime.messages.MoveGmailMessages(ids, destination.ID); err != nil {
+		if err := o.runtime.messages.MoveGmailMessages(ids, sourceID, destination.ID); err != nil {
 			return err
 		}
 	}
