@@ -15,7 +15,7 @@ manifest through `build/flatpak/build-local.sh`. It packages a locally built
 `postilaatikko`; it is not a Flathub submission path.
 
 `io.github.ollisulopuisto.postilaatikko-source.yml` is a legacy source experiment. It
-uses network-dependent commands, although its Wails CLI is pinned to v2.15.0,
+uses network-dependent commands, although its Wails CLI is pinned to v2.16.0,
 so it must not be used for Flathub or release validation.
 
 ## Release-manifest dependency inputs
@@ -46,7 +46,7 @@ changes.
 The release manifest uses direct `go build -mod=vendor`, not the Wails CLI:
 the frontend is built first, then embedded by Go. No Wails CLI is required in
 the sandbox. GitHub release builds pin their separate Wails CLI installation to
-v2.15.0.
+v2.16.0.
 
 ## Public OAuth client configuration
 
