@@ -560,6 +560,9 @@ var quitRequestPending atomic.Bool
 func (a *App) Startup(ctx context.Context) {
 	startedAt := time.Now()
 	a.ctx = ctx
+	// Quit cleanly on SIGTERM/SIGINT/SIGHUP even in background mode
+	// (Aerion #460; see signals.go).
+	a.watchTerminationSignals()
 	defer a.markMailtoReady()
 
 	// Set single-instance onShow callback immediately — must happen before any
