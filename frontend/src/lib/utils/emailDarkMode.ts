@@ -1,5 +1,5 @@
 /** D1: sender dark CSS first, otherwise adapt painted colors, never pixels. */
-export function adaptEmailDarkMode(doc: Document): 'authored' | 'adapted' {
+export function adaptEmailDarkMode(doc: Document, surface = '#20242b'): 'authored' | 'adapted' {
   const css = Array.from(doc.querySelectorAll('style')).map(node => node.textContent || '').join('\n')
   if (/@media[^{}]*\(\s*prefers-color-scheme\s*:\s*dark\s*\)/i.test(css)) {
     // The app can be dark while the OS is light. Honor the app's selection
@@ -22,8 +22,8 @@ export function adaptEmailDarkMode(doc: Document): 'authored' | 'adapted' {
     if (win && doc.body) {
       const unpainted = (value: string) => value === 'transparent' || /^rgba\(\s*0\s*,\s*0\s*,\s*0\s*,\s*0(\s*|\.0+\s*)\)$/.test(value)
       if (unpainted(win.getComputedStyle(doc.documentElement).backgroundColor) && unpainted(win.getComputedStyle(doc.body).backgroundColor)) {
-        doc.documentElement.style.setProperty('background-color', '#20242b', 'important')
-        doc.body.style.setProperty('background-color', '#20242b', 'important')
+        doc.documentElement.style.setProperty('background-color', surface, 'important')
+        doc.body.style.setProperty('background-color', surface, 'important')
       }
     }
     doc.documentElement.style.colorScheme = 'dark'
@@ -63,13 +63,37 @@ export function adaptEmailDarkMode(doc: Document): 'authored' | 'adapted' {
       node.style.setProperty('color', originalColor, 'important')
       continue
     }
-    if (background !== null && background > 0.55) node.style.setProperty('background-color', '#20242b', 'important')
+    if (background !== null && background > 0.55) node.style.setProperty('background-color', surface, 'important')
     if (color !== null && color < 0.55 && (background !== null || !overImage(node))) {
       node.style.setProperty('color', node.tagName === 'A' ? '#90bcff' : '#e4e7ec', 'important')
     }
   }
   doc.documentElement.style.colorScheme = 'dark'
-  doc.documentElement.style.setProperty('background-color', '#20242b', 'important')
-  doc.body.style.setProperty('background-color', '#20242b', 'important')
+  doc.documentElement.style.setProperty('background-color', surface, 'important')
+  doc.body.style.setProperty('background-color', surface, 'important')
   return 'adapted'
+}
+
+/** The colour a stack of backgrounds shows, nearest layer first: translucent
+ * tints are blended over the layers beneath until an opaque one. Null when
+ * nothing in the stack is painted. */
+export function compositeSurface(layers: string[]): string | null {
+  const parse = (value: string) => {
+    const m = value.match(/^rgba?\(\s*([\d.]+)[, ]+([\d.]+)[, ]+([\d.]+)(?:\s*[,/]\s*([\d.]+))?\s*\)$/)
+    return m ? [Number(m[1]), Number(m[2]), Number(m[3]), m[4] === undefined ? 1 : Number(m[4])] : null
+  }
+  const stack: number[][] = []
+  for (const layer of layers) {
+    const rgba = parse(layer.trim())
+    if (!rgba || rgba[3] === 0) continue
+    stack.push(rgba)
+    if (rgba[3] >= 1) break
+  }
+  if (!stack.length || stack[stack.length - 1][3] < 1) return null
+  let [r, g, b] = stack[stack.length - 1]
+  for (let i = stack.length - 2; i >= 0; i--) {
+    const [lr, lg, lb, a] = stack[i]
+    r = lr * a + r * (1 - a); g = lg * a + g * (1 - a); b = lb * a + b * (1 - a)
+  }
+  return `rgb(${Math.round(r)}, ${Math.round(g)}, ${Math.round(b)})`
 }

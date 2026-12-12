@@ -1,6 +1,7 @@
 <script lang="ts">
+  import { untrack } from 'svelte'
   import { viewportPopup } from '../../utils/viewportPopup'
-  import { adaptEmailDarkMode } from '../../utils/emailDarkMode'
+  import { adaptEmailDarkMode, compositeSurface } from '../../utils/emailDarkMode'
   import { isSimpleEmailHtml } from '../../utils/simpleEmailHtml'
   import { messageFind, highlightMessageText } from './messageFind.svelte'
   import LaterQueueButton from '../common/LaterQueueButton.svelte'
@@ -79,7 +80,7 @@
   let iframeOuterBg = $derived.by(() => {
     void getThemeMode()
     if (compact) return 'transparent'
-    return darken ? getChromeBgHsl() : 'white'
+    return darken ? (darkSurface || getChromeBgHsl()) : 'white'
   })
 
   // Loading placeholder SVG - static placeholder without SMIL animateTransform
@@ -134,6 +135,15 @@
   // Returns the chrome bg as `hsl(...)` for the iframe element's outer
   // background, matching the rendered dark-mail surface so the rounded
   // corner clip has no color seam.
+  // The colour of whatever holds this mail (a sender-tinted bubble, the
+  // reader pane): a darkened mail takes it so no box shows around it.
+  let darkSurface = $state('')
+  function measureSurface(): string {
+    const layers: string[] = []
+    for (let node = iframeElement?.parentElement; node; node = node.parentElement) layers.push(getComputedStyle(node).backgroundColor)
+    return compositeSurface(layers) || getChromeBgHsl()
+  }
+
   function getChromeBgHsl(): string {
     const styles = getComputedStyle(document.documentElement)
     const bg = styles.getPropertyValue('--background').trim()
@@ -156,7 +166,7 @@
       pre:not([style]) { background: rgba(127, 127, 127, 0.15); }`
   }
 
-  function buildIframeContent(html: string, applyDarken: boolean): string {
+  function buildIframeContent(html: string, applyDarken: boolean, surface = '#20242b'): string {
     // Conversation (bubble) mode renders the same faithful HTML as
     // Traditional: bluemonday has already sanitized it and the iframe is
     // sandboxed. Stripping authored styles here flattened HTML email layouts
@@ -267,7 +277,7 @@
       });
 
       window.addEventListener('load', function() {
-        ${applyDarken ? `try { (${adaptEmailDarkMode.toString()})(document); } catch (error) { console.warn("Email dark mode adaptation failed", error); }` : ''}
+        ${applyDarken ? `try { (${adaptEmailDarkMode.toString()})(document, ${JSON.stringify(surface)}); } catch (error) { console.warn("Email dark mode adaptation failed", error); }` : ''}
         decorateTextLinks();
         attachImageHandlers();
         sendHeight();
@@ -749,7 +759,9 @@ ${processedHtml}
     const applyDarken = darken
 
     if (iframeElement && html) {
-      const content = buildIframeContent(html, applyDarken)
+      const surface = applyDarken ? untrack(measureSurface) : ''
+      untrack(() => { darkSurface = surface })
+      const content = buildIframeContent(html, applyDarken, surface || '#20242b')
       iframeElement.srcdoc = content
       iframeReady = false
       lastSentMessageId = null
