@@ -335,11 +335,7 @@ func (a *App) SaveAllAttachmentsForAccount(accountID, messageID string) (string,
 	if len(attachments) == 0 {
 		return "", errors.New("no attachments found for message")
 	}
-	homeDir, err := os.UserHomeDir()
-	if err != nil {
-		homeDir = ""
-	}
-	defaultDir := filepath.Join(homeDir, "Downloads")
+	defaultDir := platform.DefaultSaveDir()
 	downloader := email.NewAttachmentDownloader(a.paths.AttachmentsPath())
 	if platform.IsFlatpak() {
 		filenames := make([]string, len(attachments))
@@ -469,12 +465,7 @@ func (a *App) SaveAttachmentAs(attachmentID string) (string, error) {
 
 	log.Debug().Str("message_ref", logging.ShortHash(att.MessageID)).Msg("Found attachment metadata")
 
-	// Get user's home directory for default save location
-	homeDir, err := os.UserHomeDir()
-	if err != nil {
-		homeDir = ""
-	}
-	defaultDir := filepath.Join(homeDir, "Downloads")
+	defaultDir := platform.DefaultSaveDir()
 
 	// In Flatpak, use portal save dialog (Wails GTK dialog doesn't route through portal)
 	if platform.IsFlatpak() {
@@ -545,11 +536,7 @@ func (a *App) SaveAttachmentAsForAccount(accountID, messageID, attachmentID stri
 	if attachment == nil {
 		return "", fmt.Errorf("attachment %q does not belong to message %q", attachmentID, messageID)
 	}
-	homeDir, err := os.UserHomeDir()
-	if err != nil {
-		homeDir = ""
-	}
-	defaultDir := filepath.Join(homeDir, "Downloads")
+	defaultDir := platform.DefaultSaveDir()
 	if platform.IsFlatpak() {
 		savePath, err := platform.PortalSaveFile("Save Attachment", attachment.Filename, defaultDir)
 		if err != nil {
@@ -636,6 +623,9 @@ func (a *App) validateOpenPath(path string) error {
 	allowedRoots := []string{
 		filepath.Join(homeDir, "Downloads"),
 	}
+	if downloads := platform.DownloadsDir(); downloads != "" && downloads != allowedRoots[0] {
+		allowedRoots = append(allowedRoots, downloads)
+	}
 	if attachmentsPath != "" {
 		allowedRoots = append(allowedRoots, attachmentsPath)
 	}
@@ -720,12 +710,7 @@ func (a *App) SaveAllAttachments(messageID string) (string, error) {
 		return "", fmt.Errorf("no attachments found for message")
 	}
 
-	// Get user's home directory for default save location
-	homeDir, err := os.UserHomeDir()
-	if err != nil {
-		homeDir = ""
-	}
-	defaultDir := filepath.Join(homeDir, "Downloads")
+	defaultDir := platform.DefaultSaveDir()
 
 	// In Flatpak, use portal save dialog (Wails GTK dialog doesn't route through portal)
 	if platform.IsFlatpak() {
@@ -878,11 +863,7 @@ func (a *App) SaveEncryptedAttachmentAs(messageID, filename string) (string, err
 	log := logging.WithComponent("app")
 	log.Debug().Str("message_ref", logging.ShortHash(messageID)).Msg("SaveEncryptedAttachmentAs called")
 
-	homeDir, err := os.UserHomeDir()
-	if err != nil {
-		homeDir = ""
-	}
-	defaultDir := filepath.Join(homeDir, "Downloads")
+	defaultDir := platform.DefaultSaveDir()
 
 	// In Flatpak, use portal save dialog (Wails GTK dialog doesn't route through portal)
 	if platform.IsFlatpak() {
@@ -952,11 +933,7 @@ func (a *App) SaveAllEncryptedAttachments(messageID string) (string, error) {
 		return "", fmt.Errorf("no attachments found in encrypted message")
 	}
 
-	homeDir, err := os.UserHomeDir()
-	if err != nil {
-		homeDir = ""
-	}
-	defaultDir := filepath.Join(homeDir, "Downloads")
+	defaultDir := platform.DefaultSaveDir()
 
 	// In Flatpak, use portal save dialog (Wails GTK dialog doesn't route through portal)
 	if platform.IsFlatpak() {
