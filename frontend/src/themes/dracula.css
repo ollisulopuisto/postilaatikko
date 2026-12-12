@@ -6,25 +6,24 @@
 @layer base {
   [data-theme="dracula"] {
     color-scheme: dark;
-    --background: 231 15% 18%;             /* Background #282A36 */
-    --foreground: 60 30% 96%;              /* Foreground #F8F8F2 */
-    --card: 231 15% 18%;                   /* Background */
-    --card-foreground: 60 30% 96%;         /* Foreground */
-    --popover: 231 15% 18%;                /* Background */
-    --popover-foreground: 60 30% 96%;      /* Foreground */
-    --primary: 265 89% 78%;                /* Purple #BD93F9 */
-    --primary-foreground: 231 15% 18%;     /* Background */
-    --secondary: 232 14% 31%;              /* Selection #44475A */
-    --secondary-foreground: 60 30% 96%;    /* Foreground */
-    --muted: 232 14% 31%;                  /* Selection */
-    --muted-foreground: 224 27% 51%;       /* Comment #6272A4 */
-    --accent: 232 14% 31%;                 /* Selection */
-    --accent-foreground: 60 30% 96%;       /* Foreground */
-    --destructive: 0 100% 67%;             /* Red #FF5555 */
-    --destructive-foreground: 231 15% 18%; /* Background */
-    --border: 232 14% 31%;                 /* Selection */
-    --input: 232 14% 31%;                  /* Selection */
-    --ring: 265 89% 78%;                   /* Purple */
+    --surface-app: hsl(231 15% 18%);             /* Background #282A36 */
+    --text: hsl(60 30% 96%);              /* Foreground #F8F8F2 */
+    --surface-panel: hsl(231 15% 18%);                   /* Background */
+         /* Foreground */
+    --surface-raised: hsl(231 15% 18%);                /* Background */
+      /* Foreground */
+    --accent: hsl(265 89% 78%);                /* Purple #BD93F9 */
+    --text-on-accent: hsl(231 15% 18%);     /* Background */
+    --surface-sunken: hsl(232 14% 31%);              /* Selection #44475A */
+    /* Foreground */
+    --text-secondary: hsl(224 27% 51%);       /* Comment #6272A4 */
+    --surface-hover: hsl(232 14% 31%);                 /* Selection */
+       /* Foreground */
+    --danger: hsl(0 100% 67%);             /* Red #FF5555 */
+    --app-text-on-danger: hsl(231 15% 18%); /* Background */
+    --border: hsl(232 14% 31%);                 /* Selection */
+    --border-strong: hsl(232 14% 31%);                  /* Selection */
+    --focus-ring: hsl(265 89% 78%);                   /* Purple */
     /* Avatar palette: 7 Dracula spec colors, repeated to fill 14 slots.
        All colors are bright (lightness 65-78%) — use dark text. */
     --avatar-fg: 231 15% 18%;              /* Background */

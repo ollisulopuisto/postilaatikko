@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Colours now come from the Selkeä design system's names (surface, text, accent, danger …). Every theme looks the same as before; the old colour names remain as aliases while the code moves over. A test checks text contrast in every theme and keeps the 24 existing weak pairs from getting worse.
+
 ## Postilaatikko 2026.12.12.2
 
 - One row per Gmail message (preparation, no visible change yet): search in a folder will also find messages that are there by Gmail label once copies are collapsed. Until then search works as before.

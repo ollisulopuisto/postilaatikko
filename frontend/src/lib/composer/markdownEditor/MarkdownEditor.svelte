@@ -125,17 +125,17 @@
   .markdown-editor :global(.cm-md-code) {
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
     font-size: 0.92em;
-    background: hsl(var(--muted));
+    background: var(--muted);
     border-radius: 4px;
     padding: 0 3px;
   }
-  .markdown-editor :global(.cm-md-link) { color: hsl(var(--primary)); text-decoration: underline; }
+  .markdown-editor :global(.cm-md-link) { color: var(--primary); text-decoration: underline; }
   .markdown-editor :global(.cm-md-quote) {
-    border-left: 3px solid hsl(var(--border));
+    border-left: 3px solid var(--border);
     padding-left: 10px;
-    color: hsl(var(--muted-foreground));
+    color: var(--muted-foreground);
   }
-  .markdown-editor :global(.cm-md-list-mark) { color: hsl(var(--muted-foreground)); }
+  .markdown-editor :global(.cm-md-list-mark) { color: var(--muted-foreground); }
   .markdown-editor[data-mode='source'] :global(.cm-content) {
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
     font-size: 13px;

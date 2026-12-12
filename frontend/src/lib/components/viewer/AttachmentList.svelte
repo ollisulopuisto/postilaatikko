@@ -266,5 +266,5 @@
 {/if}
 
 <style>
-  .attachment-chips { scrollbar-width: thin; scrollbar-color: hsl(var(--border)) transparent; }
+  .attachment-chips { scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
 </style>

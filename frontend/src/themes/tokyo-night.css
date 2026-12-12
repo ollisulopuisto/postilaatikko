@@ -7,25 +7,24 @@
   [data-theme="tokyo-night"] {
     color-scheme: dark;
     --dark-mail-bg-l: 10;                  /* override: chrome reads darker than 13%, recess email surface to match */
-    --background: 235 19% 13%;             /* bg #1A1B26 */
-    --foreground: 229 73% 86%;             /* fg #C0CAF5 */
-    --card: 235 19% 13%;                   /* bg */
-    --card-foreground: 229 73% 86%;        /* fg */
-    --popover: 235 19% 13%;                /* bg */
-    --popover-foreground: 229 73% 86%;     /* fg */
-    --primary: 221 89% 72%;                /* blue #7AA2F7 — Tokyo Night signature accent */
-    --primary-foreground: 235 19% 13%;     /* bg — dark text on bright blue */
-    --secondary: 228 23% 21%;              /* bg_highlight #292E42 */
-    --secondary-foreground: 229 73% 86%;   /* fg */
-    --muted: 228 23% 21%;                  /* bg_highlight */
-    --muted-foreground: 229 35% 75%;       /* fg_dark #A9B1D6 */
-    --accent: 228 23% 21%;                 /* bg_highlight */
-    --accent-foreground: 229 73% 86%;      /* fg */
-    --destructive: 349 89% 72%;            /* red #F7768E */
-    --destructive-foreground: 235 19% 13%; /* bg */
-    --border: 228 23% 21%;                 /* bg_highlight */
-    --input: 228 23% 21%;                  /* bg_highlight */
-    --ring: 221 89% 72%;                   /* blue */
+    --surface-app: hsl(235 19% 13%);             /* bg #1A1B26 */
+    --text: hsl(229 73% 86%);             /* fg #C0CAF5 */
+    --surface-panel: hsl(235 19% 13%);                   /* bg */
+        /* fg */
+    --surface-raised: hsl(235 19% 13%);                /* bg */
+     /* fg */
+    --accent: hsl(221 89% 72%);                /* blue #7AA2F7 — Tokyo Night signature accent */
+    --text-on-accent: hsl(235 19% 13%);     /* bg — dark text on bright blue */
+    --surface-sunken: hsl(228 23% 21%);              /* bg_highlight #292E42 */
+   /* fg */
+    --text-secondary: hsl(229 35% 75%);       /* fg_dark #A9B1D6 */
+    --surface-hover: hsl(228 23% 21%);                 /* bg_highlight */
+      /* fg */
+    --danger: hsl(349 89% 72%);            /* red #F7768E */
+    --app-text-on-danger: hsl(235 19% 13%); /* bg */
+    --border: hsl(228 23% 21%);                 /* bg_highlight */
+    --border-strong: hsl(228 23% 21%);                  /* bg_highlight */
+    --focus-ring: hsl(221 89% 72%);                   /* blue */
     /* Avatar palette: 14 distinct Tokyo Night syntax colors with dark initials.
        Median lightness ~68%, so dark text gives better contrast than white. */
     --avatar-fg: 235 19% 13%;              /* bg */

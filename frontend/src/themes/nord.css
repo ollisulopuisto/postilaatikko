@@ -9,25 +9,20 @@
      primary for sufficient contrast on light bg. */
   [data-theme="nord-light"] {
     color-scheme: light;
-    --background: 219 28% 95%;             /* nord6 #ECEFF4 */
-    --foreground: 220 16% 22%;             /* nord0 #2E3440 */
-    --card: 219 28% 95%;                   /* nord6 */
-    --card-foreground: 220 16% 22%;
-    --popover: 219 28% 95%;                /* nord6 */
-    --popover-foreground: 220 16% 22%;
-    --primary: 213 32% 52%;                /* nord10 #5E81AC — Frost dark blue */
-    --primary-foreground: 219 28% 95%;     /* nord6 */
-    --secondary: 219 27% 92%;              /* nord5 #E5E9F0 */
-    --secondary-foreground: 220 16% 22%;
-    --muted: 219 27% 92%;                  /* nord5 */
-    --muted-foreground: 220 17% 36%;       /* nord3 #4C566A */
-    --accent: 219 27% 92%;                 /* nord5 */
-    --accent-foreground: 220 16% 22%;
-    --destructive: 354 39% 56%;            /* nord11 #BF616A — Aurora red */
-    --destructive-foreground: 219 28% 95%; /* nord6 */
-    --border: 219 28% 88%;                 /* nord4 #D8DEE9 */
-    --input: 219 28% 88%;                  /* nord4 */
-    --ring: 213 32% 52%;                   /* nord10 */
+    --surface-app: hsl(219 28% 95%);             /* nord6 #ECEFF4 */
+    --text: hsl(220 16% 22%);             /* nord0 #2E3440 */
+    --surface-panel: hsl(219 28% 95%);                   /* nord6 */
+    --surface-raised: hsl(219 28% 95%);                /* nord6 */
+    --accent: hsl(213 32% 52%);                /* nord10 #5E81AC — Frost dark blue */
+    --text-on-accent: hsl(219 28% 95%);     /* nord6 */
+    --surface-sunken: hsl(219 27% 92%);              /* nord5 #E5E9F0 */
+    --text-secondary: hsl(220 17% 36%);       /* nord3 #4C566A */
+    --surface-hover: hsl(219 27% 92%);                 /* nord5 */
+    --danger: hsl(354 39% 56%);            /* nord11 #BF616A — Aurora red */
+    --app-text-on-danger: hsl(219 28% 95%); /* nord6 */
+    --border: hsl(219 28% 88%);                 /* nord4 #D8DEE9 */
+    --border-strong: hsl(219 28% 88%);                  /* nord4 */
+    --focus-ring: hsl(213 32% 52%);                   /* nord10 */
     /* Avatar palette: Aurora (5) + Frost (4). Most colors are lightness 52-73%,
        dark text gives better contrast than white. */
     --avatar-fg: 220 16% 22%;              /* nord0 */
@@ -51,25 +46,20 @@
      primary, the canonical Nord dark accent. */
   [data-theme="nord-dark"] {
     color-scheme: dark;
-    --background: 220 16% 22%;             /* nord0 #2E3440 */
-    --foreground: 219 28% 95%;             /* nord6 #ECEFF4 */
-    --card: 220 16% 22%;                   /* nord0 */
-    --card-foreground: 219 28% 95%;
-    --popover: 220 16% 22%;                /* nord0 */
-    --popover-foreground: 219 28% 95%;
-    --primary: 193 43% 67%;                /* nord8 #88C0D0 — Frost light blue */
-    --primary-foreground: 220 16% 22%;     /* nord0 — dark text on light Frost */
-    --secondary: 222 16% 28%;              /* nord1 #3B4252 */
-    --secondary-foreground: 219 28% 95%;
-    --muted: 222 16% 28%;                  /* nord1 */
-    --muted-foreground: 219 28% 88%;       /* nord4 #D8DEE9 — dimmer than fg (nord6) */
-    --accent: 222 16% 28%;                 /* nord1 */
-    --accent-foreground: 219 28% 95%;
-    --destructive: 354 39% 56%;            /* nord11 #BF616A — Aurora red */
-    --destructive-foreground: 219 28% 95%; /* nord6 */
-    --border: 220 17% 36%;                 /* nord3 #4C566A */
-    --input: 220 17% 36%;                  /* nord3 */
-    --ring: 193 43% 67%;                   /* nord8 */
+    --surface-app: hsl(220 16% 22%);             /* nord0 #2E3440 */
+    --text: hsl(219 28% 95%);             /* nord6 #ECEFF4 */
+    --surface-panel: hsl(220 16% 22%);                   /* nord0 */
+    --surface-raised: hsl(220 16% 22%);                /* nord0 */
+    --accent: hsl(193 43% 67%);                /* nord8 #88C0D0 — Frost light blue */
+    --text-on-accent: hsl(220 16% 22%);     /* nord0 — dark text on light Frost */
+    --surface-sunken: hsl(222 16% 28%);              /* nord1 #3B4252 */
+    --text-secondary: hsl(219 28% 88%);       /* nord4 #D8DEE9 — dimmer than fg (nord6) */
+    --surface-hover: hsl(222 16% 28%);                 /* nord1 */
+    --danger: hsl(354 39% 56%);            /* nord11 #BF616A — Aurora red */
+    --app-text-on-danger: hsl(219 28% 95%); /* nord6 */
+    --border: hsl(220 17% 36%);                 /* nord3 #4C566A */
+    --border-strong: hsl(220 17% 36%);                  /* nord3 */
+    --focus-ring: hsl(193 43% 67%);                   /* nord8 */
     /* Avatar palette: same 9 Aurora + Frost colors as Nord Light. */
     --avatar-fg: 220 16% 22%;              /* nord0 — dark text */
     --avatar-1:  354 39% 56%;              /* nord11 red */

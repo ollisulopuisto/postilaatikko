@@ -7,25 +7,20 @@
   /* VS Code Light Modern */
   [data-theme="vs-code-light"] {
     color-scheme: light;
-    --background: 0 0% 97%;            /* activityBar.background #F8F8F8 — chrome */
-    --foreground: 0 0% 23%;            /* editor.foreground #3B3B3B */
-    --card: 0 0% 100%;                 /* editor.background #FFFFFF */
-    --card-foreground: 0 0% 23%;
-    --popover: 0 0% 100%;              /* editor.background */
-    --popover-foreground: 0 0% 23%;
-    --primary: 209 100% 36%;           /* button.background #005FB8 — VS Code blue */
-    --primary-foreground: 0 0% 100%;
-    --secondary: 0 0% 90%;             /* button.secondaryBackground #E5E5E5 */
-    --secondary-foreground: 0 0% 23%;
-    --muted: 0 0% 90%;
-    --muted-foreground: 0 0% 38%;      /* activityBar.inactiveForeground #616161 */
-    --accent: 0 0% 90%;
-    --accent-foreground: 0 0% 23%;
-    --destructive: 3 92% 63%;          /* errorForeground #F85149 */
-    --destructive-foreground: 0 0% 100%;
-    --border: 0 0% 81%;                /* input.border #CECECE */
-    --input: 0 0% 81%;
-    --ring: 209 100% 36%;              /* VS Code blue */
+    --surface-app: hsl(0 0% 97%);            /* activityBar.background #F8F8F8 — chrome */
+    --text: hsl(0 0% 23%);            /* editor.foreground #3B3B3B */
+    --surface-panel: hsl(0 0% 100%);                 /* editor.background #FFFFFF */
+    --surface-raised: hsl(0 0% 100%);              /* editor.background */
+    --accent: hsl(209 100% 36%);           /* button.background #005FB8 — VS Code blue */
+    --text-on-accent: hsl(0 0% 100%);
+    --surface-sunken: hsl(0 0% 90%);             /* button.secondaryBackground #E5E5E5 */
+    --text-secondary: hsl(0 0% 38%);      /* activityBar.inactiveForeground #616161 */
+    --surface-hover: hsl(0 0% 90%);
+    --danger: hsl(3 92% 63%);          /* errorForeground #F85149 */
+    --app-text-on-danger: hsl(0 0% 100%);
+    --border: hsl(0 0% 81%);                /* input.border #CECECE */
+    --border-strong: hsl(0 0% 81%);
+    --focus-ring: hsl(209 100% 36%);              /* VS Code blue */
     /* Avatar palette: VS Code terminal ANSI colors with white initials. */
     --avatar-fg: 0 0% 100%;
     --avatar-1:  208 100% 42%;         /* VS Code blue #0078D4 */
@@ -47,25 +42,20 @@
   /* VS Code Dark Modern */
   [data-theme="vs-code-dark"] {
     color-scheme: dark;
-    --background: 0 0% 12%;            /* editor.background #1F1F1F */
-    --foreground: 0 0% 80%;            /* editor.foreground #CCCCCC */
-    --card: 0 0% 12%;                  /* editor.background — flat */
-    --card-foreground: 0 0% 80%;
-    --popover: 0 0% 13%;               /* editorWidget.background #202020 */
-    --popover-foreground: 0 0% 80%;
-    --primary: 208 100% 42%;           /* button.background #0078D4 — VS Code blue */
-    --primary-foreground: 0 0% 100%;
-    --secondary: 0 0% 19%;             /* dropdown.background #313131 */
-    --secondary-foreground: 0 0% 80%;
-    --muted: 0 0% 19%;
-    --muted-foreground: 0 0% 53%;      /* activityBar.inactiveForeground #868686 */
-    --accent: 0 0% 19%;
-    --accent-foreground: 0 0% 80%;
-    --destructive: 3 92% 63%;          /* errorForeground #F85149 */
-    --destructive-foreground: 0 0% 100%;
-    --border: 0 0% 24%;                /* dropdown.border #3C3C3C */
-    --input: 0 0% 19%;
-    --ring: 208 100% 42%;              /* VS Code blue */
+    --surface-app: hsl(0 0% 12%);            /* editor.background #1F1F1F */
+    --text: hsl(0 0% 80%);            /* editor.foreground #CCCCCC */
+    --surface-panel: hsl(0 0% 12%);                  /* editor.background — flat */
+    --surface-raised: hsl(0 0% 13%);               /* editorWidget.background #202020 */
+    --accent: hsl(208 100% 42%);           /* button.background #0078D4 — VS Code blue */
+    --text-on-accent: hsl(0 0% 100%);
+    --surface-sunken: hsl(0 0% 19%);             /* dropdown.background #313131 */
+    --text-secondary: hsl(0 0% 53%);      /* activityBar.inactiveForeground #868686 */
+    --surface-hover: hsl(0 0% 19%);
+    --danger: hsl(3 92% 63%);          /* errorForeground #F85149 */
+    --app-text-on-danger: hsl(0 0% 100%);
+    --border: hsl(0 0% 24%);                /* dropdown.border #3C3C3C */
+    --border-strong: hsl(0 0% 19%);
+    --focus-ring: hsl(208 100% 42%);              /* VS Code blue */
     /* Avatar palette: same VS Code terminal ANSI colors as Light variant. */
     --avatar-fg: 0 0% 100%;
     --avatar-1:  208 100% 42%;         /* blue */

@@ -11,6 +11,7 @@
         (themeModeOptions). */
 
 @import './themes/_defaults.css';
+@import './themes/selkea-tokens.css';
 @import './themes/built-in.css';
 @import './themes/adwaita.css';
 @import './themes/breeze.css';
@@ -22,4 +23,5 @@
 @import './themes/tokyo-night.css';
 @import './themes/vs-code.css';
 @import './themes/yaru.css';
+@import './themes/_aliases.css';
 @import './themes/_utilities.css';

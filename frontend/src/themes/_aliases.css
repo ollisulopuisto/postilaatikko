@@ -1,0 +1,28 @@
+/* Old shadcn colour names, kept while code moves to Selkeä's semantic names
+   (selkea-tokens.css). Each only points at a Selkeä token (or an --app-*
+   token of Postilaatikko's own) and holds no value; a test keeps it so.
+   New code uses the semantic names. --accent and --border are Selkeä's own
+   names now: --accent is the action colour (shadcn's hover "accent" is
+   --surface-hover). */
+@layer base {
+  :root,
+  [data-theme] {
+    --background: var(--surface-app);
+    --foreground: var(--text);
+    --card: var(--surface-panel);
+    --card-foreground: var(--text);
+    --popover: var(--surface-raised);
+    --popover-foreground: var(--text);
+    --primary: var(--accent);
+    --primary-foreground: var(--text-on-accent);
+    --secondary: var(--surface-sunken);
+    --secondary-foreground: var(--text);
+    --muted: var(--surface-sunken);
+    --muted-foreground: var(--text-secondary);
+    --accent-foreground: var(--text);
+    --destructive: var(--danger);
+    --destructive-foreground: var(--app-text-on-danger);
+    --input: var(--border-strong);
+    --ring: var(--focus-ring);
+  }
+}

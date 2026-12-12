@@ -7,25 +7,20 @@
   /* GitHub Light — canvas-subtle bg with white view cards (the iconic look). */
   [data-theme="github-light"] {
     color-scheme: light;
-    --background: 210 29% 97%;             /* canvas.subtle / neutral.1 #F6F8FA */
-    --foreground: 213 13% 14%;             /* base.color.black #1F2328 */
-    --card: 0 0% 100%;                     /* canvas.default / neutral.0 #FFFFFF */
-    --card-foreground: 213 13% 14%;
-    --popover: 0 0% 100%;                  /* canvas.default */
-    --popover-foreground: 213 13% 14%;
-    --primary: 130 54% 39%;                /* button green #2E9A40 — GitHub action color */
-    --primary-foreground: 0 0% 100%;
-    --secondary: 210 23% 95%;              /* neutral.2 #EFF2F5 */
-    --secondary-foreground: 213 13% 14%;
-    --muted: 210 23% 95%;                  /* neutral.2 */
-    --muted-foreground: 213 11% 39%;       /* neutral.9 #59636E */
-    --accent: 210 23% 95%;                 /* neutral.2 */
-    --accent-foreground: 213 13% 14%;
-    --destructive: 356 71% 47%;            /* red.5 #CF222E */
-    --destructive-foreground: 0 0% 100%;
-    --border: 210 18% 85%;                 /* neutral.6 #D1D9E0 */
-    --input: 210 18% 85%;
-    --ring: 130 54% 39%;                   /* GitHub green */
+    --surface-app: hsl(210 29% 97%);             /* canvas.subtle / neutral.1 #F6F8FA */
+    --text: hsl(213 13% 14%);             /* base.color.black #1F2328 */
+    --surface-panel: hsl(0 0% 100%);                     /* canvas.default / neutral.0 #FFFFFF */
+    --surface-raised: hsl(0 0% 100%);                  /* canvas.default */
+    --accent: hsl(130 54% 39%);                /* button green #2E9A40 — GitHub action color */
+    --text-on-accent: hsl(0 0% 100%);
+    --surface-sunken: hsl(210 23% 95%);              /* neutral.2 #EFF2F5 */
+    --text-secondary: hsl(213 11% 39%);       /* neutral.9 #59636E */
+    --surface-hover: hsl(210 23% 95%);                 /* neutral.2 */
+    --danger: hsl(356 71% 47%);            /* red.5 #CF222E */
+    --app-text-on-danger: hsl(0 0% 100%);
+    --border: hsl(210 18% 85%);                 /* neutral.6 #D1D9E0 */
+    --border-strong: hsl(210 18% 85%);
+    --focus-ring: hsl(130 54% 39%);                   /* GitHub green */
     /* Avatar palette: GitHub state colors with white initials. */
     --avatar-fg: 0 0% 100%;
     --avatar-1:  212 92% 45%;              /* blue #0969DA */
@@ -50,25 +45,20 @@
   [data-theme="github-soft-dark"] {
     color-scheme: dark;
     --dark-mail-bg-l: 8;                   /* override: lower than chrome L to minimize hue-rotate brown artifact */
-    --background: 213 17% 17%;             /* bgColor.default #212830 */
-    --foreground: 214 18% 85%;             /* fgColor.default #D1D7E0 */
-    --card: 213 17% 17%;                   /* bgColor.default — flat, Aerion convention */
-    --card-foreground: 214 18% 85%;
-    --popover: 215 14% 18%;                /* bgColor.muted #262C36 — slightly elevated */
-    --popover-foreground: 214 18% 85%;
-    --primary: 124 41% 35%;                /* button.primary.bgColor #347D39 — Soft Dark green */
-    --primary-foreground: 213 73% 96%;     /* fgColor.onEmphasis #F0F6FC */
-    --secondary: 215 14% 18%;              /* bgColor.muted */
-    --secondary-foreground: 214 18% 85%;
-    --muted: 215 14% 18%;
-    --muted-foreground: 215 8% 60%;        /* fgColor.muted #9198A1 */
-    --accent: 215 14% 18%;
-    --accent-foreground: 214 18% 85%;
-    --destructive: 3 56% 50%;              /* red.5 dimmed #C93C37 */
-    --destructive-foreground: 213 73% 96%;
-    --border: 213 12% 27%;                 /* borderColor.default #3D444D */
-    --input: 213 12% 27%;
-    --ring: 124 41% 35%;                   /* Soft Dark green */
+    --surface-app: hsl(213 17% 17%);             /* bgColor.default #212830 */
+    --text: hsl(214 18% 85%);             /* fgColor.default #D1D7E0 */
+    --surface-panel: hsl(213 17% 17%);                   /* bgColor.default — flat, Aerion convention */
+    --surface-raised: hsl(215 14% 18%);                /* bgColor.muted #262C36 — slightly elevated */
+    --accent: hsl(124 41% 35%);                /* button.primary.bgColor #347D39 — Soft Dark green */
+    --text-on-accent: hsl(213 73% 96%);     /* fgColor.onEmphasis #F0F6FC */
+    --surface-sunken: hsl(215 14% 18%);              /* bgColor.muted */
+    --text-secondary: hsl(215 8% 60%);        /* fgColor.muted #9198A1 */
+    --surface-hover: hsl(215 14% 18%);
+    --danger: hsl(3 56% 50%);              /* red.5 dimmed #C93C37 */
+    --app-text-on-danger: hsl(213 73% 96%);
+    --border: hsl(213 12% 27%);                 /* borderColor.default #3D444D */
+    --border-strong: hsl(213 12% 27%);
+    --focus-ring: hsl(124 41% 35%);                   /* Soft Dark green */
     /* Avatar palette: same GitHub state colors (with adjustment for Soft Dark
        aesthetic — using dimmed-variant accent values where they make sense). */
     --avatar-fg: 0 0% 100%;
@@ -91,25 +81,20 @@
   /* GitHub Dark — canvas-default near-black bg. */
   [data-theme="github-dark"] {
     color-scheme: dark;
-    --background: 220 27% 8%;              /* canvas.default / neutral.0 #0D1117 */
-    --foreground: 213 73% 96%;             /* neutral.11 #F0F6FC */
-    --card: 220 27% 8%;                    /* canvas.default — flat, Aerion convention */
-    --card-foreground: 213 73% 96%;
-    --popover: 213 25% 11%;                /* neutral.1 #151B23 — slightly elevated */
-    --popover-foreground: 213 73% 96%;
-    --primary: 130 54% 39%;                /* button green #2E9A40 — GitHub action color */
-    --primary-foreground: 0 0% 100%;
-    --secondary: 213 25% 11%;              /* neutral.1 #151B23 */
-    --secondary-foreground: 213 73% 96%;
-    --muted: 213 25% 11%;                  /* neutral.1 */
-    --muted-foreground: 215 8% 60%;        /* neutral.8 #9198A1 */
-    --accent: 213 25% 11%;                 /* neutral.1 */
-    --accent-foreground: 213 73% 96%;
-    --destructive: 3 92% 63%;              /* red.4 dark #F85149 */
-    --destructive-foreground: 0 0% 100%;
-    --border: 213 12% 27%;                 /* neutral.6 #3D444D */
-    --input: 213 12% 27%;
-    --ring: 130 54% 39%;                   /* GitHub green */
+    --surface-app: hsl(220 27% 8%);              /* canvas.default / neutral.0 #0D1117 */
+    --text: hsl(213 73% 96%);             /* neutral.11 #F0F6FC */
+    --surface-panel: hsl(220 27% 8%);                    /* canvas.default — flat, Aerion convention */
+    --surface-raised: hsl(213 25% 11%);                /* neutral.1 #151B23 — slightly elevated */
+    --accent: hsl(130 54% 39%);                /* button green #2E9A40 — GitHub action color */
+    --text-on-accent: hsl(0 0% 100%);
+    --surface-sunken: hsl(213 25% 11%);              /* neutral.1 #151B23 */
+    --text-secondary: hsl(215 8% 60%);        /* neutral.8 #9198A1 */
+    --surface-hover: hsl(213 25% 11%);                 /* neutral.1 */
+    --danger: hsl(3 92% 63%);              /* red.4 dark #F85149 */
+    --app-text-on-danger: hsl(0 0% 100%);
+    --border: hsl(213 12% 27%);                 /* neutral.6 #3D444D */
+    --border-strong: hsl(213 12% 27%);
+    --focus-ring: hsl(130 54% 39%);                   /* GitHub green */
     /* Avatar palette: same GitHub state colors as Light variant. */
     --avatar-fg: 0 0% 100%;
     --avatar-1:  212 92% 45%;              /* blue */

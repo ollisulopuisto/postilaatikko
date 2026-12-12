@@ -597,7 +597,7 @@
     list-style: decimal;
   }
   .cal-about-html :global(a) {
-    color: hsl(var(--primary));
+    color: var(--primary);
     text-decoration: underline;
   }
   .cal-about-html :global(b),

@@ -6,25 +6,20 @@
   /* Breeze Light */
   [data-theme="breeze-light"] {
     color-scheme: light;
-    --background: 210 8% 94%;              /* Window BackgroundNormal #EFF0F1 */
-    --foreground: 210 8% 15%;              /* Window ForegroundNormal #232629 */
-    --card: 0 0% 100%;                     /* View BackgroundNormal #FFFFFF */
-    --card-foreground: 210 8% 15%;
-    --popover: 0 0% 100%;                  /* View BackgroundNormal */
-    --popover-foreground: 210 8% 15%;
-    --primary: 200 80% 58%;                /* Selection BackgroundNormal #3DAEE9 — Breeze blue */
-    --primary-foreground: 0 0% 100%;       /* Selection ForegroundNormal */
-    --secondary: 210 8% 90%;               /* Window BackgroundAlternate #E3E5E7 */
-    --secondary-foreground: 210 8% 15%;
-    --muted: 210 8% 90%;                   /* Window BackgroundAlternate */
-    --muted-foreground: 210 11% 49%;       /* Window ForegroundInactive #707D8A */
-    --accent: 210 8% 90%;
-    --accent-foreground: 210 8% 15%;
-    --destructive: 354 67% 56%;            /* ForegroundNegative #DA4453 — KDE standard red */
-    --destructive-foreground: 0 0% 100%;
-    --border: 210 8% 80%;                  /* derived: visible on white view */
-    --input: 210 8% 80%;
-    --ring: 200 80% 58%;                   /* Breeze blue */
+    --surface-app: hsl(210 8% 94%);              /* Window BackgroundNormal #EFF0F1 */
+    --text: hsl(210 8% 15%);              /* Window ForegroundNormal #232629 */
+    --surface-panel: hsl(0 0% 100%);                     /* View BackgroundNormal #FFFFFF */
+    --surface-raised: hsl(0 0% 100%);                  /* View BackgroundNormal */
+    --accent: hsl(200 80% 58%);                /* Selection BackgroundNormal #3DAEE9 — Breeze blue */
+    --text-on-accent: hsl(0 0% 100%);       /* Selection ForegroundNormal */
+    --surface-sunken: hsl(210 8% 90%);               /* Window BackgroundAlternate #E3E5E7 */
+    --text-secondary: hsl(210 11% 49%);       /* Window ForegroundInactive #707D8A */
+    --surface-hover: hsl(210 8% 90%);
+    --danger: hsl(354 67% 56%);            /* ForegroundNegative #DA4453 — KDE standard red */
+    --app-text-on-danger: hsl(0 0% 100%);
+    --border: hsl(210 8% 80%);                  /* derived: visible on white view */
+    --border-strong: hsl(210 8% 80%);
+    --focus-ring: hsl(200 80% 58%);                   /* Breeze blue */
     /* Avatar palette: KDE Plasma standard 9 colors with white initials. */
     --avatar-fg: 0 0% 100%;
     --avatar-1:  200 80% 58%;              /* Plasma Blue #3DAEE9 */
@@ -46,25 +41,20 @@
   /* Breeze Dark */
   [data-theme="breeze-dark"] {
     color-scheme: dark;
-    --background: 210 9% 14%;              /* Window BackgroundNormal #202326 */
-    --foreground: 0 0% 99%;                /* Window ForegroundNormal #FCFCFC */
-    --card: 210 9% 9%;                     /* View BackgroundNormal #141618 (darker — Breeze convention) */
-    --card-foreground: 0 0% 99%;
-    --popover: 215 9% 17%;                 /* Window BackgroundAlternate #292C30 */
-    --popover-foreground: 0 0% 99%;
-    --primary: 200 80% 58%;                /* Selection BackgroundNormal #3DAEE9 — Breeze blue */
-    --primary-foreground: 0 0% 99%;
-    --secondary: 215 9% 17%;               /* Window BackgroundAlternate */
-    --secondary-foreground: 0 0% 99%;
-    --muted: 215 9% 17%;
-    --muted-foreground: 210 9% 66%;        /* Window ForegroundInactive #A1A9B1 */
-    --accent: 215 9% 17%;
-    --accent-foreground: 0 0% 99%;
-    --destructive: 354 67% 56%;            /* ForegroundNegative #DA4453 */
-    --destructive-foreground: 0 0% 99%;
-    --border: 215 6% 24%;                  /* derived: visible against secondary */
-    --input: 215 6% 24%;
-    --ring: 200 80% 58%;                   /* Breeze blue */
+    --surface-app: hsl(210 9% 14%);              /* Window BackgroundNormal #202326 */
+    --text: hsl(0 0% 99%);                /* Window ForegroundNormal #FCFCFC */
+    --surface-panel: hsl(210 9% 9%);                     /* View BackgroundNormal #141618 (darker — Breeze convention) */
+    --surface-raised: hsl(215 9% 17%);                 /* Window BackgroundAlternate #292C30 */
+    --accent: hsl(200 80% 58%);                /* Selection BackgroundNormal #3DAEE9 — Breeze blue */
+    --text-on-accent: hsl(0 0% 99%);
+    --surface-sunken: hsl(215 9% 17%);               /* Window BackgroundAlternate */
+    --text-secondary: hsl(210 9% 66%);        /* Window ForegroundInactive #A1A9B1 */
+    --surface-hover: hsl(215 9% 17%);
+    --danger: hsl(354 67% 56%);            /* ForegroundNegative #DA4453 */
+    --app-text-on-danger: hsl(0 0% 99%);
+    --border: hsl(215 6% 24%);                  /* derived: visible against secondary */
+    --border-strong: hsl(215 6% 24%);
+    --focus-ring: hsl(200 80% 58%);                   /* Breeze blue */
     /* Avatar palette: same 9 KDE Plasma colors as Breeze Light. */
     --avatar-fg: 0 0% 100%;
     --avatar-1:  200 80% 58%;              /* Plasma Blue */

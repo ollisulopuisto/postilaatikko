@@ -1,3 +1,6 @@
+// A colour token with Tailwind's opacity modifier (bg-primary/10).
+const token = name => `color-mix(in srgb, var(${name}) calc(<alpha-value> * 100%), transparent)`
+
 /** @type {import('tailwindcss').Config} */
 export default {
   darkMode: 'class',
@@ -11,40 +14,19 @@ export default {
   theme: {
     extend: {
       colors: {
-        // CSS variable based theme colors (shadcn-style)
-        border: 'hsl(var(--border))',
-        input: 'hsl(var(--input))',
-        ring: 'hsl(var(--ring))',
-        background: 'hsl(var(--background))',
-        foreground: 'hsl(var(--foreground))',
-        primary: {
-          DEFAULT: 'hsl(var(--primary))',
-          foreground: 'hsl(var(--primary-foreground))',
-        },
-        secondary: {
-          DEFAULT: 'hsl(var(--secondary))',
-          foreground: 'hsl(var(--secondary-foreground))',
-        },
-        destructive: {
-          DEFAULT: 'hsl(var(--destructive))',
-          foreground: 'hsl(var(--destructive-foreground))',
-        },
-        muted: {
-          DEFAULT: 'hsl(var(--muted))',
-          foreground: 'hsl(var(--muted-foreground))',
-        },
-        accent: {
-          DEFAULT: 'hsl(var(--accent))',
-          foreground: 'hsl(var(--accent-foreground))',
-        },
-        popover: {
-          DEFAULT: 'hsl(var(--popover))',
-          foreground: 'hsl(var(--popover-foreground))',
-        },
-        card: {
-          DEFAULT: 'hsl(var(--card))',
-          foreground: 'hsl(var(--card-foreground))',
-        },
+        // Selkeä semantic tokens behind the shadcn class names (SELKEA-001).
+        border: token('--border'),
+        input: token('--border-strong'),
+        ring: token('--focus-ring'),
+        background: token('--surface-app'),
+        foreground: token('--text'),
+        primary: { DEFAULT: token('--accent'), foreground: token('--text-on-accent') },
+        secondary: { DEFAULT: token('--surface-sunken'), foreground: token('--text') },
+        destructive: { DEFAULT: token('--danger'), foreground: token('--app-text-on-danger') },
+        muted: { DEFAULT: token('--surface-sunken'), foreground: token('--text-secondary') },
+        accent: { DEFAULT: token('--surface-hover'), foreground: token('--text') },
+        popover: { DEFAULT: token('--surface-raised'), foreground: token('--text') },
+        card: { DEFAULT: token('--surface-panel'), foreground: token('--text') },
         // Semantic colors for email states
         unread: '#2563eb',
         starred: '#eab308',

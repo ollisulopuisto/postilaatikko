@@ -6,25 +6,20 @@
   /* Yaru Light — $bg_color #FAFAFA, $base_color #FFFFFF (slightly brighter view). */
   [data-theme="yaru-light"] {
     color-scheme: light;
-    --background: 0 0% 98%;                /* $bg_color #FAFAFA */
-    --foreground: 0 0% 24%;                /* $inkstone #3D3D3D — Yaru's near-black fg */
-    --card: 0 0% 100%;                     /* $base_color #FFFFFF */
-    --card-foreground: 0 0% 24%;
-    --popover: 0 0% 100%;                  /* $base_color */
-    --popover-foreground: 0 0% 24%;
-    --primary: 14 82% 52%;                 /* $orange #E95420 — Ubuntu brand */
-    --primary-foreground: 0 0% 100%;       /* $white */
-    --secondary: 0 0% 92%;                 /* $menu_selected_color (darken bg 6%) */
-    --secondary-foreground: 0 0% 24%;
-    --muted: 0 0% 92%;
-    --muted-foreground: 0 0% 53%;          /* $ash #878787 */
-    --accent: 0 0% 92%;
-    --accent-foreground: 0 0% 24%;
-    --destructive: 354 80% 43%;            /* $red #C7162B */
-    --destructive-foreground: 0 0% 100%;
-    --border: 0 0% 73%;                    /* $borders_color (darken bg 18%) */
-    --input: 0 0% 73%;
-    --ring: 14 82% 52%;                    /* $orange */
+    --surface-app: hsl(0 0% 98%);                /* $bg_color #FAFAFA */
+    --text: hsl(0 0% 24%);                /* $inkstone #3D3D3D — Yaru's near-black fg */
+    --surface-panel: hsl(0 0% 100%);                     /* $base_color #FFFFFF */
+    --surface-raised: hsl(0 0% 100%);                  /* $base_color */
+    --accent: hsl(14 82% 52%);                 /* $orange #E95420 — Ubuntu brand */
+    --text-on-accent: hsl(0 0% 100%);       /* $white */
+    --surface-sunken: hsl(0 0% 92%);                 /* $menu_selected_color (darken bg 6%) */
+    --text-secondary: hsl(0 0% 53%);          /* $ash #878787 */
+    --surface-hover: hsl(0 0% 92%);
+    --danger: hsl(354 80% 43%);            /* $red #C7162B */
+    --app-text-on-danger: hsl(0 0% 100%);
+    --border: hsl(0 0% 73%);                    /* $borders_color (darken bg 18%) */
+    --border-strong: hsl(0 0% 73%);
+    --focus-ring: hsl(14 82% 52%);                    /* $orange */
     /* Avatar palette: 9 distinct Yaru colors with white initials. */
     --avatar-fg: 0 0% 100%;                /* white */
     --avatar-1:  14 82% 52%;               /* $orange — Ubuntu brand */
@@ -47,25 +42,20 @@
      darker view per libadwaita/Yaru convention). */
   [data-theme="yaru-dark"] {
     color-scheme: dark;
-    --background: 0 0% 17%;                /* $bg_color #2C2C2C */
-    --foreground: 0 0% 97%;                /* $porcelain #F7F7F7 */
-    --card: 0 0% 15%;                      /* $base_color #262626 — view, slightly darker */
-    --card-foreground: 0 0% 97%;
-    --popover: 0 0% 15%;                   /* $base_color */
-    --popover-foreground: 0 0% 97%;
-    --primary: 14 82% 52%;                 /* $orange #E95420 */
-    --primary-foreground: 0 0% 100%;
-    --secondary: 0 0% 24%;                 /* $inkstone #3D3D3D — elevated panels */
-    --secondary-foreground: 0 0% 97%;
-    --muted: 0 0% 24%;
-    --muted-foreground: 0 0% 53%;          /* $ash #878787 */
-    --accent: 0 0% 24%;
-    --accent-foreground: 0 0% 97%;
-    --destructive: 354 80% 33%;            /* darken($red, 10%) */
-    --destructive-foreground: 0 0% 100%;
-    --border: 0 0% 24%;                    /* matches secondary (Aerion convention) */
-    --input: 0 0% 24%;
-    --ring: 14 82% 52%;                    /* $orange */
+    --surface-app: hsl(0 0% 17%);                /* $bg_color #2C2C2C */
+    --text: hsl(0 0% 97%);                /* $porcelain #F7F7F7 */
+    --surface-panel: hsl(0 0% 15%);                      /* $base_color #262626 — view, slightly darker */
+    --surface-raised: hsl(0 0% 15%);                   /* $base_color */
+    --accent: hsl(14 82% 52%);                 /* $orange #E95420 */
+    --text-on-accent: hsl(0 0% 100%);
+    --surface-sunken: hsl(0 0% 24%);                 /* $inkstone #3D3D3D — elevated panels */
+    --text-secondary: hsl(0 0% 53%);          /* $ash #878787 */
+    --surface-hover: hsl(0 0% 24%);
+    --danger: hsl(354 80% 33%);            /* darken($red, 10%) */
+    --app-text-on-danger: hsl(0 0% 100%);
+    --border: hsl(0 0% 24%);                    /* matches secondary (Aerion convention) */
+    --border-strong: hsl(0 0% 24%);
+    --focus-ring: hsl(14 82% 52%);                    /* $orange */
     /* Avatar palette: same 9 Yaru colors as Light variant. */
     --avatar-fg: 0 0% 100%;                /* white */
     --avatar-1:  14 82% 52%;               /* $orange */

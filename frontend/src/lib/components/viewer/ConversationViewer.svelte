@@ -2380,7 +2380,7 @@
                   {/if}
                   <div
                     class="spark-message-card border rounded-lg overflow-hidden transition-all {readerMode === 'conversation' ? 'conversation-bubble ' + (bubble?.side === 'right' ? 'bubble-right' : 'bubble-left') + (getShowViewerCircles() && !expandedHeaders.has(msg.id) ? ' has-avatar-rail' : '') : ''} {focusedMessageId === msg.id ? 'border-primary ring-2 ring-primary/20' : 'border-border'}"
-                    style={readerMode === 'conversation' ? `--bubble-accent: ${bubble?.accent || 'hsl(var(--primary))'}` : undefined}
+                    style={readerMode === 'conversation' ? `--bubble-accent: ${bubble?.accent || 'var(--primary)'}` : undefined}
                     data-native-row data-message-id={msg.id}
                     tabindex="-1"
                     role="button"
@@ -2871,8 +2871,8 @@
     width: 100%;
   }
   .conversation-bubble {
-    --bubble-accent: hsl(var(--muted-foreground));
-    --bubble-fill: color-mix(in srgb, var(--bubble-accent) 12%, hsl(var(--background)));
+    --bubble-accent: var(--muted-foreground);
+    --bubble-fill: color-mix(in srgb, var(--bubble-accent) 12%, var(--background));
     position: relative;
     overflow: visible;
     width: min(82%, 76rem);
@@ -2880,11 +2880,11 @@
     min-width: 0;
     border-radius: 1rem;
     background: var(--bubble-fill) !important;
-    border-color: color-mix(in srgb, var(--bubble-accent) 30%, hsl(var(--border)));
+    border-color: color-mix(in srgb, var(--bubble-accent) 30%, var(--border));
   }
   .conversation-bubble.bubble-right {
-    --bubble-accent: hsl(var(--primary));
-    --bubble-fill: color-mix(in srgb, var(--bubble-accent) 13%, hsl(var(--background)));
+    --bubble-accent: var(--primary);
+    --bubble-fill: color-mix(in srgb, var(--bubble-accent) 13%, var(--background));
   }
   .conversation-bubble::after {
     content: '';
@@ -2898,13 +2898,13 @@
   }
   .conversation-bubble.bubble-left::after {
     left: -9px;
-    border-left: 1px solid hsl(var(--border));
-    border-bottom: 1px solid hsl(var(--border));
+    border-left: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
   }
   .conversation-bubble.bubble-right::after {
     right: -9px;
-    border-top: 1px solid hsl(var(--border));
-    border-right: 1px solid hsl(var(--border));
+    border-top: 1px solid var(--border);
+    border-right: 1px solid var(--border);
   }
   @media (max-width: 800px) { .conversation-bubble { width: 90%; } }
   /* Option C (owner 2026-12-12): the avatar and time travel down the edge of
@@ -2928,7 +2928,7 @@
 
   .viewer-toolbar-action:hover :global(svg),
   .viewer-toolbar-action:focus-visible :global(svg) {
-    color: hsl(var(--foreground));
+    color: var(--foreground);
   }
 
   /* Viewer toolbar tooltips */
@@ -2946,10 +2946,10 @@
     width: max-content;
     max-width: 14rem;
     padding: 0.35rem 0.55rem;
-    border: 1px solid hsl(var(--border));
+    border: 1px solid var(--border);
     border-radius: 0.4rem;
-    background: hsl(var(--popover));
-    color: hsl(var(--popover-foreground));
+    background: var(--popover);
+    color: var(--popover-foreground);
     box-shadow: 0 8px 24px rgb(0 0 0 / 0.3);
     font-size: 0.72rem;
     font-weight: 500;

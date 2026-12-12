@@ -821,14 +821,14 @@
     align-items: center;
     justify-content: center;
     border-radius: 0.4375rem;
-    color: hsl(var(--muted-foreground));
-    background: hsl(var(--muted) / 0.72);
+    color: var(--muted-foreground);
+    background: color-mix(in srgb, var(--muted) 72%, transparent);
     transition: background-color 150ms ease, color 150ms ease, transform 150ms ease;
   }
 
   .quick-row-action:hover {
-    color: hsl(var(--foreground));
-    background: hsl(var(--muted));
+    color: var(--foreground);
+    background: var(--muted);
     transform: scale(1.06);
   }
 
@@ -978,7 +978,7 @@
     40% {
       opacity: 0.5;
       transform: translateX(18px) scale(0.98);
-      background-color: hsl(var(--muted) / 0.7);
+      background-color: color-mix(in srgb, var(--muted) 70%, transparent);
     }
     100% {
       opacity: 0;
@@ -999,7 +999,7 @@
     30% {
       opacity: 0.6;
       transform: translateX(-15px) scale(0.98);
-      background-color: hsl(var(--destructive) / 0.15);
+      background-color: color-mix(in srgb, var(--destructive) 15%, transparent);
     }
     100% {
       opacity: 0;
@@ -1020,7 +1020,7 @@
     40% {
       opacity: 0.5;
       transform: scale(0.96) translateX(-12px);
-      background-color: hsl(var(--muted) / 0.5);
+      background-color: color-mix(in srgb, var(--muted) 50%, transparent);
     }
     100% {
       opacity: 0;
@@ -1041,7 +1041,7 @@
     40% {
       opacity: 0.5;
       transform: translateY(10px) scale(0.98);
-      background-color: hsl(var(--muted) / 0.6);
+      background-color: color-mix(in srgb, var(--muted) 60%, transparent);
     }
     100% {
       opacity: 0;
