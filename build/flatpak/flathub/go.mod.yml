@@ -82,16 +82,21 @@
   strip-components: 3
   type: archive
   url: https://proxy.golang.org/github.com/rs/zerolog/@v/v1.34.0.zip
+- dest: vendor/github.com/teambition/rrule-go
+  sha256: f3a5056fc5e52cd6077fcb4a5df556bf00498d902344f04b4592de54a59f4fd1
+  strip-components: 3
+  type: archive
+  url: https://proxy.golang.org/github.com/teambition/rrule-go/@v/v1.8.2.zip
 - dest: vendor/github.com/teamwork/tnef
   sha256: 56391a82c812967c85270286cefaa30bb757dcdd95f7914e93d2bc8d4da61776
   strip-components: 3
   type: archive
   url: https://proxy.golang.org/github.com/teamwork/tnef/@v/v0.0.0-20200108124832-7deabccfdb32.zip
 - dest: vendor/github.com/wailsapp/wails/v2
-  sha256: f765d165b3035d6fc14412dae3d2f3bfd57d8eb8a335187ba7edcdb051af43d1
+  sha256: 6c000d9ddba86b99903fa450edc6bfc56995c427ebd37037aaa1c0cb3a6c8fd2
   strip-components: 4
   type: archive
-  url: https://proxy.golang.org/github.com/wailsapp/wails/v2/@v/v2.15.0.zip
+  url: https://proxy.golang.org/github.com/wailsapp/wails/v2/@v/v2.16.0.zip
 - dest: vendor/github.com/web-ridge/email-reply-parser
   sha256: a87c78675c38add29e25807d83a8bdcb8a58fcff6be538441639b95ced58b208
   strip-components: 3
@@ -127,6 +132,11 @@
   strip-components: 3
   type: archive
   url: https://proxy.golang.org/golang.org/x/sys/@v/v0.50.0.zip
+- dest: vendor/golang.org/x/term
+  sha256: 3f6dfe1b6031005d556ad54027c191636299aa4496fd631d1b1dcd23ada8bec7
+  strip-components: 3
+  type: archive
+  url: https://proxy.golang.org/golang.org/x/term/@v/v0.48.0.zip
 - dest: vendor/golang.org/x/text
   sha256: e51c60a7d121a493048b1638023983ce183bd5d70df1db495423ce1415663202
   strip-components: 3
@@ -258,10 +268,10 @@
   type: archive
   url: https://proxy.golang.org/github.com/jchv/go-winloader/@v/v0.0.0-20210711035445-715c2860da7e.zip
 - dest: vendor/github.com/labstack/echo/v4
-  sha256: 4c7d718291cd0153737b17d6ae0d06e2af1db746b4ea91a5326891a1b07358b2
+  sha256: 108cd51ddae549fd9d95119c09b72a3bb89fee4e602770bdde826bdb6b5af731
   strip-components: 4
   type: archive
-  url: https://proxy.golang.org/github.com/labstack/echo/v4/@v/v4.16.1.zip
+  url: https://proxy.golang.org/github.com/labstack/echo/v4/@v/v4.16.3.zip
 - dest: vendor/github.com/labstack/gommon
   sha256: 499054481c1a9e3e90b18a252868c518eb0a8b2803a3d280f44347a879a1566b
   strip-components: 3
@@ -327,11 +337,6 @@
   strip-components: 3
   type: archive
   url: https://proxy.golang.org/github.com/samber/lo/@v/v1.49.1.zip
-- dest: vendor/github.com/teambition/rrule-go
-  sha256: f3a5056fc5e52cd6077fcb4a5df556bf00498d902344f04b4592de54a59f4fd1
-  strip-components: 3
-  type: archive
-  url: https://proxy.golang.org/github.com/teambition/rrule-go/@v/v1.8.2.zip
 - dest: vendor/github.com/teamwork/test
   sha256: 5169f11f84d086743cb1189c34ac0246ef841b08a6a29160c9c99dd95b7b6186
   strip-components: 3
