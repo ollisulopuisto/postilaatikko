@@ -156,3 +156,32 @@ query stays (exact and fastest on copies). After it, the scope is
 lost: driving from refs with a planner-chosen order (11 s), scanning all
 messages with a per-row `EXISTS` (60 s), and a per-call `IN` list inside a
 correlated query (see 3a).
+
+## Step 4: the migration (2026-12-12)
+
+`message.CollapseGmailCopies` runs in one transaction. It keeps one row per
+Gmail id (the copy with a body, else Drafts/Inbox/Sent), turns every label
+into a `gmail_message_refs` row (message_id no longer unique), moves
+dependents, deletes the copies, rebuilds FTS, puts each row in its
+Drafts/Inbox/Sent label when it has one, queues every summary, and sets
+`gmail_onerow_collapsed`. The helper runs it at start only when
+`gmail-onerow-collapse.request` is in its data directory: it first writes
+`aerion.db.pre-onerow` (`VACUUM INTO`, refuses if that file exists),
+rebuilds summaries before serving, then VACUUMs, and renames the request
+to `.done` or `.failed` with the outcome.
+
+Trial with the service's own code (`scripts/onerow/trial`) on a fresh copy
+of the Cube database, 2026-12-12, nice 19 / idle I/O:
+
+| Measure | Result |
+|---|---|
+| Rows | 934,093 -> 443,913 (refs 934,093) |
+| Collapse transaction | 8 min 59 s |
+| Summary rebuild | 10 min 16 s |
+| Folders whose membership total changed | 0 of 393 |
+| Largest label: count / search "kokous" | 79,915 conversations; 0 ms / 57 ms |
+| Peak memory | 250 MB |
+
+Expect the helper to be unavailable about 25 minutes (backup, collapse,
+summaries, VACUUM). Writers and readers before this point (3a-3d, 4a, 4b)
+switch on the flag, so they must ship before the request file is created.

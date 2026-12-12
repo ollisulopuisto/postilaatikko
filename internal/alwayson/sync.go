@@ -161,6 +161,7 @@ func OpenSyncRuntime(dataDirectory string, credentials IMAPConfigSource) (*SyncR
 	accounts := account.NewStore(db)
 	folders := folder.NewStore(db)
 	messages := message.NewStore(db)
+	runRequestedOnerowCollapse(context.Background(), db, messages, dataDirectory, databasePath)
 	drafts := draft.NewStore(db)
 	attachments := message.NewAttachmentStore(db)
 	virtualFolders := virtualfolder.NewStore(db)
