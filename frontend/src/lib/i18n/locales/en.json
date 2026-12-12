@@ -2043,5 +2043,13 @@
     "nav_messageMenu": "Message Actions",
     "help": "Help",
     "app_whatsNew": "What's New"
+  },
+  "mailboxServiceSummary": {
+    "remote": "Mail comes from another computer: {host}",
+    "local": "Mail comes from the service on this computer",
+    "remoteHelp": "Accounts, sync and sending run on that machine. This desktop is a window onto it.",
+    "localHelp": "Accounts, sync and sending run on this computer.",
+    "connected": "Connected",
+    "disconnected": "Not connected"
   }
 }

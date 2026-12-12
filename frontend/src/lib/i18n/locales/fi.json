@@ -2043,5 +2043,13 @@
     "nav_messageMenu": "Viestin toiminnot",
     "help": "Ohje",
     "app_whatsNew": "Mitä uutta"
+  },
+  "mailboxServiceSummary": {
+    "remote": "Posti tulee toiselta tietokoneelta: {host}",
+    "local": "Posti tulee tämän tietokoneen palvelusta",
+    "remoteHelp": "Tilit, synkronointi ja lähetys hoidetaan sillä koneella. Tämä työpöytä on vain näkymä.",
+    "localHelp": "Tilit, synkronointi ja lähetys hoidetaan tällä koneella.",
+    "connected": "Yhdistetty",
+    "disconnected": "Ei yhteyttä"
   }
 }
