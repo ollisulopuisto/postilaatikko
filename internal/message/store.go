@@ -3494,16 +3494,24 @@ func (s *Store) SearchConversations(folderID, query string, offset, limit int, f
 
 	// Prepare the FTS query - escape special characters and add prefix matching
 	ftsQuery := prepareFTSQuery(query)
+	scope := s.searchFolderScope("?")
+	scopeArgs := func(rest ...any) []any {
+		args := []any{folderID}
+		if s.gmailCopiesCollapsed() {
+			args = append(args, folderID)
+		}
+		return append(args, rest...)
+	}
 
 	// First, get the total count
 	countQuery := `
 		SELECT COUNT(DISTINCT COALESCE(m.thread_id, m.id))
 		FROM messages m
 		JOIN messages_fts fts ON m.rowid = fts.rowid
-		WHERE m.folder_id = ? AND messages_fts MATCH ?
+		WHERE ` + scope + ` AND messages_fts MATCH ?
 	` + filterWhereClause(filter, "m.")
 	var totalCount int
-	err := s.db.QueryRow(countQuery, folderID, ftsQuery).Scan(&totalCount)
+	err := s.db.QueryRow(countQuery, scopeArgs(ftsQuery)...).Scan(&totalCount)
 	if err != nil {
 		return nil, 0, fmt.Errorf("failed to count search results: %w", err)
 	}
@@ -3537,14 +3545,14 @@ func (s *Store) SearchConversations(folderID, query string, offset, limit int, f
 			json_group_array(DISTINCT json_object('name', m.from_name, 'email', m.from_email)) as participants_json
 		FROM messages m
 		JOIN messages_fts fts ON m.rowid = fts.rowid
-		WHERE m.folder_id = ? AND messages_fts MATCH ?
+		WHERE ` + scope + ` AND messages_fts MATCH ?
 		GROUP BY COALESCE(m.thread_id, m.id)` +
 		filterHavingClause(filter, "m.") + `
 		ORDER BY latest_date DESC
 		LIMIT ? OFFSET ?
 	`
 
-	rows, err := s.db.Query(searchQuery, folderID, ftsQuery, limit, offset)
+	rows, err := s.db.Query(searchQuery, scopeArgs(ftsQuery, limit, offset)...)
 	if err != nil {
 		return nil, 0, fmt.Errorf("failed to search conversations: %w", err)
 	}
@@ -3625,6 +3633,8 @@ func (s *Store) searchConversationsByFolderIDs(folderIDs []string, query string,
 	}
 	ftsQuery := prepareFTSQuery(query)
 	placeholders := strings.TrimRight(strings.Repeat("?,", len(folderIDs)), ",")
+	collapsed := s.gmailCopiesCollapsed()
+	scope := s.searchFolderScope(placeholders)
 	archiveClause := ""
 	if excludeInboxCopies {
 		archiveClause = ` AND m.message_id IS NOT NULL AND NOT EXISTS (
@@ -3632,6 +3642,24 @@ func (s *Store) searchConversationsByFolderIDs(folderIDs []string, query string,
 			WHERE inbox_m.account_id = m.account_id AND inbox_f.folder_type = 'inbox'
 			AND inbox_m.message_id = m.message_id
 		)`
+		if collapsed {
+			archiveClause += ` AND NOT EXISTS (
+			SELECT 1 FROM gmail_message_refs inbox_r JOIN folders inbox_rf ON inbox_rf.id = inbox_r.folder_id
+			WHERE inbox_r.message_id = m.id AND inbox_rf.folder_type = 'inbox'
+		)`
+		}
+	}
+	scopeArgs := func(rest ...any) []any {
+		args := make([]any, 0, 2*len(folderIDs)+len(rest))
+		for _, id := range folderIDs {
+			args = append(args, id)
+		}
+		if collapsed {
+			for _, id := range folderIDs {
+				args = append(args, id)
+			}
+		}
+		return append(args, rest...)
 	}
 
 	// Count total results across all inbox folders
@@ -3641,15 +3669,10 @@ func (s *Store) searchConversationsByFolderIDs(folderIDs []string, query string,
 		JOIN messages_fts fts ON m.rowid = fts.rowid
 		INNER JOIN folders f ON m.folder_id = f.id
 		INNER JOIN accounts a ON f.account_id = a.id AND a.enabled = 1
-		WHERE m.folder_id IN (%s) AND messages_fts MATCH ?
-	`+archiveClause+filterWhereClause(filter, "m."), placeholders)
+		WHERE %s AND messages_fts MATCH ?
+	`+archiveClause+filterWhereClause(filter, "m."), scope)
 	var totalCount int
-	args := make([]any, 0, len(folderIDs)+1)
-	for _, id := range folderIDs {
-		args = append(args, id)
-	}
-	args = append(args, ftsQuery)
-	err := s.db.QueryRow(countQuery, args...).Scan(&totalCount)
+	err := s.db.QueryRow(countQuery, scopeArgs(ftsQuery)...).Scan(&totalCount)
 	if err != nil {
 		return nil, 0, fmt.Errorf("failed to count unified search results: %w", err)
 	}
@@ -3683,20 +3706,15 @@ func (s *Store) searchConversationsByFolderIDs(folderIDs []string, query string,
 		JOIN messages_fts fts ON m.rowid = fts.rowid
 		INNER JOIN folders f ON m.folder_id = f.id
 		INNER JOIN accounts a ON f.account_id = a.id AND a.enabled = 1
-		WHERE m.folder_id IN (%s) AND messages_fts MATCH ?
+		WHERE %s AND messages_fts MATCH ?
 		`+archiveClause+`
 		GROUP BY COALESCE(m.thread_id, m.id), a.id`+
 		filterHavingClause(filter, "m.")+`
 		ORDER BY latest_date DESC
 		LIMIT ? OFFSET ?
-	`, placeholders)
+	`, scope)
 
-	args = args[:0]
-	for _, id := range folderIDs {
-		args = append(args, id)
-	}
-	args = append(args, ftsQuery, limit, offset)
-	rows, err := s.db.Query(searchQuery, args...)
+	rows, err := s.db.Query(searchQuery, scopeArgs(ftsQuery, limit, offset)...)
 	if err != nil {
 		return nil, 0, fmt.Errorf("failed to search unified inbox: %w", err)
 	}
@@ -4177,6 +4195,16 @@ func (s *Store) gmailCopiesCollapsed() bool {
 	}
 	s.onerowCollapsed.Store(true)
 	return true
+}
+
+// searchFolderScope limits search to messages in the given folders (a
+// placeholder list). After the collapse a Gmail ref also puts a message in a
+// folder; the full-text match drives the query, so the EXISTS runs per hit.
+func (s *Store) searchFolderScope(placeholders string) string {
+	if !s.gmailCopiesCollapsed() {
+		return "m.folder_id IN (" + placeholders + ")"
+	}
+	return "(m.folder_id IN (" + placeholders + ") OR EXISTS (SELECT 1 FROM gmail_message_refs r WHERE r.message_id = m.id AND r.folder_id IN (" + placeholders + ")))"
 }
 
 // MessageFolderIDs returns every folder the message is in: its row's folder

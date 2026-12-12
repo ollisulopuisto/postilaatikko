@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- One row per Gmail message (preparation, no visible change yet): search in a folder will also find messages that are there by Gmail label once copies are collapsed. Until then search works as before.
+
 ## Postilaatikko 2026.12.12.1
 
 - Conversation view: while a long message scrolls, the sender's avatar and the time now travel down its edge instead of a sender bar pinned across the bubble. Message dates read "9.12.2026 klo 08.00" in Finnish instead of "at".
