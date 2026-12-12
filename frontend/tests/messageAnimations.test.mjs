@@ -154,8 +154,8 @@ test('archive-and-read animates and mutates only resolved matched targets', asyn
       assert.equal(messageAnimations.isAnimating('unmatched'), undefined)
       await mutation()
     },
-    ArchiveWithUndo: async ids => { calls.push(['archive', ids]); return { operationId: 'op' } },
-    ArchiveAndMarkReadWithUndo: async ids => { calls.push(['archiveRead', ids]); return { operationId: 'op', atomic: true } },
+    archiveWithUndo: async ids => { calls.push(['archive', ids]); return { operationId: 'op' } },
+    archiveAndMarkReadWithUndo: async ids => { calls.push(['archiveRead', ids]); return { operationId: 'op', atomic: true } },
     MarkAsRead: async ids => { calls.push(['read', ids]) },
     publishUndoOperationCreated: () => {},
     rememberUnreadForUndo: () => {},

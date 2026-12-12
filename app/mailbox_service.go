@@ -818,6 +818,7 @@ func (a *App) mutateResolvedAction(ctx context.Context, ids []string, action v1.
 	response, err := service.mutateAction(ctx, v1.ActionRequest{
 		Action:      action,
 		Destination: destination,
+		Source:      actionSource(ctx),
 		Target:      operations.Target{Kind: operations.TargetMatchedMessages, Messages: refs},
 	})
 	if response != nil {
@@ -888,6 +889,28 @@ func (c *mailboxServiceConnector) syncActionEvents(ctx context.Context, dispatch
 		return nil
 	}
 	return client.AcknowledgeActionEvents(ctx, page.Cursor)
+}
+
+type actionSourceKey struct{}
+
+// withActionSource records the folder the user acted from for the mailbox
+// service request (GMAIL-ONEROW-004b).
+func withActionSource(ctx context.Context, folderID string) context.Context {
+	return context.WithValue(ctx, actionSourceKey{}, folderID)
+}
+
+func actionSource(ctx context.Context) string {
+	folderID, _ := ctx.Value(actionSourceKey{}).(string)
+	return folderID
+}
+
+// actFromFolder sets the messages' rows to the folder the user acted from,
+// in this app's own database. A no-op until Gmail copies are collapsed.
+func (a *App) actFromFolder(messageIDs []string, folderID string) error {
+	if a.messageStore == nil {
+		return nil
+	}
+	return a.messageStore.ActFromFolder(messageIDs, folderID)
 }
 
 func (a *App) actionContext() context.Context {

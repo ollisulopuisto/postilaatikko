@@ -524,6 +524,19 @@ func (a *App) MoveToFolder(messageIDs []string, destFolderID string) error {
 
 // MoveToFolderWithUndo moves messages and atomically returns its undo operation.
 func (a *App) MoveToFolderWithUndo(messageIDs []string, destFolderID string) (UndoableActionResult, error) {
+	return a.moveToFolderWithUndo(a.actionContext(), messageIDs, destFolderID)
+}
+
+// MoveFromFolderWithUndo is MoveToFolderWithUndo from the folder the user is
+// viewing: for a Gmail message in several labels, that label comes off.
+func (a *App) MoveFromFolderWithUndo(messageIDs []string, sourceFolderID, destFolderID string) (UndoableActionResult, error) {
+	if err := a.actFromFolder(messageIDs, sourceFolderID); err != nil {
+		return UndoableActionResult{}, err
+	}
+	return a.moveToFolderWithUndo(withActionSource(a.actionContext(), sourceFolderID), messageIDs, destFolderID)
+}
+
+func (a *App) moveToFolderWithUndo(ctx context.Context, messageIDs []string, destFolderID string) (UndoableActionResult, error) {
 	// Sample the same eligible set that execution will use. Quarantined
 	// snapshots are retained history, not examples of user routing intent.
 	if a.messageStore != nil {
@@ -547,7 +560,7 @@ func (a *App) MoveToFolderWithUndo(messageIDs []string, destFolderID string) (Un
 		}
 	}
 	if a.mailboxService != nil {
-		response, handled, err := a.mutateResolvedAction(a.actionContext(), messageIDs, v1.ActionMove, destFolderID)
+		response, handled, err := a.mutateResolvedAction(ctx, messageIDs, v1.ActionMove, destFolderID)
 		if handled {
 			if err != nil {
 				return UndoableActionResult{}, err
@@ -1706,8 +1719,21 @@ func (a *App) Archive(messageIDs []string) error {
 
 // ArchiveWithUndo archives messages and atomically returns its undo operation.
 func (a *App) ArchiveWithUndo(messageIDs []string) (UndoableActionResult, error) {
+	return a.archiveWithUndoCtx(a.actionContext(), messageIDs)
+}
+
+// ArchiveFromFolderWithUndo is ArchiveWithUndo from the folder the user is
+// viewing (see MoveFromFolderWithUndo).
+func (a *App) ArchiveFromFolderWithUndo(messageIDs []string, sourceFolderID string) (UndoableActionResult, error) {
+	if err := a.actFromFolder(messageIDs, sourceFolderID); err != nil {
+		return UndoableActionResult{}, err
+	}
+	return a.archiveWithUndoCtx(withActionSource(a.actionContext(), sourceFolderID), messageIDs)
+}
+
+func (a *App) archiveWithUndoCtx(ctx context.Context, messageIDs []string) (UndoableActionResult, error) {
 	if a.mailboxService != nil {
-		response, handled, err := a.mutateResolvedAction(a.actionContext(), messageIDs, v1.ActionArchive, "")
+		response, handled, err := a.mutateResolvedAction(ctx, messageIDs, v1.ActionArchive, "")
 		if handled {
 			if err != nil {
 				return UndoableActionResult{}, err
@@ -1735,8 +1761,21 @@ func (a *App) archiveWithUndo(messageIDs []string, operationID string) (string, 
 // mailbox service it falls back to the legacy archive-then-mark-read pair,
 // whose Undo only moves the messages back; Atomic reports which path ran.
 func (a *App) ArchiveAndMarkReadWithUndo(messageIDs []string) (UndoableActionResult, error) {
+	return a.archiveAndMarkReadWithUndo(a.actionContext(), messageIDs)
+}
+
+// ArchiveAndMarkReadFromFolderWithUndo is ArchiveAndMarkReadWithUndo from the
+// folder the user is viewing (see MoveFromFolderWithUndo).
+func (a *App) ArchiveAndMarkReadFromFolderWithUndo(messageIDs []string, sourceFolderID string) (UndoableActionResult, error) {
+	if err := a.actFromFolder(messageIDs, sourceFolderID); err != nil {
+		return UndoableActionResult{}, err
+	}
+	return a.archiveAndMarkReadWithUndo(withActionSource(a.actionContext(), sourceFolderID), messageIDs)
+}
+
+func (a *App) archiveAndMarkReadWithUndo(ctx context.Context, messageIDs []string) (UndoableActionResult, error) {
 	if a.mailboxService != nil {
-		response, handled, err := a.mutateResolvedAction(a.actionContext(), messageIDs, v1.ActionArchiveMarkRead, "")
+		response, handled, err := a.mutateResolvedAction(ctx, messageIDs, v1.ActionArchiveMarkRead, "")
 		if handled {
 			if err != nil {
 				return UndoableActionResult{}, err

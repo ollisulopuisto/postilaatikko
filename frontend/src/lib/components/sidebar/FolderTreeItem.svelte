@@ -3,7 +3,8 @@
   // @ts-ignore - wailsjs path
   import { folder } from '../../../../wailsjs/go/models'
   // @ts-ignore - wailsjs path
-  import { MoveToFolderWithUndo, UndoOperation } from '../../../../wailsjs/go/app/App.js'
+  import { UndoOperation } from '../../../../wailsjs/go/app/App.js'
+  import { moveWithUndo } from '$lib/actions/actingFolder'
   import FolderContextMenu from './FolderContextMenu.svelte'
   import Self from './FolderTreeItem.svelte'
   import { toasts } from '$lib/stores/toast'
@@ -149,7 +150,7 @@
     const folderName = tree.folder.name
     try {
       await runMessageMutation(payload.messageIds, async () => {
-        const result = await MoveToFolderWithUndo(payload.messageIds, tree.folder!.id)
+        const result = await moveWithUndo(payload.messageIds, tree.folder!.id)
         if (result.coalesced) return
         onMessagesMoved?.()
         showTargetedUndoToast(

@@ -17,17 +17,16 @@
     Star,
     Unstar,
     MoveToInboxWithUndo,
-    ArchiveWithUndo,
     TrashWithUndo,
     MarkAsSpamWithUndo,
     MarkAsNotSpamWithUndo,
     DeletePermanently,
-    MoveToFolderWithUndo,
     CopyToFolder,
     ResolveMailActionTarget,
     UndoOperation,
     UnsnoozeConversationWithUndo,
   } from '../../../../wailsjs/go/app/App'
+  import { archiveWithUndo, moveWithUndo } from '$lib/actions/actingFolder'
   // @ts-ignore - wailsjs path
   import { account, operations } from '../../../../wailsjs/go/models'
   import { toasts } from '$lib/stores/toast'
@@ -271,7 +270,7 @@
     try {
       const targetIds = await resolveActionMessages()
       await runMessageMutation(targetIds, async () => {
-        const result = await ArchiveWithUndo(targetIds)
+        const result = await archiveWithUndo(targetIds)
         if (result.coalesced) return
         showTargetedUndoToast($_('toast.archived'), result.operationId, 'archive')
         onActionComplete?.(true, undefined, messageIds)
@@ -287,7 +286,7 @@
     try {
       const targetIds = await resolveActionMessages()
       await runMessageMutation(targetIds, async () => {
-        const result = await ArchiveWithUndo(targetIds)
+        const result = await archiveWithUndo(targetIds)
         if (result.coalesced) return
         archived = true
 
@@ -456,7 +455,7 @@
     try {
       const targetIds = await resolveActionMessages()
       await runMessageMutation(targetIds, async () => {
-        const result = await MoveToFolderWithUndo(targetIds, destFolderId)
+        const result = await moveWithUndo(targetIds, destFolderId)
         if (result.coalesced) return
         showTargetedUndoToast($_('toast.movedTo', { values: { folder: folderName } }), result.operationId, 'move-to-folder')
         onActionComplete?.(true, undefined, messageIds)

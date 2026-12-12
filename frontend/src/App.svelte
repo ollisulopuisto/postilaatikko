@@ -113,7 +113,8 @@
   import { runMessageMutation, runArchiveMutation } from '$lib/components/list/mutationInFlight'
   import { messageAnimations } from '$lib/stores/messageAnimations.svelte'
   // @ts-ignore - wailsjs path
-  import { PrepareComposerReply, GetPendingMailto, GetDraftForEdit, DeleteDraft, ClearDraftHistory, SendMessageWithDraftGuard, DispatchRemotePendingSend, CancelPendingSend, CompletePendingSend, DismissFilterSuggestion, MarkFilterSuggestionCreated, ListPendingSends, MarkAsRead, MarkAsUnread, Star, Unstar, ArchiveWithUndo, ArchiveAndMarkReadWithUndo, MarkAsSpamWithUndo, MarkAsNotSpamWithUndo, ResolveMailActionTarget, GetMessage, UndoOperation, UndoLatestWithResult, SyncMailboxActionEvents, GetTermsAccepted, SetTermsAccepted, RefreshWindowConstraints, AcceptCertificate, GetStartHiddenActive, CloseWindow, QuitApp, RequestQuitApp, CancelQuitAppRequest, OpenComposerWindow, OpenReaderWindow, GetSystemTheme, NotifyStartupComplete, GetOAuthBuildStatus, GetOAuthWarningDisabled, SetOAuthWarningDisabled, GetLastSeenVersion, SetLastSeenVersion, GetAppInfo, GetWindowDecorationStatus } from '../wailsjs/go/app/App.js'
+  import { PrepareComposerReply, GetPendingMailto, GetDraftForEdit, DeleteDraft, ClearDraftHistory, SendMessageWithDraftGuard, DispatchRemotePendingSend, CancelPendingSend, CompletePendingSend, DismissFilterSuggestion, MarkFilterSuggestionCreated, ListPendingSends, MarkAsRead, MarkAsUnread, Star, Unstar, MarkAsSpamWithUndo, MarkAsNotSpamWithUndo, ResolveMailActionTarget, GetMessage, UndoOperation, UndoLatestWithResult, SyncMailboxActionEvents, GetTermsAccepted, SetTermsAccepted, RefreshWindowConstraints, AcceptCertificate, GetStartHiddenActive, CloseWindow, QuitApp, RequestQuitApp, CancelQuitAppRequest, OpenComposerWindow, OpenReaderWindow, GetSystemTheme, NotifyStartupComplete, GetOAuthBuildStatus, GetOAuthWarningDisabled, SetOAuthWarningDisabled, GetLastSeenVersion, SetLastSeenVersion, GetAppInfo, GetWindowDecorationStatus } from '../wailsjs/go/app/App.js'
+  import { actingFolderFor, actingFolderId, archiveAndMarkReadWithUndo, archiveWithUndo } from './lib/actions/actingFolder'
   // @ts-ignore - wailsjs path
   import { smtp, folder, certificate, operations } from '../wailsjs/go/models'
   // @ts-ignore - wailsjs runtime
@@ -180,6 +181,12 @@
   let primaryContextPaneMode: 'folders' | 'messages' = 'messages'
   // Track where the selection came from: 'unified' for unified section, 'account' for account tree
   let selectionSource = $state<'unified' | 'account' | null>(null)
+
+  // Moves and archives take the label of the folder being viewed off a
+  // Gmail message (GMAIL-ONEROW-004b).
+  $effect(() => {
+    actingFolderId.set(actingFolderFor(currentMailScope()))
+  })
 
   function currentMailScope(): MailScope {
     if (activeMailWorkspace !== 'primary') {
@@ -2521,7 +2528,7 @@
     messageAnimations.startRemoval(messageIds, 'archive')
     try {
       await runArchiveMutation(messageIds, async () => {
-        const result = await ArchiveWithUndo(messageIds)
+        const result = await archiveWithUndo(messageIds)
         if (result.coalesced) return
         showTargetedUndoToast($_('toast.archived'), result.operationId, messageIds, 'archive')
         const affected = messageListRef?.threadIdsForMessages(messageIds)
@@ -2550,7 +2557,7 @@
         unreadIds = flags.filter((id): id is string => id !== null)
       }
       await runArchiveMutation(messageIds, async () => {
-        const result = await ArchiveAndMarkReadWithUndo(messageIds)
+        const result = await archiveAndMarkReadWithUndo(messageIds)
         if (result.coalesced) return
         if (!result.atomic) {
           rememberUnreadForUndo(result.operationId, unreadIds)

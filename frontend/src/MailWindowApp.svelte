@@ -23,7 +23,8 @@
   import { publishUndoOperationCreated, publishUndoOperationCompleted, rememberUnreadForUndo, setUnreadRestorer } from './lib/components/list/undoMutationEvents'
   import { runMessageMutation, runArchiveMutation } from './lib/components/list/mutationInFlight'
   import type { virtualfolder } from '../wailsjs/go/models'
-  import { GetAccounts, GetFolders, GetFolderTree, GetMessage, OpenMailWindow, OpenComposerWindow, MarkAsRead, MarkAsUnread, Star, Unstar, MarkAsSpamWithUndo, MarkAsNotSpamWithUndo, ArchiveWithUndo, ArchiveAndMarkReadWithUndo, UndoOperation } from '../wailsjs/go/app/App'
+  import { GetAccounts, GetFolders, GetFolderTree, GetMessage, OpenMailWindow, OpenComposerWindow, MarkAsRead, MarkAsUnread, Star, Unstar, MarkAsSpamWithUndo, MarkAsNotSpamWithUndo, UndoOperation } from '../wailsjs/go/app/App'
+  import { actingFolderFor, actingFolderId, archiveAndMarkReadWithUndo, archiveWithUndo } from './lib/actions/actingFolder'
   import { EventsEmit, WindowSetTitle, Quit } from '../wailsjs/runtime/runtime'
 
   // Standalone windows host neither App.svelte nor always a viewer, so the
@@ -171,9 +172,15 @@
     // Cached reads refresh on focus; existing list policy owns explicit header work.
     list?.handleActionComplete(false)
   }
+  // Moves and archives take the label of the folder being viewed off a
+  // Gmail message (GMAIL-ONEROW-004b).
+  $effect(() => {
+    actingFolderId.set(actingFolderFor(windowState.scope))
+  })
+
   async function archive(ids: string[]) {
     await run(() => runArchiveMutation(ids, async () => {
-      const result = await ArchiveWithUndo(ids)
+      const result = await archiveWithUndo(ids)
       const operation = result.operationId
       publishUndoOperationCreated(operation, ids, 'archive')
       toasts.success($_('toast.archived'), [{ label: $_('common.undo'), onClick: () => run(async () => {
@@ -196,7 +203,7 @@
       unreadIds = flags.filter((id): id is string => id !== null)
     }
     await run(() => runArchiveMutation(ids, async () => {
-      const result = await ArchiveAndMarkReadWithUndo(ids)
+      const result = await archiveAndMarkReadWithUndo(ids)
       if (result.coalesced) return
       if (!result.atomic) {
         // Legacy two-step fallback: its Undo only moves messages back, so the

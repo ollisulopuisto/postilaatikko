@@ -20,7 +20,7 @@ func TestMailWindowAllowlist(t *testing.T) {
 			t.Errorf("reply composer operation unavailable: %s", name)
 		}
 	}
-	for _, name := range []string{"GetConversations", "GetConversation", "GetFolderTree", "SearchMail", "GetVirtualFolders", "GetVirtualFolderCachedView", "CreateVirtualFolder", "RefreshViewHeaders", "OpenComposerWindow", "OpenReaderWindow", "OpenMailWindow", "MarkAsRead", "ArchiveWithUndo"} {
+	for _, name := range []string{"GetConversations", "GetConversation", "GetFolderTree", "SearchMail", "GetVirtualFolders", "GetVirtualFolderCachedView", "CreateVirtualFolder", "RefreshViewHeaders", "OpenComposerWindow", "OpenReaderWindow", "OpenMailWindow", "MarkAsRead", "ArchiveWithUndo", "ArchiveFromFolderWithUndo", "MoveFromFolderWithUndo"} {
 		if _, ok := methods[name]; !ok {
 			t.Errorf("mail operation unavailable: %s", name)
 		}
