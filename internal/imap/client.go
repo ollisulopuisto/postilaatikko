@@ -242,6 +242,13 @@ func (c *Client) Login() error {
 		Str("authType", string(authType)).
 		Msg("Logging in")
 
+	// Coremail/NetEase servers reject LOGIN with "Unsafe Login" unless the
+	// client first identifies itself via IMAP ID (RFC 2971, Aerion #457).
+	// Only known such hosts get an ID; everyone else sees no change.
+	if hostRequiresIMAPID(c.config.Host) {
+		sendIMAPID(c.client, c.log)
+	}
+
 	var err error
 	switch authType {
 	case AuthTypeOAuth2:
