@@ -538,7 +538,8 @@
     "readerConversation": "Conversation",
     "readerTraditional": "Traditional",
     "addToCalendar": "Add to Calendar",
-    "addToCalendarFailed": "Could not create the calendar event"
+    "addToCalendarFailed": "Could not create the calendar event",
+    "dateAtTime": "{date} at {time}"
   },
   "composer": {
     "senderFromHistory": {
