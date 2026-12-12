@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Built with Wails 2.16 (library and build tool), the version Aerion adopted to fix a launch crash with WebKitGTK 2.54 on Linux.
 - Colours now come from the Selkeä design system's names (surface, text, accent, danger …). Every theme looks the same as before; the old colour names remain as aliases while the code moves over. A test checks text contrast in every theme and keeps the 24 existing weak pairs from getting worse.
 
 ## Postilaatikko 2026.12.12.2

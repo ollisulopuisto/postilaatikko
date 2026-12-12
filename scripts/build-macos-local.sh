@@ -4,7 +4,7 @@ set -Eeuo pipefail
 
 readonly REQUIRED_GO_MINOR=26
 readonly REQUIRED_NODE_MAJOR=24
-readonly WAILS_VERSION=v2.15.0
+readonly WAILS_VERSION=v2.16.0
 
 usage() {
   cat <<'EOF'

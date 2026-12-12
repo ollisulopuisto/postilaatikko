@@ -58,11 +58,11 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/go/bin/wails
-          key: wails-${{ runner.os }}-${{ runner.arch }}-go1.26-v2.15.0
+          key: wails-${{ runner.os }}-${{ runner.arch }}-go1.26-v2.16.0
 
       - name: Install Wails CLI
         if: steps.wails.outputs.cache-hit != 'true'
-        run: env -u GOARCH go install github.com/wailsapp/wails/v2/cmd/wails@v2.15.0
+        run: env -u GOARCH go install github.com/wailsapp/wails/v2/cmd/wails@v2.16.0
 
       - name: Install frontend dependencies
         run: npm ci --prefix frontend
