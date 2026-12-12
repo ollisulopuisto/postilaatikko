@@ -23,7 +23,7 @@
     --text-secondary: hsl(0 0% 39%);          /* neutral_5 #636363 */
     --surface-hover: hsl(0 0% 89%);                    /* gray_2 */
     --danger: hsl(354 49% 32%);            /* destructive.base #78292E — deep red */
-    --app-text-on-danger: hsl(0 0% 99%);
+    --text-on-danger: hsl(0 0% 99%);
     --border: hsl(0 0% 84%);                    /* gray_1 #D7D7D7 */
     --border-strong: hsl(0 0% 84%);
     --focus-ring: hsl(188 100% 18%);                  /* accent_blue (deep teal) */
@@ -59,7 +59,7 @@
     --text-secondary: hsl(0 0% 75%);          /* neutral_8 #BEBEBE */
     --surface-hover: hsl(0 0% 20%);
     --danger: hsl(1 95% 81%);              /* destructive.base #FDA1A0 — soft pink-red */
-    --app-text-on-danger: hsl(0 0% 15%);    /* dark text on light pink */
+    --text-on-danger: hsl(0 0% 15%);    /* dark text on light pink */
     --border: hsl(0 0% 28%);                    /* neutral_4 #484848 — visible */
     --border-strong: hsl(0 0% 28%);
     --focus-ring: hsl(188 67% 63%);                   /* accent_blue */

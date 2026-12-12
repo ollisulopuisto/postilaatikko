@@ -21,7 +21,7 @@
     --surface-hover: hsl(228 23% 21%);                 /* bg_highlight */
       /* fg */
     --danger: hsl(349 89% 72%);            /* red #F7768E */
-    --app-text-on-danger: hsl(235 19% 13%); /* bg */
+    --text-on-danger: hsl(235 19% 13%); /* bg */
     --border: hsl(228 23% 21%);                 /* bg_highlight */
     --border-strong: hsl(228 23% 21%);                  /* bg_highlight */
     --focus-ring: hsl(221 89% 72%);                   /* blue */

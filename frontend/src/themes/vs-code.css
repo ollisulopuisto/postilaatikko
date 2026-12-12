@@ -17,7 +17,7 @@
     --text-secondary: hsl(0 0% 38%);      /* activityBar.inactiveForeground #616161 */
     --surface-hover: hsl(0 0% 90%);
     --danger: hsl(3 92% 63%);          /* errorForeground #F85149 */
-    --app-text-on-danger: hsl(0 0% 100%);
+    --text-on-danger: hsl(0 0% 100%);
     --border: hsl(0 0% 81%);                /* input.border #CECECE */
     --border-strong: hsl(0 0% 81%);
     --focus-ring: hsl(209 100% 36%);              /* VS Code blue */
@@ -52,7 +52,7 @@
     --text-secondary: hsl(0 0% 53%);      /* activityBar.inactiveForeground #868686 */
     --surface-hover: hsl(0 0% 19%);
     --danger: hsl(3 92% 63%);          /* errorForeground #F85149 */
-    --app-text-on-danger: hsl(0 0% 100%);
+    --text-on-danger: hsl(0 0% 100%);
     --border: hsl(0 0% 24%);                /* dropdown.border #3C3C3C */
     --border-strong: hsl(0 0% 19%);
     --focus-ring: hsl(208 100% 42%);              /* VS Code blue */

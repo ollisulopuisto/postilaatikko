@@ -7,11 +7,11 @@ import { join } from 'node:path'
 // family sets values for them; shadcn names survive only as aliases in one
 // file (owner 2026-12-13, Selkeä Decisions).
 const themesDir = new URL('../src/themes/', import.meta.url).pathname
-const selkea = await readFile(join(themesDir, 'selkea-tokens.css'), 'utf8')
+const selkea = await readFile(join(themesDir, 'selkea-tokens-vars.css'), 'utf8')
 const aliases = await readFile(join(themesDir, '_aliases.css'), 'utf8')
 const families = []
 for (const name of (await readdir(themesDir)).sort()) {
-  if (name.startsWith('_') || name === 'selkea-tokens.css' || !name.endsWith('.css')) continue
+  if (name.startsWith('_') || name === 'selkea-tokens-vars.css' || !name.endsWith('.css')) continue
   families.push([name, await readFile(join(themesDir, name), 'utf8')])
 }
 const declared = text => new Set([...text.matchAll(/(--[a-z0-9-]+)\s*:/g)].map(m => m[1]))
@@ -20,7 +20,7 @@ const shadcn = ['--background', '--foreground', '--card', '--card-foreground', '
 
 test('the Selkeä copy holds only custom properties', () => {
   assert.doesNotMatch(selkea, /^\s*\.[a-z]/m, 'type classes would override Tailwind utilities')
-  for (const name of ['--surface-app', '--surface-panel', '--surface-raised', '--text', '--text-secondary', '--accent', '--focus-ring', '--danger', '--border']) {
+  for (const name of ['--surface-app', '--surface-panel', '--surface-raised', '--text', '--text-secondary', '--accent', '--focus-ring', '--danger', '--text-on-danger', '--border']) {
     assert.ok(semantic.has(name), name)
   }
 })

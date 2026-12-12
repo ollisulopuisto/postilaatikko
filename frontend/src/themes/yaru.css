@@ -16,7 +16,7 @@
     --text-secondary: hsl(0 0% 53%);          /* $ash #878787 */
     --surface-hover: hsl(0 0% 92%);
     --danger: hsl(354 80% 43%);            /* $red #C7162B */
-    --app-text-on-danger: hsl(0 0% 100%);
+    --text-on-danger: hsl(0 0% 100%);
     --border: hsl(0 0% 73%);                    /* $borders_color (darken bg 18%) */
     --border-strong: hsl(0 0% 73%);
     --focus-ring: hsl(14 82% 52%);                    /* $orange */
@@ -52,7 +52,7 @@
     --text-secondary: hsl(0 0% 53%);          /* $ash #878787 */
     --surface-hover: hsl(0 0% 24%);
     --danger: hsl(354 80% 33%);            /* darken($red, 10%) */
-    --app-text-on-danger: hsl(0 0% 100%);
+    --text-on-danger: hsl(0 0% 100%);
     --border: hsl(0 0% 24%);                    /* matches secondary (Aerion convention) */
     --border-strong: hsl(0 0% 24%);
     --focus-ring: hsl(14 82% 52%);                    /* $orange */

@@ -17,7 +17,7 @@
     --text-secondary: hsl(213 11% 39%);       /* neutral.9 #59636E */
     --surface-hover: hsl(210 23% 95%);                 /* neutral.2 */
     --danger: hsl(356 71% 47%);            /* red.5 #CF222E */
-    --app-text-on-danger: hsl(0 0% 100%);
+    --text-on-danger: hsl(0 0% 100%);
     --border: hsl(210 18% 85%);                 /* neutral.6 #D1D9E0 */
     --border-strong: hsl(210 18% 85%);
     --focus-ring: hsl(130 54% 39%);                   /* GitHub green */
@@ -55,7 +55,7 @@
     --text-secondary: hsl(215 8% 60%);        /* fgColor.muted #9198A1 */
     --surface-hover: hsl(215 14% 18%);
     --danger: hsl(3 56% 50%);              /* red.5 dimmed #C93C37 */
-    --app-text-on-danger: hsl(213 73% 96%);
+    --text-on-danger: hsl(213 73% 96%);
     --border: hsl(213 12% 27%);                 /* borderColor.default #3D444D */
     --border-strong: hsl(213 12% 27%);
     --focus-ring: hsl(124 41% 35%);                   /* Soft Dark green */
@@ -91,7 +91,7 @@
     --text-secondary: hsl(215 8% 60%);        /* neutral.8 #9198A1 */
     --surface-hover: hsl(213 25% 11%);                 /* neutral.1 */
     --danger: hsl(3 92% 63%);              /* red.4 dark #F85149 */
-    --app-text-on-danger: hsl(0 0% 100%);
+    --text-on-danger: hsl(0 0% 100%);
     --border: hsl(213 12% 27%);                 /* neutral.6 #3D444D */
     --border-strong: hsl(213 12% 27%);
     --focus-ring: hsl(130 54% 39%);                   /* GitHub green */

@@ -15,7 +15,7 @@
     --text-secondary: hsl(220 8.9% 46.1%);
     --surface-hover: hsl(220 14.3% 95.9%);
     --danger: hsl(0 84.2% 60.2%);
-    --app-text-on-danger: hsl(210 20% 98%);
+    --text-on-danger: hsl(210 20% 98%);
     --border: hsl(220 13% 91%);
     --border-strong: hsl(220 13% 91%);
     --focus-ring: hsl(262.1 83.3% 57.8%);
@@ -35,7 +35,7 @@
     --text-secondary: hsl(220 8.9% 46.1%);
     --surface-hover: hsl(220 14.3% 95.9%);
     --danger: hsl(0 84.2% 60.2%);
-    --app-text-on-danger: hsl(210 20% 98%);
+    --text-on-danger: hsl(210 20% 98%);
     --border: hsl(220 13% 91%);
     --border-strong: hsl(220 13% 91%);
     --focus-ring: hsl(217 91% 60%);
@@ -55,7 +55,7 @@
     --text-secondary: hsl(220 8.9% 46.1%);
     --surface-hover: hsl(220 14.3% 95.9%);
     --danger: hsl(0 84.2% 60.2%);
-    --app-text-on-danger: hsl(210 20% 98%);
+    --text-on-danger: hsl(210 20% 98%);
     --border: hsl(220 13% 91%);
     --border-strong: hsl(220 13% 91%);
     --focus-ring: hsl(25 95% 53%);
@@ -75,7 +75,7 @@
     --text-secondary: hsl(220 8.9% 40%);
     --surface-hover: hsl(210 8% 82%);
     --danger: hsl(0 84.2% 60.2%);
-    --app-text-on-danger: hsl(210 20% 98%);
+    --text-on-danger: hsl(210 20% 98%);
     --border: hsl(210 8% 78%);
     --border-strong: hsl(210 8% 78%);
     --focus-ring: hsl(215 10% 45%);
@@ -95,7 +95,7 @@
     --text-secondary: hsl(240 3% 63%);
     --surface-hover: hsl(207 67% 51%);
     --danger: hsl(0 62.8% 30.6%);
-    --app-text-on-danger: hsl(210 20% 98%);
+    --text-on-danger: hsl(210 20% 98%);
     --border: hsl(240 7% 20%);
     --border-strong: hsl(240 7% 20%);
     --focus-ring: hsl(207 85% 40%);
@@ -114,7 +114,7 @@
     --text-secondary: hsl(217 8% 65%);
     --surface-hover: hsl(215 15% 16%);
     --danger: hsl(0 62.8% 30.6%);
-    --app-text-on-danger: hsl(210 20% 98%);
+    --text-on-danger: hsl(210 20% 98%);
     --border: hsl(215 15% 16%);
     --border-strong: hsl(215 15% 16%);
     --focus-ring: hsl(215 10% 50%);
@@ -134,7 +134,7 @@
     --text-secondary: hsl(217 8% 65%);
     --surface-hover: hsl(210 10% 20%);
     --danger: hsl(0 62.8% 30.6%);
-    --app-text-on-danger: hsl(210 20% 98%);
+    --text-on-danger: hsl(210 20% 98%);
     --border: hsl(210 10% 20%);
     --border-strong: hsl(210 10% 20%);
     --focus-ring: hsl(215 10% 50%);

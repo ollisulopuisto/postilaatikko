@@ -22,7 +22,7 @@ export default {
         foreground: token('--text'),
         primary: { DEFAULT: token('--accent'), foreground: token('--text-on-accent') },
         secondary: { DEFAULT: token('--surface-sunken'), foreground: token('--text') },
-        destructive: { DEFAULT: token('--danger'), foreground: token('--app-text-on-danger') },
+        destructive: { DEFAULT: token('--danger'), foreground: token('--text-on-danger') },
         muted: { DEFAULT: token('--surface-sunken'), foreground: token('--text-secondary') },
         accent: { DEFAULT: token('--surface-hover'), foreground: token('--text') },
         popover: { DEFAULT: token('--surface-raised'), foreground: token('--text') },

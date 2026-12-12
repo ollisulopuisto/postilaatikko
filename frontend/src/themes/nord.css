@@ -19,7 +19,7 @@
     --text-secondary: hsl(220 17% 36%);       /* nord3 #4C566A */
     --surface-hover: hsl(219 27% 92%);                 /* nord5 */
     --danger: hsl(354 39% 56%);            /* nord11 #BF616A — Aurora red */
-    --app-text-on-danger: hsl(219 28% 95%); /* nord6 */
+    --text-on-danger: hsl(219 28% 95%); /* nord6 */
     --border: hsl(219 28% 88%);                 /* nord4 #D8DEE9 */
     --border-strong: hsl(219 28% 88%);                  /* nord4 */
     --focus-ring: hsl(213 32% 52%);                   /* nord10 */
@@ -56,7 +56,7 @@
     --text-secondary: hsl(219 28% 88%);       /* nord4 #D8DEE9 — dimmer than fg (nord6) */
     --surface-hover: hsl(222 16% 28%);                 /* nord1 */
     --danger: hsl(354 39% 56%);            /* nord11 #BF616A — Aurora red */
-    --app-text-on-danger: hsl(219 28% 95%); /* nord6 */
+    --text-on-danger: hsl(219 28% 95%); /* nord6 */
     --border: hsl(220 17% 36%);                 /* nord3 #4C566A */
     --border-strong: hsl(220 17% 36%);                  /* nord3 */
     --focus-ring: hsl(193 43% 67%);                   /* nord8 */

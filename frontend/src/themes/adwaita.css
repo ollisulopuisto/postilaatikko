@@ -19,7 +19,7 @@
     --surface-hover: hsl(240 5% 92%);                  /* sidebar_bg */
        /* foreground */
     --danger: hsl(357 79% 49%);            /* destructive_bg #E01B24 */
-    --app-text-on-danger: hsl(0 0% 100%);   /* destructive_fg */
+    --text-on-danger: hsl(0 0% 100%);   /* destructive_fg */
     --border: hsl(0 0% 83%);                    /* derived: ~12% darker than window */
     --border-strong: hsl(0 0% 83%);                     /* same as border */
     --focus-ring: hsl(213 76% 55%);                   /* Adwaita blue (matches primary) */
@@ -58,7 +58,7 @@
     --surface-hover: hsl(240 4% 19%);                  /* same tier */
         /* foreground */
     --danger: hsl(356 75% 43%);            /* destructive_bg #C01C28 */
-    --app-text-on-danger: hsl(0 0% 100%);   /* destructive_fg */
+    --text-on-danger: hsl(0 0% 100%);   /* destructive_fg */
     --border: hsl(240 3% 27%);                  /* rgba(255,255,255,0.15) over window_bg */
     --border-strong: hsl(240 3% 27%);                   /* same as border */
     --focus-ring: hsl(213 76% 55%);                   /* Adwaita blue */

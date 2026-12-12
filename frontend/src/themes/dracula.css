@@ -20,7 +20,7 @@
     --surface-hover: hsl(232 14% 31%);                 /* Selection */
        /* Foreground */
     --danger: hsl(0 100% 67%);             /* Red #FF5555 */
-    --app-text-on-danger: hsl(231 15% 18%); /* Background */
+    --text-on-danger: hsl(231 15% 18%); /* Background */
     --border: hsl(232 14% 31%);                 /* Selection */
     --border-strong: hsl(232 14% 31%);                  /* Selection */
     --focus-ring: hsl(265 89% 78%);                   /* Purple */

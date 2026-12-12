@@ -16,7 +16,7 @@
     --text-secondary: hsl(210 11% 49%);       /* Window ForegroundInactive #707D8A */
     --surface-hover: hsl(210 8% 90%);
     --danger: hsl(354 67% 56%);            /* ForegroundNegative #DA4453 — KDE standard red */
-    --app-text-on-danger: hsl(0 0% 100%);
+    --text-on-danger: hsl(0 0% 100%);
     --border: hsl(210 8% 80%);                  /* derived: visible on white view */
     --border-strong: hsl(210 8% 80%);
     --focus-ring: hsl(200 80% 58%);                   /* Breeze blue */
@@ -51,7 +51,7 @@
     --text-secondary: hsl(210 9% 66%);        /* Window ForegroundInactive #A1A9B1 */
     --surface-hover: hsl(215 9% 17%);
     --danger: hsl(354 67% 56%);            /* ForegroundNegative #DA4453 */
-    --app-text-on-danger: hsl(0 0% 99%);
+    --text-on-danger: hsl(0 0% 99%);
     --border: hsl(215 6% 24%);                  /* derived: visible against secondary */
     --border-strong: hsl(215 6% 24%);
     --focus-ring: hsl(200 80% 58%);                   /* Breeze blue */
