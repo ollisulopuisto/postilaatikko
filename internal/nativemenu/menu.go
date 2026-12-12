@@ -52,6 +52,7 @@ type Controller struct {
 	hints     map[*menu.MenuItem]string
 	titles    map[string][]*menu.MenuItem // submenus by label key
 	meta      map[*menu.MenuItem]itemMeta
+	taskNames map[string]string // contextual menu title per view, in the app language
 }
 
 type itemMeta struct {
@@ -227,6 +228,9 @@ func (c *Controller) applyState(state State) bool {
 		submenu = c.taskViews[view]
 	}
 	label := map[string]string{"mail": "Message", "calendar": "Event", "contacts": "Contact"}[view]
+	if name := c.taskNames[view]; name != "" {
+		label = name
+	}
 	if c.taskMenu != nil && (c.taskMenu.Label != label || c.taskMenu.SubMenu != submenu) {
 		c.taskMenu.Label = label
 		c.taskMenu.SubMenu = submenu
@@ -273,6 +277,12 @@ func (c *Controller) ApplyLabels(labels Labels) bool {
 		text = strings.TrimSpace(text)
 		if text == "" {
 			continue
+		}
+		if view, ok := map[string]string{"menu.message": "mail", "menu.event": "calendar", "menu.contact": "contacts"}[key]; ok {
+			if c.taskNames == nil {
+				c.taskNames = map[string]string{}
+			}
+			c.taskNames[view] = text
 		}
 		for _, sub := range c.titles[key] {
 			if sub.Label != text {

@@ -53,3 +53,16 @@ func TestEverySubmenuHasALabelKey(t *testing.T) {
 	}
 	walk(Catalog())
 }
+
+// The contextual menu (Message / Event / Contact) is retitled on every view
+// change; it must keep the app-language name instead of the English one.
+func TestContextMenuTitleKeepsTranslationAcrossViews(t *testing.T) {
+	c := New()
+	c.ApplyLabels(Labels{Titles: map[string]string{"menu.message": "Viesti", "menu.event": "Tapahtuma", "menu.contact": "Yhteystieto"}})
+	for view, want := range map[string]string{"mail": "Viesti", "calendar": "Tapahtuma", "contacts": "Yhteystieto"} {
+		c.applyState(State{View: view, Epoch: c.epoch + 1})
+		if c.taskMenu.Label != want {
+			t.Fatalf("view %s: menu title %q, want %q", view, c.taskMenu.Label, want)
+		}
+	}
+}
