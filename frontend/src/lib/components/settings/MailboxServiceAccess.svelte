@@ -2,6 +2,7 @@
   import { onMount } from 'svelte'
   import { Button } from '$lib/components/ui/button'
   import { _ } from '$lib/i18n'
+  import MailboxServiceSummary from './MailboxServiceSummary.svelte'
   // @ts-ignore - Wails binding path
   import {
     EnableMailboxServiceAccountManagement,
@@ -206,6 +207,8 @@
     <h3 class="text-sm font-medium">{$_('settingsGeneral.mailboxService')}</h3>
     <p class="text-xs text-muted-foreground">{$_('settingsGeneral.mailboxServiceHelp')}</p>
   </div>
+
+  <MailboxServiceSummary />
 
   <div class="space-y-2 border-t border-border pt-3">
     <h4 class="text-sm font-medium">{$_('settingsGeneral.mailboxServicePairTitle')}</h4>

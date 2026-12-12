@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Settings → General now opens with a card that says where your mail comes from: a server on another computer (named, e.g. "budjettirajoite") or the service on this computer, and whether it is connected.
+
 ## Postilaatikko 2026.12.11.4
 
 - The macOS menu bar follows the app language and uses the same names as the rest of the app (Arkisto, Muokkaa, Näytä, Viesti…; "Uusi viesti", "Merkitse myöhemmäksi"). It changes along with the language setting. The system Window and app menus are still provided by macOS/Wails.

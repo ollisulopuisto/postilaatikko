@@ -1,4 +1,5 @@
 <script lang="ts">
+  import MailboxServiceSummary from './MailboxServiceSummary.svelte'
   import Icon from '@iconify/svelte'
   import * as Select from '$lib/components/ui/select'
   import { Label } from '$lib/components/ui/label'
@@ -228,6 +229,7 @@
 </script>
 
 <div class="space-y-6">
+  <MailboxServiceSummary />
   <!-- Display Section -->
   <div class="space-y-4">
     <h3 class="text-sm font-medium flex items-center gap-2">
