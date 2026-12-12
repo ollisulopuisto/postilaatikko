@@ -538,7 +538,8 @@
     "readerConversation": "Keskustelu",
     "readerTraditional": "Perinteinen",
     "addToCalendar": "Lisää kalenteriin",
-    "addToCalendarFailed": "Kalenteritapahtumaa ei voitu luoda"
+    "addToCalendarFailed": "Kalenteritapahtumaa ei voitu luoda",
+    "dateAtTime": "{date} klo {time}"
   },
   "composer": {
     "senderFromHistory": {

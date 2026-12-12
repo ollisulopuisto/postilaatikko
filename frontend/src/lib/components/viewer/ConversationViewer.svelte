@@ -988,7 +988,13 @@
 
   function formatDate(dateStr: any): string {
     const date = new Date(dateStr)
-    return `${date.toLocaleDateString()} at ${date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+    return $_('viewer.dateAtTime', { values: { date: date.toLocaleDateString(), time: date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) } })
+  }
+
+  // Compact date and time for the avatar rail: "9.12. 08.00".
+  function formatShortDate(dateStr: any): string {
+    const date = new Date(dateStr)
+    return `${date.toLocaleDateString([], { day: 'numeric', month: 'numeric' })} ${date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
   }
 
   // Parse recipient list (JSON array format from backend)
@@ -2357,19 +2363,22 @@
                 <div class={readerMode === 'conversation' ? `conversation-bubble-row flex items-start gap-2.5 ${bubble?.side === 'right' ? 'justify-start flex-row-reverse' : 'justify-start'}` : ''}>
                   {#if readerMode === 'conversation' && getShowViewerCircles() && !expandedHeaders.has(msg.id)}
                     {@const avatarPhoto = contactPhotos.get(msg.fromEmail)}
-                    <div class="conversation-bubble-avatar shrink-0 mt-1">
-                      <Avatar
-                        email={msg.fromEmail}
-                        name={msg.fromName}
-                        size={40}
-                        photoData={avatarPhoto?.data}
-                        photoMediaType={avatarPhoto?.mediaType}
-
-                      />
+                    <!-- Option C (owner 2026-12-12): avatar and time ride the edge of a scrolling message. -->
+                    <div class="conversation-bubble-avatar shrink-0 mt-1 self-stretch">
+                      <div class="bubble-avatar-rail flex flex-col items-center gap-1">
+                        <Avatar
+                          email={msg.fromEmail}
+                          name={msg.fromName}
+                          size={40}
+                          photoData={avatarPhoto?.data}
+                          photoMediaType={avatarPhoto?.mediaType}
+                        />
+                        <span class="bubble-avatar-time text-center text-[10px] leading-tight text-muted-foreground">{formatShortDate(msg.date)}</span>
+                      </div>
                     </div>
                   {/if}
                   <div
-                    class="spark-message-card border rounded-lg overflow-hidden transition-all {readerMode === 'conversation' ? 'conversation-bubble ' + (bubble?.side === 'right' ? 'bubble-right' : 'bubble-left') : ''} {focusedMessageId === msg.id ? 'border-primary ring-2 ring-primary/20' : 'border-border'}"
+                    class="spark-message-card border rounded-lg overflow-hidden transition-all {readerMode === 'conversation' ? 'conversation-bubble ' + (bubble?.side === 'right' ? 'bubble-right' : 'bubble-left') + (getShowViewerCircles() && !expandedHeaders.has(msg.id) ? ' has-avatar-rail' : '') : ''} {focusedMessageId === msg.id ? 'border-primary ring-2 ring-primary/20' : 'border-border'}"
                     style={readerMode === 'conversation' ? `--bubble-accent: ${bubble?.accent || 'hsl(var(--primary))'}` : undefined}
                     data-native-row data-message-id={msg.id}
                     tabindex="-1"
@@ -2897,9 +2906,15 @@
     border-right: 1px solid hsl(var(--border));
   }
   @media (max-width: 800px) { .conversation-bubble { width: 90%; } }
-  /* #448: the sender line stays visible while a long message scrolls, just
-     below the pinned thread header. */
-  .conversation-bubble .bubble-heading {
+  /* Option C (owner 2026-12-12): the avatar and time travel down the edge of
+     a scrolling message, just below the pinned thread header. */
+  .bubble-avatar-rail {
+    position: sticky;
+    top: calc(var(--thread-head-height, 0px) + 0.5rem);
+  }
+  .bubble-avatar-time { max-width: 3.25rem; }
+  /* #448: without an avatar rail, the sender line stays visible instead. */
+  .conversation-bubble:not(.has-avatar-rail) .bubble-heading {
     position: sticky;
     top: var(--thread-head-height, 0px);
     z-index: 1;
