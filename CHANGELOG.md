@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- The menu bar's Message / Event / Contact menu no longer switches back to English ("Message") when the view changes.
 - Dark mail content no longer shows a darker box inside the message bubble: a darkened mail now takes the exact colour of its bubble, including the per-sender tint.
 - Settings → General now opens with a card that says where your mail comes from: a server on another computer (named, e.g. "budjettirajoite") or the service on this computer, and whether it is connected.
 
