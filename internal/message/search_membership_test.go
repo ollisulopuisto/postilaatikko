@@ -82,7 +82,7 @@ func collapseRefs(t *testing.T, s *Store) {
 	defer conn.Close()
 	for _, q := range []string{
 		`PRAGMA legacy_alter_table = ON`,
-		`CREATE TABLE gmail_message_refs_new (account_id TEXT NOT NULL, folder_id TEXT NOT NULL, provider_id TEXT NOT NULL, message_id TEXT NOT NULL, PRIMARY KEY(account_id,folder_id,provider_id))`,
+		`CREATE TABLE gmail_message_refs_new (account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE, folder_id TEXT NOT NULL REFERENCES folders(id) ON DELETE CASCADE, provider_id TEXT NOT NULL, message_id TEXT NOT NULL REFERENCES messages(id) ON DELETE CASCADE, PRIMARY KEY(account_id,folder_id,provider_id))`,
 		`INSERT INTO gmail_message_refs_new SELECT account_id, folder_id, provider_id, message_id FROM gmail_message_refs`,
 		`DROP TABLE gmail_message_refs`,
 		`ALTER TABLE gmail_message_refs_new RENAME TO gmail_message_refs`,
