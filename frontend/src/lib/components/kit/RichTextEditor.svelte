@@ -133,15 +133,15 @@
     border-radius: 0.25rem;
     font-size: 0.8rem;
     line-height: 1;
-    color: hsl(var(--muted-foreground));
+    color: var(--muted-foreground);
   }
   .rte-btn:hover:not(:disabled) {
-    background: hsl(var(--muted));
-    color: hsl(var(--foreground));
+    background: var(--muted);
+    color: var(--foreground);
   }
   .rte-btn.active {
-    background: hsl(var(--muted));
-    color: hsl(var(--foreground));
+    background: var(--muted);
+    color: var(--foreground);
   }
   .rte-btn:disabled {
     cursor: default;
@@ -150,7 +150,7 @@
     width: 1px;
     height: 1rem;
     margin: 0 0.25rem;
-    background: hsl(var(--border));
+    background: var(--border);
   }
   /* Guarantee a visible, clickable editing area even when empty. min-height
      on the wrapper covers the brief window before ProseMirror mounts; the
@@ -182,7 +182,7 @@
     list-style: decimal;
   }
   .rte-editor :global(a) {
-    color: hsl(var(--primary));
+    color: var(--primary);
     text-decoration: underline;
   }
   .rte-editor :global(.is-editor-empty:first-child::before) {
@@ -190,6 +190,6 @@
     float: left;
     height: 0;
     pointer-events: none;
-    color: hsl(var(--muted-foreground));
+    color: var(--muted-foreground);
   }
 </style>

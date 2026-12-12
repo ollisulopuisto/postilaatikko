@@ -3117,8 +3117,8 @@
   .compact-recipient-row > span { flex-shrink: 0; width: auto; }
   .compact-footer { min-height: 56px; padding: 8px 20px; flex-shrink: 0; flex-wrap: wrap; }
   .composer-formatting-panel { flex-shrink: 0; max-height: 112px; overflow: auto; }
-  .composer-formatting-panel :global([role="toolbar"]) { flex-wrap: wrap; border-top: 1px solid hsl(var(--border)); border-bottom: 0; }
-  .composer-compact-editor :global(.ProseMirror p.is-editor-empty:first-child::before) { color: hsl(var(--muted-foreground)); }
+  .composer-formatting-panel :global([role="toolbar"]) { flex-wrap: wrap; border-top: 1px solid var(--border); border-bottom: 0; }
+  .composer-compact-editor :global(.ProseMirror p.is-editor-empty:first-child::before) { color: var(--muted-foreground); }
   @media (prefers-reduced-motion: reduce) {
     .composer-formatting-panel { animation: none; }
   }
@@ -3142,7 +3142,7 @@
 
   :global(.composer-editor td),
   :global(.composer-editor th) {
-    border: 1px solid hsl(var(--border));
+    border: 1px solid var(--border);
     box-sizing: border-box;
     min-width: 1em;
     padding: 6px 8px;
@@ -3151,7 +3151,7 @@
   }
 
   :global(.composer-editor th) {
-    background-color: hsl(var(--muted));
+    background-color: var(--muted);
     font-weight: 600;
   }
 </style>

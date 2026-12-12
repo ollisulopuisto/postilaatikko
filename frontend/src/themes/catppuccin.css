@@ -6,25 +6,24 @@
   /* Catppuccin Latte — Saturated mid-lightness colors with white initials. */
   [data-theme="catppuccin-latte"] {
     color-scheme: light;
-    --background: 220 23% 95%;           /* base #EFF1F5 */
-    --foreground: 234 16% 35%;           /* text #4C4F69 */
-    --card: 220 23% 95%;                 /* base */
-    --card-foreground: 234 16% 35%;      /* text */
-    --popover: 220 23% 95%;              /* base */
-    --popover-foreground: 234 16% 35%;   /* text */
-    --primary: 266 85% 58%;              /* mauve #8839EF */
-    --primary-foreground: 220 23% 95%;   /* base */
-    --secondary: 223 16% 83%;            /* surface0 #CCD0DA */
-    --secondary-foreground: 234 16% 35%; /* text */
-    --muted: 223 16% 83%;                /* surface0 */
-    --muted-foreground: 233 13% 41%;     /* subtext1 #5C5F77 */
-    --accent: 223 16% 83%;               /* surface0 */
-    --accent-foreground: 234 16% 35%;    /* text */
-    --destructive: 347 87% 44%;          /* red #D20F39 */
-    --destructive-foreground: 220 23% 95%; /* base */
-    --border: 225 14% 77%;               /* surface1 #BCC0CC */
-    --input: 225 14% 77%;                /* surface1 */
-    --ring: 266 85% 58%;                 /* mauve */
+    --surface-app: hsl(220 23% 95%);           /* base #EFF1F5 */
+    --text: hsl(234 16% 35%);           /* text #4C4F69 */
+    --surface-panel: hsl(220 23% 95%);                 /* base */
+      /* text */
+    --surface-raised: hsl(220 23% 95%);              /* base */
+   /* text */
+    --accent: hsl(266 85% 58%);              /* mauve #8839EF */
+    --text-on-accent: hsl(220 23% 95%);   /* base */
+    --surface-sunken: hsl(223 16% 83%);            /* surface0 #CCD0DA */
+ /* text */
+    --text-secondary: hsl(233 13% 41%);     /* subtext1 #5C5F77 */
+    --surface-hover: hsl(223 16% 83%);               /* surface0 */
+    /* text */
+    --danger: hsl(347 87% 44%);          /* red #D20F39 */
+    --text-on-danger: hsl(220 23% 95%); /* base */
+    --border: hsl(225 14% 77%);               /* surface1 #BCC0CC */
+    --border-strong: hsl(225 14% 77%);                /* surface1 */
+    --focus-ring: hsl(266 85% 58%);                 /* mauve */
     /* Avatar palette: 14 distinct Catppuccin Latte colors with white initials. */
     --avatar-fg: 0 0% 100%;              /* white */
     --avatar-1:  11 56% 67%;             /* rosewater */
@@ -47,25 +46,20 @@
   [data-theme="catppuccin-frappe"] {
     color-scheme: dark;
     --dark-mail-bg-l: 8;                 /* override: lower than chrome L to minimize hue-rotate brown artifact */
-    --background: 229 19% 23%;           /* base #303446 */
-    --foreground: 227 70% 87%;           /* text #C6D0F5 */
-    --card: 229 19% 23%;                 /* base */
-    --card-foreground: 227 70% 87%;
-    --popover: 229 19% 23%;              /* base */
-    --popover-foreground: 227 70% 87%;
-    --primary: 277 59% 76%;              /* mauve #CA9EE6 */
-    --primary-foreground: 229 19% 23%;   /* base */
-    --secondary: 230 16% 30%;            /* surface0 #414559 */
-    --secondary-foreground: 227 70% 87%;
-    --muted: 230 16% 30%;                /* surface0 */
-    --muted-foreground: 227 44% 80%;     /* subtext1 #B5BFE2 */
-    --accent: 230 16% 30%;               /* surface0 */
-    --accent-foreground: 227 70% 87%;
-    --destructive: 359 68% 71%;          /* red #E78284 */
-    --destructive-foreground: 229 19% 23%; /* base */
-    --border: 227 15% 37%;               /* surface1 #51576D */
-    --input: 227 15% 37%;
-    --ring: 277 59% 76%;                 /* mauve */
+    --surface-app: hsl(229 19% 23%);           /* base #303446 */
+    --text: hsl(227 70% 87%);           /* text #C6D0F5 */
+    --surface-panel: hsl(229 19% 23%);                 /* base */
+    --surface-raised: hsl(229 19% 23%);              /* base */
+    --accent: hsl(277 59% 76%);              /* mauve #CA9EE6 */
+    --text-on-accent: hsl(229 19% 23%);   /* base */
+    --surface-sunken: hsl(230 16% 30%);            /* surface0 #414559 */
+    --text-secondary: hsl(227 44% 80%);     /* subtext1 #B5BFE2 */
+    --surface-hover: hsl(230 16% 30%);               /* surface0 */
+    --danger: hsl(359 68% 71%);          /* red #E78284 */
+    --text-on-danger: hsl(229 19% 23%); /* base */
+    --border: hsl(227 15% 37%);               /* surface1 #51576D */
+    --border-strong: hsl(227 15% 37%);
+    --focus-ring: hsl(277 59% 76%);                 /* mauve */
     /* Avatar palette: 14 distinct Catppuccin Frappé colors with dark initials. */
     --avatar-fg: 229 19% 23%;            /* base */
     --avatar-1:  10 57% 88%;             /* rosewater #F2D5CF */
@@ -88,25 +82,20 @@
   [data-theme="catppuccin-macchiato"] {
     color-scheme: dark;
     --dark-mail-bg-l: 8;                 /* override: lower than chrome L to minimize hue-rotate brown artifact */
-    --background: 232 23% 18%;           /* base #24273A */
-    --foreground: 227 68% 88%;           /* text #CAD3F5 */
-    --card: 232 23% 18%;                 /* base */
-    --card-foreground: 227 68% 88%;
-    --popover: 232 23% 18%;              /* base */
-    --popover-foreground: 227 68% 88%;
-    --primary: 267 83% 80%;              /* mauve #C6A0F6 */
-    --primary-foreground: 232 23% 18%;   /* base */
-    --secondary: 230 19% 26%;            /* surface0 #363A4F */
-    --secondary-foreground: 227 68% 88%;
-    --muted: 230 19% 26%;                /* surface0 */
-    --muted-foreground: 228 39% 80%;     /* subtext1 #B8C0E0 */
-    --accent: 230 19% 26%;               /* surface0 */
-    --accent-foreground: 227 68% 88%;
-    --destructive: 351 74% 73%;          /* red #ED8796 */
-    --destructive-foreground: 232 23% 18%; /* base */
-    --border: 231 16% 34%;               /* surface1 #494D64 */
-    --input: 231 16% 34%;
-    --ring: 267 83% 80%;                 /* mauve */
+    --surface-app: hsl(232 23% 18%);           /* base #24273A */
+    --text: hsl(227 68% 88%);           /* text #CAD3F5 */
+    --surface-panel: hsl(232 23% 18%);                 /* base */
+    --surface-raised: hsl(232 23% 18%);              /* base */
+    --accent: hsl(267 83% 80%);              /* mauve #C6A0F6 */
+    --text-on-accent: hsl(232 23% 18%);   /* base */
+    --surface-sunken: hsl(230 19% 26%);            /* surface0 #363A4F */
+    --text-secondary: hsl(228 39% 80%);     /* subtext1 #B8C0E0 */
+    --surface-hover: hsl(230 19% 26%);               /* surface0 */
+    --danger: hsl(351 74% 73%);          /* red #ED8796 */
+    --text-on-danger: hsl(232 23% 18%); /* base */
+    --border: hsl(231 16% 34%);               /* surface1 #494D64 */
+    --border-strong: hsl(231 16% 34%);
+    --focus-ring: hsl(267 83% 80%);                 /* mauve */
     /* Avatar palette: 14 distinct Catppuccin Macchiato colors with dark initials. */
     --avatar-fg: 232 23% 18%;            /* base */
     --avatar-1:  10 59% 90%;             /* rosewater #F4DBD6 */
@@ -129,25 +118,24 @@
   [data-theme="catppuccin-mocha"] {
     color-scheme: dark;
     --dark-mail-bg-l: 8;                 /* override: lower than chrome L to minimize hue-rotate brown artifact */
-    --background: 240 21% 15%;           /* base #1E1E2E */
-    --foreground: 226 64% 88%;           /* text #CDD6F4 */
-    --card: 240 21% 15%;                 /* base */
-    --card-foreground: 226 64% 88%;      /* text */
-    --popover: 240 21% 15%;              /* base */
-    --popover-foreground: 226 64% 88%;   /* text */
-    --primary: 267 84% 81%;              /* mauve #CBA6F7 */
-    --primary-foreground: 240 21% 15%;   /* base */
-    --secondary: 237 16% 23%;            /* surface0 #313244 */
-    --secondary-foreground: 226 64% 88%; /* text */
-    --muted: 237 16% 23%;                /* surface0 */
-    --muted-foreground: 227 36% 80%;     /* subtext1 #BAC2DE */
-    --accent: 237 16% 23%;               /* surface0 */
-    --accent-foreground: 226 64% 88%;    /* text */
-    --destructive: 343 81% 75%;          /* red #F38BA8 */
-    --destructive-foreground: 240 21% 15%; /* base */
-    --border: 234 13% 31%;               /* surface1 #45475A */
-    --input: 234 13% 31%;                /* surface1 */
-    --ring: 267 84% 81%;                 /* mauve */
+    --surface-app: hsl(240 21% 15%);           /* base #1E1E2E */
+    --text: hsl(226 64% 88%);           /* text #CDD6F4 */
+    --surface-panel: hsl(240 21% 15%);                 /* base */
+      /* text */
+    --surface-raised: hsl(240 21% 15%);              /* base */
+   /* text */
+    --accent: hsl(267 84% 81%);              /* mauve #CBA6F7 */
+    --text-on-accent: hsl(240 21% 15%);   /* base */
+    --surface-sunken: hsl(237 16% 23%);            /* surface0 #313244 */
+ /* text */
+    --text-secondary: hsl(227 36% 80%);     /* subtext1 #BAC2DE */
+    --surface-hover: hsl(237 16% 23%);               /* surface0 */
+    /* text */
+    --danger: hsl(343 81% 75%);          /* red #F38BA8 */
+    --text-on-danger: hsl(240 21% 15%); /* base */
+    --border: hsl(234 13% 31%);               /* surface1 #45475A */
+    --border-strong: hsl(234 13% 31%);                /* surface1 */
+    --focus-ring: hsl(267 84% 81%);                 /* mauve */
     /* Avatar palette: 14 distinct Catppuccin pastel colors with dark initials. */
     --avatar-fg: 240 21% 15%;            /* base — dark text on light pastels */
     --avatar-1:  10 56% 91%;             /* rosewater */

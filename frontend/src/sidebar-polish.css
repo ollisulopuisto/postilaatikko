@@ -200,13 +200,13 @@
 
 /* The selected account in the reference is a full blue pill, not a pale tint. */
 .spark-sidebar-rebuilt:not(.spark-sidebar-collapsed) .sidebar-inbox-account.bg-primary\/10 {
-  background: hsl(var(--primary)) !important;
-  color: hsl(var(--primary-foreground)) !important;
+  background: var(--primary) !important;
+  color: var(--primary-foreground) !important;
 }
 
 .spark-sidebar-rebuilt:not(.spark-sidebar-collapsed) .sidebar-inbox-account.bg-primary\/10:hover {
-  background: hsl(var(--primary) / 0.92) !important;
-  color: hsl(var(--primary-foreground)) !important;
+  background: color-mix(in srgb, var(--primary) 92%, transparent) !important;
+  color: var(--primary-foreground) !important;
 }
 
 /* Unread values are aligned at the right edge as quiet numbers rather than
@@ -309,8 +309,8 @@
    chevrons. Draw it in CSS so no extra icon asset or component state is needed. */
 .spark-sidebar-rebuilt.spark-sidebar-collapsed .sidebar-collapse-nav-button {
   position: relative;
-  background: hsl(var(--muted) / 0.75);
-  color: hsl(var(--foreground));
+  background: color-mix(in srgb, var(--muted) 75%, transparent);
+  color: var(--foreground);
 }
 
 .spark-sidebar-rebuilt.spark-sidebar-collapsed .sidebar-collapse-nav-button > svg {

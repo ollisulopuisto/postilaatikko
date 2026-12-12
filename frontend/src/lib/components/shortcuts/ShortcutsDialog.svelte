@@ -131,7 +131,7 @@
                         <span class="sr-only">{combo.spoken}</span>
                         <span class="inline-flex items-center gap-0.5" aria-hidden="true">
                           {#each combo.caps as cap, j (j)}
-                            <kbd class="inline-flex h-6 min-w-6 items-center justify-center rounded border border-border bg-muted px-1.5 font-sans text-xs font-medium leading-none text-foreground shadow-[inset_0_-1px_0_hsl(var(--border))]">{cap}</kbd>
+                            <kbd class="inline-flex h-6 min-w-6 items-center justify-center rounded border border-border bg-muted px-1.5 font-sans text-xs font-medium leading-none text-foreground shadow-[inset_0_-1px_0_var(--border)]">{cap}</kbd>
                           {/each}
                         </span>
                       {/each}

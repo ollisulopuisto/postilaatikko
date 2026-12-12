@@ -146,20 +146,19 @@
 
   function getChromeBgHsl(): string {
     const styles = getComputedStyle(document.documentElement)
-    const bg = styles.getPropertyValue('--background').trim()
-    return bg ? `hsl(${bg})` : '#000'
+    return styles.getPropertyValue('--surface-app').trim() || '#000'
   }
 
   // Simple mail in a bubble reads like plain text: app colours, size and font.
   function simpleBubbleStyles(): string {
     const styles = getComputedStyle(document.documentElement)
-    const fg = styles.getPropertyValue('--foreground').trim()
+    const fg = styles.getPropertyValue('--text').trim()
     const scheme = styles.colorScheme.trim() === 'dark' ? 'dark' : 'light'
     // color-scheme stays "normal" like the iframe element's own: a mismatch
     // makes WebKit paint the frame opaque instead of transparent.
     return `html { color-scheme: normal; background: transparent; }
       html, body { margin: 0 !important; padding: 0 !important; }
-      body { background: transparent; font-family: system-ui, sans-serif; font-size: 14px; line-height: 1.5; color: ${fg ? `hsl(${fg})` : 'inherit'}; }
+      body { background: transparent; font-family: system-ui, sans-serif; font-size: 14px; line-height: 1.5; color: ${fg || 'inherit'}; }
       a { color: ${scheme === 'dark' ? '#60a5fa' : '#2563eb'}; }
       blockquote:not([style]), blockquote { color: inherit; opacity: 0.75; }
       body pre, body code { font-family: ui-monospace, monospace; }

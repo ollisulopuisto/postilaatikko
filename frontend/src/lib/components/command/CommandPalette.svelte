@@ -300,7 +300,7 @@
                 <!-- Shortcut pill -->
                 {#if cmd.shortcut}
                   <div class="shrink-0">
-                    <kbd class="inline-flex h-5 items-center justify-center rounded border border-border/80 bg-muted/80 px-1.5 font-sans text-[11px] font-medium text-foreground shadow-[inset_0_-1px_0_hsl(var(--border))]">
+                    <kbd class="inline-flex h-5 items-center justify-center rounded border border-border/80 bg-muted/80 px-1.5 font-sans text-[11px] font-medium text-foreground shadow-[inset_0_-1px_0_var(--border)]">
                       {cmd.shortcut}
                     </kbd>
                   </div>

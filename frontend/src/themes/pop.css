@@ -13,25 +13,20 @@
   /* Pop! Light — primary.base bg, secondary.base elevated cards. */
   [data-theme="pop-light"] {
     color-scheme: light;
-    --background: 0 0% 92%;                /* primary.base #EBEBEB */
-    --foreground: 0 0% 0%;                 /* neutral_10 #000000 */
-    --card: 0 0% 99%;                      /* secondary.base #FCFCFC */
-    --card-foreground: 0 0% 0%;
-    --popover: 0 0% 99%;                   /* secondary.base */
-    --popover-foreground: 0 0% 0%;
-    --primary: 188 100% 18%;               /* accent_blue #00525A — COSMIC Light deep teal */
-    --primary-foreground: 0 0% 99%;        /* white-ish text on deep teal */
-    --secondary: 0 0% 89%;                 /* gray_2 #E4E4E4 */
-    --secondary-foreground: 0 0% 0%;
-    --muted: 0 0% 89%;                     /* gray_2 */
-    --muted-foreground: 0 0% 39%;          /* neutral_5 #636363 */
-    --accent: 0 0% 89%;                    /* gray_2 */
-    --accent-foreground: 0 0% 0%;
-    --destructive: 354 49% 32%;            /* destructive.base #78292E — deep red */
-    --destructive-foreground: 0 0% 99%;
-    --border: 0 0% 84%;                    /* gray_1 #D7D7D7 */
-    --input: 0 0% 84%;
-    --ring: 188 100% 18%;                  /* accent_blue (deep teal) */
+    --surface-app: hsl(0 0% 92%);                /* primary.base #EBEBEB */
+    --text: hsl(0 0% 0%);                 /* neutral_10 #000000 */
+    --surface-panel: hsl(0 0% 99%);                      /* secondary.base #FCFCFC */
+    --surface-raised: hsl(0 0% 99%);                   /* secondary.base */
+    --accent: hsl(188 100% 18%);               /* accent_blue #00525A — COSMIC Light deep teal */
+    --text-on-accent: hsl(0 0% 99%);        /* white-ish text on deep teal */
+    --surface-sunken: hsl(0 0% 89%);                 /* gray_2 #E4E4E4 */
+    --text-secondary: hsl(0 0% 39%);          /* neutral_5 #636363 */
+    --surface-hover: hsl(0 0% 89%);                    /* gray_2 */
+    --danger: hsl(354 49% 32%);            /* destructive.base #78292E — deep red */
+    --text-on-danger: hsl(0 0% 99%);
+    --border: hsl(0 0% 84%);                    /* gray_1 #D7D7D7 */
+    --border-strong: hsl(0 0% 84%);
+    --focus-ring: hsl(188 100% 18%);                  /* accent_blue (deep teal) */
     /* Avatar palette: bright COSMIC Dark accents — designed to work in both modes. */
     --avatar-fg: 0 0% 15%;                 /* primary.base from Dark — soft dark text */
     --avatar-1:  188 67% 63%;              /* accent_blue #63D0DF */
@@ -54,25 +49,20 @@
      bright cyan accent #63D0DF. */
   [data-theme="pop-dark"] {
     color-scheme: dark;
-    --background: 0 0% 15%;                /* primary.base #272727 */
-    --foreground: 0 0% 100%;               /* neutral_10 #FFFFFF */
-    --card: 0 0% 15%;                      /* primary.base — flat, Aerion convention */
-    --card-foreground: 0 0% 100%;
-    --popover: 0 0% 15%;
-    --popover-foreground: 0 0% 100%;
-    --primary: 188 67% 63%;                /* accent_blue #63D0DF — COSMIC default cyan */
-    --primary-foreground: 0 0% 15%;        /* dark text on cyan */
-    --secondary: 0 0% 20%;                 /* secondary.base #343434 */
-    --secondary-foreground: 0 0% 100%;
-    --muted: 0 0% 20%;
-    --muted-foreground: 0 0% 75%;          /* neutral_8 #BEBEBE */
-    --accent: 0 0% 20%;
-    --accent-foreground: 0 0% 100%;
-    --destructive: 1 95% 81%;              /* destructive.base #FDA1A0 — soft pink-red */
-    --destructive-foreground: 0 0% 15%;    /* dark text on light pink */
-    --border: 0 0% 28%;                    /* neutral_4 #484848 — visible */
-    --input: 0 0% 28%;
-    --ring: 188 67% 63%;                   /* accent_blue */
+    --surface-app: hsl(0 0% 15%);                /* primary.base #272727 */
+    --text: hsl(0 0% 100%);               /* neutral_10 #FFFFFF */
+    --surface-panel: hsl(0 0% 15%);                      /* primary.base — flat, Aerion convention */
+    --surface-raised: hsl(0 0% 15%);
+    --accent: hsl(188 67% 63%);                /* accent_blue #63D0DF — COSMIC default cyan */
+    --text-on-accent: hsl(0 0% 15%);        /* dark text on cyan */
+    --surface-sunken: hsl(0 0% 20%);                 /* secondary.base #343434 */
+    --text-secondary: hsl(0 0% 75%);          /* neutral_8 #BEBEBE */
+    --surface-hover: hsl(0 0% 20%);
+    --danger: hsl(1 95% 81%);              /* destructive.base #FDA1A0 — soft pink-red */
+    --text-on-danger: hsl(0 0% 15%);    /* dark text on light pink */
+    --border: hsl(0 0% 28%);                    /* neutral_4 #484848 — visible */
+    --border-strong: hsl(0 0% 28%);
+    --focus-ring: hsl(188 67% 63%);                   /* accent_blue */
     /* Avatar palette: same 9 COSMIC accents as Pop! Light. */
     --avatar-fg: 0 0% 15%;                 /* primary.base — dark text */
     --avatar-1:  188 67% 63%;              /* accent_blue */

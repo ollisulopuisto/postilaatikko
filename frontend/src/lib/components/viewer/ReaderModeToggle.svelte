@@ -44,16 +44,16 @@
   /* A segmented control: a muted track with a raised thumb under the current
      mode. The dark toolbar forces 36px rounded squares on every button, which
      turned each half into a blob, so the sizing is overridden here. */
-  .reader-mode-toggle { background: hsl(var(--muted)); }
+  .reader-mode-toggle { background: var(--muted); }
   :global(.spark-viewer-toolbar) .reader-mode-toggle .reader-mode-option {
     width: 2rem; height: 1.75rem; padding: 0; border-radius: 0.375rem;
     display: inline-flex; align-items: center; justify-content: center;
-    color: hsl(var(--muted-foreground)); background: transparent;
+    color: var(--muted-foreground); background: transparent;
   }
-  .reader-mode-toggle .reader-mode-option:hover { color: hsl(var(--foreground)); }
+  .reader-mode-toggle .reader-mode-option:hover { color: var(--foreground); }
   .reader-mode-toggle .reader-mode-option.reader-mode-active,
   .reader-mode-toggle .reader-mode-option.reader-mode-active:hover {
-    background: hsl(var(--background)); color: hsl(var(--primary));
+    background: var(--background); color: var(--primary);
     box-shadow: 0 1px 2px rgb(0 0 0 / 0.3);
   }
   .reader-mode-toggle .reader-mode-option :global(svg) { width: 1.125rem; height: 1.125rem; }

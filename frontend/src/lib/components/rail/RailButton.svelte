@@ -36,7 +36,7 @@
   {ondragend}
 >
   {#if initial}
-    <span class="flex h-7 w-7 items-center justify-center rounded-full border border-white/15 text-[10px] font-semibold leading-none text-white shadow-sm" style:background-color={color || 'hsl(var(--primary))'}>{initial}</span>
+    <span class="flex h-7 w-7 items-center justify-center rounded-full border border-white/15 text-[10px] font-semibold leading-none text-white shadow-sm" style:background-color={color || 'var(--primary)'}>{initial}</span>
   {:else if icon}
     <Icon {icon} width="22" height="22" />
   {/if}

@@ -30,5 +30,5 @@ test('designed mail keeps its own canvas', () => {
 const body = await readFile(new URL('../src/lib/components/viewer/EmailBody.svelte', import.meta.url), 'utf8')
 test('bubbles render simple HTML in the app colours, not on a white sheet', () => {
   assert.match(body, /isSimpleEmailHtml\(/)
-  assert.match(body, /--foreground/)
+  assert.match(body, /getPropertyValue\('--text'\)/)
 })

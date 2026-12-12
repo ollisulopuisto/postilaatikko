@@ -19,5 +19,5 @@
    block declares `color-scheme: dark` — applyTheme() mirrors that into the
    `.dark` class on <html>, so this single selector covers all dark themes. */
 .dark mark {
-  background-color: hsl(var(--primary) / 0.35);
+  background-color: color-mix(in srgb, var(--primary) 35%, transparent);
 }
