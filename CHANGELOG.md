@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Dark mail content no longer shows a darker box inside the message bubble: a darkened mail now takes the exact colour of its bubble, including the per-sender tint.
 - Settings → General now opens with a card that says where your mail comes from: a server on another computer (named, e.g. "budjettirajoite") or the service on this computer, and whether it is connected.
 
 ## Postilaatikko 2026.12.11.4

@@ -70,3 +70,26 @@ test('authored dark CSS with a painted surface keeps the sender background',()=>
   assert.equal(adaptEmailDarkMode(doc),'authored')
   assert.equal(writes.length,0)
 })
+
+// Owner 2026-12-12: a darkened mail must be the colour of the bubble it sits
+// in. Bubbles are tinted per sender, so the surface is passed in rather than
+// one fixed grey, which left a visible box inside every bubble.
+test('repainted light surfaces and the page take the given surface colour', () => {
+  const writes = []
+  const node = (tag, color, bg) => ({ tagName: tag, closest: () => false, style: { setProperty: (...args) => writes.push([tag, ...args]) }, computed: { color, backgroundColor: bg, backgroundImage: 'none' } })
+  const card = node('TD', 'rgb(0, 0, 0)', 'rgb(250, 250, 250)')
+  const root = (tag) => ({ setProperty: (...args) => writes.push([tag, ...args]) })
+  const doc = { querySelectorAll: s => s === 'style' ? [] : [card], defaultView: { getComputedStyle: n => n.computed }, documentElement: { style: root('HTML') }, body: { style: root('BODY') } }
+  adaptEmailDarkMode(doc, 'rgb(46, 30, 36)')
+  for (const tag of ['TD', 'HTML', 'BODY']) {
+    assert.ok(writes.some(r => r[0] === tag && r[1] === 'background-color' && r[2] === 'rgb(46, 30, 36)'), `${tag} uses the bubble colour`)
+  }
+  assert.ok(!writes.some(r => r[2] === '#20242b'), 'no fixed grey left')
+})
+
+test('a translucent bubble tint is composited over what lies beneath it', () => {
+  const { compositeSurface } = module.exports
+  assert.equal(compositeSurface(['rgba(255, 0, 0, 0.5)', 'rgb(0, 0, 255)']), 'rgb(128, 0, 128)')
+  assert.equal(compositeSurface(['rgba(0, 0, 0, 0)', 'rgb(27, 29, 34)']), 'rgb(27, 29, 34)')
+  assert.equal(compositeSurface(['rgba(0, 0, 0, 0)']), null)
+})
