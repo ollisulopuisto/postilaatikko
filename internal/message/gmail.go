@@ -41,8 +41,10 @@ func (s *Store) UpsertGmail(m *Message, providerID string) error {
 		return err
 	}
 	collapsed := s.gmailCopiesCollapsed()
+	newLabel := false
 	if id == "" && collapsed {
 		// One row per Gmail message: another label's ref names the row.
+		newLabel = true
 		err = tx.QueryRow(`SELECT message_id FROM gmail_message_refs WHERE account_id=? AND provider_id=? LIMIT 1`, m.AccountID, providerID).Scan(&id)
 		if err != nil && err != sql.ErrNoRows {
 			return err
@@ -70,8 +72,8 @@ func (s *Store) UpsertGmail(m *Message, providerID string) error {
 	if err != nil {
 		return err
 	}
-	if collapsed {
-		if err = rehomeGmailRow(tx, m.AccountID, id); err != nil {
+	if newLabel {
+		if err = rehomeGmailRow(tx, m.AccountID, id, true); err != nil {
 			return err
 		}
 	}
@@ -167,21 +169,25 @@ func (s *Store) pruneGmailRefs(accountID, providerID string, folderIDs []string)
 	if _, err = tx.Exec(`DELETE FROM gmail_message_refs WHERE account_id=? AND provider_id=? AND folder_id NOT IN (`+strings.TrimSuffix(strings.Repeat("?,", len(folderIDs)), ",")+`)`, args...); err != nil {
 		return err
 	}
-	if err = rehomeGmailRow(tx, accountID, id); err != nil {
+	if err = rehomeGmailRow(tx, accountID, id, false); err != nil {
 		return err
 	}
 	return tx.Commit()
 }
 
-// rehomeGmailRow keeps a collapsed row's folder among its labels, preferring
-// Drafts, Inbox, Sent (actions that send only ids take the row's folder as
-// the label to remove), else its current folder. It deletes the row when no
+// rehomeGmailRow keeps a collapsed row's folder among its labels. The row
+// keeps its folder while that label remains, unless preferType asks for a
+// Drafts, Inbox or Sent label first (actions without a source folder take
+// the row's folder as the label to remove). It deletes the row when no
 // label is left.
-func rehomeGmailRow(tx *sql.Tx, accountID, id string) error {
+func rehomeGmailRow(tx *sql.Tx, accountID, id string, preferType bool) error {
+	order := `(r.folder_id = (SELECT folder_id FROM messages WHERE id=?)) DESC, ` + gmailFolderTypeOrder
+	if preferType {
+		order = gmailFolderTypeOrder + `, (r.folder_id = (SELECT folder_id FROM messages WHERE id=?)) DESC`
+	}
 	var next string
 	err := tx.QueryRow(`SELECT r.folder_id FROM gmail_message_refs r JOIN folders f ON f.id=r.folder_id
- WHERE r.message_id=? ORDER BY CASE f.folder_type WHEN 'drafts' THEN 0 WHEN 'inbox' THEN 1 WHEN 'sent' THEN 2 ELSE 3 END,
- (r.folder_id = (SELECT folder_id FROM messages WHERE id=?)) DESC, r.folder_id LIMIT 1`, id, id).Scan(&next)
+ WHERE r.message_id=? ORDER BY `+order+`, r.folder_id LIMIT 1`, id, id).Scan(&next)
 	if err == sql.ErrNoRows {
 		_, err = tx.Exec(`DELETE FROM messages WHERE id=? AND account_id=?`, id, accountID)
 		return err
@@ -234,7 +240,7 @@ func (s *Store) MoveGmailMessages(ids []string, source, destination string) erro
 			if _, err = tx.Exec(`UPDATE messages SET folder_id=?,uid=? WHERE id=? AND account_id=? AND folder_id=?`, destination, key, id, accountID, source); err != nil {
 				return err
 			}
-			if err = rehomeGmailRow(tx, accountID, id); err != nil {
+			if err = rehomeGmailRow(tx, accountID, id, false); err != nil {
 				return err
 			}
 			continue
@@ -332,6 +338,26 @@ const gmailDeleteProviderCopiesSQL = `DELETE FROM messages WHERE +account_id=? A
 
 func gmailPruneMembershipsSQL(folders int) string {
 	return `DELETE FROM messages WHERE +account_id=? AND id IN (SELECT message_id FROM gmail_message_refs WHERE account_id=? AND provider_id=?) AND folder_id NOT IN (` + strings.TrimSuffix(strings.Repeat("?,", folders), ",") + `)`
+}
+
+const gmailFolderTypeOrder = `CASE f.folder_type WHEN 'drafts' THEN 0 WHEN 'inbox' THEN 1 WHEN 'sent' THEN 2 ELSE 3 END`
+
+// ActFromFolder sets each message's row to the folder the user acted from,
+// when the message is in it, so a move or archive that names messages by id
+// takes that label off. Only after the collapse; before it each copy's row
+// already is in its folder.
+func (s *Store) ActFromFolder(ids []string, folderID string) error {
+	if folderID == "" || len(ids) == 0 || !s.gmailCopiesCollapsed() {
+		return nil
+	}
+	args := []any{folderID, folderID, folderID}
+	for _, id := range ids {
+		args = append(args, id)
+	}
+	_, err := s.db.Exec(`UPDATE messages SET folder_id=? WHERE folder_id<>?
+ AND EXISTS (SELECT 1 FROM gmail_message_refs r WHERE r.message_id=messages.id AND r.folder_id=?)
+ AND id IN (`+strings.TrimSuffix(strings.Repeat("?,", len(ids)), ",")+`)`, args...)
+	return err
 }
 
 // gmailRefUpsertSQL records that a row is in a label folder. Before the

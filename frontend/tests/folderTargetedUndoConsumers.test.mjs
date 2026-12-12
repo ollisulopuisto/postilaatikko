@@ -100,7 +100,7 @@ function createUndoHarness() {
 test('FolderTreeItem drag-drop owns one targeted MoveToFolder mutation and toast', () => {
   const drop = extractFunction(treeSource, 'handleDrop')
   assert.match(drop, /runMessageMutation\(payload\.messageIds,/)
-  assert.match(drop, /await MoveToFolderWithUndo\(payload\.messageIds, tree\.folder!\.id\)/)
+  assert.match(drop, /await moveWithUndo\(payload\.messageIds, tree\.folder!\.id\)/)
   assert.match(drop, /showTargetedUndoToast\([\s\S]*?result\.operationId,[\s\S]*?payload\.messageIds/)
   assert.equal((drop.match(/showTargetedUndoToast\(/g) ?? []).length, 1)
   assert.doesNotMatch(treeSource, /GetUndoOperationForMessages/)
@@ -112,7 +112,7 @@ test('FolderTreeItem forwards the mutation token without a later lookup', async 
   const calls = { guard: [], mutation: [], toast: [], moved: 0 }
   const factory = new Function(
     'runMessageMutation',
-    'MoveToFolderWithUndo',
+    'moveWithUndo',
     'showTargetedUndoToast',
     'onMessagesMoved',
     'toasts',

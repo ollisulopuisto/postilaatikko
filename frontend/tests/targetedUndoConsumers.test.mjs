@@ -97,9 +97,9 @@ function createUndoHarness(source, setName) {
 
 test('MessageContextMenu uses targeted mutation APIs and no global/lookup Undo path', () => {
   for (const api of [
-    'ArchiveWithUndo',
+    'archiveWithUndo',
     'TrashWithUndo',
-    'MoveToFolderWithUndo',
+    'moveWithUndo',
     'MoveToInboxWithUndo',
     'MarkAsSpamWithUndo',
     'MarkAsNotSpamWithUndo',
@@ -132,7 +132,7 @@ test('every MessageContextMenu message mutation uses the shared in-flight guard'
 })
 
 test('App specific Archive/Spam toasts use returned tokens while Ctrl+Z remains global LIFO', () => {
-  assert.match(appSource, /const result = await ArchiveWithUndo\(messageIds\)/)
+  assert.match(appSource, /const result = await archiveWithUndo\(messageIds\)/)
   assert.match(appSource, /const result = await MarkAsSpamWithUndo\(messageIds\)/)
   assert.match(appSource, /const result = await MarkAsNotSpamWithUndo\(messageIds\)/)
   assert.doesNotMatch(appSource, /GetUndoOperationForMessages/)

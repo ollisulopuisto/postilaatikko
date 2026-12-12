@@ -47,6 +47,10 @@ type ActionRequest struct {
 	Action      ActionKind        `json:"action"`
 	Target      operations.Target `json:"target"`
 	Destination string            `json:"destination,omitempty"` // Required for "move"
+	// Source is the folder the user acted from, when they acted from one.
+	// A Gmail message is one row with a label per folder once copies are
+	// collapsed; a move or archive takes this folder's label off.
+	Source string `json:"source,omitempty"`
 }
 
 // ActionResponse describes the outcome and provides an operation receipt.

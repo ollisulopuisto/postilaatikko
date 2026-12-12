@@ -4,8 +4,9 @@
   import Icon from '@iconify/svelte'
   // @ts-ignore - wailsjs bindings
   import { GetReaderIdentityEmails, GetIdentities, GetConversation, GetReadReceiptResponsePolicy, SendReadReceipt, IgnoreReadReceipt, GetMessageSource, ProcessSMIMEMessage, ProcessPGPMessage, FetchMessageBodyForAccount, PrintHTML, GetInlineAttachmentsForAccount, GetMessageAttachments } from '../../../../wailsjs/go/app/App'
+  import { archiveAndMarkReadWithUndo, archiveWithUndo, moveWithUndo } from '$lib/actions/actingFolder'
   // @ts-ignore - wailsjs bindings
-  import { MoveToInboxWithUndo, GetAccounts, MoveToFolderWithUndo, CopyToFolder, MarkAsRead, MarkAsUnread, Star, Unstar, ArchiveWithUndo, ArchiveAndMarkReadWithUndo, RemoveFromInboxWithUndo, TrashWithUndo, MarkAsSpamWithUndo, MarkAsNotSpamWithUndo, DeletePermanently, ResolveMailActionTarget, UndoOperation } from '../../../../wailsjs/go/app/App'
+  import { MoveToInboxWithUndo, GetAccounts, CopyToFolder, MarkAsRead, MarkAsUnread, Star, Unstar, RemoveFromInboxWithUndo, TrashWithUndo, MarkAsSpamWithUndo, MarkAsNotSpamWithUndo, DeletePermanently, ResolveMailActionTarget, UndoOperation } from '../../../../wailsjs/go/app/App'
   // @ts-ignore - wailsjs path
   import { EventsOn } from '../../../../wailsjs/runtime/runtime'
   // @ts-ignore - wailsjs path
@@ -246,7 +247,7 @@
         await runMessageMutation(messageIds, async () => {
           moveMutationInFlight = true
           try {
-            const result = await MoveToFolderWithUndo(messageIds, destFolderId)
+            const result = await moveWithUndo(messageIds, destFolderId)
             if (result.coalesced) return
             publishUndoOperationCreated(result.operationId, messageIds, 'move-to-folder')
             showUndoableSuccess($_('toast.movedTo', { values: { folder: _folderName } }), result.operationId)
@@ -1327,7 +1328,7 @@
       await runArchiveMutation(messageIds, async () => {
         moveMutationInFlight = true
         try {
-          const result = await ArchiveWithUndo(messageIds)
+          const result = await archiveWithUndo(messageIds)
           if (result.coalesced) return
           publishUndoOperationCreated(result.operationId, messageIds, 'archive')
           showArchiveUndoToast(result.operationId)
@@ -1355,7 +1356,7 @@
       await runArchiveMutation(messageIds, async () => {
         moveMutationInFlight = true
         try {
-          const result = await ArchiveAndMarkReadWithUndo(messageIds)
+          const result = await archiveAndMarkReadWithUndo(messageIds)
           if (result.coalesced) return
           archived = true
           if (!result.atomic) {

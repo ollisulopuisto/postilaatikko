@@ -34,6 +34,12 @@ func (o *mailboxActionOperations) PlanActionGroups(ctx context.Context, req v1.A
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
+	if req.Source != "" && o.runtime != nil && o.runtime.messages != nil {
+		// Group from the folder the user acted from (GMAIL-ONEROW-004b).
+		if err := o.runtime.messages.ActFromFolder(ids, req.Source); err != nil {
+			return nil, err
+		}
+	}
 	messages, err := o.loadActionMessages(ids)
 	if err != nil {
 		return nil, err

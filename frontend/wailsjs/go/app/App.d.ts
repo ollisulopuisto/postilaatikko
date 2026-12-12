@@ -61,6 +61,10 @@ export function ArchiveAndMarkReadWithUndo(arg1:Array<string>):Promise<app.Undoa
 
 export function ArchiveWithUndo(arg1:Array<string>):Promise<app.UndoableActionResult>;
 
+export function ArchiveFromFolderWithUndo(arg1:Array<string>,arg2:string):Promise<app.UndoableActionResult>;
+
+export function ArchiveAndMarkReadFromFolderWithUndo(arg1:Array<string>,arg2:string):Promise<app.UndoableActionResult>;
+
 export function BroadcastThemeChange(arg1:string):Promise<void>;
 
 export function Calendar_AddCalDAVSource(arg1:string,arg2:string,arg3:string,arg4:string,arg5:string,arg6:string):Promise<string>;
@@ -704,6 +708,8 @@ export function MoveMessagesToFolder(arg1:Array<string>,arg2:string):Promise<voi
 export function MoveToFolder(arg1:Array<string>,arg2:string):Promise<void>;
 
 export function MoveToFolderWithUndo(arg1:Array<string>,arg2:string):Promise<app.UndoableActionResult>;
+
+export function MoveFromFolderWithUndo(arg1:Array<string>,arg2:string,arg3:string):Promise<app.UndoableActionResult>;
 
 export function MoveToInbox(arg1:Array<string>):Promise<void>;
 

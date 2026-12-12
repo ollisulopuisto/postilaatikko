@@ -58,6 +58,14 @@ export function ArchiveWithUndo(arg1) {
   return window['go']['app']['App']['ArchiveWithUndo'](arg1);
 }
 
+export function ArchiveFromFolderWithUndo(arg1, arg2) {
+  return window['go']['app']['App']['ArchiveFromFolderWithUndo'](arg1, arg2);
+}
+
+export function ArchiveAndMarkReadFromFolderWithUndo(arg1, arg2) {
+  return window['go']['app']['App']['ArchiveAndMarkReadFromFolderWithUndo'](arg1, arg2);
+}
+
 export function BroadcastThemeChange(arg1) {
   return window['go']['app']['App']['BroadcastThemeChange'](arg1);
 }
@@ -1344,6 +1352,10 @@ export function MoveToFolder(arg1, arg2) {
 
 export function MoveToFolderWithUndo(arg1, arg2) {
   return window['go']['app']['App']['MoveToFolderWithUndo'](arg1, arg2);
+}
+
+export function MoveFromFolderWithUndo(arg1, arg2, arg3) {
+  return window['go']['app']['App']['MoveFromFolderWithUndo'](arg1, arg2, arg3);
 }
 
 export function MoveToInbox(arg1) {

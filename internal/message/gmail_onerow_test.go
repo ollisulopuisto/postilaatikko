@@ -139,3 +139,41 @@ func TestGmailWritesKeepOneRowAfterCollapse(t *testing.T) {
 		t.Fatalf("delete leaves rows %d refs %d %v", rows(), left, err)
 	}
 }
+
+// GMAIL-ONEROW-004b: a move or archive from a label view takes that label
+// off. Actions name messages by id only, so the row is first set to the
+// folder the user acted from, when the message is in it.
+func TestActFromFolderSetsTheRowsFolderAfterCollapse(t *testing.T) {
+	s, account, inbox := newBodyFailedTestStore(t)
+	label, stranger := "label-1", "label-2"
+	for _, f := range []string{label, stranger} {
+		if _, err := s.db.Exec(`INSERT INTO folders (id, account_id, name, path, folder_type) VALUES (?, ?, ?, ?, 'folder')`, f, account, f, f); err != nil {
+			t.Fatal(err)
+		}
+	}
+	m := &Message{AccountID: account, FolderID: inbox, MessageID: "<m1@x>", ThreadID: "gmail:t", Date: time.Now()}
+	if err := s.UpsertGmail(m, "prov-1"); err != nil {
+		t.Fatal(err)
+	}
+	folderOf := func() string {
+		t.Helper()
+		got, err := s.Get(m.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got.FolderID
+	}
+	if err := s.ActFromFolder([]string{m.ID}, label); err != nil || folderOf() != inbox {
+		t.Fatalf("before the collapse nothing changes: %s %v", folderOf(), err)
+	}
+	collapseRefs(t, s)
+	if err := s.UpsertGmail(&Message{AccountID: account, FolderID: label, MessageID: "<m1@x>", ThreadID: "gmail:t", Date: time.Now()}, "prov-1"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.ActFromFolder([]string{m.ID}, stranger); err != nil || folderOf() != inbox {
+		t.Fatalf("a folder the message is not in is ignored: %s %v", folderOf(), err)
+	}
+	if err := s.ActFromFolder([]string{m.ID}, label); err != nil || folderOf() != label {
+		t.Fatalf("acting from the label sets the row there: %s %v", folderOf(), err)
+	}
+}
