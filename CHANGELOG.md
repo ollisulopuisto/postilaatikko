@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## Postilaatikko 2026.12.12.1
+
 - Conversation view: while a long message scrolls, the sender's avatar and the time now travel down its edge instead of a sender bar pinned across the bubble. Message dates read "9.12.2026 klo 08.00" in Finnish instead of "at".
 - The menu bar's Message / Event / Contact menu no longer switches back to English ("Message") when the view changes.
 - Dark mail content no longer shows a darker box inside the message bubble: a darkened mail now takes the exact colour of its bubble, including the per-sender tint.
