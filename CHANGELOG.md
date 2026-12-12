@@ -5,6 +5,7 @@
 - One row per Gmail message (preparation, no visible change yet): search in a folder will also find messages that are there by Gmail label once copies are collapsed. Until then search works as before.
 - One row per Gmail message (preparation, no visible change yet): once copies are collapsed, Gmail sync, label changes, moves and deletes add or remove a label on the one message instead of creating or deleting copies. A message leaves the app only when it has no label left.
 - One row per Gmail message (preparation): moving or archiving now tells the mailbox service which folder you are looking at, so once copies are collapsed it takes that folder's Gmail label off and leaves the message's other labels alone.
+- One row per Gmail message: the mailbox service can now collapse Gmail label copies into one message per Gmail id. It runs only when asked (a request file in its data folder), backs the database up to `aerion.db.pre-onerow` first, and is all-or-nothing. On the owner's helper it takes about 25 minutes and roughly halves the database.
 
 ## Postilaatikko 2026.12.12.1
 
