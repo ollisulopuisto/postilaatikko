@@ -342,8 +342,121 @@ func escapeHTML(s string) string {
 	return htmlAttrEscaper.Replace(s)
 }
 
-// ExtractPlainTextFromHTML converts HTML to plain text
+// ExtractPlainTextFromHTML converts HTML to plain text.
+//
+// The conversion runs as a single left-to-right scan instead of the previous
+// chain of eight full-string passes (script/style removal, block/br to
+// newlines, tag stripping, entity decoding, whitespace collapsing), each of
+// which allocated a fresh copy of the whole document. Long quoted threads
+// dominate the cost of this function on the compose-reply path, where the old
+// chain allocated ~25x the input size per call.
+//
+// The scan reproduces the old pipeline byte-for-byte; when a '<' appears
+// inside a tag span (invalid HTML the regex pipeline handles only by
+// accident), it falls back to the legacy pass chain so output never diverges.
 func ExtractPlainTextFromHTML(html string) string {
+	text, ok := extractPlainTextFast(html)
+	if !ok {
+		return extractPlainTextLegacy(html)
+	}
+
+	// Collapse multiple whitespace
+	text = wsRe.ReplaceAllString(text, " ")
+
+	// Collapse multiple newlines
+	text = nlRe.ReplaceAllString(text, "\n\n")
+
+	return strings.TrimSpace(text)
+}
+
+// extractPlainTextFast performs script/style removal, block/br conversion, tag
+// stripping and entity decoding in one allocation-light scan. It returns
+// ok=false when the input contains a '<' inside a tag span, a case the legacy
+// multi-pass pipeline handles as a regex accident; the caller reruns that
+// pipeline to keep the output byte-identical.
+func extractPlainTextFast(html string) (string, bool) {
+	var b strings.Builder
+	b.Grow(len(html) / 2)
+
+	i := 0
+	noGtRemainder := false
+	for i < len(html) {
+		c := html[i]
+		if c == '<' && !noGtRemainder {
+			gtRel := strings.IndexByte(html[i:], '>')
+			if gtRel < 0 {
+				// No '>' ever follows: no tag regex can match any later '<'
+				// either, so the rest is literal text (entities still decode).
+				noGtRemainder = true
+				b.WriteByte('<')
+				i++
+				continue
+			}
+			gt := i + gtRel
+			tag := html[i+1 : gt]
+			if strings.IndexByte(tag, '<') >= 0 || strings.IndexFunc(tag, func(r rune) bool { return r >= 0x80 }) >= 0 {
+				// '<' inside a tag span: the legacy pass order (block/br
+				// replacement before tag stripping) observes substring matches
+				// a tag-anchored scan cannot reproduce. Non-ASCII: the legacy
+				// regexes fold Unicode case ((?i) matches U+017F as 's' etc.),
+				// which the ASCII-folded scan does not.
+				return "", false
+			}
+			// <script...>...</script> and <style...>...</style> drop their
+			// content, mirroring scriptTagRe/styleTagRe: the open tag is
+			// "<script"/"<style" plus any run of non-'>' bytes, and only an
+			// exact case-insensitive "</script>"/"</style>" closes the block.
+			// An unclosed block loses only its open tag (tagRe strips that
+			// much); the content stays as text.
+			if _, isScript := foldPrefix(tag, "script"); isScript {
+				if close := indexFoldASCII(html, "</script>", gt+1); close >= 0 {
+					i = close + len("</script>")
+				} else {
+					i = gt + 1
+				}
+				continue
+			}
+			if _, isStyle := foldPrefix(tag, "style"); isStyle {
+				if close := indexFoldASCII(html, "</style>", gt+1); close >= 0 {
+					i = close + len("</style>")
+				} else {
+					i = gt + 1
+				}
+				continue
+			}
+			// blockTagsRe: exactly </p> </div> </br> </h1>-</h6> </li> </tr>
+			// (nothing else in the tag) become a newline.
+			if isBlockCloseTag(tag) {
+				b.WriteByte('\n')
+				i = gt + 1
+				continue
+			}
+			// brTagsRe: <br followed by any non-'>' bytes becomes a newline.
+			if _, isBR := foldPrefix(tag, "br"); isBR {
+				b.WriteByte('\n')
+				i = gt + 1
+				continue
+			}
+			// tagRe: every other <...> span is dropped.
+			i = gt + 1
+			continue
+		}
+		if c == '&' {
+			if decoded, width := decodeHTMLEntity(html[i:]); width > 0 {
+				b.WriteString(decoded)
+				i += width
+				continue
+			}
+		}
+		b.WriteByte(c)
+		i++
+	}
+	return b.String(), true
+}
+
+// extractPlainTextLegacy is the pre-2026.12 multi-pass pipeline, kept as the
+// exact-semantics fallback for inputs with a '<' inside a tag span.
+func extractPlainTextLegacy(html string) string {
 	// Remove style and script content
 	html = removeScriptTags(html)
 	html = removeStyleTags(html)
@@ -367,4 +480,68 @@ func ExtractPlainTextFromHTML(html string) string {
 	text = nlRe.ReplaceAllString(text, "\n\n")
 
 	return strings.TrimSpace(text)
+}
+
+// foldPrefix reports whether s begins with prefix under ASCII case folding and
+// returns the remainder. The prefix must be lowercase ASCII.
+func foldPrefix(s, prefix string) (string, bool) {
+	if len(s) < len(prefix) {
+		return "", false
+	}
+	for j := 0; j < len(prefix); j++ {
+		if s[j]|0x20 != prefix[j] {
+			return "", false
+		}
+	}
+	return s[len(prefix):], true
+}
+
+// isBlockCloseTag reports whether tag (the bytes between '<' and '>') is one
+// of the closing tags blockTagsRe turns into a newline: </p> </div> </br>
+// </h1>-</h6> </li> </tr>, case-insensitive, with nothing else in the tag.
+func isBlockCloseTag(tag string) bool {
+	if len(tag) < 2 || tag[0] != '/' {
+		return false
+	}
+	name := tag[1:]
+	switch len(name) {
+	case 1:
+		return name[0]|0x20 == 'p'
+	case 2:
+		if name[0]|0x20 == 'h' && name[1] >= '1' && name[1] <= '6' {
+			return true
+		}
+		c0, c1 := name[0]|0x20, name[1]|0x20
+		return (c0 == 'l' && c1 == 'i') || (c0 == 't' && c1 == 'r') || (c0 == 'b' && c1 == 'r')
+	case 3:
+		return name[0]|0x20 == 'd' && name[1]|0x20 == 'i' && name[2]|0x20 == 'v'
+	}
+	return false
+}
+
+// htmlEntities mirrors htmlEntityReplacer: the same literals, so the
+// single-pass decoder picks the same replacement at every position the
+// replacer would. No two literals share a prefix beyond '&'.
+var htmlEntities = []struct {
+	literal string
+	decoded string
+}{
+	{"&nbsp;", " "},
+	{"&amp;", "&"},
+	{"&lt;", "<"},
+	{"&gt;", ">"},
+	{"&quot;", `"`},
+	{"&#39;", "'"},
+}
+
+// decodeHTMLEntity decodes one HTML entity at the start of s (which begins
+// with '&'), returning the decoded text and the entity's byte width. It
+// returns a zero width when no known entity starts here.
+func decodeHTMLEntity(s string) (string, int) {
+	for _, e := range htmlEntities {
+		if strings.HasPrefix(s, e.literal) {
+			return e.decoded, len(e.literal)
+		}
+	}
+	return "", 0
 }

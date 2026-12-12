@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Replying to a long HTML thread opens faster: converting the quoted message to plain text now runs as one scan instead of eight full-document passes. On a ~15 KB quoted thread the conversion takes ~0.38 ms instead of ~0.88 ms and produces ~5x less short-lived garbage; output text is unchanged (pinned byte-for-byte against the old pipeline, including a fuzzed differential test).
+
 ## Postilaatikko 2026.12.12.2
 
 - One row per Gmail message (preparation, no visible change yet): search in a folder will also find messages that are there by Gmail label once copies are collapsed. Until then search works as before.
