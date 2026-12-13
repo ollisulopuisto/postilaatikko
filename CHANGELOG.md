@@ -2,7 +2,7 @@
 
 ## [Unreleased]
 
-- Message list: the active row (what E, archive and other list keys act on) and the open message (what the reading pane shows) are now separate and look different. Moving the mouse over a row or pressing the arrow keys makes it active, with the accent highlight, without opening it; Enter or a click opens it. The open message has no highlight of its own: a small accent chevron beside its card points at the reading pane. After an archive or delete of the active row, the next row down becomes active and the reading pane keeps the message it was showing. Before, the list keys could act on a different row than the one that looked selected, and archiving another row could close the open message. Hovered rows no longer have a look of their own, and the three quick-action icons show only on the active row.
+- Message list: the active row (what E, archive and other list keys act on) and the open message (what the reading pane shows) are now separate and look different. Moving the mouse over a row or pressing the arrow keys makes it active, with the accent highlight, without opening it; Enter or a click opens it. The open message has no highlight of its own: the edge of the list bulges into a chevron at its row, pointing at the reading pane. After an archive or delete of the active row, the next row down becomes active and the reading pane keeps the message it was showing. Before, the list keys could act on a different row than the one that looked selected, and archiving another row could close the open message. Hovered rows no longer have a look of their own, and the three quick-action icons show only on the active row.
 
 ## Postilaatikko 2026.12.13.2
 

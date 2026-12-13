@@ -71,12 +71,16 @@ test('hover and arrows move the active row without opening; E archives the activ
     const withActions = () => rows.evaluateAll(nodes => nodes.filter(node => getComputedStyle(node.querySelector('[data-quick-actions]')).opacity !== '0').map(node => node.textContent.match(/Fixture (\w+)/)[1]).join(' '))
     await page.waitForTimeout(200)
     assert.equal(await withActions(), 'three', 'quick actions only on the active row')
-    const markers = await page.locator('[data-open-marker]').evaluateAll(nodes => nodes.filter(node => getComputedStyle(node).display !== 'none' && node.getBoundingClientRect().width > 0).map(node => {
-      const rowNode = node.parentElement.querySelector('[data-conversation-row]')
-      const m = node.getBoundingClientRect(); const r = rowNode.getBoundingClientRect()
-      return { name: rowNode.textContent.match(/Fixture (\w+)/)[1], rightOfRow: (m.left + m.right) / 2 > r.right, centred: Math.abs((m.top + m.bottom) / 2 - (r.top + r.bottom) / 2) < 2, visible: m.right <= rowNode.closest('.message-list-scroll').getBoundingClientRect().right + 0.5 }
+    // The open message: the list pane's edge bulges into a chevron at that row,
+    // pointing at the reading pane. It is drawn outside the row, across the edge.
+    const marker = () => page.evaluate(() => [...document.querySelectorAll('[data-open-marker]')].filter(node => node.getBoundingClientRect().width > 0).map(node => {
+      const m = node.getBoundingClientRect()
+      const openRow = document.querySelector('[data-conversation-row][data-open="true"]')
+      const r = openRow.getBoundingClientRect()
+      const pane = (openRow.closest('.spark-mail-list-pane') || openRow.closest('.spark-message-list')).getBoundingClientRect()
+      return { name: openRow.textContent.match(/Fixture (\w+)/)[1], centred: Math.abs((m.top + m.bottom) / 2 - (r.top + r.bottom) / 2) < 2, onPaneEdge: Math.abs(m.left - pane.right) < 2.5, intoPane: m.right - pane.right >= 10 }
     }))
-    assert.deepEqual(markers, [{ name: 'one', rightOfRow: true, centred: true, visible: true }], 'one chevron, right of the open row, pointing at the reading pane')
+    assert.deepEqual(await marker(), [{ name: 'one', centred: true, onPaneEdge: true, intoPane: true }], 'one chevron, on the list edge at the open row, pointing into the reading pane')
     assert.equal(await row('one').evaluate(node => getComputedStyle(node).boxShadow), 'none', 'the open row has no outline of its own')
     await pane.getByText('Body one').waitFor()
 
@@ -96,6 +100,7 @@ test('hover and arrows move the active row without opening; E archives the activ
     await page.keyboard.press('Enter')
     await pane.getByText('Body two').waitFor()
     assert.equal(await state(), 'one two*! four', 'Enter opens the active row')
+    assert.deepEqual((await marker()).map(item => item.name + (item.centred && item.onPaneEdge ? '' : '?')), ['two'], 'the chevron follows the open message')
 
     // The browser's synthetic mousemove after a scroll has no movement: a row
     // sliding under a still mouse does not become active.

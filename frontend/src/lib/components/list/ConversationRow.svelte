@@ -575,7 +575,6 @@
   onOpenInTab={!useMultiSelect && backendConversationId && onOpenInTab ? () => onOpenInTab(accountId, folderId, backendConversationId, folderType, conversation.subject || '') : undefined}
   onOpenChange={(open: boolean) => { if (open) handleContextMenu() }}
 >
-  <div class="relative">
   <div
     data-conversation-row
     data-density={density}
@@ -826,23 +825,9 @@
     </div>
 
   </div>
-  {#if open}
-    <!-- The open message: a chevron from the row toward the reading pane. The
-         card clips its own overflow, so this sits beside it, in the gutter. -->
-    <svg data-open-marker aria-hidden="true" class="open-marker pointer-events-none absolute top-1/2 z-10 -translate-y-1/2" width="8" height="14" viewBox="0 0 8 14" fill="none">
-      <path d="M1.5 1.5 6.5 7l-5 5.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-    </svg>
-  {/if}
-  </div>
 </MessageContextMenu>
 
 <style>
-  .open-marker {
-    /* Half over the card's edge: the gutter beside the card is only ~6px. */
-    left: calc(100% - 3px);
-    color: var(--accent, var(--primary));
-  }
-
   .quick-row-action {
     display: inline-flex;
     width: 1.25rem;

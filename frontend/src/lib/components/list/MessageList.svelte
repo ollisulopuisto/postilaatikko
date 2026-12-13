@@ -2515,6 +2515,55 @@
     void loadConversations(isVirtualFolderView ? undefined : loaded + PAGE_SIZE, 'append')
   }
 
+  // The open message's chevron: the list pane's edge bulges toward the reading
+  // pane at that row. It crosses the pane edge, so it is drawn fixed on top of
+  // both panes and follows the row on scroll, resize and list changes.
+  const OPEN_MARKER_DEPTH = 18
+  let rootRef = $state<HTMLDivElement | null>(null)
+  let openMarker = $state<{ left: number, top: number, height: number, fill: string } | null>(null)
+
+  function paneBackground(node: HTMLElement | null): string {
+    for (let element = node; element; element = element.parentElement) {
+      const color = getComputedStyle(element).backgroundColor
+      if (color && color !== 'transparent' && !/rgba\([^)]*,\s*0\)$/.test(color)) return color
+    }
+    return 'var(--background)'
+  }
+
+  function updateOpenMarker() {
+    const container = listContainerRef
+    const row = container?.querySelector<HTMLElement>('[data-conversation-row][data-open="true"]')
+    if (!container || !row || !rootRef) { openMarker = null; return }
+    const rowRect = row.getBoundingClientRect()
+    const box = container.getBoundingClientRect()
+    const middle = (rowRect.top + rowRect.bottom) / 2
+    if (middle < box.top || middle > box.bottom || rowRect.height === 0) { openMarker = null; return }
+    const pane = (rootRef.closest('.spark-mail-list-pane') as HTMLElement | null) ?? rootRef
+    const height = Math.min(rowRect.height, 72)
+    openMarker = { left: pane.getBoundingClientRect().right, top: middle - height / 2, height, fill: paneBackground(pane) }
+  }
+
+  $effect(() => {
+    const container = listContainerRef
+    if (!container) return
+    let frame = 0
+    const schedule = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(updateOpenMarker) }
+    const mutations = new MutationObserver(schedule)
+    mutations.observe(container, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-open'] })
+    const sizes = new ResizeObserver(schedule)
+    sizes.observe(container)
+    container.addEventListener('scroll', schedule, { passive: true })
+    window.addEventListener('resize', schedule)
+    schedule()
+    return () => {
+      cancelAnimationFrame(frame)
+      mutations.disconnect()
+      sizes.disconnect()
+      container.removeEventListener('scroll', schedule)
+      window.removeEventListener('resize', schedule)
+    }
+  })
+
   function handleListScroll(event: Event) {
     const container = event.currentTarget as HTMLDivElement
     if (container.scrollTop <= 1) newAboveKeys = new Set()
@@ -3199,7 +3248,7 @@
   }
 </script>
 
-<div data-native-context={JSON.stringify([accountId,folderId,selectedThreadId,[...checkedThreadIds]])} class="spark-message-list relative flex flex-col h-full {isFlashing ? 'pane-focus-flash' : ''}">
+<div bind:this={rootRef} data-native-context={JSON.stringify([accountId,folderId,selectedThreadId,[...checkedThreadIds]])} class="spark-message-list relative flex flex-col h-full {isFlashing ? 'pane-focus-flash' : ''}">
   {#if showSearch}
     <!-- One search (#448): the scope is the first thing in the field, an active
          filter the second; the local index answers first and the server is one
@@ -3522,6 +3571,12 @@
 
 
   <!-- Conversation List -->
+  {#if openMarker}
+    <svg data-open-marker aria-hidden="true" class="pointer-events-none fixed z-30" style:left="{openMarker.left - 1}px" style:top="{openMarker.top}px" width={OPEN_MARKER_DEPTH + 2} height={openMarker.height} viewBox="0 0 {OPEN_MARKER_DEPTH + 2} {openMarker.height}">
+      <path d="M0 0 L1 0 L{OPEN_MARKER_DEPTH + 1} {openMarker.height / 2} L1 {openMarker.height} L0 {openMarker.height} Z" fill={openMarker.fill} />
+      <path d="M1 0 L{OPEN_MARKER_DEPTH + 1} {openMarker.height / 2} L1 {openMarker.height}" fill="none" stroke="var(--border)" stroke-width="1" stroke-linejoin="round" />
+    </svg>
+  {/if}
   <div bind:this={listContainerRef} tabindex="-1" style="overflow-anchor: none" class="message-list-scroll flex-1 min-h-0 overflow-y-auto scrollbar-thin" onscroll={handleListScroll}>
     <div
       class={cn(
