@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- The reading pane no longer shows a horizontal scrollbar under every message in dark themes. The pinned subject header stuck out 4 px on the right because it assumed wider padding than dark themes use.
 - Message list previews no longer show Markdown syntax from senders whose plain-text part is Markdown: "[Shop](https://…) # Hello" now reads "Shop Hello". Applies to mail already in the list, without a resync.
 
 ## Postilaatikko 2026.12.13.2

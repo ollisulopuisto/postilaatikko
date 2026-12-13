@@ -2303,9 +2303,11 @@
 
     <!-- Conversation Content -->
     <div bind:this={contentContainerRef} class="spark-viewer-scroll flex-1 min-h-0 overflow-y-auto scrollbar-thin" style={`--thread-head-height: ${threadHeadHeight}px`} onfocusin={() => setFocusedPane('viewer')}>
-      <div class="p-6">
+      <!-- The head pulls out by exactly the body's padding (--viewer-pad-*), or it
+           sticks out past the pane and adds a sideways scrollbar. -->
+      <div class="conversation-viewer-body px-[var(--viewer-pad-x)] py-[var(--viewer-pad-y)]">
         <!-- Subject, pinned with the thread's start and size (#448) -->
-        <div class="conversation-thread-head sticky top-0 z-10 -mx-6 -mt-6 mb-4 bg-background/95 px-6 pt-6 pb-2 backdrop-blur" bind:clientHeight={threadHeadHeight}>
+        <div class="conversation-thread-head sticky top-0 z-10 -mx-[var(--viewer-pad-x)] -mt-[var(--viewer-pad-y)] mb-4 bg-background/95 px-[var(--viewer-pad-x)] pt-[var(--viewer-pad-y)] pb-2 backdrop-blur" bind:clientHeight={threadHeadHeight}>
           <h1 class="spark-conversation-subject text-xl font-semibold text-foreground">
             {conversation.subject || $_('viewer.noSubject')}
           </h1>
