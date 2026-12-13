@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## Postilaatikko 2026.12.13.1
+
 - The default light and dark themes now use the Selkeä design system's colours: grey window chrome, clearly visible borders, darker secondary text in light and lighter in dark (all text now passes WCAG AA). Buttons, selection and focus follow the accent colour chosen in macOS System Settings, with teal where the system does not provide one. Mail bubbles are tinted from the light card colour. The other theme families are unchanged.
 
 - The Intel Mac test build works again: the bundled mailbox service, cross-compiled for Intel without cgo, failed to build since 2026-12-04. In that build the service skips the App Nap opt-out.
