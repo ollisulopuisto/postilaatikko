@@ -66,6 +66,11 @@ test('hover and arrows move the active row without opening; E archives the activ
     await page.waitForTimeout(250)
     if (process.env.POSTI_ACTIVE_OPEN_SCREENSHOT_DIR) await page.screenshot({ path: `${process.env.POSTI_ACTIVE_OPEN_SCREENSHOT_DIR}/active-open-hover.png` })
     assert.equal(await state(), 'one! two three* four', 'hover activates without opening')
+    // Only the active row shows the quick actions (owner 2026-12-13: two rows
+    // with icons left it unclear which row a key acts on).
+    const withActions = () => rows.evaluateAll(nodes => nodes.filter(node => getComputedStyle(node.querySelector('[data-quick-actions]')).opacity !== '0').map(node => node.textContent.match(/Fixture (\w+)/)[1]).join(' '))
+    await page.waitForTimeout(200)
+    assert.equal(await withActions(), 'three', 'quick actions only on the active row')
     await pane.getByText('Body one').waitFor()
 
     // E acts on the active row; the open message stays open.

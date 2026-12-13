@@ -640,9 +640,12 @@
     {/if}
 
     {#if !selectionActive}
-    <!-- Quick actions replace the avatar on hover without opening the row. -->
+    <!-- Quick actions replace the avatar on the active row only (mouse or
+         arrows make a row active), so one row shows them: the row keys act
+         on. Tabbing into the buttons themselves also shows them. -->
     <div
-      class="absolute inset-y-0 left-0 z-20 flex flex-col items-center justify-center gap-0.5 bg-transparent opacity-0 pointer-events-none transition-opacity duration-150 group-hover:opacity-100 group-hover:pointer-events-auto group-focus-within:opacity-100 focus-within:opacity-100 group-focus-within:pointer-events-auto focus-within:pointer-events-auto {densityClasses.quickActions[density]}"
+      data-quick-actions
+      class="absolute inset-y-0 left-0 z-20 flex flex-col items-center justify-center gap-0.5 bg-transparent transition-opacity duration-150 {selected ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none focus-within:opacity-100 focus-within:pointer-events-auto'} {densityClasses.quickActions[density]}"
       aria-label={$_('common.done')}
     >
       <button
@@ -708,7 +711,7 @@
          4px container padding + 10px button centre = 18px from the row. -->
     {#if !getAlwaysShowMessageCheckbox() && !checked && hasUnread}
       <span
-        class="absolute left-[13px] top-1/2 z-10 w-2.5 h-2.5 -translate-y-1/2 rounded-full bg-primary transition-opacity duration-150 {selectionActive ? '' : 'group-hover:opacity-0'}"
+        class="absolute left-[13px] top-1/2 z-10 w-2.5 h-2.5 -translate-y-1/2 rounded-full bg-primary transition-opacity duration-150 {selectionActive || !selected ? '' : 'opacity-0'}"
         title={$_('shortcuts.action.markRead')}
       ></span>
     {/if}
