@@ -1966,6 +1966,8 @@
   "oauthCreds": {
     "notConfigured": "Not configured",
     "custom": "Custom",
+    "builtIn": "Built in",
+    "overrideHelp": "Override the OAuth client ID and secret used for adding Google and Microsoft accounts. Most people should keep the built-in ones. Use your own if your organization requires it, or to avoid the built-in client's quota or Google's unverified-app warning.",
     "microsoftMail": "Microsoft Mail",
     "googleMail": "Google Mail",
     "title": "OAuth credentials"

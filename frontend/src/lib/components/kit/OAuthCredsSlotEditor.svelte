@@ -208,7 +208,7 @@
         {:else if statusBadgeKind() === 'custom'}
           <span class="text-xs px-2 py-0.5 rounded bg-primary/15 text-primary">{$_('oauthCreds.custom')}</span>
         {:else if statusBadgeKind() === 'aerion'}
-          <span class="text-xs px-2 py-0.5 rounded bg-muted text-muted-foreground">Aerion</span>
+          <span class="text-xs px-2 py-0.5 rounded bg-muted text-muted-foreground">{$_('oauthCreds.builtIn')}</span>
         {:else}
           <span class="text-xs px-2 py-0.5 rounded bg-destructive/15 text-destructive">{$_('oauthCreds.notConfigured')}</span>
         {/if}
