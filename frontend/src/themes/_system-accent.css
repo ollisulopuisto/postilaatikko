@@ -1,0 +1,15 @@
+/* Selkeä's light and dark themes follow the system accent colour where the
+   engine knows the CSS system colours (a Mac app's web view); Selkeä's teal is
+   the fallback. Other theme families keep their own accent. Unlayered and
+   imported last, so it wins over both Selkeä's values and built-in.css. */
+@supports (color: AccentColor) {
+  :root,
+  [data-theme="light"],
+  [data-theme="dark"] {
+    --accent: AccentColor;
+    --accent-text: AccentColor;
+    --text-on-accent: AccentColorText;
+    --accent-subtle: color-mix(in srgb, AccentColor 22%, transparent);
+    --focus-ring: AccentColor;
+  }
+}
