@@ -329,6 +329,8 @@
   --row-gap: 10px;
   --form-label-w: 200px;
   --form-label-w-panel: 128px;
+  --list-gap: 6px;
+  --list-pad-y: 10px;
   --text-xs-compact: 11px;
   --text-sm-compact: 12px;
   --text-md-compact: 12px;
@@ -348,6 +350,8 @@
   --row-gap-compact: 4px;
   --form-label-w-compact: 168px;
   --form-label-w-panel-compact: 112px;
+  --list-gap-compact: 4px;
+  --list-pad-y-compact: 6px;
   --dur-fast: 90ms;
   --dur-base: 140ms;
   --dur-layout: 120ms;

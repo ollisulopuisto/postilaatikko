@@ -11,7 +11,7 @@
         (themeModeOptions). */
 
 @import './themes/_defaults.css';
-/* Selkeä v13 tokens-vars.css, copied untouched. Unlayered and imported
+/* Selkeä v14 tokens-vars.css, copied untouched. Unlayered and imported
    before Tailwind's base layer, so the theme families below override it. */
 @import './themes/selkea-tokens-vars.css';
 @import './themes/built-in.css';

@@ -2,7 +2,7 @@
 
 ## [Unreleased]
 
-- Message list: cards have room between them (6 px, 4 px in compact density) and more space above and below the text. Selected and hovered rows in dark themes take the theme's colours and the accent colour instead of fixed blues.
+- Message list: cards have room between them (6 px, 4 px in compact density) and more space above and below the text (10 px; 6 px in compact density). The values now come from the Selkeä design system's card-list rule. Selected and hovered rows in dark themes take the theme's colours and the accent colour instead of fixed blues.
 - Message list dates follow the app language: "9.12." and Finnish weekday names instead of "Dec 9" and "Wednesday".
 
 ## Postilaatikko 2026.12.13.1

@@ -355,16 +355,16 @@
     box-shadow: none;
   }
 
-  /* Message-list cards (owner 2026-12-13): one gap token between cards,
-     tighter in compact density. Hover and selection live in
-     sidebar-polish.css and take theme tokens. */
+  /* Message-list cards follow Selkeä's card-list rule (v14, adopted from
+     the owner's 2026-12-13 values): --list-gap between cards, the compact
+     pair in compact density. Hover and selection live in sidebar-polish.css. */
   .message-list-scroll {
-    --list-card-gap: 6px;
+    --list-card-gap: var(--list-gap);
   }
 
   .message-list-scroll [data-density="compact"],
   .message-list-scroll [data-density="micro"] {
-    --list-card-gap: 4px;
+    --list-card-gap: var(--list-gap-compact);
   }
 
   [data-theme="dark"] .message-list-scroll [data-conversation-row] {

@@ -17,12 +17,13 @@ test('row rules use theme tokens, not literal colours', () => {
 })
 
 test('cards are spaced by one gap token, tighter in compact density', () => {
-  assert.match(css, /--list-card-gap:\s*6px/)
-  assert.match(css, /\[data-density="(compact|micro)"\][^{]*\{[^}]*--list-card-gap:\s*4px/)
+  assert.match(css, /--list-card-gap:\s*var\(--list-gap\)/)
+  assert.match(css, /\[data-density="(compact|micro)"\][^{]*\{[^}]*--list-card-gap:\s*var\(--list-gap-compact\)/)
   assert.doesNotMatch(css, /\[data-conversation-row\][^{]*\{[^}]*margin:\s*(1px 0|0);/)
   assert.match(row, /data-density=\{density\}/)
 })
 
-test('standard rows have 10 px of padding above and below', () => {
-  assert.match(row, /standard: 'pl-9 pr-5 py-2\.5 gap-3'/)
+test('rows take Selkeä list padding (10 px, 6 px compact)', () => {
+  assert.match(row, /standard: 'pl-9 pr-5 py-\[var\(--list-pad-y\)\] gap-3'/)
+  assert.match(row, /compact: 'pl-8 pr-4 py-\[var\(--list-pad-y-compact\)\] gap-3'/)
 })

@@ -148,9 +148,9 @@
     row: {
       // Reserve a left gutter for the unread dot and hover action stack so
       // sender avatars never overlap or touch those controls.
-      micro: 'pl-8 pr-3 py-1.5 gap-2',
-      compact: 'pl-8 pr-4 py-2 gap-3',
-      standard: 'pl-9 pr-5 py-2.5 gap-3',
+      micro: 'pl-8 pr-3 py-[var(--list-pad-y-compact)] gap-2',
+      compact: 'pl-8 pr-4 py-[var(--list-pad-y-compact)] gap-3',
+      standard: 'pl-9 pr-5 py-[var(--list-pad-y)] gap-3',
       large: 'pl-11 pr-6 py-3 gap-5',
     },
     avatar: {
