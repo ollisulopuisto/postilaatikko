@@ -134,6 +134,10 @@ Owner request: default to the right account per person ("work Gmail for work stu
 
 Owner rule: no hard-coded UI text, and a command has one name, its registry label (`shortcuts.action.*`), with optional detail in `shortcuts.hint.*` for the palette and help. Guarded by `noHardcodedUiText.test.mjs` and `commandNamesFromRegistry.test.mjs`. Menu bar: in review — commands take their registry label, other entries a `labelKey` from the locale files; the app sends the names to the Go menu on every language change. Not yet tried on the owner's Mac. Still English: the system Window menu and the app menu (About/Hide/Quit), provided by Wails.
 
+### Reply quotes Gmail folds (2026-12-13)
+
+Sent replies mark the quoted history with Gmail's own markup (div.gmail_quote, div.gmail_attr, blockquote.gmail_quote) so Gmail folds it behind •••; only the blockquote after a "wrote:"/"kirjoitti:" citation is marked. Status: in review (#578). Not yet checked: a real reply sent from the app and opened in Gmail.
+
 ### Compose as a bubble (2026-11-09)
 
 The composer becomes a bubble docked at the bottom of the conversation view. Owner decisions across three sketch rounds; the consolidated build spec is [docs/plans/2026-11-09-compose-bubble-build-spec.md](docs/plans/2026-11-09-compose-bubble-build-spec.md).
