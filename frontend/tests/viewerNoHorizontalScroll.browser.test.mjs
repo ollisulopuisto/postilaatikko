@@ -33,7 +33,7 @@ test('the reading pane never scrolls sideways for a normal message, light or dar
           GetUIState: { selectedAccountId: 'demo', selectedFolderId: 'inbox', selectedFolderName: 'Fixture folder', selectedFolderType: 'folder' },
           GetFolderTree: [{ folder: { id: 'inbox', accountId: 'demo', name: 'Fixture folder', type: 'folder', path: 'INBOX' }, children: [] }],
           GetFolders: [{ id: 'inbox', accountId: 'demo', name: 'Fixture folder', type: 'folder', children: [] }] }
-        window.go = { app: { App: new Proxy({}, { get: (_, key) => (...args) => {
+        window.go = { app: { App: new Proxy({}, { get: (_, key) => () => {
           if (key === 'GetConversations') return Promise.resolve([row])
           if (key === 'GetConversationCount') return Promise.resolve(1)
           if (key === 'GetConversation') return Promise.resolve({ id: 't1', subject: row.subject, messages: [{ id: 'm1', accountId: 'demo', folderId: 'inbox', threadId: 't1', subject: row.subject, fromName: 'Example Instruments', fromEmail: 'noreply@example.test', toList: '[]', ccList: '[]', date: row.latestDate, bodyHtml: html, bodyText: 'Welcome', isRead: true, bodyFetched: true }] })
