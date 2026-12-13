@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Cmd-P (Ctrl-P on Linux) prints the open conversation, like File > Print…, which now shows the shortcut. The command palette opens with Cmd-K only; Cmd-P and Shift-Cmd-P no longer open it.
 - Conversation view: an HTML email's bubble takes the email's own background colour at its edge, so the email and its frame read as one surface instead of a box inside a box (white in light themes, the converted dark colour in dark themes). A gradient or image background keeps the usual tinted bubble; plain-text mail is unchanged. The sender line turns dark on a light bubble.
 - The reading pane no longer shows a horizontal scrollbar under every message in dark themes. The pinned subject header stuck out 4 px on the right because it assumed wider padding than dark themes use.
 - Message list previews no longer show Markdown syntax from senders whose plain-text part is Markdown: "[Shop](https://…) # Hello" now reads "Shop Hello". Applies to mail already in the list, without a resync.

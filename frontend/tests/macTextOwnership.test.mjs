@@ -10,7 +10,8 @@ after(() => server.close())
 const { COMMAND_PALETTE } = await server.ssrLoadModule('/src/lib/keyboard/shortcuts.ts')
 const key = (key, extra = {}) => ({ key, metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, ...extra })
 test('Mac palette uses Command, physical Control remains text editing', () => {
-  for (const letter of ['k', 'K', 'p', 'P']) {
+  for (const letter of ['p', 'P']) assert.equal(COMMAND_PALETTE(key(letter, { metaKey: true }), true), false, 'Cmd-P prints (owner 2026-12-13)')
+  for (const letter of ['k', 'K']) {
     assert.equal(COMMAND_PALETTE(key(letter, { ctrlKey: true }), true), false)
     assert.equal(COMMAND_PALETTE(key(letter, { metaKey: true }), true), true)
     assert.equal(COMMAND_PALETTE(key(letter, { metaKey: true, ctrlKey: true }), true), false)

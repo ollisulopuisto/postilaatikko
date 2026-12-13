@@ -1822,6 +1822,7 @@
     'list.selectAll': () => messageListRef?.selectAll(),
     'viewer.selectText': () => viewerRef?.selectAllText(),
     'viewer.threadFocus': () => { if (selectedThreadId !== null) toggleThreadFocus() },
+    'viewer.print': () => viewerRef?.print(),
     'viewer.loadImages': () => viewerRef?.loadImages(),
     'viewer.alwaysLoadImages': () => viewerRef?.openAlwaysLoadDropdown(),
     // Pane focus follows: without it Enter would still act on the old pane
