@@ -118,7 +118,7 @@ Execution order, one PR each (TASKS.md rows PERF-LIST-*):
 
 ### Message list: active row vs open message (2026-12-13)
 
-Owner decision: the list keeps two states. The active row is what list keys act on; mouse movement over a row and the arrow keys move it, and neither opens anything. The open message is what the reading pane shows; only Enter or a click changes it. After an archive or delete the next row down becomes active. Goal: almost everything works from the keyboard alone, with triage (acting without opening) the same for mouse and keyboard. Status: in review; the look (accent highlight for active, accent outline for open) still needs the owner's yes from before/after images. Not yet checked in WebKit: whether a row scrolling under a still mouse sends a mousemove with movement (it must not activate the row).
+Owner decision: the list keeps two states. The active row is what list keys act on; mouse movement over a row and the arrow keys move it, and neither opens anything. The open message is what the reading pane shows; only Enter or a click changes it. After an archive or delete the next row down becomes active. Goal: almost everything works from the keyboard alone, with triage (acting without opening) the same for mouse and keyboard. Status: in review; the look (accent highlight for active, a chevron toward the reading pane for open) still needs the owner's yes from before/after images. Not yet checked in WebKit: whether a row scrolling under a still mouse sends a mousemove with movement (it must not activate the row).
 
 ### Selkeä design system (2026-12-13)
 

@@ -71,6 +71,13 @@ test('hover and arrows move the active row without opening; E archives the activ
     const withActions = () => rows.evaluateAll(nodes => nodes.filter(node => getComputedStyle(node.querySelector('[data-quick-actions]')).opacity !== '0').map(node => node.textContent.match(/Fixture (\w+)/)[1]).join(' '))
     await page.waitForTimeout(200)
     assert.equal(await withActions(), 'three', 'quick actions only on the active row')
+    const markers = await page.locator('[data-open-marker]').evaluateAll(nodes => nodes.filter(node => getComputedStyle(node).display !== 'none' && node.getBoundingClientRect().width > 0).map(node => {
+      const rowNode = node.parentElement.querySelector('[data-conversation-row]')
+      const m = node.getBoundingClientRect(); const r = rowNode.getBoundingClientRect()
+      return { name: rowNode.textContent.match(/Fixture (\w+)/)[1], rightOfRow: (m.left + m.right) / 2 > r.right, centred: Math.abs((m.top + m.bottom) / 2 - (r.top + r.bottom) / 2) < 2, visible: m.right <= rowNode.closest('.message-list-scroll').getBoundingClientRect().right + 0.5 }
+    }))
+    assert.deepEqual(markers, [{ name: 'one', rightOfRow: true, centred: true, visible: true }], 'one chevron, right of the open row, pointing at the reading pane')
+    assert.equal(await row('one').evaluate(node => getComputedStyle(node).boxShadow), 'none', 'the open row has no outline of its own')
     await pane.getByText('Body one').waitFor()
 
     // E acts on the active row; the open message stays open.
