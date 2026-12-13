@@ -3243,7 +3243,7 @@
           <TriageScopeMenu scope={triageScope} onChange={onTriageScopeChange} onFoldersSaved={() => void loadConversations(undefined, 'replace')} />
         {/if}
     </div>
-    <div class="flex shrink-0 items-center gap-1">
+    <div class="-mr-2 flex shrink-0 items-center gap-1">
       {#if isVirtualFolderView && !isSearchMode}
         <button
           class="p-2 rounded-md hover:bg-muted transition-colors disabled:opacity-50"
@@ -3325,12 +3325,12 @@
   {#if folderId && !allMailSearch && !isVirtualFolderView}
     <!-- #448 header: which messages (⌘D, the main control), then how they are
          grouped (⌘⇧D, a quiet link). Extra filters and the help card follow. -->
-    <div class="border-b border-border px-3 pb-2" aria-label={$_('messageList.quickFilters')}>
-      <div class="flex gap-1 rounded-[10px] bg-muted/60 p-1" role="group" aria-label={withShortcut($_('listHeader.show'), 'list.triageCycle')} data-list-view-bar>
+    <div class="border-b border-border px-4 pb-2 pt-3" aria-label={$_('messageList.quickFilters')}>
+      <div class="flex gap-1 rounded-[10px] p-0.5 ring-1 ring-inset ring-border" role="group" aria-label={withShortcut($_('listHeader.show'), 'list.triageCycle')} data-list-view-bar>
         {#each triageSegments as segment (segment.value)}
           <button
             type="button"
-            class="min-w-0 flex-1 truncate rounded-[7px] px-1 py-1.5 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring {segment.active ? 'bg-primary font-semibold text-primary-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}"
+            class="min-w-0 flex-1 truncate rounded-[7px] px-1 py-1.5 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring {segment.active ? 'bg-foreground/10 font-semibold text-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}"
             aria-pressed={segment.active}
             title={withShortcut(segment.label, segment.shortcut)}
             aria-label={segment.count ? `${segment.label}, ${segment.count}` : segment.label}
@@ -3338,10 +3338,10 @@
           >{segment.label}{#if segment.count}<span class="ml-1.5 text-[11px] font-normal tabular-nums opacity-75" data-view-count={segment.value} aria-hidden="true">{segment.count}</span>{/if}</button>
         {/each}
       </div>
-      <div class="mt-1.5 flex h-6 min-w-0 items-center gap-2 px-1">
+      <div class="mt-1.5 flex h-6 min-w-0 items-center gap-2">
         <button
           type="button"
-          class="inline-flex min-w-0 items-center gap-1.5 rounded px-0.5 text-xs text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          class="inline-flex min-w-0 items-center gap-1.5 rounded text-xs text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           data-list-grouping
           data-native-action="list.group"
           title={withShortcut($_('listHeader.groupingHint'), 'list.groupToggle')}
@@ -3350,7 +3350,7 @@
         >
           <Icon icon={inboxDisplayMode === 'categories' ? 'mdi:account-group-outline' : 'mdi:calendar-blank-outline'} class="h-3.5 w-3.5 shrink-0" />
           <span class="truncate">{inboxDisplayLabel}</span>
-          <Icon icon="mdi:swap-vertical" class="h-3.5 w-3.5 shrink-0" />
+          <Icon icon="mdi:chevron-down" class="h-3.5 w-3.5 shrink-0" />
         </button>
         {#if extraFilterActive}
           <span class="inline-flex h-6 items-center rounded-md bg-primary/15 pl-2 text-xs text-primary">
@@ -3364,7 +3364,7 @@
             ><Icon icon="mdi:close" class="h-3.5 w-3.5" /></button>
           </span>
         {/if}
-        <div class="ml-auto flex shrink-0 items-center gap-0.5">
+        <div class="-mr-1 ml-auto flex shrink-0 items-center gap-0.5">
           <DropdownMenu.Root>
             <DropdownMenu.Trigger
               class="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring {extraFilterActive ? 'text-primary' : ''}"

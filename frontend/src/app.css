@@ -287,12 +287,14 @@
     background: #202126;
   }
 
+  /* Same height and divider as the reader toolbar beside it, so one line runs
+     across both columns; no gradient or shadow, it is part of the list. */
   [data-theme="dark"] .spark-list-header {
-    min-height: 76px;
-    padding: 0.75rem 1.35rem 0.7rem;
-    background: linear-gradient(180deg, #24262d 0%, #202126 88%);
-    border-bottom: 1px solid rgb(255 255 255 / 0.045);
-    box-shadow: 0 8px 24px rgb(0 0 0 / 0.09);
+    min-height: 70px;
+    padding: 0.75rem 1rem;
+    background: transparent;
+    border-bottom: 1px solid var(--border);
+    box-shadow: none;
   }
 
   [data-theme="dark"] .spark-list-header h2 {
@@ -377,7 +379,7 @@
     min-height: 70px;
     padding: 0.75rem 1.5rem;
     background: #202126;
-    border-bottom-color: #30323a;
+    border-bottom-color: var(--border);
   }
 
   [data-theme="dark"] .spark-viewer-toolbar button {
@@ -1733,7 +1735,7 @@ mark {
 }
 
 .inbox-chronological-heading {
-  margin: 1.15rem 0.8rem 0.45rem;
+  margin: 1.15rem 0.625rem 0.45rem; /* text at the header's 16 px inset (cards sit 6 px in) */
   color: var(--muted-foreground);
   font-size: 0.93rem;
   font-weight: 500;
