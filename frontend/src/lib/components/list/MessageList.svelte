@@ -171,11 +171,11 @@
   // The row the reading pane shows. It differs from the active row
   // (selectedThreadId) while the mouse or arrow keys move the active row.
   function isOpenRow(row: any): boolean {
-    const selection = readerSelection
-    if (!selection || !row) return false
-    return (row._canonicalConversationId || row.threadId) === selection.threadId &&
-      (row.accountId || accountId) === selection.accountId &&
-      (row.folderId || folderId) === selection.folderId
+    const reader = readerSelection
+    if (!reader || !row) return false
+    return (row._canonicalConversationId || row.threadId) === reader.threadId &&
+      (row.accountId || accountId) === reader.accountId &&
+      (row.folderId || folderId) === reader.folderId
   }
   function openRowThreadId(): string | null {
     return activeList.find(row => isOpenRow(row))?.threadId ?? null

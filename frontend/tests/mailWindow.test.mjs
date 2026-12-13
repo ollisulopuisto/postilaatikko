@@ -82,7 +82,7 @@ test('back into a tab also brings the restored list row into view', () => {
   return readFile(new URL('../src/lib/components/list/MessageList.svelte', import.meta.url), 'utf8').then(list => {
     const start = list.indexOf('const selection = readerSelection')
     assert.ok(start !== -1, 'readerSelection effect found')
-    const effect = list.slice(start, start + 1400)
+    const effect = list.slice(start, list.indexOf('let lastLoadedFolderId', start))
     assert.match(effect, /focusConversation\(readerRow\)/, 'the restored message becomes the list selection and keyboard target')
     assert.match(effect, /scrollIntoView/, 'the restored row is scrolled into view')
   })
