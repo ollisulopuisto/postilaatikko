@@ -2872,7 +2872,7 @@
   }
   .conversation-bubble {
     --bubble-accent: var(--muted-foreground);
-    --bubble-fill: color-mix(in srgb, var(--bubble-accent) 12%, var(--background));
+    --bubble-fill: color-mix(in srgb, var(--bubble-accent) 12%, var(--surface-raised));
     position: relative;
     overflow: visible;
     width: min(82%, 76rem);
@@ -2884,7 +2884,7 @@
   }
   .conversation-bubble.bubble-right {
     --bubble-accent: var(--primary);
-    --bubble-fill: color-mix(in srgb, var(--bubble-accent) 13%, var(--background));
+    --bubble-fill: color-mix(in srgb, var(--bubble-accent) 13%, var(--surface-raised));
   }
   .conversation-bubble::after {
     content: '';

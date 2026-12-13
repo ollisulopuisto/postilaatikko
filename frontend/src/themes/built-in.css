@@ -1,24 +1,11 @@
 /* Aerion's original built-in themes — light variants and dark variants
    sharing the same purple/blue/orange/gray accent system. */
 @layer base {
-  /* Default Light Purple Theme */
+  /* Default light: Selkeä (SELKEA-001b) */
   :root,
   [data-theme="light"] {
+    /* Selkeä light (selkea-tokens-vars.css); accent from _system-accent.css. */
     color-scheme: light;
-    --surface-app: hsl(0 0% 96%);
-    --text: hsl(224 71.4% 4.1%);
-    --surface-panel: hsl(0 0% 100%);
-    --surface-raised: hsl(0 0% 100%);
-    --accent: hsl(262.1 83.3% 57.8%);
-    --text-on-accent: hsl(210 20% 98%);
-    --surface-sunken: hsl(220 14.3% 95.9%);
-    --text-secondary: hsl(220 8.9% 46.1%);
-    --surface-hover: hsl(220 14.3% 95.9%);
-    --danger: hsl(0 84.2% 60.2%);
-    --text-on-danger: hsl(210 20% 98%);
-    --border: hsl(220 13% 91%);
-    --border-strong: hsl(220 13% 91%);
-    --focus-ring: hsl(262.1 83.3% 57.8%);
     --radius: 0.5rem;
   }
 
@@ -82,23 +69,10 @@
     --radius: 0.5rem;
   }
 
-  /* Default Dark Purple Theme */
+  /* Default dark: Selkeä (SELKEA-001b) */
   [data-theme="dark"] {
+    /* Selkeä dark (selkea-tokens-vars.css); accent from _system-accent.css. */
     color-scheme: dark;
-    --surface-app: hsl(240 7% 11%);
-    --text: hsl(0 0% 95%);
-    --surface-panel: hsl(240 7% 13%);
-    --surface-raised: hsl(240 7% 13%);
-    --accent: hsl(207 85% 40%);
-    --text-on-accent: hsl(0 0% 100%);
-    --surface-sunken: hsl(240 7% 14%);
-    --text-secondary: hsl(240 3% 63%);
-    --surface-hover: hsl(207 67% 51%);
-    --danger: hsl(0 62.8% 30.6%);
-    --text-on-danger: hsl(210 20% 98%);
-    --border: hsl(240 7% 20%);
-    --border-strong: hsl(240 7% 20%);
-    --focus-ring: hsl(207 85% 40%);
   }
 
   /* Dark Gray Theme */
