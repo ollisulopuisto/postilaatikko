@@ -36,9 +36,11 @@
     encryptedInlineAttachments?: Record<string, string>
     compact?: boolean
     darken?: boolean
+    /** The rendered mail's edge colour, or '' when it has none to match. */
+    onBackground?: (color: string) => void
   }
 
-  let { conversationId = '', messageId, accountId = '', bodyHtml = '', bodyText = '', fromEmail = '', onCompose, onImagesLoaded, encryptedInlineAttachments, darken = false, compact = false }: Props = $props()
+  let { conversationId = '', messageId, accountId = '', bodyHtml = '', bodyText = '', fromEmail = '', onCompose, onImagesLoaded, encryptedInlineAttachments, darken = false, compact = false, onBackground }: Props = $props()
 
   // State for remote image handling
   let imagesBlocked = $state(true)
@@ -201,6 +203,20 @@
         });
       }
       
+      // The colour at the mail's left edge, where it meets the bubble: the
+      // first painted background from the element there up to <html>. A
+      // gradient or image there has no single colour, so report none.
+      function edgeBackground() {
+        var y = Math.min(24, Math.max(1, (document.body.scrollHeight || 2) / 2));
+        for (var node = document.elementFromPoint(1, y); node; node = node.parentElement) {
+          var style = getComputedStyle(node);
+          if (style.backgroundImage && style.backgroundImage !== 'none') return '';
+          var color = style.backgroundColor;
+          if (color && color !== 'transparent' && !/rgba\\([^)]*,\\s*0\\)$/.test(color)) return color;
+        }
+        return '';
+      }
+
       function attachImageHandlers() {
         document.querySelectorAll('img').forEach(function(img) {
           if (!img.dataset.heightHandlerAttached) {
@@ -280,6 +296,7 @@
         decorateTextLinks();
         attachImageHandlers();
         sendHeight();
+        window.parent.postMessage({ type: 'iframe-background', color: edgeBackground() }, '*');
         window.parent.postMessage({ type: 'iframe-ready' }, '*');
       });
       
@@ -529,6 +546,8 @@ ${processedHtml}
       if (iframeElement.style.height !== targetHeight) {
         iframeElement.style.height = targetHeight
       }
+    } else if (event.data?.type === 'iframe-background') {
+      onBackground?.(typeof event.data.color === 'string' ? event.data.color : '')
     } else if (event.data?.type === 'iframe-ready') {
       iframeReady = true
     } else if (event.data?.type === 'open-link') {
