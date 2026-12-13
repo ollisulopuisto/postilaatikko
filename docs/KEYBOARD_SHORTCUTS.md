@@ -21,7 +21,7 @@ On macOS, `⌘` works wherever `Ctrl` is listed below, unless macOS reserves the
 
 | Shortcut | Action |
 |----------|--------|
-| `Ctrl+K` (macOS `⌘K`) / `Ctrl+P` (macOS `⌘P`) / `Ctrl+Shift+P` (macOS `⌘⇧P`) | Command palette |
+| `Ctrl+K` (macOS `⌘K`) | Command palette |
 | `?` / `Ctrl+/` (macOS `⌘/`) | Show keyboard shortcuts |
 | `⌘,` (macOS only) | Open settings |
 | `c` / `Ctrl+N` (macOS `⌘N`) | New message |
@@ -111,6 +111,7 @@ On macOS, `⌘` works wherever `Ctrl` is listed below, unless macOS reserves the
 | `Shift+F` (macOS `⇧F`) | Focus mode for conversation |
 | `Shift+F` (macOS `⇧F`) | Focus mode for message |
 | `Ctrl+A` (macOS `⌘A`) | Select all message text |
+| `Ctrl+P` (macOS `⌘P`) | Print |
 | `Ctrl+Alt+L` (macOS `⌘⌥L`) | Load remote images |
 | `Ctrl+Shift+Alt+L` (macOS `⌘⇧⌥L`) | Always load images from… |
 

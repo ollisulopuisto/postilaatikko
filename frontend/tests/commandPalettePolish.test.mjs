@@ -17,8 +17,10 @@ function commandLine(id) {
 
 test('Cmd/Ctrl+K opens the palette and archives nothing; E archives and marks read', () => {
   assert.match(shortcuts, /COMMAND_PALETTE[\s\S]{0,200}e\.key === 'k'/)
-  assert.match(shortcuts, /COMMAND_PALETTE[\s\S]{0,200}e\.key === 'p'/)
-  assert.match(registry, /id: 'app\.commandPalette'[^\n]*combos: \['Mod\+k', 'Mod\+p', 'Mod\+Shift\+p'\]/)
+  // Owner 2026-12-13: Cmd/Ctrl+P prints the open conversation; only K opens the palette.
+  assert.doesNotMatch(shortcuts, /COMMAND_PALETTE[\s\S]{0,200}e\.key === 'p'/)
+  assert.match(registry, /id: 'app\.commandPalette'[^\n]*combos: \['Mod\+k'\]/)
+  assert.match(registry, /id: 'viewer\.print'[^\n]*combos: \['Mod\+p'\]/)
   assert.doesNotMatch(registry, /id: 'mail\.archive',[^\n]*combos/)
   assert.match(registry, /id: 'mail\.archiveAndMarkRead'[^\n]*combos: \['e', 'Mod\+e'\]/)
   // No Mod+k combo anywhere but the palette.

@@ -2028,6 +2028,11 @@
     return messagesWithImagesLoaded.has(messageId)
   }
 
+  /** Cmd/Ctrl+P and the menu's Print…: print the open conversation. */
+  export function print() {
+    if (conversation && !loading) void handlePrint()
+  }
+
   export function loadImages() {
     // Dispatch custom event that EmailBody components listen to
     window.dispatchEvent(new CustomEvent('load-remote-images'))

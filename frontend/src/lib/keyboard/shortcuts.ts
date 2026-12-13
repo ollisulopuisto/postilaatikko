@@ -133,10 +133,10 @@ function macPalettePlatform(): boolean {
   return typeof navigator !== 'undefined' && /mac/i.test(navigator.platform || navigator.userAgent || '')
 }
 
-// Command on Mac, Control elsewhere: K, P or Shift-P opens the palette.
+// Command on Mac, Control elsewhere: K opens the palette (P prints).
 // Archive is plain `e` (archive and mark as read); no Ctrl/Cmd chord archives.
 export const COMMAND_PALETTE = (e: KeyboardEvent, mac = macPalettePlatform()): boolean =>
-  (mac ? e.metaKey && !e.ctrlKey : ctrlOrMeta(e)) && !e.altKey && (e.key === 'k' || e.key === 'K' || e.key === 'p' || e.key === 'P')
+  (mac ? e.metaKey && !e.ctrlKey : ctrlOrMeta(e)) && !e.altKey && (e.key === 'k' || e.key === 'K')
 
 // `m` — toggle read/unread of the message target. Modifiers are excluded so
 // Alt+M (move to folder) and the Ctrl/Cmd shortcuts keep their own meaning.
