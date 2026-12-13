@@ -17,11 +17,12 @@ test('ConversationRow selection checkbox has accessible role, state, and focus s
 })
 
 test('ConversationRow quick actions container reveals on keyboard focus', () => {
-  // Quick actions container must disclose when its children receive focus
-  assert.match(conversationRow, /group-focus-within:opacity-100/, 'quick actions container reveals opacity when focused within')
-  assert.match(conversationRow, /focus-within:opacity-100/, 'quick actions container reveals opacity on focus-within')
-  assert.match(conversationRow, /group-focus-within:pointer-events-auto/, 'quick actions container enables pointer events when focused within')
-  assert.match(conversationRow, /focus-within:pointer-events-auto/, 'quick actions container enables pointer events on focus-within')
+  // Quick actions show on the active row (arrows make a row active) and when
+  // their own buttons receive focus. Not on a merely focused row: a clicked
+  // row keeps DOM focus, and two rows with icons hid which row keys act on
+  // (owner 2026-12-13).
+  assert.match(conversationRow, /\{selected \? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none focus-within:opacity-100 focus-within:pointer-events-auto'\}/)
+  assert.doesNotMatch(conversationRow, /group-focus-within:opacity-100/, 'a focused row alone does not reveal them')
 })
 
 test('ConversationRow quick action buttons have high-contrast focus rings', () => {

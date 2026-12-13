@@ -111,6 +111,8 @@ test('Snooze undo completion cannot invalidate or advance the next active search
     affectedMessageIds: undefined,
     threadIdsForMessageIds: () => [],
     openConversationAffected: (open, affected) => { if (!open) return false; if (!affected) return true; return affected.includes(open) },
+    // The open message is the active row here (A was opened, then snoozed).
+    openRowThreadId: () => scope.selectedThreadId,
     releaseFrozenOrder: () => {}, captureAutoSelectNext: (_, selected) => ({ originThreadId: selected }),
     isSearchMode: true, searchSource: 'local', searchResults: results, serverSearchResults: [],
     serverSearchResultIdentity: result => result.threadId,

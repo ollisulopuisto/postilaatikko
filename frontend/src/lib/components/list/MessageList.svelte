@@ -168,6 +168,18 @@
     selectedThreadId = row?.threadId || null
     focusedRowIdentity = row ? focusedRowKey(row, accountId || '', folderId || '') : null
   }
+  // The row the reading pane shows. It differs from the active row
+  // (selectedThreadId) while the mouse or arrow keys move the active row.
+  function isOpenRow(row: any): boolean {
+    const reader = readerSelection
+    if (!reader || !row) return false
+    return (row._canonicalConversationId || row.threadId) === reader.threadId &&
+      (row.accountId || accountId) === reader.accountId &&
+      (row.folderId || folderId) === reader.folderId
+  }
+  function openRowThreadId(): string | null {
+    return activeList.find(row => isOpenRow(row))?.threadId ?? null
+  }
   // Reader/history restoration must also move the list's keyboard-action target.
   // Reapply after a folder load, which itself leaves nothing selected.
   function serverRowForReaderSelection(rows: any[], selection: { accountId: string; folderId: string; threadId: string }, currentRowId: string | null) {
@@ -175,9 +187,15 @@
     return rows.find(row => row.threadId === currentRowId && matches(row)) || rows.find(matches)
   }
 
+  // Reapply only when the open message changes or nothing is active (a folder
+  // load clears it). A list reload must not pull the active row back to the
+  // open message after the mouse or arrow keys moved it elsewhere.
+  let appliedReaderKey = ''
   $effect(() => {
     const selection = readerSelection
     if (!loading && selection) {
+      const key = JSON.stringify([selection.accountId, selection.folderId, selection.threadId])
+      if (key === appliedReaderKey && untrack(() => selectedThreadId) !== null) return
       // Focus-only moves must not reapply the old reader selection. Keep the
       // opened UID when multiple messages share one canonical conversation.
       const serverRow = serverRowForReaderSelection(serverSearchResults, selection, untrack(() => selectedThreadId))
@@ -187,6 +205,7 @@
         (row.accountId || accountId) === selection.accountId &&
         (row.folderId || folderId) === selection.folderId)
       if (readerRow) {
+        appliedReaderKey = key
         focusConversation(readerRow)
         // History/back restoration lands here: bring the restored row into
         // view too, or the list focus moves to a message off-screen.
@@ -2201,10 +2220,14 @@
     // Callers holding backend message ids (the context menu) get them mapped
     // to the rendered rows' thread ids here.
     const affected = affectedThreadIds ?? (affectedMessageIds ? threadIdsForMessageIds(activeList, affectedMessageIds) : undefined)
-    const openAffected = autoSelectNext && openConversationAffected(selectedThreadId, affected)
+    // The open message (reading pane) and the active row (list keys) can
+    // differ. The viewer closes only when the open one was removed; the active
+    // row moves to the next row down when it was removed.
+    const openAffected = autoSelectNext && openConversationAffected(openRowThreadId(), affected)
+    const activeAffected = autoSelectNext && openConversationAffected(selectedThreadId, affected)
     // Capture before clearing the viewer: pendingReadOnLeave may immediately
     // change the origin to read while this action reloads the list.
-    const selection = openAffected
+    const selection = openAffected || activeAffected
       ? pendingServerActionSelection ?? captureAutoSelectNext(activeList, selectedThreadId, checkedThreadIds)
       : null
     pendingServerActionSelection = null
@@ -2223,7 +2246,7 @@
     if (isSearchMode) {
       // Mutations update the active result cache directly. They never issue a
       // visible local or IMAP search; explicit Refresh owns reconciliation.
-      finishAutoSelectAfterSearchAction(selection, openAffected, scrollTop)
+      finishAutoSelectAfterSearchAction(selection, openAffected, scrollTop, activeAffected)
       return
     }
 
@@ -2264,20 +2287,36 @@
         const newIndex = activeList.findIndex(item => item.threadId === conv.threadId)
         if (newIndex >= 0) selectAutoSelectedConversation(conv as any, newIndex, isNarrow)
       }
+    } else if (activeAffected) {
+      activateAutoSelectedConversation(selection)
     }
+  }
+
+  // The active row was removed but the open message stays: the next row down
+  // becomes active without opening it.
+  function activateAutoSelectedConversation(selection: ReturnType<typeof captureAutoSelectNext> | null) {
+    const conv = selection && findAutoSelectNext(activeList, selection)
+    focusConversation(conv ?? undefined)
+    if (!conv) return
+    const index = activeList.findIndex(item => item.threadId === conv.threadId)
+    if (index >= 0) scrollToIndex(index)
   }
 
   function finishAutoSelectAfterSearchAction(
     selection: ReturnType<typeof captureAutoSelectNext> | null,
     autoSelectNext: boolean,
     scrollTop: number,
+    activeAffected = false,
   ) {
     if (listContainerRef) {
       requestAnimationFrame(() => {
         listContainerRef!.scrollTop = scrollTop
       })
     }
-    if (!autoSelectNext) return
+    if (!autoSelectNext) {
+      if (activeAffected) activateAutoSelectedConversation(selection)
+      return
+    }
     const isNarrow = getLayoutMode() === 'narrow'
     focusConversation(undefined)
     if (isNarrow) hideViewer()
@@ -2475,6 +2514,55 @@
     offset = isVirtualFolderView ? Math.max(1, loaded) : 0
     void loadConversations(isVirtualFolderView ? undefined : loaded + PAGE_SIZE, 'append')
   }
+
+  // The open message's chevron: the list pane's edge bulges toward the reading
+  // pane at that row. It crosses the pane edge, so it is drawn fixed on top of
+  // both panes and follows the row on scroll, resize and list changes.
+  const OPEN_MARKER_DEPTH = 18
+  let rootRef = $state<HTMLDivElement | null>(null)
+  let openMarker = $state<{ left: number, top: number, height: number, fill: string } | null>(null)
+
+  function paneBackground(node: HTMLElement | null): string {
+    for (let element = node; element; element = element.parentElement) {
+      const color = getComputedStyle(element).backgroundColor
+      if (color && color !== 'transparent' && !/rgba\([^)]*,\s*0\)$/.test(color)) return color
+    }
+    return 'var(--background)'
+  }
+
+  function updateOpenMarker() {
+    const container = listContainerRef
+    const row = container?.querySelector<HTMLElement>('[data-conversation-row][data-open="true"]')
+    if (!container || !row || !rootRef) { openMarker = null; return }
+    const rowRect = row.getBoundingClientRect()
+    const box = container.getBoundingClientRect()
+    const middle = (rowRect.top + rowRect.bottom) / 2
+    if (middle < box.top || middle > box.bottom || rowRect.height === 0) { openMarker = null; return }
+    const pane = (rootRef.closest('.spark-mail-list-pane') as HTMLElement | null) ?? rootRef
+    const height = rowRect.height
+    openMarker = { left: pane.getBoundingClientRect().right, top: middle - height / 2, height, fill: paneBackground(pane) }
+  }
+
+  $effect(() => {
+    const container = listContainerRef
+    if (!container) return
+    let frame = 0
+    const schedule = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(updateOpenMarker) }
+    const mutations = new MutationObserver(schedule)
+    mutations.observe(container, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-open'] })
+    const sizes = new ResizeObserver(schedule)
+    sizes.observe(container)
+    container.addEventListener('scroll', schedule, { passive: true })
+    window.addEventListener('resize', schedule)
+    schedule()
+    return () => {
+      cancelAnimationFrame(frame)
+      mutations.disconnect()
+      sizes.disconnect()
+      container.removeEventListener('scroll', schedule)
+      window.removeEventListener('resize', schedule)
+    }
+  })
 
   function handleListScroll(event: Event) {
     const container = event.currentTarget as HTMLDivElement
@@ -3160,7 +3248,7 @@
   }
 </script>
 
-<div data-native-context={JSON.stringify([accountId,folderId,selectedThreadId,[...checkedThreadIds]])} class="spark-message-list relative flex flex-col h-full {isFlashing ? 'pane-focus-flash' : ''}">
+<div bind:this={rootRef} data-native-context={JSON.stringify([accountId,folderId,selectedThreadId,[...checkedThreadIds]])} class="spark-message-list relative flex flex-col h-full {isFlashing ? 'pane-focus-flash' : ''}">
   {#if showSearch}
     <!-- One search (#448): the scope is the first thing in the field, an active
          filter the second; the local index answers first and the server is one
@@ -3483,6 +3571,12 @@
 
 
   <!-- Conversation List -->
+  {#if openMarker}
+    <svg data-open-marker aria-hidden="true" class="pointer-events-none fixed z-30" style:left="{openMarker.left - 1}px" style:top="{openMarker.top}px" width={OPEN_MARKER_DEPTH + 2} height={openMarker.height} viewBox="0 0 {OPEN_MARKER_DEPTH + 2} {openMarker.height}">
+      <path d="M0 0 L1 0 L{OPEN_MARKER_DEPTH + 1} {openMarker.height / 2} L1 {openMarker.height} L0 {openMarker.height} Z" fill={openMarker.fill} />
+      <path d="M1 0 L{OPEN_MARKER_DEPTH + 1} {openMarker.height / 2} L1 {openMarker.height}" fill="none" stroke="var(--border)" stroke-width="1" stroke-linejoin="round" />
+    </svg>
+  {/if}
   <div bind:this={listContainerRef} tabindex="-1" style="overflow-anchor: none" class="message-list-scroll flex-1 min-h-0 overflow-y-auto scrollbar-thin" onscroll={handleListScroll}>
     <div
       class={cn(
@@ -3567,6 +3661,8 @@
               conversation={result}
               density={getMessageListDensity()}
               selected={focusedRowIdentity === focusedRowKey(result, accountId || '', folderId || '')}
+                  open={isOpenRow(result)}
+                  onPointerActivate={() => focusConversation(result)}
               checked={checkedThreadIds.has(result.threadId)}
               selectionFooter={selectionFooterThread === result.threadId}
               selectionActive={checkedThreadIds.size > 0}
@@ -3655,6 +3751,8 @@
             conversation={result}
             density={getMessageListDensity()}
             selected={focusedRowIdentity === focusedRowKey(result, accountId || '', folderId || '')}
+                  open={isOpenRow(result)}
+                  onPointerActivate={() => focusConversation(result)}
             checked={checkedThreadIds.has(result.threadId)}
               selectionFooter={selectionFooterThread === result.threadId}
               selectionActive={checkedThreadIds.size > 0}
@@ -3766,6 +3864,8 @@
                   conversation={conv}
                   density={getMessageListDensity()}
                   selected={focusedRowIdentity === focusedRowKey(conv, accountId || '', folderId || '')}
+                  open={isOpenRow(conv)}
+                  onPointerActivate={() => focusConversation(conv)}
                   checked={checkedThreadIds.has(conv.threadId)}
               selectionFooter={selectionFooterThread === conv.threadId}
               selectionActive={checkedThreadIds.size > 0}
@@ -3814,6 +3914,8 @@
           conversation={conv}
           density={getMessageListDensity()}
           selected={focusedRowIdentity === focusedRowKey(conv, accountId || '', folderId || '')}
+                  open={isOpenRow(conv)}
+                  onPointerActivate={() => focusConversation(conv)}
           checked={checkedThreadIds.has(conv.threadId)}
               selectionFooter={selectionFooterThread === conv.threadId}
               selectionActive={checkedThreadIds.size > 0}

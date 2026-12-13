@@ -47,7 +47,10 @@
   interface Props {
     conversation: message.Conversation
     density?: 'micro' | 'compact' | 'standard' | 'large'
+    /** The active row: list keys act on it (strong highlight). */
     selected: boolean
+    /** The message the reading pane shows (quiet marker). */
+    open?: boolean
     checked: boolean
     selectionActive?: boolean
     selectionFooter?: boolean
@@ -75,12 +78,15 @@
     onDelete?: (messageIds: string[]) => void  // Swipe-left delete (routes through MessageList.requestDelete)
     onOpenInTab?: (accountId: string, folderId: string, threadId: string, folderType: string, subject: string) => void
     onHover?: () => void
+    /** Real mouse movement over the row (not a row sliding under a still mouse). */
+    onPointerActivate?: () => void
   }
 
   let {
     conversation,
     density = 'standard',
     selected,
+    open = false,
     checked,
     selectionActive = false,
     selectionFooter = false,
@@ -108,6 +114,7 @@
     onDelete,
     onOpenInTab,
     onHover,
+    onPointerActivate,
   }: Props = $props()
 
   // Resolve the folder name for this row. In unified inbox, virtual folder and
@@ -573,13 +580,16 @@
     data-conversation-row
     data-density={density}
     data-bulk-checked={checked}
+    data-active={selected}
+    data-open={open}
     style:padding-bottom={selectionFooter ? '3.25rem' : undefined}
     data-mail-row-key={JSON.stringify([conversation.accountId || accountId || '', backendConversationId || conversation.threadId])}
     draggable={getLayoutMode() !== 'narrow'}
     class="group relative w-full flex items-start overflow-hidden touch-pan-y {densityClasses.row[density]} text-left border-b border-border transition-colors duration-300 cursor-pointer outline-none {activeAnimationKind ? `row-anim-${activeAnimationKind}` : ''} {checked ? 'bg-primary/10' : selected
       ? 'bg-primary/20'
-      : 'hover:bg-muted/50'} {getAccentBarUnread() && hasUnread ? 'border-l-2 border-l-primary' : ''} {swipeAnim === 'select' ? 'swipe-select-anim' : ''} {swipeAnim === 'delete' ? 'swipe-delete-anim' : ''}"
+      : ''} {getAccentBarUnread() && hasUnread ? 'border-l-2 border-l-primary' : ''} {swipeAnim === 'select' ? 'swipe-select-anim' : ''} {swipeAnim === 'delete' ? 'swipe-delete-anim' : ''}"
     onmouseenter={() => onHover?.()}
+    onmousemove={(event) => { if (!selected && (event.movementX !== 0 || event.movementY !== 0)) onPointerActivate?.() }}
     onclick={handleRowClick}
     ondblclick={async (event) => {
       if (!isRowOpenTarget(event.target, event.currentTarget)) return
@@ -631,9 +641,12 @@
     {/if}
 
     {#if !selectionActive}
-    <!-- Quick actions replace the avatar on hover without opening the row. -->
+    <!-- Quick actions replace the avatar on the active row only (mouse or
+         arrows make a row active), so one row shows them: the row keys act
+         on. Tabbing into the buttons themselves also shows them. -->
     <div
-      class="absolute inset-y-0 left-0 z-20 flex flex-col items-center justify-center gap-0.5 bg-transparent opacity-0 pointer-events-none transition-opacity duration-150 group-hover:opacity-100 group-hover:pointer-events-auto group-focus-within:opacity-100 focus-within:opacity-100 group-focus-within:pointer-events-auto focus-within:pointer-events-auto {densityClasses.quickActions[density]}"
+      data-quick-actions
+      class="absolute inset-y-0 left-0 z-20 flex flex-col items-center justify-center gap-0.5 bg-transparent transition-opacity duration-150 {selected ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none focus-within:opacity-100 focus-within:pointer-events-auto'} {densityClasses.quickActions[density]}"
       aria-label={$_('common.done')}
     >
       <button
@@ -699,7 +712,7 @@
          4px container padding + 10px button centre = 18px from the row. -->
     {#if !getAlwaysShowMessageCheckbox() && !checked && hasUnread}
       <span
-        class="absolute left-[13px] top-1/2 z-10 w-2.5 h-2.5 -translate-y-1/2 rounded-full bg-primary transition-opacity duration-150 {selectionActive ? '' : 'group-hover:opacity-0'}"
+        class="absolute left-[13px] top-1/2 z-10 w-2.5 h-2.5 -translate-y-1/2 rounded-full bg-primary transition-opacity duration-150 {selectionActive || !selected ? '' : 'opacity-0'}"
         title={$_('shortcuts.action.markRead')}
       ></span>
     {/if}

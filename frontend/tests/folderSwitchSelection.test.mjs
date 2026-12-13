@@ -32,8 +32,12 @@ test('returning to a visited folder still restores its remembered selection', ()
   assert.equal(restores.length, 2, 'immediate and post-load restores both use the policy')
 })
 
-test('reader/history restore keeps reapplying its own selection after loads', () => {
-  assert.match(list, /if \(readerRow\) \{\s*focusConversation\(readerRow\)/)
+test('reader/history restore reapplies after a folder load, but not over a moved active row', () => {
+  // Owner 2026-12-13: hover and arrows move the active row away from the open
+  // message; a list reload must not pull it back. A folder load clears the
+  // active row, so the open message is reapplied then.
+  assert.match(list, /if \(key === appliedReaderKey && untrack\(\(\) => selectedThreadId\) !== null\) return/)
+  assert.match(list, /if \(readerRow\) \{\s*appliedReaderKey = key\s*focusConversation\(readerRow\)/)
 })
 
 test('keyboard navigation starts at the first row when nothing is selected', () => {
