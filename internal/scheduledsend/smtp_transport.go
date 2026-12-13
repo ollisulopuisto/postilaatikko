@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"github.com/ollisulopuisto/postilaatikko/internal/platform"
 	"net/textproto"
 	"os"
 	"path/filepath"
@@ -43,7 +44,7 @@ type SMTPTransport struct {
 // OpenSMTPTransport opens an existing helper-local app database. Setup accounts
 // in the mail app first; this command never creates a new empty account store.
 func OpenSMTPTransport(dataDirectory string) (*SMTPTransport, error) {
-	path := filepath.Join(dataDirectory, "aerion.db")
+	path := platform.DatabaseFile(dataDirectory)
 	info, err := os.Stat(path)
 	if err != nil || !info.Mode().IsRegular() {
 		return nil, errors.New("configure the helper's mail accounts in Postilaatikko before starting delivery")

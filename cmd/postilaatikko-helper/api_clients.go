@@ -5,8 +5,8 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"github.com/ollisulopuisto/postilaatikko/internal/platform"
 	"os"
-	"path/filepath"
 	"strings"
 
 	"github.com/ollisulopuisto/postilaatikko/internal/automation"
@@ -56,7 +56,7 @@ func runAPIClientCommand(args []string, defaultData string) (result error) {
 		return fmt.Errorf("prepare account database: %w", err)
 	}
 
-	databasePath := filepath.Join(*dataDirectory, "aerion.db")
+	databasePath := platform.DatabaseFile(*dataDirectory)
 	info, err := os.Stat(databasePath)
 	if err != nil || !info.Mode().IsRegular() {
 		return errors.New("configure mail accounts in Postilaatikko before managing API clients")

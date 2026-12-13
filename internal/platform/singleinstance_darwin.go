@@ -148,12 +148,12 @@ func (l *darwinSingleInstanceLock) handleConnection(conn net.Conn) {
 // buildSocketPath returns the path for the instance lock socket.
 // Uses ~/Library/Application Support/Postilaatikko/ which is the standard macOS app data location.
 func (l *darwinSingleInstanceLock) buildSocketPath() (string, error) {
-	home, err := os.UserHomeDir()
+	paths, err := getDarwinPaths()
 	if err != nil {
 		return "", fmt.Errorf("failed to get home directory: %w", err)
 	}
 
-	socketDir := filepath.Join(home, "Library", "Application Support", "Aerion")
+	socketDir := paths.Data
 	if err := os.MkdirAll(socketDir, 0700); err != nil {
 		return "", fmt.Errorf("failed to create socket directory: %w", err)
 	}

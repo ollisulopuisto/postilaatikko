@@ -9,6 +9,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"github.com/ollisulopuisto/postilaatikko/internal/platform"
 	"io"
 	"net"
 	"net/http"
@@ -414,25 +415,7 @@ func readBounded(path string, limit int64) ([]byte, error) {
 }
 
 func defaultDataDirectory() (string, error) {
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return "", err
-	}
-	switch runtime.GOOS {
-	case "darwin":
-		return filepath.Join(home, "Library", "Application Support", "Aerion"), nil
-	case "windows":
-		appData := os.Getenv("APPDATA")
-		if appData == "" {
-			appData = filepath.Join(home, "AppData", "Roaming")
-		}
-		return filepath.Join(appData, "Aerion"), nil
-	default:
-		if data := os.Getenv("XDG_DATA_HOME"); data != "" {
-			return filepath.Join(data, "aerion"), nil
-		}
-		return filepath.Join(home, ".local", "share", "aerion"), nil
-	}
+	return platform.DefaultDataDir()
 }
 
 func validateListener(address, cert, key string, allowedHosts []string) error {

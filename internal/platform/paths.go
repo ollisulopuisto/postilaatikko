@@ -9,6 +9,24 @@ import (
 
 const appName = "aerion"
 
+// databaseFileName is the main mail database inside the data folder.
+const databaseFileName = "aerion.db"
+
+// DatabaseFile is the main mail database inside dataDir. Every process (app,
+// helper, tools) names the file through this, so a rename is one change.
+func DatabaseFile(dataDir string) string {
+	return filepath.Join(dataDir, databaseFileName)
+}
+
+// DefaultDataDir is the data folder used when no other is given.
+func DefaultDataDir() (string, error) {
+	paths, err := GetPaths()
+	if err != nil {
+		return "", err
+	}
+	return paths.Data, nil
+}
+
 // Paths holds the application data paths
 type Paths struct {
 	Config string // Configuration files (config.toml, accounts/)
@@ -138,7 +156,7 @@ func (p *Paths) EnsureDirectories() error {
 
 // DatabasePath returns the path to the main database
 func (p *Paths) DatabasePath() string {
-	return filepath.Join(p.Data, "aerion.db")
+	return DatabaseFile(p.Data)
 }
 
 // DeviceDatabasePath returns the path to the desktop-owned state database.

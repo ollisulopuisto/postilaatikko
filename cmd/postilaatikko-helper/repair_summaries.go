@@ -5,8 +5,8 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"github.com/ollisulopuisto/postilaatikko/internal/platform"
 	"io"
-	"path/filepath"
 
 	"github.com/ollisulopuisto/postilaatikko/internal/database"
 	"github.com/ollisulopuisto/postilaatikko/internal/message"
@@ -28,7 +28,7 @@ func runRepairSummaries(args []string, defaultData string, out io.Writer) (resul
 	if err := prepareExistingServiceDatabase(*data, true); err != nil {
 		return fmt.Errorf("prepare account database: %w", err)
 	}
-	db, err := database.Open(filepath.Join(*data, "aerion.db"))
+	db, err := database.Open(platform.DatabaseFile(*data))
 	if err != nil {
 		return err
 	}

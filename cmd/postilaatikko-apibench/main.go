@@ -21,10 +21,10 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"github.com/ollisulopuisto/postilaatikko/internal/platform"
 	"io"
 	"net/http"
 	"os"
-	"path/filepath"
 	"runtime"
 	"runtime/debug"
 	"sort"
@@ -63,7 +63,7 @@ type fixture struct {
 // "invoice" so the search scenario matches about five percent of the mail
 // in both the Inbox and Sent folders.
 func seedFixture(cfg fixtureConfig) (*fixture, *database.DB, error) {
-	db, err := database.Open(filepath.Join(cfg.dataDir, "aerion.db"))
+	db, err := database.Open(platform.DatabaseFile(cfg.dataDir))
 	if err != nil {
 		return nil, nil, fmt.Errorf("open fixture database: %w", err)
 	}

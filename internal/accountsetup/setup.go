@@ -5,6 +5,7 @@ package accountsetup
 import (
 	"errors"
 	"fmt"
+	"github.com/ollisulopuisto/postilaatikko/internal/platform"
 	"net/mail"
 	"os"
 	"path/filepath"
@@ -37,7 +38,7 @@ func Open(dir string) (*Store, error) {
 	if err != nil {
 		return nil, errors.New("stop Postilaatikko and its helper before adding an account")
 	}
-	db, err := database.Open(filepath.Join(dir, "aerion.db"))
+	db, err := database.Open(platform.DatabaseFile(dir))
 	if err != nil {
 		_ = lock.Release()
 		return nil, err
