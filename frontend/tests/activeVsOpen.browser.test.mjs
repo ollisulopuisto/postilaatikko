@@ -78,9 +78,9 @@ test('hover and arrows move the active row without opening; E archives the activ
       const openRow = document.querySelector('[data-conversation-row][data-open="true"]')
       const r = openRow.getBoundingClientRect()
       const pane = (openRow.closest('.spark-mail-list-pane') || openRow.closest('.spark-message-list')).getBoundingClientRect()
-      return { name: openRow.textContent.match(/Fixture (\w+)/)[1], centred: Math.abs((m.top + m.bottom) / 2 - (r.top + r.bottom) / 2) < 2, onPaneEdge: Math.abs(m.left - pane.right) < 2.5, intoPane: m.right - pane.right >= 10 }
+      return { name: openRow.textContent.match(/Fixture (\w+)/)[1], centred: Math.abs((m.top + m.bottom) / 2 - (r.top + r.bottom) / 2) < 2, rowTall: Math.abs(m.height - r.height) < 1, onPaneEdge: Math.abs(m.left - pane.right) < 2.5, intoPane: m.right - pane.right >= 10 }
     }))
-    assert.deepEqual(await marker(), [{ name: 'one', centred: true, onPaneEdge: true, intoPane: true }], 'one chevron, on the list edge at the open row, pointing into the reading pane')
+    assert.deepEqual(await marker(), [{ name: 'one', centred: true, rowTall: true, onPaneEdge: true, intoPane: true }], 'one chevron, on the list edge at the open row, pointing into the reading pane')
     assert.equal(await row('one').evaluate(node => getComputedStyle(node).boxShadow), 'none', 'the open row has no outline of its own')
     await pane.getByText('Body one').waitFor()
 

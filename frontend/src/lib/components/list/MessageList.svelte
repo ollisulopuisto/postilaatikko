@@ -2539,7 +2539,7 @@
     const middle = (rowRect.top + rowRect.bottom) / 2
     if (middle < box.top || middle > box.bottom || rowRect.height === 0) { openMarker = null; return }
     const pane = (rootRef.closest('.spark-mail-list-pane') as HTMLElement | null) ?? rootRef
-    const height = Math.min(rowRect.height, 72)
+    const height = rowRect.height
     openMarker = { left: pane.getBoundingClientRect().right, top: middle - height / 2, height, fill: paneBackground(pane) }
   }
 
