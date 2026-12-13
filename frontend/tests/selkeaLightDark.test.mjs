@@ -11,7 +11,7 @@ const accent = await readFile(new URL('../src/themes/_system-accent.css', import
 const themes = await readFile(new URL('../src/themes.css', import.meta.url), 'utf8')
 const viewer = await readFile(new URL('../src/lib/components/viewer/ConversationViewer.svelte', import.meta.url), 'utf8')
 
-const block = selector => builtIn.match(new RegExp(`${selector.replace(/[[\]"]/g, '\\$&')}\\s*\\{([^}]*)\\}`))?.[1] ?? ''
+const block = selector => builtIn.match(new RegExp(`${selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*\\{([^}]*)\\}`))?.[1] ?? ''
 
 test('light and dark set no colours of their own: Selkeä tokens apply', () => {
   for (const sel of ['[data-theme="light"]', '[data-theme="dark"]']) {
