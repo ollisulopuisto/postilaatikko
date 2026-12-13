@@ -29,6 +29,8 @@
     onImagesLoaded?: () => void
     encryptedInlineAttachments?: Record<string, string>
     darken?: boolean
+    /** The rendered mail's edge colour, or '' when it has none to match. */
+    onBackground?: (color: string) => void
   }
 
   let {
@@ -44,6 +46,7 @@
     onImagesLoaded,
     encryptedInlineAttachments,
     darken = false,
+    onBackground,
   }: Props = $props()
 
   // null while the split is being prepared.
@@ -114,6 +117,7 @@
     {onImagesLoaded}
     {encryptedInlineAttachments}
     {darken}
+    {onBackground}
     compact={mode === 'conversation' && !showFull}
   />
 {/snippet}
@@ -162,6 +166,7 @@
           {onImagesLoaded}
           {encryptedInlineAttachments}
           {darken}
+          {onBackground}
           compact
         />
       {/if}
