@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Replies: the quoted history in sent mail now carries Gmail's quote markup, so Gmail folds it behind "•••" instead of showing the whole history under the new text. Only the blockquote after the "On …, … wrote:" line is marked; a quotation typed in your own text stays visible.
 - Message list header (dark themes): one band instead of stacked panels. The title row is as tall as the reading pane's toolbar, so the line under both runs straight across. Title, view tabs, grouping and day headings start at the same left edge, and the icons end at the same right edge. The view tabs lose their darker box and the chosen tab is a quiet raised segment instead of a bright accent fill. The grouping button ("Päivän mukaan") shows ▾ instead of ⇅, so it no longer looks like a second sort button.
 
 - Cmd-P (Ctrl-P on Linux) prints the open conversation, like File > Print…, which now shows the shortcut. The command palette opens with Cmd-K only; Cmd-P and Shift-Cmd-P no longer open it.
