@@ -1,86 +1,15 @@
-import { format, isToday, isYesterday, isThisWeek, isThisYear } from 'date-fns'
 import { get } from 'svelte/store'
-import { _ } from '$lib/i18n'
-
-// A missing or unparsable header date (seen while old mail is still syncing)
-// must never throw inside a render: date-fns format() raises RangeError on an
-// invalid Date, and one bad row would otherwise break the whole message list.
-function isValidDate(date: Date): boolean {
-  return date instanceof Date && !Number.isNaN(date.getTime())
-}
+import { _, locale } from '$lib/i18n'
+import { relativeDate } from './relativeDate'
 
 /**
- * Format a date relative to now for message list display
- * - < 1 minute: "just now"
- * - < 1 hour: "Xm"
- * - < 24 hours: "Xh"
- * - Yesterday: "Yesterday"
- * - This week: "Monday", "Tuesday", etc.
- * - This year: "Dec 15"
- * - Older: "Dec 15, 2023"
+ * The message list's short date, in the app's language: "juuri nyt", "5m",
+ * "3h", "Eilen", a weekday within the last week, "9.12." this year,
+ * "30.11.2025" before (English: "Dec 9", "Nov 30, 2025"). A missing or
+ * unparsable date (seen while old mail is still syncing) gives "" and never
+ * throws inside a render.
  */
 export function formatRelativeDate(date: Date): string {
-  if (!isValidDate(date)) return ''
   const t = get(_)
-  const now = new Date()
-  const diffMs = now.getTime() - date.getTime()
-  const diffMinutes = Math.floor(diffMs / (1000 * 60))
-  const diffHours = Math.floor(diffMs / (1000 * 60 * 60))
-
-  if (diffMinutes < 1) {
-    return t('date.justNow')
-  }
-
-  if (diffMinutes < 60) {
-    return `${diffMinutes}m`
-  }
-
-  if (diffHours < 24 && isToday(date)) {
-    return `${diffHours}h`
-  }
-
-  if (isYesterday(date)) {
-    return t('date.yesterday')
-  }
-
-  if (isThisWeek(date)) {
-    return format(date, 'EEEE')
-  }
-
-  if (isThisYear(date)) {
-    return format(date, 'MMM d')
-  }
-
-  return format(date, 'MMM d, yyyy')
-}
-
-/**
- * Format a date for message header display
- * Shows full date and time
- */
-export function formatMessageDate(date: Date): string {
-  if (!isValidDate(date)) return ''
-  const t = get(_)
-
-  if (isToday(date)) {
-    return t('date.todayAt', { values: { time: format(date, 'h:mm a') } })
-  }
-
-  if (isYesterday(date)) {
-    return t('date.yesterdayAt', { values: { time: format(date, 'h:mm a') } })
-  }
-
-  if (isThisYear(date)) {
-    return format(date, 'MMM d \'at\' h:mm a')
-  }
-
-  return format(date, 'MMM d, yyyy \'at\' h:mm a')
-}
-
-/**
- * Format a date for full display (tooltips, etc.)
- */
-export function formatFullDate(date: Date): string {
-  if (!isValidDate(date)) return ''
-  return format(date, 'EEEE, MMMM d, yyyy \'at\' h:mm:ss a')
+  return relativeDate(date, new Date(), get(locale) || 'en', { justNow: t('date.justNow'), yesterday: t('date.yesterday') })
 }

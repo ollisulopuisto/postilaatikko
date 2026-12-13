@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- Message list: cards have room between them (6 px, 4 px in compact density) and more space above and below the text. Selected and hovered rows in dark themes take the theme's colours and the accent colour instead of fixed blues.
+- Message list dates follow the app language: "9.12." and Finnish weekday names instead of "Dec 9" and "Wednesday".
+
 ## Postilaatikko 2026.12.13.1
 
 - The default light and dark themes now use the Selkeä design system's colours: grey window chrome, clearly visible borders, darker secondary text in light and lighter in dark (all text now passes WCAG AA). Buttons, selection and focus follow the accent colour chosen in macOS System Settings, with teal where the system does not provide one. Mail bubbles are tinted from the light card colour. The other theme families are unchanged.

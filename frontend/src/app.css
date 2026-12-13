@@ -269,15 +269,7 @@
 
   [data-theme="dark"] [data-conversation-row] {
     min-height: 0;
-    border-color: #29292f;
-  }
-
-  [data-theme="dark"] [data-conversation-row]:hover {
-    background-color: #202024;
-  }
-
-  [data-theme="dark"] [data-conversation-row].bg-primary\/20 {
-    background-color: #1c3654;
+    border-color: var(--border-subtle);
   }
 
   [data-theme="dark"] .spark-viewer-toolbar button:hover {
@@ -363,23 +355,22 @@
     box-shadow: none;
   }
 
+  /* Message-list cards (owner 2026-12-13): one gap token between cards,
+     tighter in compact density. Hover and selection live in
+     sidebar-polish.css and take theme tokens. */
+  .message-list-scroll {
+    --list-card-gap: 6px;
+  }
+
+  .message-list-scroll [data-density="compact"],
+  .message-list-scroll [data-density="micro"] {
+    --list-card-gap: 4px;
+  }
+
   [data-theme="dark"] .message-list-scroll [data-conversation-row] {
-    margin: 1px 0;
+    margin-block: calc(var(--list-card-gap) / 2);
     border: 1px solid transparent !important;
     border-radius: 0.75rem;
-    transition: background 160ms ease, border-color 160ms ease, box-shadow 160ms ease !important;
-  }
-
-  [data-theme="dark"] .message-list-scroll [data-conversation-row]:hover {
-    background: linear-gradient(90deg, #30333c, #2c2f36) !important;
-    border-color: #444954 !important;
-    box-shadow: 0 4px 12px rgb(0 0 0 / 0.12);
-  }
-
-  [data-theme="dark"] .message-list-scroll [data-conversation-row].bg-primary\/20 {
-    background: linear-gradient(100deg, #1d4d78, #1d3d61) !important;
-    border-color: #4b87b7 !important;
-    box-shadow: inset 3px 0 0 #62b6ff, inset 0 1px rgb(255 255 255 / 0.07), 0 6px 18px rgb(0 0 0 / 0.17);
   }
 
   [data-theme="dark"] .spark-viewer-toolbar {
@@ -1749,7 +1740,6 @@ mark {
 }
 
 [data-theme="dark"] .inbox-display-chronological [data-conversation-row] {
-  margin: 0;
   border-radius: 0.65rem;
 }
 

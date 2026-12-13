@@ -30,15 +30,16 @@
 
 [data-theme="dark"] .message-list-scroll [data-conversation-row]:hover,
 :root.dark .message-list-scroll [data-conversation-row]:hover {
-  background: #2d3037 !important;
-  border-color: #41454e !important;
+  background: var(--surface-hover) !important;
+  border-color: var(--border) !important;
   box-shadow: none !important;
 }
 
+/* Selection follows the theme's accent (the system accent in light/dark). */
 [data-theme="dark"] .message-list-scroll [data-conversation-row].bg-primary\/20,
 :root.dark .message-list-scroll [data-conversation-row].bg-primary\/20 {
-  background: #1f466a !important;
-  border-color: #4d7ea6 !important;
+  background: color-mix(in srgb, var(--accent) 22%, transparent) !important;
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent) !important;
   box-shadow: none !important;
 }
 
