@@ -76,8 +76,10 @@
       },
       {
         "label": "Print…",
+        "key": "⌘P",
         "id": "viewer.print",
-        "labelKey": "viewer.print"
+        "labelKey": "viewer.print",
+        "shortcutId": "viewer.print"
       },
       {
         "label": "-"

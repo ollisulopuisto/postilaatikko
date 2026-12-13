@@ -136,6 +136,13 @@ func (m *ComposeMessage) toRFC822(date time.Time, seed string) ([]byte, error) {
 	if date.IsZero() {
 		return nil, fmt.Errorf("message date is required")
 	}
+	if marked := gmailQuoteMarkup(m.HTMLBody); marked != m.HTMLBody {
+		// Gmail folds quoted history only with its own markup; send a copy so
+		// the caller's message (and its saved draft) keeps the editor's HTML.
+		copied := *m
+		copied.HTMLBody = marked
+		m = &copied
+	}
 	var buf bytes.Buffer
 
 	// Generate Message-ID

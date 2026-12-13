@@ -24,6 +24,7 @@
   import Icon from '@iconify/svelte'
   import { formatRelativeDate } from '$lib/utils/date'
   import { decodeHtmlEntities } from '$lib/utils/decodeHtmlEntities'
+  import { snippetText } from '$lib/utils/snippetText'
   import { _ } from '$lib/i18n'
   // @ts-ignore - wailsjs path
   import { message, operations } from '../../../../wailsjs/go/models'
@@ -811,7 +812,7 @@
         </p>
       {:else if conversation.snippet}
         <p class="truncate {densityClasses.previewText[density]} text-muted-foreground">
-          {decodeHtmlEntities(conversation.snippet)}
+          {snippetText(decodeHtmlEntities(conversation.snippet))}
         </p>
       {:else if conversation.isEncrypted}
         <p class="truncate {densityClasses.previewText[density]} text-muted-foreground italic">

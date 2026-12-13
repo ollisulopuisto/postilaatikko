@@ -3,6 +3,13 @@
 ## [Unreleased]
 
 - Message list: the active row (what E, archive and other list keys act on) and the open message (what the reading pane shows) are now separate and look different. Moving the mouse over a row or pressing the arrow keys makes it active, with the accent highlight, without opening it; Enter or a click opens it. The open message has no highlight of its own: the edge of the list bulges into a chevron at its row, pointing at the reading pane. After an archive or delete of the active row, the next row down becomes active and the reading pane keeps the message it was showing. Before, the list keys could act on a different row than the one that looked selected, and archiving another row could close the open message. Hovered rows no longer have a look of their own, and the three quick-action icons show only on the active row.
+- Replies: the quoted history in sent mail now carries Gmail's quote markup, so Gmail folds it behind "•••" instead of showing the whole history under the new text. Only the blockquote after the "On …, … wrote:" line is marked; a quotation typed in your own text stays visible.
+- Message list header (dark themes): one band instead of stacked panels. The title row is as tall as the reading pane's toolbar, so the line under both runs straight across. Title, view tabs, grouping and day headings start at the same left edge, and the icons end at the same right edge. The view tabs lose their darker box and the chosen tab is a quiet raised segment instead of a bright accent fill. The grouping button ("Päivän mukaan") shows ▾ instead of ⇅, so it no longer looks like a second sort button.
+
+- Cmd-P (Ctrl-P on Linux) prints the open conversation, like File > Print…, which now shows the shortcut. The command palette opens with Cmd-K only; Cmd-P and Shift-Cmd-P no longer open it.
+- Conversation view: an HTML email's bubble takes the email's own background colour at its edge, so the email and its frame read as one surface instead of a box inside a box (white in light themes, the converted dark colour in dark themes). A gradient or image background keeps the usual tinted bubble; plain-text mail is unchanged. The sender line turns dark on a light bubble.
+- The reading pane no longer shows a horizontal scrollbar under every message in dark themes. The pinned subject header stuck out 4 px on the right because it assumed wider padding than dark themes use.
+- Message list previews no longer show Markdown syntax from senders whose plain-text part is Markdown: "[Shop](https://…) # Hello" now reads "Shop Hello". Applies to mail already in the list, without a resync.
 
 ## Postilaatikko 2026.12.13.2
 

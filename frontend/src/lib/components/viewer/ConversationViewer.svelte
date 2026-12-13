@@ -161,6 +161,20 @@
     mode: 'reply' | 'reply-all'
     imagesLoaded: boolean
   } | null>(null)
+  // Each HTML mail's edge colour: its bubble takes it, so the mail and its
+  // frame read as one surface (owner 2026-12-13). Absent or '' = default tint.
+  let mailBackgrounds = $state<Record<string, string>>({})
+  function bubbleStyle(msgId: string, accent: string | undefined): string {
+    const bg = mailBackgrounds[msgId]
+    return `--bubble-accent: ${accent || 'var(--primary)'}` + (bg ? `; --bubble-fill: ${bg}` : '')
+  }
+  // Light or dark text for the bubble heading over a sampled colour.
+  function isLightColor(color: string | undefined): boolean {
+    const m = color?.match(/rgba?\(\s*(\d+)[,\s]+(\d+)[,\s]+(\d+)/)
+    if (!m) return false
+    const [r, g, b] = m.slice(1, 4).map(v => { const c = Number(v) / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4 })
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.4
+  }
   // Per-message EmailBody refs, used to pull each rendered body for printing.
   let emailBodyRefs = $state<Record<string, { getPrintableHtml(): Promise<string> }>>({})
   let loading = $state(false)
@@ -2014,6 +2028,11 @@
     return messagesWithImagesLoaded.has(messageId)
   }
 
+  /** Cmd/Ctrl+P and the menu's Print…: print the open conversation. */
+  export function print() {
+    if (conversation && !loading) void handlePrint()
+  }
+
   export function loadImages() {
     // Dispatch custom event that EmailBody components listen to
     window.dispatchEvent(new CustomEvent('load-remote-images'))
@@ -2303,9 +2322,11 @@
 
     <!-- Conversation Content -->
     <div bind:this={contentContainerRef} class="spark-viewer-scroll flex-1 min-h-0 overflow-y-auto scrollbar-thin" style={`--thread-head-height: ${threadHeadHeight}px`} onfocusin={() => setFocusedPane('viewer')}>
-      <div class="p-6">
+      <!-- The head pulls out by exactly the body's padding (--viewer-pad-*), or it
+           sticks out past the pane and adds a sideways scrollbar. -->
+      <div class="conversation-viewer-body px-[var(--viewer-pad-x)] py-[var(--viewer-pad-y)]">
         <!-- Subject, pinned with the thread's start and size (#448) -->
-        <div class="conversation-thread-head sticky top-0 z-10 -mx-6 -mt-6 mb-4 bg-background/95 px-6 pt-6 pb-2 backdrop-blur" bind:clientHeight={threadHeadHeight}>
+        <div class="conversation-thread-head sticky top-0 z-10 -mx-[var(--viewer-pad-x)] -mt-[var(--viewer-pad-y)] mb-4 bg-background/95 px-[var(--viewer-pad-x)] pt-[var(--viewer-pad-y)] pb-2 backdrop-blur" bind:clientHeight={threadHeadHeight}>
           <h1 class="spark-conversation-subject text-xl font-semibold text-foreground">
             {conversation.subject || $_('viewer.noSubject')}
           </h1>
@@ -2380,7 +2401,8 @@
                   {/if}
                   <div
                     class="spark-message-card border rounded-lg overflow-hidden transition-all {readerMode === 'conversation' ? 'conversation-bubble ' + (bubble?.side === 'right' ? 'bubble-right' : 'bubble-left') + (getShowViewerCircles() && !expandedHeaders.has(msg.id) ? ' has-avatar-rail' : '') : ''} {focusedMessageId === msg.id ? 'border-primary ring-2 ring-primary/20' : 'border-border'}"
-                    style={readerMode === 'conversation' ? `--bubble-accent: ${bubble?.accent || 'var(--primary)'}` : undefined}
+                    style={readerMode === 'conversation' ? bubbleStyle(msg.id, bubble?.accent) : undefined}
+                    data-mail-bg={readerMode === 'conversation' && mailBackgrounds[msg.id] ? (isLightColor(mailBackgrounds[msg.id]) ? 'light' : 'dark') : undefined}
                     data-native-row data-message-id={msg.id}
                     tabindex="-1"
                     role="button"
@@ -2746,6 +2768,7 @@
                             onImagesLoaded={() => messagesWithImagesLoaded.add(msg.id)}
                             encryptedInlineAttachments={pgpResults[msg.id]?.inlineAttachments ?? smimeResults[msg.id]?.inlineAttachments}
                             darken={shouldDarkenMessage(msg.id)}
+                            onBackground={(color) => { if (mailBackgrounds[msg.id] !== color) mailBackgrounds[msg.id] = color }}
                           />
                         {/if}
                       </div>
@@ -2906,6 +2929,8 @@
     border-top: 1px solid var(--border);
     border-right: 1px solid var(--border);
   }
+  /* The bubble took a light mail's colour: dark heading text on it. */
+  .conversation-bubble[data-mail-bg="light"] .bubble-heading { color: #3b4249; }
   @media (max-width: 800px) { .conversation-bubble { width: 90%; } }
   /* Option C (owner 2026-12-12): the avatar and time travel down the edge of
      a scrolling message, just below the pinned thread header. */
