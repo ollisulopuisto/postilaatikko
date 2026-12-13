@@ -46,7 +46,10 @@
   interface Props {
     conversation: message.Conversation
     density?: 'micro' | 'compact' | 'standard' | 'large'
+    /** The active row: list keys act on it (strong highlight). */
     selected: boolean
+    /** The message the reading pane shows (quiet marker). */
+    open?: boolean
     checked: boolean
     selectionActive?: boolean
     selectionFooter?: boolean
@@ -74,12 +77,15 @@
     onDelete?: (messageIds: string[]) => void  // Swipe-left delete (routes through MessageList.requestDelete)
     onOpenInTab?: (accountId: string, folderId: string, threadId: string, folderType: string, subject: string) => void
     onHover?: () => void
+    /** Real mouse movement over the row (not a row sliding under a still mouse). */
+    onPointerActivate?: () => void
   }
 
   let {
     conversation,
     density = 'standard',
     selected,
+    open = false,
     checked,
     selectionActive = false,
     selectionFooter = false,
@@ -107,6 +113,7 @@
     onDelete,
     onOpenInTab,
     onHover,
+    onPointerActivate,
   }: Props = $props()
 
   // Resolve the folder name for this row. In unified inbox, virtual folder and
@@ -572,13 +579,16 @@
     data-conversation-row
     data-density={density}
     data-bulk-checked={checked}
+    data-active={selected}
+    data-open={open}
     style:padding-bottom={selectionFooter ? '3.25rem' : undefined}
     data-mail-row-key={JSON.stringify([conversation.accountId || accountId || '', backendConversationId || conversation.threadId])}
     draggable={getLayoutMode() !== 'narrow'}
     class="group relative w-full flex items-start overflow-hidden touch-pan-y {densityClasses.row[density]} text-left border-b border-border transition-colors duration-300 cursor-pointer outline-none {activeAnimationKind ? `row-anim-${activeAnimationKind}` : ''} {checked ? 'bg-primary/10' : selected
       ? 'bg-primary/20'
-      : 'hover:bg-muted/50'} {getAccentBarUnread() && hasUnread ? 'border-l-2 border-l-primary' : ''} {swipeAnim === 'select' ? 'swipe-select-anim' : ''} {swipeAnim === 'delete' ? 'swipe-delete-anim' : ''}"
+      : ''} {getAccentBarUnread() && hasUnread ? 'border-l-2 border-l-primary' : ''} {swipeAnim === 'select' ? 'swipe-select-anim' : ''} {swipeAnim === 'delete' ? 'swipe-delete-anim' : ''}"
     onmouseenter={() => onHover?.()}
+    onmousemove={(event) => { if (!selected && (event.movementX !== 0 || event.movementY !== 0)) onPointerActivate?.() }}
     onclick={handleRowClick}
     ondblclick={async (event) => {
       if (!isRowOpenTarget(event.target, event.currentTarget)) return
