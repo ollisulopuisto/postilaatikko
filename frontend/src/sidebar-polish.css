@@ -32,9 +32,15 @@
    has the selected look below. A row that merely slides under a still mouse
    gets nothing, so only one row ever looks current. */
 
-/* The message the reading pane shows has no fill or outline of its own: a
-   chevron beside its card (ConversationRow's data-open-marker) points at the
-   pane. The fill marks the active row. */
+/* The message the reading pane shows has no fill or outline of its own: the
+   list edge bulges into a chevron at its row (MessageList's data-open-marker).
+   The fill marks the active row. When the open row is also active, its
+   highlight runs on into the chevron, so its right end goes square. */
+.message-list-scroll [data-conversation-row][data-open="true"][data-active="true"] {
+  border-top-right-radius: 0 !important;
+  border-bottom-right-radius: 0 !important;
+  border-right-color: transparent !important;
+}
 
 /* Selection follows the theme's accent (the system accent in light/dark). */
 [data-theme="dark"] .message-list-scroll [data-conversation-row].bg-primary\/20,
