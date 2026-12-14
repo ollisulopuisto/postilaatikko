@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Repo: a local `frontend/node_modules` symlink slipped into #585; it is removed and `.gitignore` now ignores the path whether it is a folder or a symlink.
+
 - Message list: the open-message chevron now covers the scrollbar lane at the open row, so it no longer looks fused to the scrollbar.
 - Reading pane: archiving or acting on another row no longer redraws the message you are reading. It used to drop the downloaded body, show "Ladataan viestin sisältöä…" and lose your place; now only the read/star flags update.
 - Message list: when the open message is also the active row, the row's highlight runs on into the chevron as one arrow shape.
