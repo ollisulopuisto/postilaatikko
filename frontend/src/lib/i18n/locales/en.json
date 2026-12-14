@@ -326,6 +326,7 @@
     "failed": "Could not snooze conversation"
   },
   "messageList": {
+    "showOpenMessage": "Show the open message",
     "newAbove": "{count} new above",
     "retainedUnavailable": "This message is no longer available. Re-sort the list to update it.",
     "pendingIndexChanges": "{count} new or changed, tap to re-sort",
