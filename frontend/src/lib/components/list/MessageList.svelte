@@ -2520,7 +2520,7 @@
   // both panes and follows the row on scroll, resize and list changes.
   const OPEN_MARKER_DEPTH = 18
   let rootRef = $state<HTMLDivElement | null>(null)
-  let openMarker = $state<{ left: number, top: number, height: number, fill: string } | null>(null)
+  let openMarker = $state<{ left: number, base: number, top: number, height: number, fill: string } | null>(null)
 
   function paneBackground(node: HTMLElement | null): string {
     for (let element = node; element; element = element.parentElement) {
@@ -2540,7 +2540,12 @@
     if (middle < box.top || middle > box.bottom || rowRect.height === 0) { openMarker = null; return }
     const pane = (rootRef.closest('.spark-mail-list-pane') as HTMLElement | null) ?? rootRef
     const height = rowRect.height
-    openMarker = { left: pane.getBoundingClientRect().right, top: middle - height / 2, height, fill: paneBackground(pane) }
+    const edge = pane.getBoundingClientRect().right
+    // The scrollbar lane runs along the edge; the chevron starts at its left
+    // side and covers it at the open row (owner 2026-12-14), so the bulge does
+    // not look fused to the scrollbar.
+    const laneLeft = Math.min(edge, box.left + container.clientLeft + container.clientWidth)
+    openMarker = { left: laneLeft, base: edge - laneLeft, top: middle - height / 2, height, fill: paneBackground(pane) }
   }
 
   $effect(() => {
@@ -3572,9 +3577,10 @@
 
   <!-- Conversation List -->
   {#if openMarker}
-    <svg data-open-marker aria-hidden="true" class="pointer-events-none fixed z-30" style:left="{openMarker.left - 1}px" style:top="{openMarker.top}px" width={OPEN_MARKER_DEPTH + 2} height={openMarker.height} viewBox="0 0 {OPEN_MARKER_DEPTH + 2} {openMarker.height}">
-      <path d="M0 0 L1 0 L{OPEN_MARKER_DEPTH + 1} {openMarker.height / 2} L1 {openMarker.height} L0 {openMarker.height} Z" fill={openMarker.fill} />
-      <path d="M1 0 L{OPEN_MARKER_DEPTH + 1} {openMarker.height / 2} L1 {openMarker.height}" fill="none" stroke="var(--border)" stroke-width="1" stroke-linejoin="round" />
+    {@const base = openMarker.base}
+    <svg data-open-marker aria-hidden="true" class="pointer-events-none fixed z-30" style:left="{openMarker.left - 1}px" style:top="{openMarker.top}px" width={base + OPEN_MARKER_DEPTH + 2} height={openMarker.height} viewBox="0 0 {base + OPEN_MARKER_DEPTH + 2} {openMarker.height}">
+      <path d="M0 0 L{base + 1} 0 L{base + OPEN_MARKER_DEPTH + 1} {openMarker.height / 2} L{base + 1} {openMarker.height} L0 {openMarker.height} Z" fill={openMarker.fill} />
+      <path d="M{base + 1} 0 L{base + OPEN_MARKER_DEPTH + 1} {openMarker.height / 2} L{base + 1} {openMarker.height}" fill="none" stroke="var(--border)" stroke-width="1" stroke-linejoin="round" />
     </svg>
   {/if}
   <div bind:this={listContainerRef} tabindex="-1" style="overflow-anchor: none" class="message-list-scroll flex-1 min-h-0 overflow-y-auto scrollbar-thin" onscroll={handleListScroll}>

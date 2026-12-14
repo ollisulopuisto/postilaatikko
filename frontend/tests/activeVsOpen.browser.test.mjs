@@ -78,7 +78,11 @@ test('hover and arrows move the active row without opening; E archives the activ
       const openRow = document.querySelector('[data-conversation-row][data-open="true"]')
       const r = openRow.getBoundingClientRect()
       const pane = (openRow.closest('.spark-mail-list-pane') || openRow.closest('.spark-message-list')).getBoundingClientRect()
-      return { name: openRow.textContent.match(/Fixture (\w+)/)[1], centred: Math.abs((m.top + m.bottom) / 2 - (r.top + r.bottom) / 2) < 2, rowTall: Math.abs(m.height - r.height) < 1, onPaneEdge: Math.abs(m.left - pane.right) < 2.5, intoPane: m.right - pane.right >= 10 }
+      // Owner 2026-12-14: the list's scrollbar lane sits by the edge, so the
+      // chevron starts at the lane's left side and covers it at the open row.
+      const scroller = openRow.closest('.message-list-scroll'); const s = scroller.getBoundingClientRect()
+      const laneLeft = s.left + scroller.clientLeft + scroller.clientWidth
+      return { name: openRow.textContent.match(/Fixture (\w+)/)[1], centred: Math.abs((m.top + m.bottom) / 2 - (r.top + r.bottom) / 2) < 2, rowTall: Math.abs(m.height - r.height) < 1, onPaneEdge: m.left <= laneLeft + 0.5 && laneLeft < pane.right, intoPane: m.right - pane.right >= 10 }
     }))
     assert.deepEqual(await marker(), [{ name: 'one', centred: true, rowTall: true, onPaneEdge: true, intoPane: true }], 'one chevron, on the list edge at the open row, pointing into the reading pane')
     assert.equal(await row('one').evaluate(node => getComputedStyle(node).boxShadow), 'none', 'the open row has no outline of its own')
