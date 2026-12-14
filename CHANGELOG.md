@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## Postilaatikko 2026.12.14.3
+
 - Repo: a local `frontend/node_modules` symlink slipped into #585; it is removed and `.gitignore` now ignores the path whether it is a folder or a symlink.
 
 - Message list: the open-message chevron now covers the scrollbar lane at the open row, so it no longer looks fused to the scrollbar.
