@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## Postilaatikko 2026.12.14.4
+
 - Message list: when the open message scrolls out of view, its chevron stays at the top or bottom edge of the list, half height and dimmed, with an arrow pointing toward it. Clicking it scrolls back to the message.
 - Message list: an open message that is not the active row no longer shows a hollow notch. Its row's right end fades into a lifted reading-pane colour that carries on into the chevron, with a border only on the point.
 
