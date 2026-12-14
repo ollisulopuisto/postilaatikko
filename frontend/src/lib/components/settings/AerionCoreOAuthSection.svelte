@@ -36,12 +36,7 @@
 
   {#if isExpanded}
     <div class="mt-3 space-y-3">
-      <p class="text-sm text-muted-foreground">
-        Override the OAuth Client ID and Secret used for adding Google and Microsoft
-        email accounts. Most users should leave these on the shipped defaults.
-        Use your own credentials if your organization requires it, or to bypass
-        Eterno Mail's quota / verification status.
-      </p>
+      <p class="text-sm text-muted-foreground">{$_('oauthCreds.overrideHelp')}</p>
       <OAuthCredsSlotEditor
         configID="google-mail"
         label={$_('oauthCreds.googleMail')}

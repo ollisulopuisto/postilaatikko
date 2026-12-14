@@ -142,6 +142,10 @@ Owner rule: no hard-coded UI text, and a command has one name, its registry labe
 
 Sent replies mark the quoted history with Gmail's own markup (div.gmail_quote, div.gmail_attr, blockquote.gmail_quote) so Gmail folds it behind •••; only the blockquote after a "wrote:"/"kirjoitti:" citation is marked. Status: merged (#578, in 2026.12.14.1). Not yet checked: a real reply sent from the app and opened in Gmail.
 
+### Upstream names out of the app (2026-12-14)
+
+Owner request: no "Aerion" in the app or on Google's sign-in screen. On-screen text: done (badge and help text, guarded by `noUpstreamNameInUi.test.mjs`). Google's consent screen shows the name of the Cloud project behind the built-in Google client (`internal/oauth2/public_clients.go`, inherited from Eterno Mail); changing it needs the owner's own Google Cloud project and client, and every Google account signs in again after the switch. Still named Aerion internally and not yet planned: the data folder (`Application Support/Aerion`), `aerion.db`, the Keychain service `aerion` (shown in macOS Keychain prompts). Owner approved planning the rename (2026-12-14): plan in `docs/decisions/2026-12-14-storage-rename-aerion.md` (five PRs: one path source, move folder and database with symlinks back, Keychain read-through, socket names, clean-up). Not started. The encryption key derivation string (`aerion:…`) must never change.
+
 ### Compose as a bubble (2026-11-09)
 
 The composer becomes a bubble docked at the bottom of the conversation view. Owner decisions across three sketch rounds; the consolidated build spec is [docs/plans/2026-11-09-compose-bubble-build-spec.md](docs/plans/2026-11-09-compose-bubble-build-spec.md).

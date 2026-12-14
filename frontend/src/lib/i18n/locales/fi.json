@@ -1966,6 +1966,8 @@
   "oauthCreds": {
     "notConfigured": "Ei määritetty",
     "custom": "Oma",
+    "builtIn": "Sisäänrakennettu",
+    "overrideHelp": "Korvaa Google- ja Microsoft-tilien lisäämiseen käytetty OAuth-asiakastunnus ja -salaisuus. Useimpien kannattaa pitää sisäänrakennetut. Käytä omia, jos organisaatiosi sitä vaatii tai haluat välttää sisäänrakennetun asiakkaan kiintiön tai Googlen varoituksen vahvistamattomasta sovelluksesta.",
     "microsoftMail": "Microsoft-posti",
     "googleMail": "Google-posti",
     "title": "OAuth-tunnukset"
