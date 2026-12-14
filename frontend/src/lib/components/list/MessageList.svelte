@@ -2520,7 +2520,7 @@
   // both panes and follows the row on scroll, resize and list changes.
   const OPEN_MARKER_DEPTH = 18
   let rootRef = $state<HTMLDivElement | null>(null)
-  let openMarker = $state<{ left: number, base: number, top: number, height: number, fill: string } | null>(null)
+  let openMarker = $state<{ left: number, base: number, top: number, height: number, fill: string, highlight: boolean, rowFill: string, rowStroke: string } | null>(null)
 
   function paneBackground(node: HTMLElement | null): string {
     for (let element = node; element; element = element.parentElement) {
@@ -2545,7 +2545,13 @@
     // side and covers it at the open row (owner 2026-12-14), so the bulge does
     // not look fused to the scrollbar.
     const laneLeft = Math.min(edge, box.left + container.clientLeft + container.clientWidth)
-    openMarker = { left: laneLeft, base: edge - laneLeft, top: middle - height / 2, height, fill: paneBackground(pane) }
+    // Open and active: the row's highlight runs into the chevron as one shape
+    // (owner 2026-12-14). The row's right end is square then (sidebar-polish
+    // CSS); the point starts on its right border and takes its fill and outline.
+    const highlight = row.dataset.active === 'true'
+    const rowStyle = getComputedStyle(row)
+    const left = highlight ? Math.min(laneLeft, rowRect.right - 1) : laneLeft
+    openMarker = { left, base: edge - left, top: middle - height / 2, height, fill: paneBackground(pane), highlight, rowFill: rowStyle.backgroundColor, rowStroke: rowStyle.borderTopColor }
   }
 
   $effect(() => {
@@ -2554,7 +2560,9 @@
     let frame = 0
     const schedule = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(updateOpenMarker) }
     const mutations = new MutationObserver(schedule)
-    mutations.observe(container, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-open'] })
+    mutations.observe(container, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-open', 'data-active'] })
+    // The row highlight fades in; read its colours once the fade ends.
+    container.addEventListener('transitionend', schedule)
     const sizes = new ResizeObserver(schedule)
     sizes.observe(container)
     container.addEventListener('scroll', schedule, { passive: true })
@@ -2565,6 +2573,7 @@
       mutations.disconnect()
       sizes.disconnect()
       container.removeEventListener('scroll', schedule)
+      container.removeEventListener('transitionend', schedule)
       window.removeEventListener('resize', schedule)
     }
   })
@@ -3578,9 +3587,16 @@
   <!-- Conversation List -->
   {#if openMarker}
     {@const base = openMarker.base}
-    <svg data-open-marker aria-hidden="true" class="pointer-events-none fixed z-30" style:left="{openMarker.left - 1}px" style:top="{openMarker.top}px" width={base + OPEN_MARKER_DEPTH + 2} height={openMarker.height} viewBox="0 0 {base + OPEN_MARKER_DEPTH + 2} {openMarker.height}">
-      <path d="M0 0 L{base + 1} 0 L{base + OPEN_MARKER_DEPTH + 1} {openMarker.height / 2} L{base + 1} {openMarker.height} L0 {openMarker.height} Z" fill={openMarker.fill} />
-      <path d="M{base + 1} 0 L{base + OPEN_MARKER_DEPTH + 1} {openMarker.height / 2} L{base + 1} {openMarker.height}" fill="none" stroke="var(--border)" stroke-width="1" stroke-linejoin="round" />
+    {@const h = openMarker.height}
+    {@const shape = `M0 0 L${base + 1} 0 L${base + OPEN_MARKER_DEPTH + 1} ${h / 2} L${base + 1} ${h} L0 ${h} Z`}
+    <svg data-open-marker data-highlight={openMarker.highlight} aria-hidden="true" class="pointer-events-none fixed z-30" style:left="{openMarker.left - 1}px" style:top="{openMarker.top}px" width={base + OPEN_MARKER_DEPTH + 2} height={h} viewBox="0 0 {base + OPEN_MARKER_DEPTH + 2} {h}">
+      <path d={shape} fill={openMarker.fill} />
+      {#if openMarker.highlight}
+        <path d={shape} fill={openMarker.rowFill} />
+        <path data-marker-outline d="M0 0.5 L{base + 1} 0.5 L{base + OPEN_MARKER_DEPTH + 0.5} {h / 2} L{base + 1} {h - 0.5} L0 {h - 0.5}" fill="none" stroke={openMarker.rowStroke} stroke-width="1" stroke-linejoin="round" />
+      {:else}
+        <path data-marker-outline d="M{base + 1} 0 L{base + OPEN_MARKER_DEPTH + 1} {h / 2} L{base + 1} {h}" fill="none" stroke="var(--border)" stroke-width="1" stroke-linejoin="round" />
+      {/if}
     </svg>
   {/if}
   <div bind:this={listContainerRef} tabindex="-1" style="overflow-anchor: none" class="message-list-scroll flex-1 min-h-0 overflow-y-auto scrollbar-thin" onscroll={handleListScroll}>

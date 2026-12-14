@@ -82,9 +82,14 @@ test('hover and arrows move the active row without opening; E archives the activ
       // chevron starts at the lane's left side and covers it at the open row.
       const scroller = openRow.closest('.message-list-scroll'); const s = scroller.getBoundingClientRect()
       const laneLeft = s.left + scroller.clientLeft + scroller.clientWidth
-      return { name: openRow.textContent.match(/Fixture (\w+)/)[1], centred: Math.abs((m.top + m.bottom) / 2 - (r.top + r.bottom) / 2) < 2, rowTall: Math.abs(m.height - r.height) < 1, onPaneEdge: m.left <= laneLeft + 0.5 && laneLeft < pane.right, intoPane: m.right - pane.right >= 10 }
+      return { name: openRow.textContent.match(/Fixture (\w+)/)[1], centred: Math.abs((m.top + m.bottom) / 2 - (r.top + r.bottom) / 2) < 2, rowTall: Math.abs(m.height - r.height) < 1, onPaneEdge: m.left <= laneLeft + 0.5 && laneLeft < pane.right, intoPane: m.right - pane.right >= 10,
+        // Owner 2026-12-14: when the open row is also the active one, its
+        // highlight runs into the chevron as one shape: the point takes the
+        // row's fill and outline, and the row's right end goes square so the
+        // point joins it without covering the row's text.
+        merged: node.dataset.highlight === 'true' && m.left <= r.right && getComputedStyle(openRow).borderTopRightRadius === '0px' && node.querySelector('[data-marker-outline]').getAttribute('stroke') === getComputedStyle(openRow).borderTopColor }
     }))
-    assert.deepEqual(await marker(), [{ name: 'one', centred: true, rowTall: true, onPaneEdge: true, intoPane: true }], 'one chevron, on the list edge at the open row, pointing into the reading pane')
+    assert.deepEqual(await marker(), [{ name: 'one', centred: true, rowTall: true, onPaneEdge: true, intoPane: true, merged: false }], 'one chevron, on the list edge at the open row, pointing into the reading pane')
     assert.equal(await row('one').evaluate(node => getComputedStyle(node).boxShadow), 'none', 'the open row has no outline of its own')
     await pane.getByText('Body one').waitFor()
 
@@ -105,6 +110,8 @@ test('hover and arrows move the active row without opening; E archives the activ
     await pane.getByText('Body two').waitFor()
     assert.equal(await state(), 'one two*! four', 'Enter opens the active row')
     assert.deepEqual((await marker()).map(item => item.name + (item.centred && item.onPaneEdge ? '' : '?')), ['two'], 'the chevron follows the open message')
+    await page.waitForTimeout(400)
+    assert.deepEqual((await marker()).map(item => item.merged), [true], 'open and active: the highlight follows the chevron shape')
 
     // The browser's synthetic mousemove after a scroll has no movement: a row
     // sliding under a still mouse does not become active.
