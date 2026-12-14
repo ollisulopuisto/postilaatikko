@@ -2198,7 +2198,7 @@
             aria-label={$_('aria.backToList')}
             onclick={onBack}
           >
-            <Icon icon="mdi:arrow-left" class="w-5 h-5 text-muted-foreground" />
+            <Icon icon="lucide:arrow-left" class="w-5 h-5 text-muted-foreground" />
           </button>
           <div class="w-px h-5 bg-border mx-1"></div>
         {/if}
@@ -2210,7 +2210,7 @@
           disabled={moveMutationInFlight}
           aria-busy={moveMutationInFlight}
         >
-          <Icon icon="mdi:check" class="w-5 h-5 text-muted-foreground" />
+          <Icon icon="lucide:check" class="w-5 h-5 text-muted-foreground" />
         </button>
         <button
           class="viewer-toolbar-action p-2 rounded-md hover:bg-muted transition-colors duration-150"
@@ -2219,7 +2219,7 @@
           aria-keyshortcuts={ariaKeyshortcuts('mail.reply')}
           onclick={handleReply}
         >
-          <Icon icon="mdi:reply" class="w-5 h-5 text-muted-foreground" />
+          <Icon icon="lucide:reply" class="w-5 h-5 text-muted-foreground" />
         </button>
         <button
           class="viewer-toolbar-action p-2 rounded-md hover:bg-muted transition-colors duration-150"
@@ -2228,7 +2228,7 @@
           aria-keyshortcuts={ariaKeyshortcuts('mail.replyAll')}
           onclick={handleReplyAll}
         >
-          <Icon icon="mdi:reply-all" class="w-5 h-5 text-muted-foreground" />
+          <Icon icon="lucide:reply-all" class="w-5 h-5 text-muted-foreground" />
         </button>
         <button
           class="viewer-toolbar-action p-2 rounded-md hover:bg-muted transition-colors duration-150"
@@ -2237,13 +2237,13 @@
           aria-keyshortcuts={ariaKeyshortcuts('mail.forward')}
           onclick={handleForward}
         >
-          <Icon icon="mdi:share" class="w-5 h-5 text-muted-foreground" />
+          <Icon icon="lucide:forward" class="w-5 h-5 text-muted-foreground" />
         </button>
 
         <div class="w-px h-5 bg-border mx-1"></div>
         {#if isTrashFolder}
           <button class="inline-flex items-center gap-2 rounded-md px-3 py-2 text-sm hover:bg-muted" data-native-action="mail.inbox" onclick={handleMoveToInbox} disabled={moveMutationInFlight}>
-            <Icon icon="mdi:inbox-arrow-down-outline" class="w-5 h-5" />
+            <Icon icon="lucide:inbox" class="w-5 h-5" />
             {$_('viewer.moveToInbox')}
           </button>
         {/if}
@@ -2255,7 +2255,7 @@
           onclick={archiveAndMarkRead}
           disabled={moveMutationInFlight}
         >
-          <Icon icon="mdi:archive-outline" class="w-5 h-5 text-muted-foreground" />
+          <Icon icon="lucide:archive" class="w-5 h-5 text-muted-foreground" />
         </button>
         <button
           class="viewer-toolbar-action p-2 rounded-md hover:bg-muted transition-colors duration-150"
@@ -2264,7 +2264,7 @@
           onclick={handleDelete}
           disabled={moveMutationInFlight}
         >
-          <Icon icon={isTrashFolder ? 'mdi:delete-forever' : 'mdi:delete-outline'} class="w-5 h-5 text-muted-foreground" />
+          <Icon icon={isTrashFolder ? 'lucide:trash' : 'lucide:trash-2'} class="w-5 h-5 text-muted-foreground" />
         </button>
         <button
           class="viewer-toolbar-action p-2 rounded-md hover:bg-muted transition-colors duration-150"
@@ -2273,7 +2273,7 @@
           onclick={handleSpam}
           disabled={moveMutationInFlight}
         >
-          <Icon icon={isSpamFolder ? 'mdi:email-check-outline' : 'mdi:alert-octagon-outline'} class="w-5 h-5 text-muted-foreground" />
+          <Icon icon={isSpamFolder ? 'lucide:mail-check' : 'lucide:octagon-alert'} class="w-5 h-5 text-muted-foreground" />
         </button>
 
         <div class="w-px h-5 bg-border mx-1"></div>
@@ -2284,7 +2284,7 @@
           aria-label={$_(allStarred ? 'viewer.removeStar' : 'viewer.star')}
           onclick={handleStar}
         >
-          <Icon icon={allStarred ? 'mdi:star' : 'mdi:star-outline'} class="w-5 h-5 {allStarred ? 'text-yellow-500' : 'text-muted-foreground'}" />
+          <Icon icon="lucide:star" class="w-5 h-5 {allStarred ? 'text-yellow-500 fill-current' : 'text-muted-foreground'}" />
         </button>
         <button
           class="viewer-toolbar-action p-2 rounded-md hover:bg-muted transition-colors duration-150"
@@ -2292,7 +2292,7 @@
           aria-label={$_(allRead ? 'shortcuts.action.markUnread' : 'shortcuts.action.markRead')}
           onclick={handleMarkRead}
         >
-          <Icon icon={allRead ? 'mdi:email-open-outline' : 'mdi:email-outline'} class="w-5 h-5 text-muted-foreground" />
+          <Icon icon={allRead ? 'lucide:mail-open' : 'lucide:mail'} class="w-5 h-5 text-muted-foreground" />
         </button>
       </div>
 
@@ -2307,7 +2307,7 @@
             aria-label={$_('viewer.expandAll')}
             data-native-action="viewer.expand" onclick={expandAll}
           >
-            <Icon icon="mdi:unfold-more-horizontal" class="w-5 h-5 text-muted-foreground" />
+            <Icon icon="lucide:chevrons-up-down" class="w-5 h-5 text-muted-foreground" />
           </button>
           <button
             class="viewer-toolbar-action p-2 rounded-md hover:bg-muted transition-colors duration-150"
@@ -2315,7 +2315,7 @@
             aria-label={$_('viewer.collapseAll')}
             data-native-action="viewer.collapse" onclick={collapseAll}
           >
-            <Icon icon="mdi:unfold-less-horizontal" class="w-5 h-5 text-muted-foreground" />
+            <Icon icon="lucide:chevrons-down-up" class="w-5 h-5 text-muted-foreground" />
           </button>
         {/if}
         <button
@@ -2324,7 +2324,7 @@
           aria-label={inFocusMode && focusModeKind === 'thread' ? $_('viewer.exitFocus') : $_('viewer.focusThread')}
           data-native-action="viewer.focus" onclick={onToggleThreadFocus}
         >
-          <Icon icon={inFocusMode && focusModeKind === 'thread' ? 'mdi:target-variant' : 'mdi:target'} class="w-5 h-5 text-muted-foreground" />
+          <Icon icon={inFocusMode && focusModeKind === 'thread' ? 'lucide:locate-fixed' : 'lucide:crosshair'} class="w-5 h-5 text-muted-foreground" />
         </button>
         <button
           class="viewer-toolbar-action p-2 rounded-md hover:bg-muted transition-colors duration-150"
@@ -2332,7 +2332,7 @@
           aria-label={$_('viewer.print')}
           data-native-action="viewer.print" onclick={handlePrint}
         >
-          <Icon icon="mdi:printer-outline" class="w-5 h-5 text-muted-foreground" />
+          <Icon icon="lucide:printer" class="w-5 h-5 text-muted-foreground" />
         </button>
       </div>
     </div>

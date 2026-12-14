@@ -387,6 +387,10 @@
     height: 2.25rem;
     padding: 0;
     border-radius: 0.75rem;
+    /* Fixed squares: centre the icon, or it sits in the top-left corner. */
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
   }
 
   [data-theme="dark"] .conversation-viewer-content {

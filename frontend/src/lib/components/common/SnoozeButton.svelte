@@ -16,5 +16,5 @@
   onclick={(event) => { event.preventDefault(); event.stopPropagation(); snoozeDialog.show([{ accountId, conversationId }]) }}
   onkeydown={event => event.stopPropagation()}
 >
-  <Icon icon="mdi:clock-time-four-outline" class="size-5" />
+  <Icon icon="lucide:clock" class="size-5" />
 </button>
