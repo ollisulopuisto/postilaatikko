@@ -1054,10 +1054,27 @@
   }
 
   // Re-fetch conversation to pick up flag changes (star, read) from external actions
+  // Runs after every list action, including ones on other rows. It copies
+  // flags onto the messages already shown and never swaps the conversation:
+  // a swap dropped bodies fetched on demand (the pane fell back to
+  // "Downloading message content" and redrew while the owner was reading).
+  const FLAG_FIELDS = ['isRead', 'isStarred', 'isAnswered', 'isForwarded', 'isDraft', 'isDeleted'] as const
   export async function refreshFlags() {
     if (!threadId || !folderId) return
+    const tid = threadId, fid = folderId, generation = viewGeneration
     try {
-      conversation = await GetConversation(threadId, folderId)
+      const updated = await GetConversation(tid, fid)
+      if (threadId !== tid || folderId !== fid || generation !== viewGeneration || !conversation?.messages) return
+      const fresh = new Map((updated?.messages ?? []).map(message => [message.id, message]))
+      const sameMessages = conversation.messages.length === fresh.size && conversation.messages.every(message => fresh.has(message.id))
+      if (!sameMessages) {
+        scheduleRefresh(tid, fid)
+        return
+      }
+      for (const message of conversation.messages) {
+        const next = fresh.get(message.id)!
+        for (const field of FLAG_FIELDS) if (message[field] !== next[field]) message[field] = next[field]
+      }
     } catch {
       // Silent — flag refresh is best-effort
     }
