@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/ollisulopuisto/postilaatikko/internal/platform"
 	"net/mail"
 	"os"
 	"path/filepath"
@@ -118,7 +119,7 @@ func OpenSyncRuntime(dataDirectory string, credentials IMAPConfigSource) (*SyncR
 	if credentials == nil {
 		return nil, errors.New("always-on sync requires an IMAP credential source")
 	}
-	databasePath := filepath.Join(dataDirectory, "aerion.db")
+	databasePath := platform.DatabaseFile(dataDirectory)
 	info, err := os.Stat(databasePath)
 	if err != nil || !info.Mode().IsRegular() {
 		return nil, errors.New("configure mail accounts in Postilaatikko before starting the local sync service")

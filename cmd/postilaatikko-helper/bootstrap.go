@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/ollisulopuisto/postilaatikko/internal/platform"
 	"net"
 	"os"
 	"path/filepath"
@@ -28,7 +29,7 @@ func runBootstrap(dataDirectory string) error {
 }
 
 func prepareExistingServiceDatabase(dataDirectory string, manageService bool) error {
-	info, err := os.Stat(filepath.Join(dataDirectory, "aerion.db"))
+	info, err := os.Stat(platform.DatabaseFile(dataDirectory))
 	if err != nil || !info.Mode().IsRegular() {
 		return errors.New("configure mail accounts in Postilaatikko before starting the local mail service")
 	}
@@ -43,7 +44,7 @@ func ensureServiceDatabase(dataDirectory string, manageService bool) (status ser
 	if err := os.MkdirAll(dataDirectory, 0700); err != nil {
 		return servicebootstrap.Status{}, fmt.Errorf("create mailbox data directory: %w", err)
 	}
-	db, err := database.Open(filepath.Join(dataDirectory, "aerion.db"))
+	db, err := database.Open(platform.DatabaseFile(dataDirectory))
 	if err != nil {
 		return servicebootstrap.Status{}, fmt.Errorf("open service database: %w", err)
 	}

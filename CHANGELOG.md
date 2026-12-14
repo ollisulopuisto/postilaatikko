@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Internal: the data folder and the database file name are decided in one place for the app, the helper and the tools, as the first step of renaming them from Aerion to Postilaatikko. No change for users.
 - Roadmap: statuses brought up to date (Selkeä step 1b, Gmail one-row migration, sender follows recipients, Markdown by default, active row vs open message and Gmail-folded quotes are merged).
 ## Postilaatikko 2026.12.14.1
 
