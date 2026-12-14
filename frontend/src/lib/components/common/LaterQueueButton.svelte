@@ -38,6 +38,6 @@
   disabled={busy || !queue.ready || !accountId || accountId === 'unified' || accountId === 'virtual' || !conversationId}
   onclick={toggle} onkeydown={event => event.stopPropagation()}
 >
-  <Icon icon={busy ? 'mdi:loading' : 'mdi:bookmark-outline'} class="{variant === 'toolbar' ? 'size-5' : 'size-4'} {busy ? 'animate-spin' : ''} {inQueue ? 'text-primary' : ''}" />
+  <Icon icon={busy ? 'lucide:loader-circle' : 'lucide:bookmark'} class="{variant === 'toolbar' ? 'size-5' : 'size-4'} {busy ? 'animate-spin' : ''} {inQueue ? 'text-primary' : ''}" />
   {#if variant === 'menu'}{label}<ShortcutHint id={shortcut} />{/if}
 </button>

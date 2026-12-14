@@ -25,7 +25,7 @@
     aria-label={$_('viewer.readerConversation')}
     onclick={() => onChange('conversation')}
   >
-    <Icon icon={mode === 'conversation' ? 'mdi:chat' : 'mdi:chat-outline'} class="w-5 h-5" />
+    <Icon icon="lucide:message-circle" class="w-5 h-5" />
   </button>
   <button
     type="button"
@@ -36,7 +36,7 @@
     aria-label={$_('viewer.readerTraditional')}
     onclick={() => onChange('traditional')}
   >
-    <Icon icon="mdi:format-list-bulleted" class="w-5 h-5" />
+    <Icon icon="lucide:list" class="w-5 h-5" />
   </button>
 </div>
 
@@ -51,9 +51,12 @@
     color: var(--muted-foreground); background: transparent;
   }
   .reader-mode-toggle .reader-mode-option:hover { color: var(--foreground); }
+  /* The pressed half is a raised thumb: lighter than the track in every
+     theme (in dark themes --background is darker than --muted, so the old
+     thumb read as a hole). The icon keeps the accent colour. */
   .reader-mode-toggle .reader-mode-option.reader-mode-active,
   .reader-mode-toggle .reader-mode-option.reader-mode-active:hover {
-    background: var(--background); color: var(--primary);
+    background: color-mix(in srgb, var(--foreground) 16%, var(--muted)); color: var(--primary);
     box-shadow: 0 1px 2px rgb(0 0 0 / 0.3);
   }
   .reader-mode-toggle .reader-mode-option :global(svg) { width: 1.125rem; height: 1.125rem; }

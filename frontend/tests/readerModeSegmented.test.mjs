@@ -24,5 +24,7 @@ test('the reading-mode toggle is a compact segmented control', async () => {
   assert.match(toggle, /:global\(\.spark-viewer-toolbar\) \.reader-mode-toggle \.reader-mode-option\s*\{[^}]*height:\s*1\.75rem/)
   assert.match(toggle, /\.reader-mode-active[^{]*\{[^}]*color:\s*var\(--primary\)/)
   assert.doesNotMatch(toggle, /background:\s*var\(--primary\)/)
-  assert.match(toggle, /mode === 'conversation' \? 'mdi:chat' : 'mdi:chat-outline'/)
+  // One outline icon set (owner 2026-12-14): the raised thumb, not a filled
+  // icon, says which half is on.
+  assert.match(toggle, /icon="lucide:message-circle"/)
 })
