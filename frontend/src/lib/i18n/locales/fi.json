@@ -326,6 +326,7 @@
     "failed": "Keskustelun lykkääminen epäonnistui"
   },
   "messageList": {
+    "showOpenMessage": "Näytä avoin viesti",
     "newAbove": "{count} uutta ylempänä",
     "retainedUnavailable": "Viesti ei ole enää saatavilla. Päivitä luettelo järjestämällä se uudelleen.",
     "pendingIndexChanges": "{count} uutta tai muuttunutta, järjestä uudelleen",

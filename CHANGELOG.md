@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Message list: when the open message scrolls out of view, its chevron stays at the top or bottom edge of the list, half height and dimmed, with an arrow pointing toward it. Clicking it scrolls back to the message.
+
 ## Postilaatikko 2026.12.14.3
 
 - Repo: a local `frontend/node_modules` symlink slipped into #585; it is removed and `.gitignore` now ignores the path whether it is a folder or a symlink.
