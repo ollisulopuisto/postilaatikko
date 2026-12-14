@@ -2520,7 +2520,7 @@
   // both panes and follows the row on scroll, resize and list changes.
   const OPEN_MARKER_DEPTH = 18
   let rootRef = $state<HTMLDivElement | null>(null)
-  let openMarker = $state<{ left: number, base: number, top: number, height: number, fill: string, highlight: boolean, rowFill: string, rowStroke: string, pinned: '' | 'top' | 'bottom' } | null>(null)
+  let openMarker = $state<{ left: number, base: number, top: number, height: number, fill: string, tip: string, highlight: boolean, rowFill: string, rowStroke: string, pinned: '' | 'top' | 'bottom' } | null>(null)
 
   function paneBackground(node: HTMLElement | null): string {
     for (let element = node; element; element = element.parentElement) {
@@ -2528,6 +2528,20 @@
       if (color && color !== 'transparent' && !/rgba\([^)]*,\s*0\)$/.test(color)) return color
     }
     return 'var(--background)'
+  }
+
+  // The reading pane's colour, lifted a little toward the text colour: in the
+  // dark theme the list and the reading pane share one background, so the pure
+  // colour would not show (owner picked the sketch's lifted tip, 2026-12-14).
+  const OPEN_MARKER_LIFT = 0.06
+  function readingPaneColor(): string | null {
+    const viewer = document.querySelector<HTMLElement>('.spark-viewer-scroll')
+    if (!viewer) return null
+    const base = paneBackground(viewer).match(/[\d.]+/g)?.map(Number)
+    const text = getComputedStyle(viewer).color.match(/[\d.]+/g)?.map(Number)
+    if (!base || base.length < 3 || !text || text.length < 3) return paneBackground(viewer)
+    const mix = [0, 1, 2].map(i => Math.round(base[i] + (text[i] - base[i]) * OPEN_MARKER_LIFT))
+    return `rgb(${mix.join(', ')})`
   }
 
   function updateOpenMarker() {
@@ -2553,9 +2567,13 @@
     // CSS); the point starts on its right border and takes its fill and outline.
     const highlight = !pinned && row.dataset.active === 'true'
     const rowStyle = getComputedStyle(row)
-    const left = highlight ? Math.min(laneLeft, rowRect.right - 1) : laneLeft
+    // Open but not active: the row's right end fades into the reading pane's
+    // colour (sidebar-polish CSS) and the point carries it on (owner 2026-12-14).
+    const tip = readingPaneColor() ?? paneBackground(pane)
+    container.style.setProperty('--open-marker-tip', tip)
+    const left = pinned ? laneLeft : Math.min(laneLeft, rowRect.right - 1)
     const top = pinned === 'top' ? box.top : pinned === 'bottom' ? box.bottom - height : middle - height / 2
-    openMarker = { left, base: edge - left, top, height, fill: paneBackground(pane), highlight, rowFill: rowStyle.backgroundColor, rowStroke: rowStyle.borderTopColor, pinned }
+    openMarker = { left, base: edge - left, top, height, fill: paneBackground(pane), tip, highlight, rowFill: rowStyle.backgroundColor, rowStroke: rowStyle.borderTopColor, pinned }
   }
 
   function scrollToOpenRow() {
@@ -3603,7 +3621,7 @@
       {@const ay = h / 2}
       <button type="button" data-open-marker data-pinned={openMarker.pinned} aria-label={$_('messageList.showOpenMessage')} title={$_('messageList.showOpenMessage')} class="fixed z-30 cursor-pointer border-0 bg-transparent p-0 opacity-60 transition-opacity hover:opacity-100" style:left="{openMarker.left - 1}px" style:top="{openMarker.top}px" style:width="{base + OPEN_MARKER_DEPTH + 2}px" style:height="{h}px" onclick={scrollToOpenRow}>
         <svg aria-hidden="true" class="block" width={base + OPEN_MARKER_DEPTH + 2} height={h} viewBox="0 0 {base + OPEN_MARKER_DEPTH + 2} {h}">
-          <path d={shape} fill={openMarker.fill} />
+          <path d={shape} fill={openMarker.tip} />
           <path d="M{base + 1} 0 L{base + OPEN_MARKER_DEPTH + 1} {h / 2} L{base + 1} {h}" fill="none" stroke="var(--border)" stroke-width="1" stroke-linejoin="round" />
           <path data-marker-arrow={up ? 'up' : 'down'} d={up ? `M${ax - 3} ${ay + 1.5} L${ax} ${ay - 1.5} L${ax + 3} ${ay + 1.5}` : `M${ax - 3} ${ay - 1.5} L${ax} ${ay + 1.5} L${ax + 3} ${ay - 1.5}`} fill="none" stroke="var(--muted-foreground)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
         </svg>
@@ -3615,6 +3633,7 @@
         <path d={shape} fill={openMarker.rowFill} />
         <path data-marker-outline d="M0 0.5 L{base + 1} 0.5 L{base + OPEN_MARKER_DEPTH + 0.5} {h / 2} L{base + 1} {h - 0.5} L0 {h - 0.5}" fill="none" stroke={openMarker.rowStroke} stroke-width="1" stroke-linejoin="round" />
       {:else}
+        <path data-marker-tip d={shape} fill={openMarker.tip} />
         <path data-marker-outline d="M{base + 1} 0 L{base + OPEN_MARKER_DEPTH + 1} {h / 2} L{base + 1} {h}" fill="none" stroke="var(--border)" stroke-width="1" stroke-linejoin="round" />
       {/if}
     </svg>

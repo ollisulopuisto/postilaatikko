@@ -67,6 +67,37 @@ test('when the open message scrolls out of view, a half-height chevron with an a
     let [m] = await marker()
     assert.equal(m.pinned, '', 'in view: the normal chevron')
 
+    // Open but not active (owner 2026-12-14): the row's right end fades into the
+    // reading pane's colour, which carries on into the point; only the head has a border.
+    const r4 = await row('r4').boundingBox()
+    await page.mouse.move(r4.x + r4.width / 2, r4.y + r4.height / 2, { steps: 4 })
+    await page.waitForTimeout(400)
+    const fade = await page.evaluate(() => {
+      const node = document.querySelector('[data-open-marker]')
+      const openRow = document.querySelector('[data-conversation-row][data-open="true"]')
+      const r = openRow.getBoundingClientRect(); const m = node.getBoundingClientRect()
+      let el = document.querySelector('.spark-viewer-scroll')
+      let paneColor = ''
+      const textColor = getComputedStyle(el).color
+      for (; el; el = el.parentElement) { const c = getComputedStyle(el).backgroundColor; if (c && c !== 'transparent' && !/rgba\([^)]*,\s*0\)$/.test(c)) { paneColor = c; break } }
+      // The tip is the pane colour lifted 6% toward the text colour.
+      const [b, t] = [paneColor, textColor].map(c => c.match(/[\d.]+/g).map(Number))
+      paneColor = `rgb(${[0, 1, 2].map(i => Math.round(b[i] + (t[i] - b[i]) * 0.06)).join(', ')})`
+      const listColor = getComputedStyle(openRow.closest('.spark-mail-list-pane') || openRow.closest('.spark-message-list')).backgroundColor
+      const style = getComputedStyle(openRow)
+      return { active: openRow.dataset.active, highlight: node.dataset.highlight, outlines: [...node.querySelectorAll('[data-marker-outline]')].map(o => o.getBoundingClientRect().left >= (openRow.closest('.spark-mail-list-pane') || openRow.closest('.spark-message-list')).getBoundingClientRect().right - 1), tip: node.querySelector('[data-marker-tip]')?.getAttribute('fill'), paneColor, image: style.backgroundImage, radius: style.borderTopRightRadius, joined: m.left <= r.right, listColor }
+    })
+    assert.equal(fade.active, 'false')
+    assert.equal(fade.highlight, 'false')
+    assert.deepEqual(fade.outlines, [true], 'only the head, past the pane edge, has a border (owner 2026-12-14)')
+    assert.equal(fade.tip, fade.paneColor, 'the point takes the reading pane colour')
+    assert.match(fade.image, /linear-gradient/, 'the row fades toward the point')
+    assert.ok(fade.image.includes(fade.paneColor.replace(/\s/g, '').replace(/,/g, ', ')), `fade ends in the pane colour: ${fade.image} / ${fade.paneColor}`)
+    assert.equal(fade.radius, '0px')
+    assert.notEqual(fade.tip, fade.listColor, 'the tip differs from the list background')
+    assert.ok(fade.joined, 'the point starts at the row')
+    if (process.env.POSTI_CHEVRON_SCREENSHOT_DIR) await page.screenshot({ path: `${process.env.POSTI_CHEVRON_SCREENSHOT_DIR}/chevron-open-fade.png` })
+
     await list.evaluate(node => { node.scrollTop = 1200 })
     await page.waitForTimeout(150)
     ;[m] = await marker()

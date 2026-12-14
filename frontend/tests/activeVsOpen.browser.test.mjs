@@ -109,6 +109,8 @@ test('hover and arrows move the active row without opening; E archives the activ
     await page.keyboard.press('Enter')
     await pane.getByText('Body two').waitFor()
     assert.equal(await state(), 'one two*! four', 'Enter opens the active row')
+    // The marker redraws on the next frame; give it a moment.
+    for (let i = 0; i < 20 && (await marker()).some(item => !item.centred || !item.onPaneEdge); i++) await page.waitForTimeout(25)
     assert.deepEqual((await marker()).map(item => item.name + (item.centred && item.onPaneEdge ? '' : '?')), ['two'], 'the chevron follows the open message')
     await page.waitForTimeout(400)
     assert.deepEqual((await marker()).map(item => item.merged), [true], 'open and active: the highlight follows the chevron shape')
