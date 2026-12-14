@@ -2570,7 +2570,7 @@
     // Open but not active: the row's right end fades into the reading pane's
     // colour (sidebar-polish CSS) and the point carries it on (owner 2026-12-14).
     const tip = readingPaneColor() ?? paneBackground(pane)
-    container.style.setProperty('--open-marker-tip', tip)
+    container.style.setProperty('--open-marker-fade', `linear-gradient(to right, transparent calc(100% - 28px), ${tip})`)
     const left = pinned ? laneLeft : Math.min(laneLeft, rowRect.right - 1)
     const top = pinned === 'top' ? box.top : pinned === 'bottom' ? box.bottom - height : middle - height / 2
     openMarker = { left, base: edge - left, top, height, fill: paneBackground(pane), tip, highlight, rowFill: rowStyle.backgroundColor, rowStroke: rowStyle.borderTopColor, pinned }

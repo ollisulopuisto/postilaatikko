@@ -39,7 +39,7 @@
 .message-list-scroll [data-conversation-row][data-open="true"]:not([data-active="true"]) {
   border-top-right-radius: 0 !important;
   border-bottom-right-radius: 0 !important;
-  background-image: linear-gradient(to right, transparent calc(100% - 28px), var(--open-marker-tip, transparent)) !important;
+  background-image: var(--open-marker-fade, none) !important;
 }
 
 .message-list-scroll [data-conversation-row][data-open="true"][data-active="true"] {
