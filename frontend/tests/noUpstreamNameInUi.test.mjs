@@ -5,6 +5,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
+import { parse } from 'svelte/compiler'
 
 const UPSTREAM = /\b(aerion|eterno)\b/i
 const src = new URL('../src/', import.meta.url).pathname
@@ -16,13 +17,20 @@ function files(dir, ext) {
   })
 }
 
+// Text nodes of the parsed markup: what the user reads. Script, style and
+// comments are separate AST nodes, so they never reach this walk.
+function visibleText(node, out = []) {
+  if (!node || typeof node !== 'object') return out
+  if (Array.isArray(node)) { for (const n of node) visibleText(n, out); return out }
+  if (node.type === 'Text') out.push(node.data)
+  for (const [key, value] of Object.entries(node)) if (key !== 'type') visibleText(value, out)
+  return out
+}
+
 test('no upstream name in Svelte markup', () => {
   const hits = files(src, '.svelte').flatMap(path => {
-    const markup = readFileSync(path, 'utf8')
-      .replace(/<script[\s\S]*?<\/script>/g, '')
-      .replace(/<style[\s\S]*?<\/style>/g, '')
-      .replace(/<!--[\s\S]*?-->/g, '')
-    return markup.split('\n').filter(line => UPSTREAM.test(line.replace(/["'`][\w-]*aerion[\w-]*["'`]/gi, ''))).map(line => `${path.slice(src.length)}: ${line.trim()}`)
+    const { fragment } = parse(readFileSync(path, 'utf8'), { modern: true })
+    return visibleText(fragment).filter(text => UPSTREAM.test(text)).map(text => `${path.slice(src.length)}: ${text.trim()}`)
   })
   assert.deepEqual(hits, [])
 })
