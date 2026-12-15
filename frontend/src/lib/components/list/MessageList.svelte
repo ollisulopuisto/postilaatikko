@@ -2520,7 +2520,7 @@
   // both panes and follows the row on scroll, resize and list changes.
   const OPEN_MARKER_DEPTH = 18
   let rootRef = $state<HTMLDivElement | null>(null)
-  let openMarker = $state<{ left: number, base: number, top: number, height: number, fill: string, tip: string, highlight: boolean, rowFill: string, rowStroke: string, pinned: '' | 'top' | 'bottom' } | null>(null)
+  let openMarker = $state<{ left: number, base: number, top: number, height: number, fill: string, tip: string, highlight: boolean, rowFill: string, rowStroke: string, pinned: '' | 'top' | 'bottom', clipTop: number, clipBottom: number } | null>(null)
 
   function paneBackground(node: HTMLElement | null): string {
     for (let element = node; element; element = element.parentElement) {
@@ -2573,7 +2573,10 @@
     container.style.setProperty('--open-marker-fade', `linear-gradient(to right, transparent calc(100% - 28px), ${tip})`)
     const left = pinned ? laneLeft : Math.min(laneLeft, rowRect.right - 1)
     const top = pinned === 'top' ? box.top : pinned === 'bottom' ? box.bottom - height : middle - height / 2
-    openMarker = { left, base: edge - left, top, height, fill: paneBackground(pane), tip, highlight, rowFill: rowStyle.backgroundColor, rowStroke: rowStyle.borderTopColor, pinned }
+    openMarker = { left, base: edge - left, top, height, fill: paneBackground(pane), tip, highlight, rowFill: rowStyle.backgroundColor, rowStroke: rowStyle.borderTopColor, pinned,
+      // A row partly under the list header: clip the chevron to the scroll
+      // area so it never covers the header (owner 2026-12-15).
+      clipTop: Math.max(0, box.top - top), clipBottom: Math.max(0, top + height - box.bottom) }
   }
 
   function scrollToOpenRow() {
@@ -3627,7 +3630,7 @@
         </svg>
       </button>
     {:else}
-    <svg data-open-marker data-highlight={openMarker.highlight} aria-hidden="true" class="pointer-events-none fixed z-30" style:left="{openMarker.left - 1}px" style:top="{openMarker.top}px" width={base + OPEN_MARKER_DEPTH + 2} height={h} viewBox="0 0 {base + OPEN_MARKER_DEPTH + 2} {h}">
+    <svg data-open-marker data-highlight={openMarker.highlight} aria-hidden="true" class="pointer-events-none fixed z-30" style:left="{openMarker.left - 1}px" style:top="{openMarker.top}px" style:clip-path="inset({openMarker.clipTop}px 0 {openMarker.clipBottom}px 0)" width={base + OPEN_MARKER_DEPTH + 2} height={h} viewBox="0 0 {base + OPEN_MARKER_DEPTH + 2} {h}">
       <path d={shape} fill={openMarker.fill} />
       {#if openMarker.highlight}
         <path d={shape} fill={openMarker.rowFill} />
