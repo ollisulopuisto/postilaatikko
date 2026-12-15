@@ -98,6 +98,21 @@ test('when the open message scrolls out of view, a half-height chevron with an a
     assert.ok(fade.joined, 'the point starts at the row')
     if (process.env.POSTI_CHEVRON_SCREENSHOT_DIR) await page.screenshot({ path: `${process.env.POSTI_CHEVRON_SCREENSHOT_DIR}/chevron-open-fade.png` })
 
+    // Partly scrolled under the list header: the chevron is clipped to the
+    // list's scroll area, never drawn over the header (owner 2026-12-15).
+    await list.evaluate(node => { const r = node.querySelector('[data-conversation-row][data-open="true"]').getBoundingClientRect(); node.scrollTop += r.top - node.getBoundingClientRect().top + r.height / 3 })
+    await page.waitForTimeout(150)
+    const clipped = await page.evaluate(() => {
+      const node = document.querySelector('[data-open-marker]'); const m = node.getBoundingClientRect()
+      const box = document.querySelector('.message-list-scroll').getBoundingClientRect()
+      const inset = getComputedStyle(node).clipPath.match(/inset\(([\d.]+)px/)
+      return { pinned: node.dataset.pinned || '', visibleTop: m.top + (inset ? Number(inset[1]) : 0), boxTop: box.top, markerTop: m.top }
+    })
+    assert.equal(clipped.pinned, '', 'still the row chevron while the row middle is in view')
+    assert.ok(clipped.markerTop < clipped.boxTop, 'the row reaches above the scroll area')
+    assert.ok(clipped.visibleTop >= clipped.boxTop - 0.5, `chevron clipped at the list top: ${clipped.visibleTop} vs ${clipped.boxTop}`)
+    if (process.env.POSTI_CHEVRON_SCREENSHOT_DIR) await page.screenshot({ path: `${process.env.POSTI_CHEVRON_SCREENSHOT_DIR}/chevron-clipped.png` })
+
     await list.evaluate(node => { node.scrollTop = 1200 })
     await page.waitForTimeout(150)
     ;[m] = await marker()

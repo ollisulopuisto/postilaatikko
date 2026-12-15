@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Message list: when the open row is partly scrolled under the list header, its chevron is cut off at the list edge too, instead of being drawn over the tabs and filter row.
+
 ## Postilaatikko 2026.12.14.4
 
 - Message list: when the open message scrolls out of view, its chevron stays at the top or bottom edge of the list, half height and dimmed, with an arrow pointing toward it. Clicking it scrolls back to the message.
