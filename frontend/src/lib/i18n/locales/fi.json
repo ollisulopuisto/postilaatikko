@@ -329,6 +329,7 @@
     "showOpenMessage": "Näytä avoin viesti",
     "newAbove": "{count} uutta ylempänä",
     "retainedUnavailable": "Viesti ei ole enää saatavilla. Päivitä luettelo järjestämällä se uudelleen.",
+    "retainedGone": "Viesti on jo siirretty tai poistettu.",
     "pendingIndexChanges": "{count} uutta tai muuttunutta, järjestä uudelleen",
     "refreshVirtualFolder": "Päivitä virtuaalikansio",
     "searchMessages": "Etsi viestejä...",

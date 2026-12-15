@@ -102,11 +102,14 @@ test('frozen App index survives reading/selection and arrivals, explicit pill re
         assert.ok(loaded.some(id => id.includes('page-50')), 'deletion never skips old backend boundary row')
         assert.ok(loaded.some(id => id.includes('page-0')), 'pagination never discards the frozen first page')
         assert.ok(loaded.length >= 100, `appended prefix, got ${loaded.length}`)
-        // Clicking retained removed data reports unavailable, not a stale reader.
+        // Clicking retained removed data never opens a stale reader. The row is
+        // confirmed gone, so it leaves the list at once (owner 2026-12-15: the
+        // old "re-sort the list" error repeated on every click).
         await page.evaluate(() => { window.go.app.App = new Proxy(window.go.app.App, { get: (target, key) => key === 'GetMessage' ? () => Promise.reject(new Error('gone')) : target[key] }) })
         await scroll.evaluate(node => { node.scrollTop = 0 })
         await rows.filter({ hasText: 'Pagination 0', exact: false }).first().click()
-        await page.getByText('This message is no longer available. Re-sort the list to update it.', { exact: true }).waitFor()
+        await page.getByText('This message was already moved or deleted.', { exact: true }).waitFor()
+        await rows.filter({ hasText: 'Pagination 0', exact: false }).first().waitFor({ state: 'detached' })
       }
       assert.equal(errors.length, 0, errors.join('\n'))
       await page.close()
