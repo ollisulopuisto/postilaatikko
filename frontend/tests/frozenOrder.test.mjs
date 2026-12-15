@@ -4,7 +4,7 @@ import ts from 'typescript'
 import { readFile } from 'node:fs/promises'
 const source = await readFile(new URL('../src/lib/components/list/frozenOrder.ts', import.meta.url), 'utf8')
 const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } })
-const { freezeOrder, updateFrozenOrder, frozenRows, appendFrozenRows } = await import(`data:text/javascript;base64,${Buffer.from(outputText).toString('base64')}`)
+const { freezeOrder, updateFrozenOrder, frozenRows, appendFrozenRows, dropFrozenRow } = await import(`data:text/javascript;base64,${Buffer.from(outputText).toString('base64')}`)
 const key = row => JSON.stringify([row.accountId, row.threadId])
 const signature = row => JSON.stringify(row)
 const clone = row => structuredClone(row)
@@ -91,4 +91,15 @@ test('a row removed from inside a full page still counts', () => {
   // t2 was archived elsewhere; t9 moved up to fill the page.
   const next = updateFrozenOrder(state, [1, 3, 4, 5, 6, 7, 8, 9].map(row), key, signature)
   assert.deepEqual(next.changed.sort(), [key(row(2)), key(row(9))].sort())
+})
+
+test('a retained row confirmed gone leaves the snapshot and the pending count', () => {
+  const c = { accountId: 'one', threadId: 'gone', unreadCount: 0 }
+  let state = freezeOrder([a, c, b], clone)
+  state = updateFrozenOrder(state, [a, b], key, signature)
+  assert.deepEqual(frozenRows(state, key).map(row => row.threadId), ['same', 'gone', 'same'], 'passive removal keeps the row in place')
+  assert.equal(state.changed.length, 1)
+  state = dropFrozenRow(state, key(c), key)
+  assert.deepEqual(frozenRows(state, key).map(row => row.accountId + row.threadId), ['onesame', 'twosame'])
+  assert.equal(state.changed.length, 0, 'nothing left to re-sort for it')
 })

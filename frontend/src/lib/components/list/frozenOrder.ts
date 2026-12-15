@@ -40,3 +40,8 @@ export function appendFrozenRows<T>(state: FrozenOrder<T>, incoming: T[], key: (
   const next = updateFrozenOrder(state, incoming, key, () => '')
   return { baseline: [...state.baseline, ...added.map(clone)], latest: incoming, live: next.live, changed: state.changed.filter(id => !added.some(row => key(row) === id)) }
 }
+/** A retained row whose message is confirmed gone leaves the snapshot at once. */
+export function dropFrozenRow<T>(state: FrozenOrder<T>, id: string, key: (row: T) => string): FrozenOrder<T> {
+  const keep = (row: T) => key(row) !== id
+  return { baseline: state.baseline.filter(keep), latest: state.latest.filter(keep), live: state.live.filter(keep), changed: state.changed.filter(changed => changed !== id) }
+}

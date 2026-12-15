@@ -19,7 +19,7 @@
   import { ARCHIVE_DISPLAY_EVENT, type ArchiveDisplayDetail } from './mutationInFlight'
   import { refreshVirtualView, isExpectedSearchCancellation } from './virtualFolderRefresh'
   import ListLoadError from './ListLoadError.svelte'
-  import { freezeOrder, updateFrozenOrder, frozenRows, appendFrozenRows, type FrozenOrder } from './frozenOrder'
+  import { freezeOrder, updateFrozenOrder, frozenRows, appendFrozenRows, dropFrozenRow, type FrozenOrder } from './frozenOrder'
   import { focusedRowKey, findFocusedRow } from './focusedRow'
   import { selectionAfterFolderSwitch, selectionSurvivesRefresh } from './selectionReconcile'
   import { mailRowKey, captureScrollAnchor, anchoredScrollTop, newRowsBeforeAnchor, extendAnchorWindow } from './scrollAnchor'
@@ -2019,7 +2019,15 @@
         if (!message?.id) throw new Error('retained header unavailable')
         if (view !== currentListView() || selectedThreadId !== selected) return
         openVerifiedConversation(conversation)
-      }).catch(() => toasts.error($_('messageList.retainedUnavailable')))
+      }).catch(() => {
+        // Confirmed gone (moved or deleted elsewhere): drop the row now rather
+        // than asking for a re-sort on every click (owner 2026-12-15).
+        if (view === currentListView() && frozen) {
+          frozen = dropFrozenRow(frozen, rowKey(conversation), rowKey)
+          conversations = frozenRows(frozen, rowKey)
+        }
+        toasts.info($_('messageList.retainedGone'))
+      })
       return
     }
     openVerifiedConversation(conversation)

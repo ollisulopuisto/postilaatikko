@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Message list: a row whose message was already moved or deleted elsewhere (kept in place until you re-sort) now leaves the list when you click it, with a short note, instead of showing "re-sort the list" on every click.
 - Message list: when the open row is partly scrolled under the list header, its chevron is cut off at the list edge too, instead of being drawn over the tabs and filter row.
 
 ## Postilaatikko 2026.12.14.4
