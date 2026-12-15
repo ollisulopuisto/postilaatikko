@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Look: corners and shadows follow the shared Selkeä scales. Large corners (dialogs, the command palette, popovers) are now 10 px, and raised surfaces use Selkeä's shadow; smaller corners are unchanged. New hard-coded corner sizes and shadows are blocked by a test.
+
 - Message list: a row whose message was already moved or deleted elsewhere (kept in place until you re-sort) now leaves the list when you click it, with a short note, instead of showing "re-sort the list" on every click.
 - Message list: when the open row is partly scrolled under the list header, its chevron is cut off at the list edge too, instead of being drawn over the tabs and filter row.
 
