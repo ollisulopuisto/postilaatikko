@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## Postilaatikko 2026.12.16.1
+
 - Dialogs: Tab moves between fields again in dialogs opened while a message is open (for example "Add email address" in settings). The reader's own Tab navigation no longer takes the key.
 - Composer: the sender (From) list starts loading as soon as the composer opens, alongside draft history, instead of after it. A slow or stalled history call no longer leaves the sender empty.
 - Settings: toggles keep their full size next to long help text ("Poista seurantaparametrit linkeistä" was drawn squeezed).
