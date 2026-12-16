@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## Postilaatikko 2026.12.17.1
+
 - Quitting: if the app is asked to stop (Ctrl-C, `kill`, system shutdown) and the clean quit hangs, a second request now ends it at once. Before, every later request was ignored until a forced kill.
 
 ## Postilaatikko 2026.12.16.1
