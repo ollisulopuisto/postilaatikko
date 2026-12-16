@@ -8,8 +8,11 @@ import (
 	"github.com/ollisulopuisto/postilaatikko/internal/logging"
 )
 
-// quitOnSignal is indirected for tests.
-var quitOnSignal = (*App).QuitApp
+// quitOnSignal and exitOnSignal are indirected for tests.
+var (
+	quitOnSignal = (*App).QuitApp
+	exitOnSignal = os.Exit
+)
 
 // watchTerminationSignals makes SIGTERM/SIGINT/SIGHUP quit the app even
 // when background mode is on. Ported from Aerion (hkdb/aerion#460).
@@ -33,8 +36,16 @@ func (a *App) watchTerminationSignals() {
 	}()
 }
 
+// handleTerminationSignal quits cleanly on the first signal. Catching the
+// signals stops the OS from killing the app, so if that quit hangs, a
+// second signal exits at once instead of doing nothing.
 func (a *App) handleTerminationSignal(sig os.Signal) {
 	log := logging.WithComponent("app")
+	if a.terminationSignals.Add(1) > 1 {
+		log.Warn().Str("signal", sig.String()).Msg("Second termination signal, exiting now")
+		exitOnSignal(1)
+		return
+	}
 	log.Info().Str("signal", sig.String()).Msg("Termination signal received, shutting down")
 	quitOnSignal(a)
 }
