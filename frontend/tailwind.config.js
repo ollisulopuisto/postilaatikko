@@ -32,10 +32,25 @@ export default {
         starred: '#eab308',
         archived: '#6b7280',
       },
+      // Selkeä scales (step 2): corners and shadows are tokens from
+      // src/themes/selkea-tokens-vars.css. sm/md keep today's sizes; lg grows
+      // 8 -> 10 px, xl/2xl settle on lg. shadow-sm and shadow stay Tailwind's
+      // hairlines: Selkeä has no small elevation (asked of Kuulas).
       borderRadius: {
-        lg: 'var(--radius)',
-        md: 'calc(var(--radius) - 2px)',
-        sm: 'calc(var(--radius) - 4px)',
+        xs: 'var(--radius-xs)',
+        sm: 'var(--radius-sm)',
+        DEFAULT: 'var(--radius-sm)',
+        md: 'var(--radius-md)',
+        lg: 'var(--radius-lg)',
+        xl: 'var(--radius-lg)',
+        '2xl': 'var(--radius-lg)',
+        full: 'var(--radius-pill)',
+      },
+      boxShadow: {
+        md: 'var(--shadow-raised)',
+        lg: 'var(--shadow-raised)',
+        xl: 'var(--shadow-raised)',
+        '2xl': 'var(--shadow-dialog)',
       },
       fontFamily: {
         sans: [
