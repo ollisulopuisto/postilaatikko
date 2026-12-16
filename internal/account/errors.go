@@ -6,6 +6,7 @@ var (
 	// Validation errors
 	ErrNameRequired        = errors.New("account name is required")
 	ErrDisplayNameRequired = errors.New("display name is required")
+	ErrIdentitySMTPInvalid = errors.New("identity outgoing server is incomplete or unencrypted")
 	ErrEmailRequired       = errors.New("email address is required")
 	ErrIMAPHostRequired    = errors.New("IMAP host is required")
 	ErrSMTPHostRequired    = errors.New("SMTP host is required")

@@ -263,6 +263,10 @@ type Identity struct {
 	SignaturePlacement  string `json:"signaturePlacement"`  // "above" or "below" quoted text (default: "above")
 	SignatureSeparator  bool   `json:"signatureSeparator"`  // Add "-- " before signature (default: false)
 
+	// SMTP is the identity's own outgoing server; nil sends through the
+	// account. The password lives in the credential store, never here.
+	SMTP *IdentitySMTP `json:"smtp,omitempty"`
+
 	OrderIndex int       `json:"orderIndex"`
 	CreatedAt  time.Time `json:"createdAt"`
 	UpdatedAt  time.Time `json:"updatedAt"`
@@ -281,6 +285,50 @@ type IdentityConfig struct {
 	SignatureForForward bool            `json:"signatureForForward"`
 	SignaturePlacement  string          `json:"signaturePlacement"`
 	SignatureSeparator  bool            `json:"signatureSeparator"`
+	// SMTP: nil leaves the identity's server unchanged (older clients send
+	// no field); an empty Host switches back to the account's server.
+	SMTP *IdentitySMTP `json:"smtp,omitempty"`
+}
+
+// IdentitySMTP is an identity's own outgoing server (owner 2026-12-16: Gmail
+// ends "Send as" for third-party addresses in January 2027). Only encrypted
+// connections are accepted.
+type IdentitySMTP struct {
+	Host     string       `json:"host"`
+	Port     int          `json:"port"`
+	Security SecurityType `json:"security"`
+	Username string       `json:"username"`
+}
+
+// OwnSMTP reports whether the identity sends through its own server.
+func (i *Identity) OwnSMTP() bool {
+	return i != nil && i.SMTP != nil && strings.TrimSpace(i.SMTP.Host) != ""
+}
+
+// SenderIdentity returns the identity whose address is from, or nil.
+func SenderIdentity(identities []*Identity, from string) *Identity {
+	from = strings.TrimSpace(from)
+	for _, identity := range identities {
+		if identity != nil && from != "" && strings.EqualFold(strings.TrimSpace(identity.Email), from) {
+			return identity
+		}
+	}
+	return nil
+}
+
+func (s *IdentitySMTP) validate() error {
+	if s == nil {
+		return nil
+	}
+	s.Host, s.Username = strings.TrimSpace(s.Host), strings.TrimSpace(s.Username)
+	if s.Host == "" {
+		*s = IdentitySMTP{}
+		return nil
+	}
+	if s.Port < 1 || s.Port > 65535 || s.Username == "" || (s.Security != SecurityTLS && s.Security != SecurityStartTLS) {
+		return ErrIdentitySMTPInvalid
+	}
+	return nil
 }
 
 // Validate validates the identity configuration
@@ -290,6 +338,9 @@ func (c *IdentityConfig) Validate() error {
 	}
 	if c.Name == "" {
 		return ErrDisplayNameRequired
+	}
+	if err := c.SMTP.validate(); err != nil {
+		return err
 	}
 	// Set defaults for placement
 	if c.SignaturePlacement == "" {

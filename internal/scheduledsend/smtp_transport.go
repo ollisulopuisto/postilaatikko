@@ -2,6 +2,7 @@ package scheduledsend
 
 import (
 	"context"
+	"crypto/tls"
 	"database/sql"
 	"errors"
 	"fmt"
@@ -21,6 +22,7 @@ import (
 	"github.com/ollisulopuisto/postilaatikko/internal/database"
 	"github.com/ollisulopuisto/postilaatikko/internal/folder"
 	"github.com/ollisulopuisto/postilaatikko/internal/gmail"
+	"github.com/ollisulopuisto/postilaatikko/internal/identitysend"
 	"github.com/ollisulopuisto/postilaatikko/internal/imap"
 	"github.com/ollisulopuisto/postilaatikko/internal/logging"
 	"github.com/ollisulopuisto/postilaatikko/internal/oauth2"
@@ -599,6 +601,17 @@ func (t *SMTPTransport) Deliver(ctx context.Context, delivery Delivery) error {
 	if !allowed {
 		return &DeliveryError{Kind: PermanentFailure, Err: errors.New("sender is not a helper-local account identity")}
 	}
+	// An identity with its own server sends there, before the Gmail API
+	// branch, and keeps its own Sent copy (Gmail adds none for mail sent
+	// elsewhere).
+	own, err := identitysend.Route(identities, delivery.From, t.creds, func(host string) *tls.Config { return certificate.BuildTLSConfig(host, t.certs) })
+	if err != nil {
+		return tokenDeliveryFailure(err)
+	}
+	if own != nil {
+		own.RedactMessageMetadata = true
+		return t.deliverSMTP(ctx, acc, *own, delivery, true)
+	}
 	if acc.AuthType == account.AuthOAuth2 && strings.EqualFold(acc.IMAPHost, "imap.gmail.com") {
 		c := gmail.NewClient(func(ctx context.Context, force bool) (string, error) {
 			tokens, err := t.tokensWithForce(ctx, acc.ID, force)
@@ -637,6 +650,12 @@ func (t *SMTPTransport) Deliver(ctx context.Context, delivery Delivery) error {
 	if err != nil {
 		return err
 	}
+	return t.deliverSMTP(ctx, acc, config, delivery, false)
+}
+
+// deliverSMTP submits through config and stores the Sent copy when the
+// provider will not (always, for an identity's own server).
+func (t *SMTPTransport) deliverSMTP(ctx context.Context, acc *account.Account, config smtp.ClientConfig, delivery Delivery, ownServer bool) error {
 	client := smtp.NewClient(config)
 	if err := client.Connect(); err != nil {
 		return &DeliveryError{Kind: SafeRetry, Err: err}
@@ -674,7 +693,7 @@ func (t *SMTPTransport) Deliver(ctx context.Context, delivery Delivery) error {
 		}
 		return &DeliveryError{Kind: kind, Err: err}
 	}
-	if !autoSavesSent(acc.IMAPHost) {
+	if ownServer || !autoSavesSent(acc.IMAPHost) {
 		if err := t.saveSent(ctx, acc, delivery.RFC822); err != nil {
 			log := logging.WithComponent("scheduledsend")
 			log.Warn().Str("code", "sent_copy_failed").Msg("Mail accepted; Sent copy needs attention")
