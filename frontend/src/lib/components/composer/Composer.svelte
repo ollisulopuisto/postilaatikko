@@ -1077,6 +1077,14 @@
     // takes its restored history state first, below.
     const prefilledEarly = Boolean(initialMessage) && !draftId
     if (prefilledEarly) initializeFromMessage()
+    // Fetch the senders now, in parallel with draft history: a slow or
+    // stalled history call must not hold back the From field (owner
+    // 2026-12-16: aliases loaded late or never). A new message shows its
+    // sender as soon as the list arrives; a reopened draft waits for its
+    // restored state below.
+    const identitiesFetched = fetchIdentities()
+    identitiesFetched.catch(() => {})
+    if (!draftId) void identitiesFetched.then(selectLoadedIdentity, () => {})
     // Reopened draft: resume at the last committed node (survives restarts).
     // Its state is at least as fresh as the drafts-folder row, so it wins.
     try {
@@ -1092,7 +1100,8 @@
     }
     // Load identities — try cross-account first (main window), fall back to single-account (detached)
     try {
-      await loadAndSelectIdentity()
+      await identitiesFetched
+      selectLoadedIdentity()
     } catch (err) {
       console.error('Failed to load identities:', err)
       // Without this the first Send only says "select a sender identity" and
@@ -1734,11 +1743,18 @@
   // Loads every identity and picks the sender. Used both when the composer
   // opens and when Send/draft save retry a failed load, so the choice is the same.
   async function loadAndSelectIdentity(): Promise<void> {
-    // When replying or forwarding on a no-outgoing account, honor that
-    // account's configured Reply/Forward-with identity (if any). Captured
-    // from the pre-filter list because no-outgoing accounts are removed
-    // before the picker sees them.
-    let replyForwardIdentity: account.Identity | null = null
+    await fetchIdentities()
+    selectLoadedIdentity()
+  }
+
+  // When replying or forwarding on a no-outgoing account, honor that
+  // account's configured Reply/Forward-with identity (if any). Captured
+  // from the pre-filter list because no-outgoing accounts are removed
+  // before the picker sees them.
+  let replyForwardIdentity: account.Identity | null = null
+
+  async function fetchIdentities(): Promise<void> {
+    replyForwardIdentity = null
 
     if (api.getAllAccountIdentities) {
       const groups = await api.getAllAccountIdentities()
@@ -1759,7 +1775,9 @@
       // Detached window — single account only
       identities = await api.getIdentities(accountId)
     }
+  }
 
+  function selectLoadedIdentity(): void {
     // Select identity: explicit recipient match wins; then the source
     // account's Reply/Forward-with preference (no-outgoing accounts
     // only); then this account's default identity; then the first
