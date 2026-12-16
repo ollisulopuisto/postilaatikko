@@ -21,6 +21,7 @@ import (
 	"github.com/ollisulopuisto/postilaatikko/internal/draft"
 	"github.com/ollisulopuisto/postilaatikko/internal/email/replycontent"
 	"github.com/ollisulopuisto/postilaatikko/internal/folder"
+	"github.com/ollisulopuisto/postilaatikko/internal/identitysend"
 	"github.com/ollisulopuisto/postilaatikko/internal/imap"
 	"github.com/ollisulopuisto/postilaatikko/internal/logging"
 	"github.com/ollisulopuisto/postilaatikko/internal/mailboxevents"
@@ -102,6 +103,7 @@ type SyncRuntime struct {
 	accountMutationMu           sync.Mutex
 	credentialCleanup           func(string) error
 	passwordMutation            func(string, v1.PasswordCredentialMutation, func() error) error
+	identityPasswords           identitysend.PasswordStore
 	oauthMutation               func(string, v1.OAuthCredentialMutation) error
 	accountMutationFingerprint  func([]byte) []byte
 	immediateSend               func(context.Context, scheduledsend.Delivery) error
@@ -1080,7 +1082,14 @@ func (r *SyncRuntime) CreateIdentity(accountID string, config account.IdentityCo
 	if _, err := r.accounts.Get(accountID); err != nil {
 		return nil, err
 	}
-	return r.accounts.CreateIdentity(accountID, &config)
+	if err := r.identityPasswordsReady(config); err != nil {
+		return nil, err
+	}
+	created, err := r.accounts.CreateIdentity(accountID, &config)
+	if err != nil {
+		return nil, err
+	}
+	return created, r.saveIdentityPassword(created.ID, config)
 }
 
 // UpdateIdentity changes one sender address of an account.
@@ -1093,7 +1102,14 @@ func (r *SyncRuntime) UpdateIdentity(accountID, identityID string, config accoun
 	if _, err := r.identityOf(accountID, identityID); err != nil {
 		return nil, err
 	}
-	return r.accounts.UpdateIdentity(identityID, &config)
+	if err := r.identityPasswordsReady(config); err != nil {
+		return nil, err
+	}
+	updated, err := r.accounts.UpdateIdentity(identityID, &config)
+	if err != nil {
+		return nil, err
+	}
+	return updated, r.saveIdentityPassword(identityID, config)
 }
 
 // DeleteIdentity removes a sender address (never the default one).
@@ -1106,7 +1122,50 @@ func (r *SyncRuntime) DeleteIdentity(accountID, identityID string) error {
 	if _, err := r.identityOf(accountID, identityID); err != nil {
 		return err
 	}
-	return r.accounts.DeleteIdentity(identityID)
+	if err := r.accounts.DeleteIdentity(identityID); err != nil {
+		return err
+	}
+	if r.identityPasswords != nil {
+		// The encrypted copy left with the row; this removes the keyring copy.
+		if err := r.identityPasswords.DeleteIdentitySMTPPassword(identityID); err != nil {
+			log := logging.WithComponent("alwayson")
+			log.Warn().Err(err).Str("identity_id", identityID).Msg("Removed sender address but not its outgoing-server password")
+		}
+	}
+	return nil
+}
+
+// SetIdentityPasswordStore wires where identities' own-server passwords live.
+func (r *SyncRuntime) SetIdentityPasswordStore(store identitysend.PasswordStore) error {
+	if r == nil || store == nil {
+		return errors.New("identity password store is required")
+	}
+	r.ctxMu.Lock()
+	defer r.ctxMu.Unlock()
+	if r.started {
+		return errors.New("cannot configure identity passwords after runtime start")
+	}
+	r.identityPasswords = store
+	return nil
+}
+
+// identityPasswordsReady refuses a password change the helper cannot keep,
+// before the identity row changes.
+func (r *SyncRuntime) identityPasswordsReady(config account.IdentityConfig) error {
+	if err := identitysend.CheckPassword(config); err != nil {
+		return v1.InvalidRequest("Sender address password needs an outgoing server", err)
+	}
+	if r.identityPasswords == nil && (config.SMTPPassword != "" || config.SMTP != nil) {
+		return errors.New("helper identity password store is unavailable")
+	}
+	return nil
+}
+
+func (r *SyncRuntime) saveIdentityPassword(identityID string, config account.IdentityConfig) error {
+	if r.identityPasswords == nil {
+		return nil
+	}
+	return identitysend.SavePassword(r.identityPasswords, identityID, config)
 }
 
 // SetDefaultIdentity makes one sender address the account's default.

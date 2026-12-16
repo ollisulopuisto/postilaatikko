@@ -11,6 +11,7 @@ import (
 	v1 "github.com/ollisulopuisto/postilaatikko/internal/automation/v1"
 	"github.com/ollisulopuisto/postilaatikko/internal/certificate"
 	"github.com/ollisulopuisto/postilaatikko/internal/credentials"
+	"github.com/ollisulopuisto/postilaatikko/internal/identitysend"
 	"github.com/ollisulopuisto/postilaatikko/internal/imap"
 	"github.com/ollisulopuisto/postilaatikko/internal/logging"
 )
@@ -717,7 +718,26 @@ func (a *App) CreateIdentity(accountID string, config account.IdentityConfig) (*
 	if a.accountStore == nil {
 		return nil, errors.New("accounts unavailable")
 	}
-	return a.accountStore.CreateIdentity(accountID, &config)
+	if err := identitysend.CheckPassword(config); err != nil {
+		return nil, err
+	}
+	created, err := a.accountStore.CreateIdentity(accountID, &config)
+	if err != nil {
+		return nil, err
+	}
+	return created, a.saveLocalIdentityPassword(created.ID, config)
+}
+
+// saveLocalIdentityPassword keeps an identity's own-server password in the
+// desktop's store when no helper owns account changes.
+func (a *App) saveLocalIdentityPassword(identityID string, config account.IdentityConfig) error {
+	if a.credStore == nil {
+		if config.SMTPPassword != "" {
+			return errors.New("credential store unavailable")
+		}
+		return nil
+	}
+	return identitysend.SavePassword(a.credStore, identityID, config)
 }
 
 // identityAccountID finds the account that owns an identity through the
@@ -758,7 +778,14 @@ func (a *App) UpdateIdentity(identityID string, config account.IdentityConfig) (
 	if a.accountStore == nil {
 		return nil, errors.New("accounts unavailable")
 	}
-	return a.accountStore.UpdateIdentity(identityID, &config)
+	if err := identitysend.CheckPassword(config); err != nil {
+		return nil, err
+	}
+	updated, err := a.accountStore.UpdateIdentity(identityID, &config)
+	if err != nil {
+		return nil, err
+	}
+	return updated, a.saveLocalIdentityPassword(identityID, config)
 }
 
 // DeleteIdentity deletes an identity (cannot delete the default identity)
@@ -778,7 +805,17 @@ func (a *App) DeleteIdentity(identityID string) error {
 	if a.accountStore == nil {
 		return errors.New("accounts unavailable")
 	}
-	return a.accountStore.DeleteIdentity(identityID)
+	if err := a.accountStore.DeleteIdentity(identityID); err != nil {
+		return err
+	}
+	if a.credStore != nil {
+		// The encrypted copy left with the row; this removes the keyring copy.
+		if err := a.credStore.DeleteIdentitySMTPPassword(identityID); err != nil {
+			log := logging.WithComponent("app")
+			log.Warn().Err(err).Str("identity_id", identityID).Msg("Removed sender address but not its outgoing-server password")
+		}
+	}
+	return nil
 }
 
 // SetDefaultIdentity sets an identity as the default for sending

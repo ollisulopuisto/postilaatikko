@@ -6,6 +6,7 @@
 - Composer: the sender (From) list starts loading as soon as the composer opens, alongside draft history, instead of after it. A slow or stalled history call no longer leaves the sender empty.
 - Settings: toggles keep their full size next to long help text ("Poista seurantaparametrit linkeistä" was drawn squeezed).
 - Sending (groundwork, no settings yet): a sender identity can have its own outgoing server. Mail from such an address goes through that server, in Send and Send Later, never through Gmail, and a Sent copy is always kept. The settings to configure it come in a following release.
+- Sending (groundwork, no settings yet): an identity's own outgoing server can be saved with its password. The helper keeps the password and never sends it back; removing the server or the identity removes the password too.
 - A kept row whose lookup fails for a passing reason (busy database, backend error) now stays in the list with "Could not check this message. Try again." Only a message the backend reports as missing leaves the list.
 - Look: corners and shadows follow the shared Selkeä scales. Large corners (dialogs, the command palette, popovers) are now 10 px, and raised surfaces use Selkeä's shadow; smaller corners are unchanged. New hard-coded corner sizes and shadows are blocked by a test.
 

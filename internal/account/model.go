@@ -288,6 +288,10 @@ type IdentityConfig struct {
 	// SMTP: nil leaves the identity's server unchanged (older clients send
 	// no field); an empty Host switches back to the account's server.
 	SMTP *IdentitySMTP `json:"smtp,omitempty"`
+	// SMTPPassword replaces the own server's stored password. Write-only:
+	// never stored in the identity row as text and never returned. Empty
+	// keeps the stored password.
+	SMTPPassword string `json:"smtpPassword,omitempty"`
 }
 
 // IdentitySMTP is an identity's own outgoing server (owner 2026-12-16: Gmail

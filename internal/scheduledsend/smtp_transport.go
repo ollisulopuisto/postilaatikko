@@ -117,6 +117,15 @@ func (t *SMTPTransport) AccountMutationFingerprint(value []byte) []byte {
 	return t.creds.Fingerprint(value)
 }
 
+// IdentityPasswords is where identities' own-server passwords live; nil when
+// the helper has no credential store.
+func (t *SMTPTransport) IdentityPasswords() identitysend.PasswordStore {
+	if t == nil || t.creds == nil {
+		return nil
+	}
+	return t.creds
+}
+
 // ApplyAccountPasswordMutation updates helper-local IMAP/SMTP passwords and
 // commits the account row only after the secret writes succeed. Any failed
 // apply or account update restores the original credential snapshots.
