@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Quitting: if the app is asked to stop (Ctrl-C, `kill`, system shutdown) and the clean quit hangs, a second request now ends it at once. Before, every later request was ignored until a forced kill.
 ## Postilaatikko 2026.12.16.1
 
 - Dialogs: Tab moves between fields again in dialogs opened while a message is open (for example "Add email address" in settings). The reader's own Tab navigation no longer takes the key.

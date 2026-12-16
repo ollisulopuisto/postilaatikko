@@ -59,6 +59,8 @@ import (
 
 // App struct holds the application state and dependencies
 type App struct {
+	// terminationSignals counts SIGTERM/SIGINT/SIGHUP; the second one exits at once.
+	terminationSignals atomic.Int32
 	// Punakynä, the on-demand Finnish proofreader (see proofread.go).
 	proofreader *proofread.Manager
 	// Punakynä.app installer/updater (see proofread.go).
