@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Dialogs: Tab moves between fields again in dialogs opened while a message is open (for example "Add email address" in settings). The reader's own Tab navigation no longer takes the key.
 - A kept row whose lookup fails for a passing reason (busy database, backend error) now stays in the list with "Could not check this message. Try again." Only a message the backend reports as missing leaves the list.
 - Look: corners and shadows follow the shared Selkeä scales. Large corners (dialogs, the command palette, popovers) are now 10 px, and raised surfaces use Selkeä's shadow; smaller corners are unchanged. New hard-coded corner sizes and shadows are blocked by a test.
 
