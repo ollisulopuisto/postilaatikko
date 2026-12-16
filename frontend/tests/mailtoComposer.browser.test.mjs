@@ -49,6 +49,26 @@ for(const [name,stalled] of [['draft history','draftHistoryTree'],['identities',
     }finally{await browser.close();await server.close()}
   })
 }
+// The sender (From) must not wait for draft history: with a slow or stalled
+// helper the alias list arrived late or never (owner 2026-12-16).
+test('sender identity shows while draft history is stalled',{skip:!browserModule,timeout:60000},async()=>{
+  const root=fileURLToPath(new URL('..',import.meta.url));mkdirSync(captures,{recursive:true})
+  const server=await createServer({root,plugins:[{name:'mount',resolveId:id=>id==='/test-mount.js'?id:null,load:id=>id==='/test-mount.js'?`export {mount} from 'svelte'`:null}],server:{host:'127.0.0.1',port:5397,strictPort:true},logLevel:'error'})
+  await server.listen();const{chromium}=await import(browserModule);const browser=await chromium.launch({executablePath:process.env.POSTI_CHROMIUM_BUNDLED?undefined:'/usr/bin/google-chrome',args:['--no-sandbox']})
+  try{
+    const page=await browser.newPage({viewport:{width:1100,height:800}})
+    await page.route('**/sender-fixture',r=>r.fulfill({contentType:'text/html',body:'<html data-theme="dark" class="dark"><body class="bg-background text-foreground"><div id="fixture"></div></body></html>'}));await page.goto('http://127.0.0.1:5397/sender-fixture')
+    await page.evaluate(async()=>{
+      window.runtime={EventsOnMultiple:()=>()=>{},EventsOff:()=>{}};window.go={app:{App:new Proxy({}, {get:()=>async()=>[]})}};await import('/src/app.css');await(await import('/src/lib/i18n/index.ts')).initI18n('en')
+      const identity={id:'i1',accountId:'fixture',email:'alias@example.test',name:'Fixture Alias',isDefault:true}
+      const base={getIdentities:async()=>[identity],getAllAccountIdentities:async()=>[{account:{id:'fixture',name:'Fixture',email:'me@example.test'},identities:[identity]}],getAccount:async()=>({}),draftHistoryTree:()=>new Promise(()=>{}),draftHistoryState:async()=>'',draftHistoryCommit:async()=>'',getSendLaterSetup:async()=>({configured:false})}
+      const api=new Proxy(base,{get:(t,k)=>t[k]||(async()=>[])})
+      const{mount}=await import('/test-mount.js');const Composer=(await import('/src/lib/components/composer/Composer.svelte')).default
+      mount(Composer,{target:document.querySelector('#fixture'),props:{accountId:'fixture',api,variant:'compact',initialMessage:{to:[],subject:'',text_body:'',html_body:'',attachments:[]}}})
+    })
+    await page.locator('[data-native-action="composer.identity"]').filter({hasText:/alias@example\.test|Fixture Alias/}).first().waitFor({timeout:3000})
+  }finally{await browser.close();await server.close()}
+})
 // Punakynä in the composer: grammar and spelling underlines from the local
 // proofreader, and a right-click menu with its message and replacement.
 test('Punakynä underlines Finnish text and its replacement fixes it',{skip:!browserModule,timeout:60000},async()=>{
