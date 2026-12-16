@@ -341,6 +341,10 @@ func run(args []string) error {
 			_ = syncRuntime.Close()
 			return err
 		}
+		if err := syncRuntime.SetIdentityPasswordStore(transport.IdentityPasswords()); err != nil {
+			_ = syncRuntime.Close()
+			return err
+		}
 		if err := syncRuntime.SetAccountOAuthMutationHandler(transport.ApplyAccountOAuthMutation); err != nil {
 			_ = syncRuntime.Close()
 			return err

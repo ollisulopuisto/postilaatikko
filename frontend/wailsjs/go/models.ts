@@ -297,6 +297,7 @@ export namespace account {
 	    signaturePlacement: string;
 	    signatureSeparator: boolean;
 	    smtp?: IdentitySMTP;
+	    smtpPassword?: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new IdentityConfig(source);
@@ -316,6 +317,7 @@ export namespace account {
 	        this.signaturePlacement = source["signaturePlacement"];
 	        this.signatureSeparator = source["signatureSeparator"];
 	        this.smtp = this.convertValues(source["smtp"], IdentitySMTP);
+	        this.smtpPassword = source["smtpPassword"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
