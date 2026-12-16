@@ -504,6 +504,9 @@
     const handleKeyDown = (e: KeyboardEvent) => {
       // Only handle if viewer pane is focused
       if (!isFocused) return
+      // A dialog over the reader (settings, filters) owns its own keys:
+      // without this, Tab stopped moving between its fields.
+      if (e.target instanceof Element && e.target.closest('[role="dialog"], [role="alertdialog"]')) return
 
       // Handle Tab for message navigation. preventDefault is called only when
       // we actually navigate, so at the first/last boundary native Tab passes
