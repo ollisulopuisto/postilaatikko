@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"crypto/tls"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -21,6 +22,7 @@ import (
 	"github.com/ollisulopuisto/postilaatikko/internal/draft"
 	"github.com/ollisulopuisto/postilaatikko/internal/email"
 	"github.com/ollisulopuisto/postilaatikko/internal/folder"
+	"github.com/ollisulopuisto/postilaatikko/internal/identitysend"
 	"github.com/ollisulopuisto/postilaatikko/internal/imap"
 	"github.com/ollisulopuisto/postilaatikko/internal/logging"
 	"github.com/ollisulopuisto/postilaatikko/internal/message"
@@ -440,7 +442,41 @@ func (ops *composeOps) sendMessage(ctx context.Context, accountID string, msg sm
 		return nil, err
 	}
 
-	if strings.EqualFold(acc.IMAPHost, "imap.gmail.com") && acc.AuthType == account.AuthOAuth2 {
+	// An identity with its own server sends there, never through the
+	// account's server or the Gmail API (owner 2026-12-16: Gmail ends
+	// third-party "Send as" in January 2027). Fails closed.
+	identities, err := ops.accountStore.GetIdentities(accountID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to read sender identities: %w", err)
+	}
+	ownServer, err := identitysend.Route(identities, msg.From.Address, ops.credStore, func(host string) *tls.Config {
+		return certificate.BuildTLSConfig(host, ops.certStore)
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	if ownServer != nil {
+		recipients := msg.AllRecipients()
+		if len(recipients) == 0 {
+			return nil, fmt.Errorf("no recipients specified")
+		}
+		client := smtp.NewClient(*ownServer)
+		if err := client.Connect(); err != nil {
+			return nil, fmt.Errorf("failed to connect to %s:%d: %w", ownServer.Host, ownServer.Port, err)
+		}
+		defer client.Close()
+		if err := client.Login(); err != nil {
+			return nil, fmt.Errorf("failed to login to %s: %w", ownServer.Host, err)
+		}
+		if err := client.SendMail(msg.From.Address, recipients, rawMsg); err != nil {
+			return nil, fmt.Errorf("failed to send message: %w", err)
+		}
+		// The account's provider never saw this message: always keep a Sent copy.
+		if err := ops.saveToSentFolder(ctx, accountID, acc, rawMsg); err != nil {
+			log.Warn().Err(err).Msg("Failed to save message to Sent folder")
+		}
+	} else if strings.EqualFold(acc.IMAPHost, "imap.gmail.com") && acc.AuthType == account.AuthOAuth2 {
 		client := gmail.NewClient(func(ctx context.Context, force bool) (string, error) {
 			var tokens *credentials.OAuthTokens
 			var err error

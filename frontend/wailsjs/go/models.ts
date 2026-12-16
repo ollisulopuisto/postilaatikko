@@ -172,6 +172,24 @@ export namespace account {
 	        this.starredFolderPath = source["starredFolderPath"];
 	    }
 	}
+	export class IdentitySMTP {
+	    host: string;
+	    port: number;
+	    security: string;
+	    username: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new IdentitySMTP(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.host = source["host"];
+	        this.port = source["port"];
+	        this.security = source["security"];
+	        this.username = source["username"];
+	    }
+	}
 	export class SignatureRule {
 	    id: string;
 	    name: string;
@@ -215,6 +233,7 @@ export namespace account {
 	    signatureForForward: boolean;
 	    signaturePlacement: string;
 	    signatureSeparator: boolean;
+	    smtp?: IdentitySMTP;
 	    orderIndex: number;
 	    // Go type: time
 	    createdAt: any;
@@ -241,6 +260,7 @@ export namespace account {
 	        this.signatureForForward = source["signatureForForward"];
 	        this.signaturePlacement = source["signaturePlacement"];
 	        this.signatureSeparator = source["signatureSeparator"];
+	        this.smtp = this.convertValues(source["smtp"], IdentitySMTP);
 	        this.orderIndex = source["orderIndex"];
 	        this.createdAt = this.convertValues(source["createdAt"], null);
 	        this.updatedAt = this.convertValues(source["updatedAt"], null);
@@ -276,6 +296,7 @@ export namespace account {
 	    signatureForForward: boolean;
 	    signaturePlacement: string;
 	    signatureSeparator: boolean;
+	    smtp?: IdentitySMTP;
 	
 	    static createFrom(source: any = {}) {
 	        return new IdentityConfig(source);
@@ -294,6 +315,7 @@ export namespace account {
 	        this.signatureForForward = source["signatureForForward"];
 	        this.signaturePlacement = source["signaturePlacement"];
 	        this.signatureSeparator = source["signatureSeparator"];
+	        this.smtp = this.convertValues(source["smtp"], IdentitySMTP);
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {

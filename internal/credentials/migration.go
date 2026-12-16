@@ -17,6 +17,7 @@ var credentialColumns = []struct {
 }{
 	{"accounts", "encrypted_password", []string{"id"}},
 	{"accounts", "encrypted_smtp_password", []string{"id"}},
+	{"identities", "encrypted_smtp_password", []string{"id"}},
 	{"smime_certificates", "encrypted_private_key", []string{"id"}},
 	{"pgp_keys", "encrypted_private_key", []string{"id"}},
 	{"extension_secrets", "encrypted_value", []string{"extension", "key"}},

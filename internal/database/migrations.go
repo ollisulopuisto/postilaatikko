@@ -2194,4 +2194,15 @@ var migrations = []Migration{
      AND NOT EXISTS (SELECT 1 FROM correspondents c WHERE c.email = lower(NEW.from_email));
  END;
  `},
+	// Identity-owned outgoing server (owner 2026-12-16). Empty host = the
+	// account's server. The password follows the account SMTP password's
+	// storage shape: keyring first, encrypted column as fallback.
+	{Version: 92, SQL: `
+ ALTER TABLE identities ADD COLUMN smtp_host TEXT NOT NULL DEFAULT '';
+ ALTER TABLE identities ADD COLUMN smtp_port INTEGER NOT NULL DEFAULT 0;
+ ALTER TABLE identities ADD COLUMN smtp_security TEXT NOT NULL DEFAULT '';
+ ALTER TABLE identities ADD COLUMN smtp_username TEXT NOT NULL DEFAULT '';
+ ALTER TABLE identities ADD COLUMN encrypted_smtp_password TEXT;
+ ALTER TABLE identities ADD COLUMN smtp_password_storage TEXT NOT NULL DEFAULT '';
+ `},
 }

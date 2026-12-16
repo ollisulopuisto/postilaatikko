@@ -53,7 +53,7 @@ func TestMigrationCoversEveryEncryptedSchemaColumn(t *testing.T) {
 	if err := rows.Err(); err != nil {
 		t.Fatal(err)
 	}
-	if count != 14 || len(expected) != 0 || len(excluded) != 0 {
+	if count != 15 || len(expected) != 0 || len(excluded) != 0 {
 		t.Fatalf("schema=%d missing=%v", count, expected)
 	}
 }
@@ -203,7 +203,7 @@ func TestConcurrentStoreProcesses(t *testing.T) {
 // Document and guard every production source file that calls the device
 // Encryptor. Schema inventory above covers the concrete persistent destinations.
 func TestEncryptorWriterInventory(t *testing.T) {
-	want := map[string]bool{"store.go": true, "oauth.go": true, "oauth_clientconfig.go": true, "oauth_user_creds.go": true, "oauth_custom_provider.go": true}
+	want := map[string]bool{"store.go": true, "identity_smtp.go": true, "oauth.go": true, "oauth_clientconfig.go": true, "oauth_user_creds.go": true, "oauth_custom_provider.go": true}
 	err := filepath.WalkDir("..", func(path string, d os.DirEntry, err error) error {
 		if err != nil {
 			return err

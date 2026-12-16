@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -568,7 +569,8 @@ func (s *Store) GetIdentities(accountID string) ([]*Identity, error) {
 	rows, err := s.db.Query(`
 		SELECT id, account_id, email, name, is_default, signature_html, signature_text,
 			signature_enabled, signature_for_new, signature_for_reply, signature_for_forward,
-			signature_placement, signature_separator, signature_rules, order_index, created_at, updated_at
+			signature_placement, signature_separator, signature_rules, order_index, created_at, updated_at,
+			smtp_host, smtp_port, smtp_security, smtp_username
 		FROM identities WHERE account_id = ? ORDER BY order_index
 	`, accountID)
 	if err != nil {
@@ -579,6 +581,7 @@ func (s *Store) GetIdentities(accountID string) ([]*Identity, error) {
 	var identities []*Identity
 	for rows.Next() {
 		identity := &Identity{}
+		var smtpRow IdentitySMTP
 		var sigHTML, sigText, placement, signatureRules sql.NullString
 		var updatedAt sql.NullTime
 		err := rows.Scan(
@@ -586,10 +589,12 @@ func (s *Store) GetIdentities(accountID string) ([]*Identity, error) {
 			&identity.IsDefault, &sigHTML, &sigText,
 			&identity.SignatureEnabled, &identity.SignatureForNew, &identity.SignatureForReply, &identity.SignatureForForward,
 			&placement, &identity.SignatureSeparator, &signatureRules, &identity.OrderIndex, &identity.CreatedAt, &updatedAt,
+			&smtpRow.Host, &smtpRow.Port, &smtpRow.Security, &smtpRow.Username,
 		)
 		if err != nil {
 			return nil, fmt.Errorf("failed to scan identity: %w", err)
 		}
+		identity.SMTP = identitySMTPFromRow(smtpRow)
 		identity.SignatureHTML = sigHTML.String
 		identity.SignatureText = sigText.String
 		identity.SignaturePlacement = placement.String
@@ -614,19 +619,22 @@ func (s *Store) GetIdentities(accountID string) ([]*Identity, error) {
 // GetIdentity retrieves a single identity by ID
 func (s *Store) GetIdentity(id string) (*Identity, error) {
 	identity := &Identity{}
+	var smtpRow IdentitySMTP
 	var sigHTML, sigText, placement sql.NullString
 	var signatureRules sql.NullString
 	var updatedAt sql.NullTime
 	err := s.db.QueryRow(`
 		SELECT id, account_id, email, name, is_default, signature_html, signature_text,
 			signature_enabled, signature_for_new, signature_for_reply, signature_for_forward,
-			signature_placement, signature_separator, signature_rules, order_index, created_at, updated_at
+			signature_placement, signature_separator, signature_rules, order_index, created_at, updated_at,
+			smtp_host, smtp_port, smtp_security, smtp_username
 		FROM identities WHERE id = ?
 	`, id).Scan(
 		&identity.ID, &identity.AccountID, &identity.Email, &identity.Name,
 		&identity.IsDefault, &sigHTML, &sigText,
 		&identity.SignatureEnabled, &identity.SignatureForNew, &identity.SignatureForReply, &identity.SignatureForForward,
 		&placement, &identity.SignatureSeparator, &signatureRules, &identity.OrderIndex, &identity.CreatedAt, &updatedAt,
+		&smtpRow.Host, &smtpRow.Port, &smtpRow.Security, &smtpRow.Username,
 	)
 	if err == sql.ErrNoRows {
 		return nil, ErrIdentityNotFound
@@ -634,6 +642,7 @@ func (s *Store) GetIdentity(id string) (*Identity, error) {
 	if err != nil {
 		return nil, fmt.Errorf("failed to get identity: %w", err)
 	}
+	identity.SMTP = identitySMTPFromRow(smtpRow)
 	identity.SignatureHTML = sigHTML.String
 	identity.SignatureText = sigText.String
 	identity.SignaturePlacement = placement.String
@@ -684,6 +693,7 @@ func (s *Store) CreateIdentity(accountID string, config *IdentityConfig) (*Ident
 		SignatureForForward: config.SignatureForForward,
 		SignaturePlacement:  config.SignaturePlacement,
 		SignatureSeparator:  config.SignatureSeparator,
+		SMTP:                identitySMTPFromRow(identitySMTPValue(config.SMTP)),
 		OrderIndex:          maxOrder + 1,
 		CreatedAt:           now,
 		UpdatedAt:           now,
@@ -693,13 +703,15 @@ func (s *Store) CreateIdentity(accountID string, config *IdentityConfig) (*Ident
 		INSERT INTO identities (
 			id, account_id, email, name, is_default, signature_html, signature_text,
 			signature_enabled, signature_for_new, signature_for_reply, signature_for_forward,
-			signature_placement, signature_separator, signature_rules, order_index, created_at, updated_at
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			signature_placement, signature_separator, signature_rules, order_index, created_at, updated_at,
+			smtp_host, smtp_port, smtp_security, smtp_username
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 	`,
 		identity.ID, identity.AccountID, identity.Email, identity.Name, identity.IsDefault,
 		nullableString(identity.SignatureHTML), nullableString(identity.SignatureText),
 		identity.SignatureEnabled, identity.SignatureForNew, identity.SignatureForReply, identity.SignatureForForward,
 		identity.SignaturePlacement, identity.SignatureSeparator, signatureRules, identity.OrderIndex, identity.CreatedAt, identity.UpdatedAt,
+		identitySMTPValue(identity.SMTP).Host, identitySMTPValue(identity.SMTP).Port, identitySMTPValue(identity.SMTP).Security, identitySMTPValue(identity.SMTP).Username,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create identity: %w", err)
@@ -738,6 +750,14 @@ func (s *Store) UpdateIdentity(id string, config *IdentityConfig) (*Identity, er
 	)
 	if err != nil {
 		return nil, fmt.Errorf("failed to update identity: %w", err)
+	}
+	if config.SMTP != nil {
+		value := identitySMTPValue(config.SMTP)
+		if _, err := s.db.Exec(`UPDATE identities SET smtp_host = ?, smtp_port = ?, smtp_security = ?, smtp_username = ? WHERE id = ?`,
+			value.Host, value.Port, value.Security, value.Username, id); err != nil {
+			return nil, fmt.Errorf("failed to update identity server: %w", err)
+		}
+		existing.SMTP = identitySMTPFromRow(value)
 	}
 
 	existing.Email = config.Email
@@ -810,4 +830,18 @@ func (s *Store) SetDefaultIdentity(accountID, identityID string) error {
 	}
 
 	return tx.Commit()
+}
+
+func identitySMTPValue(value *IdentitySMTP) IdentitySMTP {
+	if value == nil {
+		return IdentitySMTP{}
+	}
+	return *value
+}
+
+func identitySMTPFromRow(row IdentitySMTP) *IdentitySMTP {
+	if strings.TrimSpace(row.Host) == "" {
+		return nil
+	}
+	return &row
 }
