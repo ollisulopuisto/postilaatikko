@@ -105,8 +105,16 @@ test('frozen App index survives reading/selection and arrivals, explicit pill re
         // Clicking retained removed data never opens a stale reader. The row is
         // confirmed gone, so it leaves the list at once (owner 2026-12-15: the
         // old "re-sort the list" error repeated on every click).
-        await page.evaluate(() => { window.go.app.App = new Proxy(window.go.app.App, { get: (target, key) => key === 'GetMessage' ? () => Promise.reject(new Error('gone')) : target[key] }) })
+        // A failed lookup (store busy, backend error) proves nothing: the row
+        // stays and the reader says to try again.
+        await page.evaluate(() => { window.__realApp = window.go.app.App; window.go.app.App = new Proxy(window.__realApp, { get: (target, key) => key === 'GetMessage' ? () => Promise.reject(new Error('database is locked')) : target[key] }) })
         await scroll.evaluate(node => { node.scrollTop = 0 })
+        await rows.filter({ hasText: 'Pagination 0', exact: false }).first().click()
+        await page.getByText('Could not check this message. Try again.', { exact: true }).waitFor()
+        await page.waitForTimeout(200)
+        assert.equal(await rows.filter({ hasText: 'Pagination 0', exact: false }).count() > 0, true, 'transient failure keeps the row')
+        // The backend answers null for a message that no longer exists.
+        await page.evaluate(() => { window.go.app.App = new Proxy(window.__realApp, { get: (target, key) => key === 'GetMessage' ? () => Promise.resolve(null) : target[key] }) })
         await rows.filter({ hasText: 'Pagination 0', exact: false }).first().click()
         await page.getByText('This message was already moved or deleted.', { exact: true }).waitFor()
         await rows.filter({ hasText: 'Pagination 0', exact: false }).first().waitFor({ state: 'detached' })

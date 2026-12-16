@@ -328,6 +328,7 @@
   "messageList": {
     "showOpenMessage": "Show the open message",
     "newAbove": "{count} new above",
+    "retainedLookupFailed": "Could not check this message. Try again.",
     "retainedUnavailable": "This message is no longer available. Re-sort the list to update it.",
     "retainedGone": "This message was already moved or deleted.",
     "pendingIndexChanges": "{count} new or changed, tap to re-sort",

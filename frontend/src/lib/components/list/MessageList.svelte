@@ -2016,17 +2016,22 @@
       // have been removed elsewhere. Verify before routing it to the reader.
       if (!id) { toasts.error($_('messageList.retainedUnavailable')); return }
       void GetMessage(id).then(message => {
-        if (!message?.id) throw new Error('retained header unavailable')
+        if (!message?.id) {
+          // The backend answers null only when the row is gone (moved or
+          // deleted elsewhere): drop it now rather than asking for a re-sort
+          // on every click (owner 2026-12-15).
+          if (view === currentListView() && frozen) {
+            frozen = dropFrozenRow(frozen, rowKey(conversation), rowKey)
+            conversations = frozenRows(frozen, rowKey)
+          }
+          toasts.info($_('messageList.retainedGone'))
+          return
+        }
         if (view !== currentListView() || selectedThreadId !== selected) return
         openVerifiedConversation(conversation)
       }).catch(() => {
-        // Confirmed gone (moved or deleted elsewhere): drop the row now rather
-        // than asking for a re-sort on every click (owner 2026-12-15).
-        if (view === currentListView() && frozen) {
-          frozen = dropFrozenRow(frozen, rowKey(conversation), rowKey)
-          conversations = frozenRows(frozen, rowKey)
-        }
-        toasts.info($_('messageList.retainedGone'))
+        // A failed lookup proves nothing about the message: keep the row.
+        toasts.error($_('messageList.retainedLookupFailed'))
       })
       return
     }
