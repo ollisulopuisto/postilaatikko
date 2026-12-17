@@ -6,6 +6,9 @@
   import { Label } from '$lib/components/ui/label'
   import { _ } from '$lib/i18n'
   import SignatureEditor from './SignatureEditor.svelte'
+  import { gmailSendAsEnding, identityServerChange, ownServer, type ServerMode } from './identityServer'
+  // @ts-ignore - wailsjs path
+  import { TestSMTPConnection } from '../../../../../wailsjs/go/app/App'
   // @ts-ignore - wailsjs path
   import { account } from '../../../../../wailsjs/go/models'
 
@@ -20,6 +23,10 @@
     onClose?: () => void
     /** Callback when identity is saved */
     onSave?: (config: account.IdentityConfig) => Promise<void>
+    /** The account sends through Gmail (shows the January 2027 note) */
+    isGmailAccount?: boolean
+    /** The account's outgoing server, shown beside "Account server" */
+    accountServerLabel?: string
   }
 
   let {
@@ -28,7 +35,37 @@
     accountId: _accountId,
     onClose,
     onSave,
+    isGmailAccount = false,
+    accountServerLabel = '',
   }: Props = $props()
+
+  // Outgoing server (owner 2026-12-16): the account's, or the identity's own.
+  let serverMode = $state<ServerMode>('account')
+  let hadOwnServer = $state(false)
+  let smtpHost = $state('')
+  let smtpPort = $state(587)
+  let smtpSecurity = $state('starttls')
+  let smtpUsername = $state('')
+  let smtpPassword = $state('')
+  let testState = $state<{ kind: 'idle' | 'running' | 'ok' | 'error'; message?: string }>({ kind: 'idle' })
+  const serverErrorKeys = {
+    host: 'identity.smtpHostRequired', port: 'identity.smtpPortInvalid', username: 'identity.smtpUsernameRequired',
+    security: 'identity.smtpSecurityInvalid', password: 'identity.smtpPasswordRequired',
+  } as const
+
+  async function testConnection() {
+    if (!smtpPassword) {
+      testState = { kind: 'error', message: $_('identity.testNeedsPassword') }
+      return
+    }
+    testState = { kind: 'running' }
+    try {
+      await TestSMTPConnection(smtpHost.trim(), Number(smtpPort), smtpSecurity, smtpUsername.trim(), smtpPassword, '')
+      testState = { kind: 'ok', message: $_('identity.testSucceeded') }
+    } catch (err) {
+      testState = { kind: 'error', message: $_('identity.testFailed', { values: { error: String(err) } }) }
+    }
+  }
 
   // Form state
   let email = $state('')
@@ -89,6 +126,12 @@
         signaturePlacement = (identity.signaturePlacement as 'above' | 'below') || 'above'
         signatureSeparator = identity.signatureSeparator ?? false
         signatureRules = normalizeSignatureRules(identity.signatureRules)
+        hadOwnServer = ownServer(identity)
+        serverMode = hadOwnServer ? 'own' : 'account'
+        smtpHost = identity.smtp?.host || ''
+        smtpPort = identity.smtp?.port || 587
+        smtpSecurity = identity.smtp?.security || 'starttls'
+        smtpUsername = identity.smtp?.username || ''
       } else {
         // New identity - reset to defaults
         email = ''
@@ -102,7 +145,15 @@
         signaturePlacement = 'above'
         signatureSeparator = false
         signatureRules = []
+        hadOwnServer = false
+        serverMode = 'account'
+        smtpHost = ''
+        smtpPort = 587
+        smtpSecurity = 'starttls'
+        smtpUsername = ''
       }
+      smtpPassword = ''
+      testState = { kind: 'idle' }
       errors = {}
     }
   })
@@ -120,7 +171,14 @@
       errors.name = $_('identity.displayNameRequired')
     }
 
+    const server = serverChange()
+    if (!server.ok) errors.server = $_(serverErrorKeys[server.error])
+
     return Object.keys(errors).length === 0
+  }
+
+  function serverChange() {
+    return identityServerChange(serverMode, { host: smtpHost, port: Number(smtpPort), security: smtpSecurity, username: smtpUsername }, smtpPassword, hadOwnServer)
   }
 
   async function handleSave() {
@@ -141,8 +199,15 @@
         signaturePlacement,
         signatureSeparator,
       })
+      const server = serverChange()
+      if (server.ok) {
+        // Undefined leaves the stored server and password unchanged.
+        if (server.smtp) config.smtp = new account.IdentitySMTP(server.smtp)
+        if (server.smtpPassword) config.smtpPassword = server.smtpPassword
+      }
 
       await onSave?.(config)
+      smtpPassword = ''
       open = false
       onClose?.()
     } catch (err) {
@@ -274,6 +339,74 @@
           {/if}
         </div>
       </div>
+
+      <div class="border-t border-border"></div>
+
+      <!-- Outgoing server -->
+      <fieldset class="space-y-3" data-identity-server>
+        <legend class="text-sm font-medium mb-2">{$_('identity.outgoingMail')}</legend>
+        <label class="flex items-center gap-2 cursor-pointer text-sm">
+          <input type="radio" name="identity-server" value="account" bind:group={serverMode} class="w-4 h-4 accent-primary" />
+          {$_('identity.accountServer')}
+          {#if accountServerLabel}<span class="text-xs text-muted-foreground">({accountServerLabel})</span>{/if}
+        </label>
+        <label class="flex items-start gap-2 cursor-pointer text-sm">
+          <input type="radio" name="identity-server" value="own" bind:group={serverMode} class="w-4 h-4 mt-0.5 accent-primary" />
+          <span>
+            {$_('identity.ownServer')}
+            {#if serverMode === 'account' && gmailSendAsEnding(isGmailAccount, { email })}
+              <span class="block text-xs text-muted-foreground">{$_('identity.gmailSendAsEnding')} {$_('identity.ownServerHint')}</span>
+            {/if}
+          </span>
+        </label>
+
+        {#if serverMode === 'own'}
+          <div class="pl-6 space-y-3">
+            <div class="flex gap-3">
+              <div class="flex-1 space-y-1">
+                <Label for="identity-smtp-host">{$_('identity.smtpHost')}</Label>
+                <Input id="identity-smtp-host" bind:value={smtpHost} placeholder="smtp.example.com" autocomplete="off" />
+              </div>
+              <div class="w-24 space-y-1">
+                <Label for="identity-smtp-port">{$_('identity.smtpPort')}</Label>
+                <Input id="identity-smtp-port" type="number" min="1" max="65535" bind:value={smtpPort} />
+              </div>
+            </div>
+            <div class="space-y-1">
+              <Label for="identity-smtp-security">{$_('identity.smtpSecurity')}</Label>
+              <select id="identity-smtp-security" bind:value={smtpSecurity}
+                class="w-full h-9 px-3 text-sm bg-background border border-input rounded-md focus:outline-none focus:ring-2 focus:ring-ring">
+                <option value="starttls">{$_('identity.securityStarttls')}</option>
+                <option value="tls">{$_('identity.securityTls')}</option>
+              </select>
+            </div>
+            <div class="space-y-1">
+              <Label for="identity-smtp-username">{$_('identity.smtpUsername')}</Label>
+              <Input id="identity-smtp-username" bind:value={smtpUsername} autocomplete="off" />
+            </div>
+            <div class="space-y-1">
+              <Label for="identity-smtp-password">{$_('identity.smtpPassword')}</Label>
+              <Input id="identity-smtp-password" type="password" bind:value={smtpPassword} autocomplete="new-password"
+                placeholder={hadOwnServer ? $_('identity.smtpPasswordSaved') : ''} />
+              <p class="text-xs text-muted-foreground">{$_('identity.smtpPasswordHelp')}</p>
+            </div>
+            <div class="flex items-center gap-3">
+              <Button type="button" variant="outline" size="sm" onclick={testConnection} disabled={testState.kind === 'running' || !smtpHost.trim() || !smtpUsername.trim()}>
+                {testState.kind === 'running' ? $_('identity.testing') : $_('identity.testConnection')}
+              </Button>
+              {#if testState.kind === 'ok'}
+                <span class="text-sm text-green-600 dark:text-green-400" data-smtp-test="ok"><Icon icon="mdi:check" class="w-4 h-4 inline-block" /> {testState.message}</span>
+              {:else if testState.kind === 'error'}
+                <span class="text-sm text-destructive" data-smtp-test="error">{testState.message}</span>
+              {/if}
+            </div>
+            <p class="text-xs text-muted-foreground">{$_('identity.sentCopyNote')}</p>
+          </div>
+        {/if}
+        {#if errors.server}
+          <p class="text-sm text-destructive">{errors.server}</p>
+        {/if}
+      </fieldset>
 
       <!-- Divider -->
       <div class="border-t border-border"></div>
