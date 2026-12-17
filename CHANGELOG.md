@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Message list: after E (or another action) removes the active row, the active row returns to the message last open in that folder or view, even if the reading pane was closed. Only when that message is gone does the next row down become active.
+
 ## Postilaatikko 2026.12.17.1
 
 - Quitting: if the app is asked to stop (Ctrl-C, `kill`, system shutdown) and the clean quit hangs, a second request now ends it at once. Before, every later request was ignored until a forced kill.

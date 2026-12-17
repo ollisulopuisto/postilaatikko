@@ -9,7 +9,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 const browserModule = process.env.POSTI_PLAYWRIGHT_PATH
 
-test('hover and arrows move the active row without opening; E archives the active row and the next row down becomes active', { skip: !browserModule, timeout: 120000 }, async () => {
+test('hover and arrows move the active row without opening; E archives the active row and the active row returns to the open message', { skip: !browserModule, timeout: 120000 }, async () => {
   const { chromium } = await import(browserModule)
   const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--host', '127.0.0.1', '--port', '5223', '--strictPort'], { cwd: fileURLToPath(new URL('..', import.meta.url)), stdio: ['ignore', 'pipe', 'pipe'] })
   let log = ''; server.stdout.on('data', data => { log += data }); server.stderr.on('data', data => { log += data })
@@ -97,12 +97,14 @@ test('hover and arrows move the active row without opening; E archives the activ
     await page.keyboard.press('e')
     await page.waitForTimeout(900)
     assert.deepEqual(await page.evaluate(() => window.__archived), ['msg-three'])
-    assert.equal(await state(), 'one! two four*', 'the next row down becomes active; the open message stays')
+    // Owner 2026-12-17: the active row returns to the open message; only when
+    // that is gone does the next row down become active.
+    assert.equal(await state(), 'one*! two four', 'the active row returns to the open message')
     await pane.getByText('Body one').waitFor()
 
     // Arrow keys move the active row only; Enter opens it.
     await page.mouse.move(5, 5)
-    await page.keyboard.press('ArrowUp')
+    await page.keyboard.press('ArrowDown')
     await page.waitForTimeout(150)
     assert.equal(await state(), 'one! two* four', 'arrow moves active only')
     await pane.getByText('Body one').waitFor()
@@ -120,6 +122,18 @@ test('hover and arrows move the active row without opening; E archives the activ
     await row('four').evaluate(node => node.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, movementX: 0, movementY: 0 })))
     await page.waitForTimeout(100)
     assert.equal(await state(), 'one two*! four', 'no movement, no activation')
+
+    // With the reader closed, E still returns the active row to the message
+    // that was last open in this view.
+    await page.keyboard.press('Escape')
+    await page.waitForTimeout(200)
+    await page.keyboard.press('ArrowDown')
+    await page.waitForTimeout(150)
+    assert.equal(await state(), 'one two four*', 'reader closed; four active')
+    await page.keyboard.press('e')
+    await page.waitForTimeout(900)
+    assert.deepEqual(await page.evaluate(() => window.__archived), ['msg-three', 'msg-four'])
+    assert.equal(await state(), 'one two*', 'the active row returns to the last open message')
 
     assert.equal(errors.length, 0, errors.join('\n'))
   } finally { await browser?.close(); server.kill(); await delay(150) }
