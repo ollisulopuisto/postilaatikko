@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Rail: the favourite you are viewing is highlighted, like the Mail icon. Right-clicking a virtual folder favourite now offers "Muokkaa virtuaalikansiota" to change its contents, not just its icon.
+
 ## Postilaatikko 2026.12.17.2
 
 - Message list: after E (or another action) removes the active row, the active row returns to the message last open in that folder or view, even if the reading pane was closed. Only when that message is gone does the next row down become active.

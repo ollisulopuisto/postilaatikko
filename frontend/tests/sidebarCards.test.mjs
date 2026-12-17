@@ -4,7 +4,7 @@ import ts from 'typescript'
 import { readFile } from 'node:fs/promises'
 const source = await readFile(new URL('../src/lib/sidebar/cards.ts', import.meta.url), 'utf8')
 const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } })
-const { normalizeCards, moveEntry, moveCard, moveQuickEntry, quickEntries, shortcutIndex } = await import(`data:text/javascript;base64,${Buffer.from(outputText).toString('base64')}`)
+const { normalizeCards, moveEntry, moveCard, moveQuickEntry, quickEntries, shortcutIndex, isCurrentEntry } = await import(`data:text/javascript;base64,${Buffer.from(outputText).toString('base64')}`)
 const entries = [{ id: 'inboxes', kind: 'inboxes', name: 'All Inboxes' }, { id: 'sent', kind: 'system', name: 'Sent', folderType: 'sent' }, { id: 'folder:a:f', kind: 'folder', accountId: 'a', folderId: 'f', name: 'Work', path: 'Work' }]
 test('migration groups inboxes, system folders and pins with apps off', () => {
   const state = normalizeCards('', entries)
@@ -91,4 +91,16 @@ test('new profiles expose All folders without overriding saved favorite order',(
   const entries=[{id:'triage',kind:'system',folderType:'triage',name:'All folders'},{id:'inboxes',kind:'inboxes',name:'Inbox'}]
   assert.deepEqual(normalizeCards('',entries).quick,['triage','inboxes'])
   assert.deepEqual(normalizeCards(JSON.stringify({quick:['inboxes']}),entries).quick,['inboxes'])
+})
+test('the rail highlights the favorite that is the current view (owner 2026-12-17)', () => {
+  const at = (accountId, folderId) => ({ accountId, folderId })
+  const virtual = { id: 'virtual:v1', kind: 'virtual', name: 'Peliteoria', folderId: 'v1' }
+  assert.equal(isCurrentEntry(virtual, at('virtual', 'v1')), true)
+  assert.equal(isCurrentEntry(virtual, at('virtual', 'v2')), false)
+  assert.equal(isCurrentEntry(entries[2], at('a', 'f')), true)
+  assert.equal(isCurrentEntry(entries[2], at('b', 'f')), false)
+  assert.equal(isCurrentEntry(entries[0], at('unified', 'inbox')), true)
+  assert.equal(isCurrentEntry(entries[1], at('unified', 'sent')), true)
+  assert.equal(isCurrentEntry(entries[1], at('unified', 'inbox')), false)
+  assert.equal(isCurrentEntry(entries[1], at(null, null)), false)
 })

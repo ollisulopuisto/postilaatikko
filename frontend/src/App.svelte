@@ -2762,7 +2762,7 @@
   </div>
   <!-- Main Content -->
   <div class="flex flex-1 min-h-0 overflow-hidden relative">
-    <ExtensionRail onSearch={() => openAllMail()} onAddVirtualFolder={() => sidebarRef?.openVirtualFolderDialog()} onRevealContext={revealContextPane} onHideContext={scheduleContextPaneHide} foldersOpen={contextPaneMode === 'folders' && getActiveExtension() === 'mail'} />
+    <ExtensionRail onSearch={() => openAllMail()} onAddVirtualFolder={() => sidebarRef?.openVirtualFolderDialog()} onEditVirtualFolder={id => { const vf = virtualFoldersStore.folders.find(item => item.id === id); if (vf) sidebarRef?.openVirtualFolderDialog(vf) }} currentAccountId={selectedAccountId} currentFolderId={selectedFolderId} onRevealContext={revealContextPane} onHideContext={scheduleContextPaneHide} foldersOpen={contextPaneMode === 'folders' && getActiveExtension() === 'mail'} />
 
     {#if getActiveExtension() === 'scheduled'}
       <ScheduledPane />
