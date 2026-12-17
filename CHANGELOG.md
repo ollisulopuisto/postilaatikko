@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 - Message list: after E (or another action) removes the active row, the active row returns to the message last open in that folder or view, even if the reading pane was closed. Only when that message is gone does the next row down become active.
+- Settings: each sender address can now send through its own outgoing server (Settings → account → Sähköpostiosoitteet → Muokkaa → Lähtevä posti → Oma palvelin). Enter the server, port, security (STARTTLS or TLS), username and password, and check them with "Testaa yhteys". The list shows which server each address uses and warns about addresses Gmail stops sending in January 2027. The password is stored encrypted and never shown again.
 
 ## Postilaatikko 2026.12.17.1
 
