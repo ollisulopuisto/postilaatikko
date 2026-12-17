@@ -376,8 +376,8 @@
               <Label for="identity-smtp-security">{$_('identity.smtpSecurity')}</Label>
               <select id="identity-smtp-security" bind:value={smtpSecurity}
                 class="w-full h-9 px-3 text-sm bg-background border border-input rounded-md focus:outline-none focus:ring-2 focus:ring-ring">
-                <option value="starttls">STARTTLS</option>
-                <option value="tls">TLS</option>
+                <option value="starttls">{$_('identity.securityStarttls')}</option>
+                <option value="tls">{$_('identity.securityTls')}</option>
               </select>
             </div>
             <div class="space-y-1">

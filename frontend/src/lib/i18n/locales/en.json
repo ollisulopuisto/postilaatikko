@@ -1203,6 +1203,8 @@
     "smtpHost": "Server",
     "smtpPort": "Port",
     "smtpSecurity": "Security",
+    "securityStarttls": "STARTTLS",
+    "securityTls": "TLS",
     "smtpUsername": "Username",
     "smtpPassword": "Password",
     "smtpPasswordSaved": "Saved. Type a new one to replace it.",

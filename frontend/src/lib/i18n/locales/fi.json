@@ -1203,6 +1203,8 @@
     "smtpHost": "Palvelin",
     "smtpPort": "Portti",
     "smtpSecurity": "Suojaus",
+    "securityStarttls": "STARTTLS",
+    "securityTls": "TLS",
     "smtpUsername": "Käyttäjätunnus",
     "smtpPassword": "Salasana",
     "smtpPasswordSaved": "Tallennettu. Kirjoita uusi vaihtaaksesi.",
