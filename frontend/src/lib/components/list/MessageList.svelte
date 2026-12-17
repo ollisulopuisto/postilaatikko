@@ -180,20 +180,6 @@
   function openRowThreadId(): string | null {
     return activeList.find(row => isOpenRow(row))?.threadId ?? null
   }
-  // The last message the reading pane showed, kept after the reader closes so
-  // E can return the active row to it (owner 2026-12-17).
-  let lastReaderSelection: { accountId: string; folderId: string; threadId: string } | null = null
-  $effect(() => {
-    const reader = readerSelection
-    if (reader) lastReaderSelection = { accountId: reader.accountId, folderId: reader.folderId, threadId: reader.threadId }
-  })
-  function lastOpenRow(): any | undefined {
-    const last = lastReaderSelection
-    if (!last) return undefined
-    return activeList.find(row => (row._canonicalConversationId || row.threadId) === last.threadId &&
-      (row.accountId || accountId) === last.accountId &&
-      (row.folderId || folderId) === last.folderId)
-  }
   // Reader/history restoration must also move the list's keyboard-action target.
   // Reapply after a folder load, which itself leaves nothing selected.
   function serverRowForReaderSelection(rows: any[], selection: { accountId: string; folderId: string; threadId: string }, currentRowId: string | null) {
@@ -2319,6 +2305,20 @@
     }
   }
 
+  // The last message the reading pane showed, kept after the reader closes so
+  // E can return the active row to it (owner 2026-12-17).
+  let lastReaderSelection: { accountId: string; folderId: string; threadId: string } | null = null
+  $effect(() => {
+    const reader = readerSelection
+    if (reader) lastReaderSelection = { accountId: reader.accountId, folderId: reader.folderId, threadId: reader.threadId }
+  })
+  function lastOpenRow(): any | undefined {
+    const last = lastReaderSelection
+    if (!last) return undefined
+    return activeList.find(row => (row._canonicalConversationId || row.threadId) === last.threadId &&
+      (row.accountId || accountId) === last.accountId &&
+      (row.folderId || folderId) === last.folderId)
+  }
   // The active row was removed: it returns to the last message open in this
   // view (owner 2026-12-17); only when that is gone does the next row down
   // become active. Nothing opens.
