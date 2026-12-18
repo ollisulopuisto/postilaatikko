@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## Postilaatikko 2026.12.18.2
+
 - Updates: macOS builds now include Sparkle when the signing key is set, so published releases install themselves. The first release with Sparkle has to be installed by hand.
 
 - Rail: only one item is highlighted. When the view you're in is a favourite, the favourite gets the highlight and Mail doesn't.
