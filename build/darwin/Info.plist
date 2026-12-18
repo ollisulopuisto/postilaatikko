@@ -23,10 +23,6 @@
         <string>Postilaatikko reads contact names and email addresses for browsing and recipient suggestions. Edit contacts in Contacts.app.</string>
         <key>NSHighResolutionCapable</key>
         <string>true</string>
-        <key>SUPublicEDKey</key>
-        <string>tUhTK8ss4Yc5a+inzNy0P3MW1dh7rpRux/C56x4C4/A=</string>
-        <key>SUEnableAutomaticChecks</key>
-        <true/>
         <key>NSHumanReadableCopyright</key>
         <string>{{.Info.Copyright}}</string>
         {{if .Info.FileAssociations}}

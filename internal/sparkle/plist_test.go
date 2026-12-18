@@ -6,20 +6,18 @@ import (
 	"testing"
 )
 
-// The release bundle's Info.plist template must carry the owner's public EdDSA key (owner
-// decision 2026-12-18: only published releases update).
-func TestInfoPlistConfiguresSparkle(t *testing.T) {
+// The public key is not committed: the release build derives it from the
+// SPARKLE_ED_PRIVATE_KEY secret and writes it with the other Sparkle keys
+// (Makefile), so signing key and checking key cannot drift (owner 2026-12-18,
+// kuulas convention).
+func TestInfoPlistTemplateHasNoSparkleKeys(t *testing.T) {
 	raw, err := os.ReadFile("../../build/darwin/Info.plist")
 	if err != nil {
 		t.Fatal(err)
 	}
-	plist := strings.Join(strings.Fields(string(raw)), "")
-	for _, want := range []string{
-		"<key>SUPublicEDKey</key><string>" + PublicEDKey + "</string>",
-		"<key>SUEnableAutomaticChecks</key><true/>",
-	} {
-		if !strings.Contains(plist, want) {
-			t.Errorf("Info.plist is missing %s", want)
+	for _, key := range []string{"SUPublicEDKey", "SUEnableAutomaticChecks", "SUFeedURL"} {
+		if strings.Contains(string(raw), key) {
+			t.Errorf("Info.plist template carries %s", key)
 		}
 	}
 }

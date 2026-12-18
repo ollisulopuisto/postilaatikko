@@ -89,6 +89,10 @@ jobs:
           rm -f "$CERTIFICATE_PATH"
           security find-identity -v -p codesigning "$KEYCHAIN_PATH" | grep -F 'Developer ID Application: Olli Sulopuisto (LWSR8T5392)'
 
+      - name: Prepare Sparkle (public key from the secret, pinned framework)
+        env:
+          SPARKLE_ED_PRIVATE_KEY: ${{ secrets.SPARKLE_ED_PRIVATE_KEY }}
+        run: scripts/sparkle_env.sh
       - name: Build macOS app
         run: make build
 
@@ -96,8 +100,7 @@ jobs:
         env:
           APPLE_SIGNING_IDENTITY: "Developer ID Application: Olli Sulopuisto (LWSR8T5392)"
         run: |
-          codesign --force --deep --options runtime --entitlements build/darwin/entitlements.plist --timestamp --sign "$APPLE_SIGNING_IDENTITY" build/bin/postilaatikko.app
-          codesign --verify --deep --strict --verbose=2 build/bin/postilaatikko.app
+          scripts/sign_macos_app.sh build/bin/postilaatikko.app "$APPLE_SIGNING_IDENTITY" build/darwin/entitlements.plist
       - name: Verify packaged entitlements cover usage descriptions
         run: |
           set -euo pipefail
@@ -174,6 +177,21 @@ jobs:
           xcrun stapler staple "$DMG_PATH"
           xcrun stapler validate "$DMG_PATH"
 
+      - name: Write Sparkle appcast
+        env:
+          SPARKLE_ED_PRIVATE_KEY: ${{ secrets.SPARKLE_ED_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          test -n "$SPARKLE_ED_PRIVATE_KEY"
+          TAG_NAME="${{ github.ref_name }}"
+          DMG_NAME="Postilaatikko-${TAG_NAME}-darwin-${GOARCH}.dmg"
+          printf '%s' "$SPARKLE_ED_PRIVATE_KEY" \
+            | "$SPARKLE_FRAMEWORK/bin/sign_update" --ed-key-file - "build/bin/$DMG_NAME" \
+            | python3 scripts/make_appcast.py "${TAG_NAME#v}" \
+                "https://github.com/${GH_REPO}/releases/download/${TAG_NAME}/${DMG_NAME}" \
+                "https://github.com/${GH_REPO}/releases/tag/${TAG_NAME}" \
+                10.14.0 > "build/bin/appcast-${GOARCH}.xml"
+
       - name: Remove signing keychain
         if: always()
         run: |
@@ -199,6 +217,7 @@ jobs:
             if gh release upload "$TAG_NAME" \
               "build/bin/Postilaatikko-${TAG_NAME}-darwin-${GOARCH}.dmg" \
               "build/bin/Postilaatikko-darwin-${GOARCH}.zip" \
+              "build/bin/appcast-${GOARCH}.xml" \
               --clobber; then
               break
             fi

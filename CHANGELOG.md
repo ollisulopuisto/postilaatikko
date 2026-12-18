@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Updates: macOS builds now include Sparkle when the signing key is set, so published releases install themselves. The first release with Sparkle has to be installed by hand.
+
 - Rail: only one item is highlighted. When the view you're in is a favourite, the favourite gets the highlight and Mail doesn't.
 - Updates (groundwork): macOS release builds can install updates with Sparkle, and Ohje gets "Tarkista päivitykset…". Not active yet: the release build does not include Sparkle until the build workflow is changed. Until then the existing check against GitHub releases stays.
 
