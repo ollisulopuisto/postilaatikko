@@ -35,6 +35,8 @@ test('the rail highlights the favorite the list shows; a virtual favorite can be
     await page.locator('[data-quick-id]').first().waitFor()
     if(captures)await page.screenshot({path:`${captures}/rail.png`})
     assert.deepEqual(await pressed(),['virtual:v2'],'only the favorite the list shows is highlighted')
+    // Owner 2026-12-18: one highlight only; Mail yields to the current favorite.
+    assert.deepEqual(await page.locator('nav [aria-pressed="true"]').count(),1,'only one rail item is highlighted')
     await page.locator('[data-quick-id="virtual:v2"]').click({button:'right'})
     await page.getByRole('menuitem',{name:'Muokkaa virtuaalikansiota'}).click()
     assert.deepEqual(await page.evaluate(()=>window.edited),['v2'])

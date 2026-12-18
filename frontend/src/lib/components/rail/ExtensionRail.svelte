@@ -28,6 +28,9 @@
     if (missing(entry)) { missingToRemove = entry; return }
     nav.navigate(entry)
   }
+  // One highlight only (owner 2026-12-18): a current favourite takes it from Mail.
+  const isCurrent = (entry: NavigationEntry) => getActiveExtension() === 'mail' && isCurrentEntry(entry, { accountId: currentAccountId, folderId: currentFolderId })
+  const favouriteIsCurrent = $derived(nav.quick.some(isCurrent))
   const mac = /Mac|iPhone|iPad/.test(navigator.platform)
   const systemIcons: Record<string, string> = {
     inbox: 'mdi:inbox-outline', starred: 'mdi:pin-outline', drafts: 'mdi:file-outline',
@@ -73,7 +76,7 @@
 <svelte:window onkeydown={keydown} />
 <nav class="flex flex-col items-stretch w-12 pt-2 flex-shrink-0 bg-muted/30 border-r border-border" aria-label={$_('navigation.quickAccess')} onmouseenter={onRevealContext} onmouseleave={onHideContext}>
   <div data-search-anchor><RailButton icon="mdi:magnify" label={$_('searchUI.searchAll')} active={false} onclick={onSearch} /></div>
-  <RailButton icon="mdi:email" label={$_('rail.mail')} active={getActiveExtension() === 'mail'} onclick={() => setActiveExtension('mail')} />
+  <RailButton icon="mdi:email" label={$_('rail.mail')} active={getActiveExtension() === 'mail' && !favouriteIsCurrent} onclick={() => setActiveExtension('mail')} />
   <RailButton icon="mdi:folder-multiple-outline" label={withShortcut($_('shortcuts.action.folders'), 'app.folders')} active={foldersOpen} onclick={() => void executeCommand('app.folders')} />
   {#each nav.quick as entry, index (entry.id)}
     {@const gone = missing(entry)}
@@ -84,7 +87,7 @@
       initial={entryInitial(entry)}
       color={entryColor(entry)}
       label={gone ? `${entry.name} · ${$_('navigation.favoriteMissing')}` : index < 9 ? `${entry.name} (${mac ? '⌘' : 'Ctrl+'}${index + 1}) · ${$_('navigation.dragQuick')}` : `${entry.name} · ${$_('navigation.dragQuick')}`}
-      active={getActiveExtension() === 'mail' && isCurrentEntry(entry, { accountId: currentAccountId, folderId: currentFolderId })}
+      active={isCurrent(entry)}
       quickId={entry.id}
       draggable
       ondragstart={event => startQuickDrag(entry.id, event)}
