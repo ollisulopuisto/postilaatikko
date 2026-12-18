@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Rail: only one item is highlighted. When the view you're in is a favourite, the favourite gets the highlight and Mail doesn't.
+
 ## Postilaatikko 2026.12.18.1
 
 - Rail: the favourite you are viewing is highlighted, like the Mail icon. Right-clicking a virtual folder favourite now offers "Muokkaa virtuaalikansiota" to change its contents, not just its icon.
