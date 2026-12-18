@@ -565,6 +565,8 @@ func (a *App) Startup(ctx context.Context) {
 	// Quit cleanly on SIGTERM/SIGINT/SIGHUP even in background mode
 	// (Aerion #460; see signals.go).
 	a.watchTerminationSignals()
+	// macOS release builds install updates with Sparkle.
+	a.startNativeUpdater()
 	defer a.markMailtoReady()
 
 	// Set single-instance onShow callback immediately — must happen before any

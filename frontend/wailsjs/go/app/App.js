@@ -2141,3 +2141,11 @@ export function NativeGmailReview(arg1) {
 export function SuggestSender(arg1) {
   return window['go']['app']['App']['SuggestSender'](arg1);
 }
+
+export function NativeUpdaterAvailable() {
+  return window['go']['app']['App']['NativeUpdaterAvailable']();
+}
+
+export function CheckForUpdatesNative() {
+  return window['go']['app']['App']['CheckForUpdatesNative']();
+}

@@ -9,6 +9,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/ollisulopuisto/postilaatikko/internal/sparkle"
 )
 
 const (
@@ -159,7 +161,11 @@ func (a *App) GetAutoCheckUpdates() (bool, error) {
 }
 
 func (a *App) SetAutoCheckUpdates(enabled bool) error {
-	return a.settingsStore.Set(updateAutoCheckKey, strconv.FormatBool(enabled))
+	if err := a.settingsStore.Set(updateAutoCheckKey, strconv.FormatBool(enabled)); err != nil {
+		return err
+	}
+	sparkle.SetAutomaticallyChecks(enabled)
+	return nil
 }
 
 func (a *App) GetSkippedUpdateVersion() (string, error) {

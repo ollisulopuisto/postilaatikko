@@ -12,6 +12,8 @@ import {
   SetSkippedUpdateVersion,
   GetLastUpdateCheck,
   SetLastUpdateCheck,
+  NativeUpdaterAvailable,
+  CheckForUpdatesNative,
 } from '../../../wailsjs/go/app/App'
 
 export interface UpdateInfo {
@@ -34,6 +36,8 @@ let lastChecked = $state('')
 let skippedUpdateVersion = $state('')
 let availableUpdate = $state<UpdateInfo | null>(null)
 let sessionDismissedVersion = ''
+// macOS release builds update with Sparkle, which runs its own checks.
+let nativeUpdater = $state(false)
 
 function isValidUpdateInfo(value: unknown): value is UpdateInfo {
   if (!value || typeof value !== 'object') return false
@@ -67,6 +71,10 @@ export function getLastUpdateCheck(): string {
   return lastChecked
 }
 
+export function getNativeUpdater(): boolean {
+  return nativeUpdater
+}
+
 export function getAvailableUpdate(): UpdateInfo | null {
   return availableUpdate
 }
@@ -88,6 +96,13 @@ export async function initializeUpdateChecker(): Promise<void> {
     console.debug('Failed to load update-check preferences:', err)
   }
 
+  try {
+    nativeUpdater = !!(await NativeUpdaterAvailable())
+  } catch (err) {
+    console.debug('Failed to ask for the native updater:', err)
+  }
+  if (nativeUpdater) return
+
   window.setTimeout(() => {
     void checkForUpdates(false)
   }, STARTUP_DELAY_MS)
@@ -98,6 +113,11 @@ export async function initializeUpdateChecker(): Promise<void> {
 }
 
 export async function checkForUpdates(manual = false): Promise<UpdateInfo | null> {
+  if (nativeUpdater) {
+    // Sparkle shows its own window, including "you're up to date".
+    if (manual && !(await CheckForUpdatesNative())) nativeUpdater = false
+    if (nativeUpdater) return null
+  }
   if (checking) return availableUpdate
   if (!manual && (!autoCheckUpdates || !automaticCheckDue())) return null
 

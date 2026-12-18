@@ -83,7 +83,7 @@
   import { addToast, toasts } from '$lib/stores/toast'
   import { loadSettings, getThemeMode, getShowTitleBar, getNativeTitleBar, getComposerMode, getMailtoMode } from '$lib/stores/settings.svelte'
   import { loadImageAllowlist } from '$lib/stores/imageAllowlist.svelte'
-  import { initializeUpdateChecker } from '$lib/stores/updateChecker.svelte'
+  import { checkForUpdates, initializeUpdateChecker } from '$lib/stores/updateChecker.svelte'
   import { initTheme, applyTheme, applyThemeFromMode, getIsDarkActive, handleSystemThemeEvent, handleMediaQueryChange } from '$lib/stores/theme.svelte'
   import { loadUIState, saveUIState, paneConstraints, getActiveExtension, setActiveExtension } from '$lib/stores/uiState.svelte'
   import { setPendingDeepLink } from '$lib/stores/extensionDeepLink.svelte'
@@ -1331,6 +1331,7 @@
 
     add('app.palette', openCommandPalette)
     add('app.whatsNew', () => { whatsNewHistory = true; showWhatsNewDialog = true })
+    add('app.checkForUpdates', () => { void checkForUpdates(true).then(info => { if (info && !info.available) toasts.success($_('updates.upToDate')) }).catch(() => toasts.error($_('updates.checkFailed'))) })
     add('edit.undo', handleGlobalUndo, mail)
     add('edit.history', () => { showUndoHistory = true }, mail)
     add('app.find', findInMessage, mail)

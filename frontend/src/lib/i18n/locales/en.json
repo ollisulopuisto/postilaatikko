@@ -2074,7 +2074,8 @@
     "nav_folderMenu": "Folder Actions",
     "nav_messageMenu": "Message Actions",
     "help": "Help",
-    "app_whatsNew": "What's New"
+    "app_whatsNew": "What's New",
+    "app_checkForUpdates": "Check for Updates…"
   },
   "mailboxServiceSummary": {
     "remote": "Mail comes from another computer: {host}",

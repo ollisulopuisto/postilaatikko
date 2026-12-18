@@ -14,6 +14,7 @@
     getCheckingForUpdates,
     getLastUpdateCheck,
     getAvailableUpdate,
+    getNativeUpdater,
   } from '$lib/stores/updateChecker.svelte'
 
   interface AppInfo {
@@ -87,6 +88,8 @@
     checkState = 'idle'
     try {
       const info = await checkForUpdates(true)
+      // Sparkle answers in its own window.
+      if (getNativeUpdater()) return
       checkState = info?.available ? 'available' : 'up-to-date'
     } catch (err) {
       console.error('Manual update check failed:', err)
