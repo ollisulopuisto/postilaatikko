@@ -69,11 +69,32 @@ all: build
 # per-build tag so every DMG reports a unique build.
 BUILD_ID ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo unknown)
 
+# macOS release builds link Sparkle (auto-update): pass the directory that
+# holds Sparkle.framework (scripts/fetch_sparkle.sh prints it). Empty = the
+# GitHub release check only, as in dev builds.
+SPARKLE_FRAMEWORK ?=
+ifneq ($(SPARKLE_FRAMEWORK),)
+APP_BUILD_TAGS := $(BUILD_TAGS),sparkle
+APP_BUILD_ENV := CGO_CFLAGS="-F$(SPARKLE_FRAMEWORK)" CGO_LDFLAGS="-F$(SPARKLE_FRAMEWORK) -Wl,-rpath,@loader_path/../Frameworks"
+# The bindings generator runs a host binary that cannot load Sparkle from
+# Contents/Frameworks; the generated bindings are committed.
+APP_BUILD_FLAGS := -skipbindings
+else
+APP_BUILD_TAGS := $(BUILD_TAGS)
+APP_BUILD_ENV :=
+APP_BUILD_FLAGS :=
+endif
+
 # Build production binary
 build:
 	@echo "Building Postilaatikko..."
-	wails build -tags $(BUILD_TAGS) -ldflags "-X github.com/ollisulopuisto/postilaatikko/app.Build=$(BUILD_ID)"
+	$(APP_BUILD_ENV) wails build $(APP_BUILD_FLAGS) -tags $(APP_BUILD_TAGS) -ldflags "-X github.com/ollisulopuisto/postilaatikko/app.Build=$(BUILD_ID)"
 ifeq ($(UNAME_S),Darwin)
+ifneq ($(SPARKLE_FRAMEWORK),)
+	@echo "Embedding Sparkle.framework..."
+	mkdir -p build/bin/postilaatikko.app/Contents/Frameworks
+	ditto "$(SPARKLE_FRAMEWORK)/Sparkle.framework" build/bin/postilaatikko.app/Contents/Frameworks/Sparkle.framework
+endif
 	@echo "Building the Send Later helper..."
 	go build -trimpath -ldflags="-s -w -X main.version=v$(shell cat VERSION)" -o build/bin/postilaatikko.app/Contents/MacOS/postilaatikko-helper ./cmd/postilaatikko-helper
 	@echo "Ad-hoc signing postilaatikko.app (required for macOS notifications)..."

@@ -1084,6 +1084,11 @@
         "label": "What's New…",
         "id": "app.whatsNew",
         "labelKey": "menu.app_whatsNew"
+      },
+      {
+        "label": "Check for Updates…",
+        "id": "app.checkForUpdates",
+        "labelKey": "menu.app_checkForUpdates"
       }
     ],
     "labelKey": "menu.help"
