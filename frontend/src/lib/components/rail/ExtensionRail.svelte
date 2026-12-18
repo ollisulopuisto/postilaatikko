@@ -1,11 +1,11 @@
 <script lang="ts">
-  let { onSearch = () => {}, onAddVirtualFolder = () => {}, onRevealContext = () => {}, onHideContext = () => {}, foldersOpen = false }: { onSearch?: () => void; onAddVirtualFolder?: () => void; onRevealContext?: () => void; onHideContext?: () => void; foldersOpen?: boolean } = $props()
+  let { onSearch = () => {}, onAddVirtualFolder = () => {}, onEditVirtualFolder = () => {}, onRevealContext = () => {}, onHideContext = () => {}, foldersOpen = false, currentAccountId = null, currentFolderId = null }: { onSearch?: () => void; onAddVirtualFolder?: () => void; onEditVirtualFolder?: (id: string) => void; onRevealContext?: () => void; onHideContext?: () => void; foldersOpen?: boolean; currentAccountId?: string | null; currentFolderId?: string | null } = $props()
   import RailButton from './RailButton.svelte'
   import RailBadgeDialog from './RailBadgeDialog.svelte'
   import { getRailTabs } from '$lib/stores/extensionRegistry.svelte'
   import { getActiveExtension, setActiveExtension } from '$lib/stores/uiState.svelte'
   import { navigationCards as nav } from '$lib/stores/navigationCards.svelte'
-  import { shortcutIndex, isMissingFolderEntry, type NavigationEntry } from '$lib/sidebar/cards'
+  import { shortcutIndex, isMissingFolderEntry, isCurrentEntry, type NavigationEntry } from '$lib/sidebar/cards'
   import { removeFavorite } from '$lib/sidebar/favorites'
   import { accountStore } from '$lib/stores/accounts.svelte'
   import { ContextMenu } from 'bits-ui'
@@ -84,7 +84,7 @@
       initial={entryInitial(entry)}
       color={entryColor(entry)}
       label={gone ? `${entry.name} · ${$_('navigation.favoriteMissing')}` : index < 9 ? `${entry.name} (${mac ? '⌘' : 'Ctrl+'}${index + 1}) · ${$_('navigation.dragQuick')}` : `${entry.name} · ${$_('navigation.dragQuick')}`}
-      active={false}
+      active={getActiveExtension() === 'mail' && isCurrentEntry(entry, { accountId: currentAccountId, folderId: currentFolderId })}
       quickId={entry.id}
       draggable
       ondragstart={event => startQuickDrag(entry.id, event)}
@@ -99,6 +99,11 @@
         <ContextMenu.Item onSelect={() => { badgeEntry = entry; badgeOpen = true }} class="relative flex cursor-default select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none focus:bg-accent focus:text-accent-foreground">
           {$_('navigation.editBadge')}
         </ContextMenu.Item>
+        {#if entry.kind === 'virtual' && entry.folderId && !gone}
+          <ContextMenu.Item onSelect={() => onEditVirtualFolder(entry.folderId!)} class="relative flex cursor-default select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none focus:bg-accent focus:text-accent-foreground">
+            {$_('sidebar.editVirtualFolder')}
+          </ContextMenu.Item>
+        {/if}
         <ContextMenu.Item onSelect={() => removeFavorite(entry, gone)} class="relative flex cursor-default select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none focus:bg-accent focus:text-accent-foreground">
           {$_('navigation.removeFavorite')}
         </ContextMenu.Item>

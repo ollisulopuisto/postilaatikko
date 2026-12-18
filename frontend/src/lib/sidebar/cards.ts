@@ -125,3 +125,13 @@ export function matchVirtualFolders<T extends { name: string }>(folders: T[], qu
   const q = query.trim().toLowerCase()
   return q ? folders.filter(f => f.name.toLowerCase().includes(q)) : folders
 }
+
+/** Whether a navigation entry is the view the list shows now (the rail highlights it). */
+export function isCurrentEntry(entry: NavigationEntry, current: { accountId: string | null; folderId: string | null }): boolean {
+  const { accountId, folderId } = current
+  if (!accountId || !folderId) return false
+  if (entry.kind === 'inboxes') return accountId === 'unified' && folderId === 'inbox'
+  if (entry.kind === 'system') return accountId === 'unified' && folderId === entry.folderType
+  if (entry.kind === 'virtual') return accountId === 'virtual' && folderId === entry.folderId
+  return accountId === entry.accountId && folderId === entry.folderId
+}
