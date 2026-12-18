@@ -12,7 +12,3 @@ package sparkle
 func FeedURL(goarch string) string {
 	return "https://github.com/ollisulopuisto/postilaatikko/releases/latest/download/appcast-" + goarch + ".xml"
 }
-
-// PublicEDKey verifies update signatures; the private half is the
-// SPARKLE_ED_PRIVATE_KEY repository secret.
-const PublicEDKey = "tUhTK8ss4Yc5a+inzNy0P3MW1dh7rpRux/C56x4C4/A="

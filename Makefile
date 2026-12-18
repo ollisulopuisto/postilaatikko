@@ -70,10 +70,15 @@ all: build
 BUILD_ID ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo unknown)
 
 # macOS release builds link Sparkle (auto-update): pass the directory that
-# holds Sparkle.framework (scripts/fetch_sparkle.sh prints it). Empty = the
+# holds Sparkle.framework (scripts/fetch_sparkle.sh prints it) and the public
+# key derived from the signing secret (scripts/sparkle_env.sh). Empty = the
 # GitHub release check only, as in dev builds.
 SPARKLE_FRAMEWORK ?=
+SPARKLE_PUBLIC_KEY ?=
 ifneq ($(SPARKLE_FRAMEWORK),)
+ifeq ($(SPARKLE_PUBLIC_KEY),)
+$(error SPARKLE_FRAMEWORK needs SPARKLE_PUBLIC_KEY: an app without the key could never verify an update)
+endif
 APP_BUILD_TAGS := $(BUILD_TAGS),sparkle
 APP_BUILD_ENV := CGO_CFLAGS="-F$(SPARKLE_FRAMEWORK)" CGO_LDFLAGS="-F$(SPARKLE_FRAMEWORK) -Wl,-rpath,@loader_path/../Frameworks"
 # The bindings generator runs a host binary that cannot load Sparkle from
@@ -94,6 +99,7 @@ ifneq ($(SPARKLE_FRAMEWORK),)
 	@echo "Embedding Sparkle.framework..."
 	mkdir -p build/bin/postilaatikko.app/Contents/Frameworks
 	ditto "$(SPARKLE_FRAMEWORK)/Sparkle.framework" build/bin/postilaatikko.app/Contents/Frameworks/Sparkle.framework
+	/usr/libexec/PlistBuddy -c "Add :SUPublicEDKey string $(SPARKLE_PUBLIC_KEY)" -c "Add :SUEnableAutomaticChecks bool true" build/bin/postilaatikko.app/Contents/Info.plist
 endif
 	@echo "Building the Send Later helper..."
 	go build -trimpath -ldflags="-s -w -X main.version=v$(shell cat VERSION)" -o build/bin/postilaatikko.app/Contents/MacOS/postilaatikko-helper ./cmd/postilaatikko-helper
