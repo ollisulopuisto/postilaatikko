@@ -426,6 +426,7 @@
     "skipVersion": "Ohita tämä versio",
     "automatic": "Tarkista päivitykset automaattisesti",
     "automaticHelp": "Tarkistaa GitHub Releases -palvelun taustalla ja ilmoittaa, kun uudempi versio julkaistaan.",
+    "automaticHelpNative": "Postilaatikko tarkistaa päivitykset taustalla ja tarjoaa uuden version asennettavaksi.",
     "checkNow": "Tarkista nyt",
     "checking": "Tarkistetaan...",
     "upToDate": "Käytössäsi on uusin versio.",
