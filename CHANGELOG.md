@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## Postilaatikko 2026.12.20.1
+
 - Updates: in builds with Sparkle, "Check now" pressed right after opening Settings → About no longer falls back to the GitHub release check, and the automatic-update help text no longer mentions GitHub Releases.
 
 ## Postilaatikko 2026.12.18.2
