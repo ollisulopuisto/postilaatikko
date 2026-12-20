@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Updates: in builds with Sparkle, "Check now" pressed right after opening Settings → About no longer falls back to the GitHub release check, and the automatic-update help text no longer mentions GitHub Releases.
+
 ## Postilaatikko 2026.12.18.2
 
 - Updates: macOS builds now include Sparkle when the signing key is set, so published releases install themselves. The first release with Sparkle has to be installed by hand.

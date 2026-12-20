@@ -29,7 +29,7 @@ const AUTO_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000
 const POLL_INTERVAL_MS = 30 * 60 * 1000
 const STARTUP_DELAY_MS = 8_000
 
-let initialized = false
+let initialization: Promise<void> | null = null
 let checking = $state(false)
 let autoCheckUpdates = $state(true)
 let lastChecked = $state('')
@@ -79,10 +79,12 @@ export function getAvailableUpdate(): UpdateInfo | null {
   return availableUpdate
 }
 
-export async function initializeUpdateChecker(): Promise<void> {
-  if (initialized) return
-  initialized = true
+export function initializeUpdateChecker(): Promise<void> {
+  initialization ??= initialize()
+  return initialization
+}
 
+async function initialize(): Promise<void> {
   try {
     const [enabled, skipped, checkedAt] = await Promise.all([
       GetAutoCheckUpdates(),
@@ -113,6 +115,9 @@ export async function initializeUpdateChecker(): Promise<void> {
 }
 
 export async function checkForUpdates(manual = false): Promise<UpdateInfo | null> {
+  // A check made while startup is still asking about Sparkle must wait for
+  // the answer, or it would run the GitHub check in a Sparkle build.
+  if (initialization) await initialization
   if (nativeUpdater) {
     // Sparkle shows its own window, including "you're up to date".
     if (manual && !(await CheckForUpdatesNative())) nativeUpdater = false

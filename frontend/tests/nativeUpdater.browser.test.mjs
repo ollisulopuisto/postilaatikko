@@ -7,7 +7,7 @@ import {fileURLToPath} from 'node:url'
 import {realpathSync} from 'node:fs'
 import {join} from 'node:path'
 const browserModule=process.env.POSTI_PLAYWRIGHT_PATH
-test('with Sparkle the GitHub check is skipped and a manual check opens Sparkle; without it the GitHub check runs',{skip:!browserModule,timeout:90000},async()=>{
+test('with Sparkle (even when checked before init finished) the GitHub check is skipped and a manual check opens Sparkle; without it the GitHub check runs',{skip:!browserModule,timeout:90000},async()=>{
   const root=fileURLToPath(new URL('..',import.meta.url))
   const server=await createServer({root,cacheDir:join(root,'node_modules/.vite-test',String(process.pid),'nativeUpdater'),server:{host:'127.0.0.1',port:5246,strictPort:true,fs:{allow:[root,realpathSync(join(root,'node_modules'))]}},logLevel:'error'})
   let browser
@@ -25,8 +25,11 @@ test('with Sparkle the GitHub check is skipped and a manual check opens Sparkle;
           if(name==='CheckForUpdates')return JSON.stringify({currentVersion:'1',latestVersion:'1',available:false,releaseUrl:'',releaseName:'',publishedAt:''})
           return ''}})}}
         const store=await import('/src/lib/stores/updateChecker.svelte.ts')
-        await store.initializeUpdateChecker()
+        // Settings → About starts init and the user can press "Check now"
+        // before init has asked the backend about Sparkle.
+        const init=store.initializeUpdateChecker()
         const info=await store.checkForUpdates(true)
+        await init
         return {calls,native:store.getNativeUpdater(),info}
       },native)
       await page.close();assert.deepEqual(errors,[]);return result

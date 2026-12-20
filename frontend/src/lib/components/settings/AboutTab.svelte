@@ -144,7 +144,7 @@
       <div class="mt-4 flex items-center justify-between gap-4 rounded-xl bg-muted/35 px-3 py-3">
         <div class="min-w-0">
           <p class="text-sm font-medium text-foreground">{$_('updates.automatic')}</p>
-          <p class="mt-0.5 text-xs leading-4 text-muted-foreground">{$_('updates.automaticHelp')}</p>
+          <p class="mt-0.5 text-xs leading-4 text-muted-foreground">{getNativeUpdater() ? $_('updates.automaticHelpNative') : $_('updates.automaticHelp')}</p>
         </div>
         <button
           type="button"
