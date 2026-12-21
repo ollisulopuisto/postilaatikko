@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Snooze: the Snooze dialog opened from the message context menu closes after you confirm or pick a preset. Before, it stayed open as if nothing had happened, although the conversation was snoozed.
+
 ## Postilaatikko 2026.12.20.1
 
 - Updates: in builds with Sparkle, "Check now" pressed right after opening Settings → About no longer falls back to the GitHub release check, and the automatic-update help text no longer mentions GitHub Releases.
