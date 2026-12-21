@@ -7,7 +7,7 @@ import {fileURLToPath} from 'node:url'
 import {realpathSync} from 'node:fs'
 import {join} from 'node:path'
 const browserModule=process.env.POSTI_PLAYWRIGHT_PATH
-test('snooze opened from the context menu confirms with its Lykkää button and with a preset',{skip:!browserModule,timeout:90000},async()=>{
+test('snooze opened from the context menu confirms with its Lykkää button and with a preset, and Peruuta closes it',{skip:!browserModule,timeout:90000},async()=>{
   const root=fileURLToPath(new URL('..',import.meta.url))
   const server=await createServer({root,cacheDir:join(root,'node_modules/.vite-test',String(process.pid),'snoozeMenu'),plugins:[{name:'snooze-mount',resolveId(id){if(id==='/snooze-mount.js')return id},load(id){if(id==='/snooze-mount.js')return `export {mount, createRawSnippet} from 'svelte'`}}],server:{host:'127.0.0.1',port:5247,strictPort:true,fs:{allow:[root,realpathSync(join(root,'node_modules'))]}},logLevel:'error'})
   let browser
@@ -33,12 +33,14 @@ test('snooze opened from the context menu confirms with its Lykkää button and 
       const dialog=page.getByRole('dialog')
       await dialog.waitFor()
       if(choose==='confirm')await dialog.getByRole('button',{name:'Lykkää',exact:true}).click()
+      else if(choose==='cancel')await dialog.getByRole('button',{name:'Peruuta'}).click()
       else await dialog.getByRole('button',{name:/Huomenna aamulla/}).click()
-      await page.waitForFunction(()=>window.snoozed.length>0,null,{timeout:3000}).catch(()=>{})
+      await page.waitForFunction(()=>window.snoozed.length>0||!document.querySelector('[role=dialog]'),null,{timeout:3000}).catch(()=>{})
       const result={snoozed:await page.evaluate(()=>window.snoozed.length),dialogOpen:await page.getByRole('dialog').count()}
       await page.close();assert.deepEqual(errors,[]);return result
     }
     assert.deepEqual(await run('confirm'),{snoozed:1,dialogOpen:0},'Lykkää button snoozes and closes')
     assert.deepEqual(await run('preset'),{snoozed:1,dialogOpen:0},'a preset snoozes and closes')
+    assert.deepEqual(await run('cancel'),{snoozed:0,dialogOpen:0},'Peruuta closes without snoozing')
   }finally{await browser?.close();await server.close()}
 })
