@@ -22,8 +22,11 @@
 
   $effect(() => {
     if (!open) return
-    now = new Date()
-    const base = new Date(now.getTime() + 24 * 3600 * 1000)
+    // Read the clock into a local: reading `now` after writing it would make
+    // this effect depend on itself and loop (effect_update_depth_exceeded).
+    const opened = new Date()
+    now = opened
+    const base = new Date(opened.getTime() + 24 * 3600 * 1000)
     base.setHours(8, 0, 0, 0)
     custom = toDatetimeLocal(base)
     customError = ''
