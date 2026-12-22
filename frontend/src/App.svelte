@@ -57,6 +57,7 @@
   import MessageList from './lib/components/list/MessageList.svelte'
   import ConversationViewer from './lib/components/viewer/ConversationViewer.svelte'
   import Composer from './lib/components/composer/Composer.svelte'
+  import ComposerDock from './lib/components/composer/ComposerDock.svelte'
   import FilterDialog from './lib/components/common/FilterDialog.svelte'
   import type { FilterSuggestion } from './lib/components/common/filterSuggestion'
   import ToastContainer from './lib/components/ui/toast/ToastContainer.svelte'
@@ -488,6 +489,14 @@
 
   // Composer state
   let showComposer = $state(false)
+  let composerCollapsed = $state(false)
+  // A collapsed draft is easy to forget: a new message or reply brings it back
+  // instead of taking its place.
+  function expandCollapsedComposer(): boolean {
+    if (!showComposer || !composerCollapsed) return false
+    composerCollapsed = false
+    return true
+  }
   let composerAccountId = $state<string | null>(null)
   let composerInitialMessage = $state<smtp.ComposeMessage | null>(null)
   let composerDraftId = $state<string | null>(null)
@@ -1516,6 +1525,8 @@
       return
     }
 
+    if (expandCollapsedComposer()) return
+
     composerAccountId = accountId
     composerInitialMessage = null
     composerDraftId = null
@@ -1528,6 +1539,8 @@
     // Use conversation's account ID, fall back to selected account or first account
     const accountId = (options.accountId ? resolveAccountId(options.accountId) : undefined) || resolveAccountId(selectedConversationAccountId) || resolveAccountId(selectedAccountId)
     if (!accountId) return
+
+    if (expandCollapsedComposer()) return
 
     try {
       // Load the draft content from backend
@@ -1634,6 +1647,8 @@
       return
     }
 
+    if (expandCollapsedComposer()) return
+
     try {
       // Call backend to prepare the reply message (backend gets account from message)
       const composeMessage = await PrepareComposerReply(accountId, messageId, mode)
@@ -1660,6 +1675,7 @@
   function closeComposer() {
     composerFocusRecipients = false
     showComposer = false
+    composerCollapsed = false
     composerAccountId = null
     composerInitialMessage = null
   }
@@ -1974,7 +1990,8 @@
       return
     }
 
-    if (!showComposer && getActiveExtension() === 'mail' && (e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'f') {
+    // Collapsed, the composer leaves the open message searchable.
+    if ((!showComposer || composerCollapsed) && getActiveExtension() === 'mail' && (e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'f') {
       e.preventDefault()
       if (e.shiftKey) openAllMail(messageFind.open ? messageFind.query : '')
       else findInMessage()
@@ -2960,7 +2977,7 @@
     </main>
     </div>
     {#if showComposer && composerAccountId}
-      <div class="compact-composer-host" style:--composer-left-clearance={getLayoutMode() === 'full' ? `${(contextPaneVisible ? listWidth : 0) + 64}px` : '16px'}>
+      <ComposerDock collapsed={composerCollapsed} leftClearance={getLayoutMode() === 'full' ? `${(contextPaneVisible ? listWidth : 0) + 64}px` : '16px'}>
         <Composer
           accountId={composerAccountId}
           initialMessage={composerInitialMessage}
@@ -2970,8 +2987,10 @@
           onClose={closeComposer}
           onSent={closeComposer}
           variant="compact"
+          collapsed={composerCollapsed}
+          onCollapsedChange={value => { composerCollapsed = value }}
         />
-      </div>
+      </ComposerDock>
     {/if}
   </div>
 </div>
@@ -3093,31 +3112,5 @@
     </AlertDialog.Footer>
   </AlertDialog.Content>
 </AlertDialog.Root>
-
-<style>
-  .compact-composer-host {
-    position: absolute;
-    z-index: 40;
-    right: 20px;
-    bottom: 20px;
-    width: min(720px, calc(100% - var(--composer-left-clearance) - 20px));
-    height: min(540px, calc(100% - 40px));
-    min-width: 0;
-    overflow: hidden;
-    border-radius: 12px;
-    box-shadow: 0 8px 28px rgb(0 0 0 / 18%);
-  }
-  @media (min-width: 800px) and (max-width: 1199px) {
-    .compact-composer-host { width: min(600px, calc(100% - var(--composer-left-clearance) - 20px)); }
-  }
-  @media (max-width: 799px) {
-    .compact-composer-host {
-      right: 8px;
-      bottom: 8px;
-      width: calc(100% - 16px);
-      height: min(540px, calc(100% - 16px));
-    }
-  }
-</style>
 
 <GlobalSearch bind:open={showGlobalSearch} bind:query={globalSearchQuery} onSubmit={submitAllMail} />
