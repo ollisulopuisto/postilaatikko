@@ -42,7 +42,7 @@ Each rollback section lists the **data lost on rollback** for that migration. Th
 ## What you need
 
 - The Eterno Mail DB file. Default path:
-  - Linux: `~/.local/share/aerion/aerion.db`
+  - Linux: `~/.local/share/aerion/aerion.db`  (from 2026.12.23: `~/.local/share/postilaatikko/postilaatikko.db`)
   - macOS: `~/Library/Application Support/Eterno Mail/aerion.db`
   - Windows: `%LOCALAPPDATA%\aerion\aerion.db`
 - `sqlite3` command-line tool installed (most Linux/macOS systems have it; Windows users may need to install from sqlite.org).

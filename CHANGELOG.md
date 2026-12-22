@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 - Passwords and sign-ins: the Keychain now lists them under "postilaatikko" instead of "aerion". Nothing has to be entered again: existing items are copied when first used and kept up to date, so an earlier version still works.
+- Data folder: on the Mac and Linux the app's folder is now called Postilaatikko instead of Aerion, and the mail database postilaatikko.db. The app renames them once at start-up, when nothing else has the mailbox open; no mail is copied or downloaded again, and links under the old names keep earlier versions working. A helper on another computer renames its database only when asked (a file named `storage-rename.request` in its data folder). Windows keeps the old names.
 
 - Send later: cancelling a scheduled message keeps it in Drafts. Before, the text was gone for good. If it can't be saved, the message stays scheduled and you choose whether to cancel anyway. Needs this version of the app; the helper is fine as it is from 2026.12.22.4.
 
