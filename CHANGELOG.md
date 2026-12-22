@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## Postilaatikko 2026.12.22.4
+
 - Compose: a file dropped on the text of a Markdown message is attached. Before, it was ignored without a word, or a text file's contents were pasted into the message. Markdown is the default format.
 - Compose: a name dragged between To, Cc and Bcc can be dropped anywhere on the field's row, and the row lights up. Before, it had to land exactly on another name or the text box. Cc and Bcc appear while you drag, and a name dropped elsewhere stays where it was.
 - Send later: the Scheduled view and the thread update as soon as a scheduled message is added, moved, cancelled or sent, also from another window or device. Needs the new helper.
