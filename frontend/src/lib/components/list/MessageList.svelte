@@ -14,6 +14,7 @@
 </script>
 
 <script lang="ts">
+  import { getThreadSnapshot, loadThread } from '../viewer/threadSnapshotCache'
   import { ArchiveTombstones } from './archiveTombstones'
   import { isTransientLoadError, MAX_TRANSIENT_LOAD_RETRIES, TRANSIENT_LOAD_RETRY_DELAY_MS, loadFailureKind, autoRetryDelaySeconds, type LoadFailureKind } from '$lib/list/loadFailure'
   import { ARCHIVE_DISPLAY_EVENT, type ArchiveDisplayDetail } from './mutationInFlight'
@@ -42,7 +43,7 @@
   import { cn } from '$lib/utils'
   import { Button } from '$lib/components/ui/button'
   // @ts-ignore - wailsjs bindings
-  import { GetMessage, RefreshViewHeaders, SearchMail, CancelMailSearch, MoveToInboxWithUndo, GetConversations, GetConversationCount, SyncFolder, ForceSyncFolder, CancelFolderSync, SetMessageListSortOrder, GetUnifiedFolderConversations, GetUnifiedFolderCount, SearchConversations, SearchUnifiedFolder, GetSearchCount, GetSearchCountUnifiedFolder, SyncUnifiedFolder, SyncVirtualFolder, EmptyUnifiedTrash, GetFTSIndexStatus, IsFTSIndexing, TrashWithUndo, DeletePermanently, EmptyTrash, UndoOperation, IMAPSearchFolder, IMAPSearchUnifiedInbox, FetchServerMessage, GetVirtualFolderConversations, GetVirtualFolderCount, GetVirtualFolderCachedView, PrefetchMessageBodies } from '../../../../wailsjs/go/app/App'
+  import { GetMessage, RefreshViewHeaders, SearchMail, CancelMailSearch, MoveToInboxWithUndo, GetConversations, GetConversationCount, SyncFolder, ForceSyncFolder, CancelFolderSync, SetMessageListSortOrder, GetUnifiedFolderConversations, GetUnifiedFolderCount, SearchConversations, SearchUnifiedFolder, GetSearchCount, GetSearchCountUnifiedFolder, SyncUnifiedFolder, SyncVirtualFolder, EmptyUnifiedTrash, GetFTSIndexStatus, IsFTSIndexing, TrashWithUndo, DeletePermanently, EmptyTrash, UndoOperation, IMAPSearchFolder, IMAPSearchUnifiedInbox, FetchServerMessage, GetVirtualFolderConversations, GetVirtualFolderCount, GetVirtualFolderCachedView, PrefetchMessageBodies, GetConversation } from '../../../../wailsjs/go/app/App'
   import { toasts } from '$lib/stores/toast'
   import { snoozeDialog } from '$lib/stores/snoozeDialog.svelte'
   import { withShortcut, ariaKeyshortcuts, formatShortcut } from '$lib/keyboard/format'
@@ -638,12 +639,21 @@
     void PrefetchMessageBodies(targetAccountId, targetFolderId, ids.slice(0, 10)).catch(() => {})
   }
 
+  // Pointing at a row reads its thread from the helper's own store, so opening
+  // it draws at once. Only what is already downloaded: no new texts.
+  function prefetchThread(conv: any) {
+    const targetAccountId = conv?.accountId || accountId, targetFolderId = conv?.folderId || folderId
+    if (!conv?.threadId || !targetFolderId || isSearchMode || getThreadSnapshot(targetAccountId, targetFolderId, conv.threadId)) return
+    void loadThread(targetAccountId, targetFolderId, conv.threadId, () => GetConversation(conv.threadId, targetFolderId)).catch(() => {})
+  }
+
   function handleRowHover(conv: any) {
     if (hoverPrefetchTimer) clearTimeout(hoverPrefetchTimer)
     hoverPrefetchTimer = setTimeout(() => {
       hoverPrefetchTimer = null
       prefetchConversationBodies(conv)
-    }, 150)
+      prefetchThread(conv)
+    }, 80)
   }
 
   // Schedule a debounced reload — coalesces rapid sync events from multiple accounts

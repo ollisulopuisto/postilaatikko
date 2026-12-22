@@ -57,7 +57,7 @@
   import { publishUndoOperationCompleted, publishUndoOperationCreated, rememberUnreadForUndo, setUnreadRestorer } from '../list/undoMutationEvents'
   import { runMessageMutation, runArchiveMutation } from '../list/mutationInFlight'
   import { messageAnimations } from '$lib/stores/messageAnimations.svelte'
-  import { getThreadSnapshot, setThreadSnapshot } from './threadSnapshotCache'
+  import { getThreadSnapshot, loadThread, setThreadSnapshot } from './threadSnapshotCache'
 
   setUnreadRestorer(ids => MarkAsUnread(ids))
 
@@ -750,12 +750,14 @@
     error = null
 
     try {
-      const result = await GetConversation(tid, fid)
+      // A copy on screen is checked against the helper; without one, a load
+      // that began when the row was pointed at is joined.
+      const result = wasCached ? await GetConversation(tid, fid) : await loadThread(accountId, fid, tid, () => GetConversation(tid, fid))
 
       // Stale guard: user navigated away while we were fetching
       if (threadId !== tid || folderId !== fid || generation !== viewGeneration) return
 
-      if (result) {
+      if (wasCached && result) {
         setThreadSnapshot(accountId, fid, tid, result)
       }
 
@@ -880,9 +882,11 @@
     const generation = viewGeneration
     let refreshedConversation = false
     const displayedIds = new Set(readerMessages.map(message => message.id))
-    for (const msg of messages) {
-      if (!displayedIds.has(msg.id)) continue
-      if (generation !== viewGeneration) return
+    // Newest first, because the thread opens at its newest message, and a few at
+    // a time so one slow download does not hold up the rest.
+    const atOnce = 3
+    const queue = messages.filter(message => displayedIds.has(message.id)).reverse()
+    const fetchBody = async (msg: messageModels.Message) => {
       if ((msg as any).bodyFetched === false && !msg.bodyHtml && !msg.bodyText) {
         bodyFetchErrors = { ...bodyFetchErrors, [msg.id]: '' }
         try {
@@ -899,7 +903,7 @@
             }
           }
         } catch (err) {
-          if (!conversation?.messages?.some(m => m.id === msg.id)) continue
+          if (!conversation?.messages?.some(m => m.id === msg.id)) return
           console.error('Failed to fetch body for message:', msg.id, err)
           // Rate limits, network failures and authorization errors do not mean
           // this message was deleted. Keep its header and offer an explicit retry.
@@ -907,6 +911,9 @@
         }
       }
     }
+    await Promise.all(Array.from({ length: atOnce }, async () => {
+      for (let next = queue.shift(); next && generation === viewGeneration; next = queue.shift()) await fetchBody(next)
+    }))
     if (refreshedConversation && generation === viewGeneration && conversation && threadId && folderId) {
       setThreadSnapshot(accountId, folderId, threadId, conversation)
     }
