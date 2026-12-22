@@ -24,6 +24,7 @@
   let initialMessage = $state<smtp.ComposeMessage | null>(null)
   let loading = $state(true)
   let error = $state<string | null>(null)
+  let draftMissing = $state(false)
 
   // Window state
   let isMaximized = $state(false)
@@ -114,26 +115,27 @@
     EventsOn('composer:close-requested', requestClose)
     EventsOn('composer:undo-requested', () => window.dispatchEvent(new Event('postilaatikko:composer-undo')))
 
-    // Load compose mode and initial data
+    await loadMessage()
+  })
+
+  // Load compose mode and initial data
+  async function loadMessage() {
+    loading = true
+    error = null
+    draftMissing = false
     try {
       composeMode = await GetComposeMode()
 
-      // If editing a draft, load it
       if (composeMode?.draftId) {
+        // Without its draft the editor must not open: it would be empty but
+        // tied to the draft, and a save or discard would destroy the draft.
+        draftMissing = true
         const draft = await GetDraft()
-        if (draft) {
-          initialMessage = draft
-        }
-      }
-      // If replying/forwarding, prepare the message
-      else if (composeMode?.mode !== 'new' && composeMode?.messageId) {
-        const prepared = await PrepareReply()
-        if (prepared) {
-          initialMessage = prepared
-        }
-      }
-      // For new message, PrepareReply returns a message with just the From address
-      else {
+        if (!draft) throw new Error('draft not found')
+        initialMessage = draft
+        draftMissing = false
+      } else {
+        // Reply or forward: the prepared message. New: just the From address.
         const prepared = await PrepareReply()
         if (prepared) {
           initialMessage = prepared
@@ -145,7 +147,7 @@
     } finally {
       loading = false
     }
-  })
+  }
 
   onDestroy(() => {
     EventsOff('theme:changed')
@@ -270,13 +272,25 @@
       <div class="h-full flex items-center justify-center">
         <div class="flex flex-col items-center gap-3 text-center px-4">
           <Icon icon="mdi:alert-circle" class="w-12 h-12 text-destructive" />
+          {#if draftMissing}
+            <p class="text-sm text-foreground">{$_('composer.draftLoadFailed')}</p>
+            <p class="text-sm text-muted-foreground">{$_('composer.draftLoadFailedHint')}</p>
+          {/if}
           <p class="text-sm text-destructive">{error}</p>
-          <button
-            onclick={() => CloseWindow()}
-            class="px-4 py-2 text-sm bg-muted hover:bg-muted/80 rounded-md transition-colors"
-          >
-            {$_('window.closeWindow')}
-          </button>
+          <div class="flex gap-2">
+            <button
+              onclick={() => void loadMessage()}
+              class="px-4 py-2 text-sm bg-primary text-primary-foreground hover:bg-primary/90 rounded-md transition-colors"
+            >
+              {$_('common.retry')}
+            </button>
+            <button
+              onclick={() => CloseWindow()}
+              class="px-4 py-2 text-sm bg-muted hover:bg-muted/80 rounded-md transition-colors"
+            >
+              {$_('window.closeWindow')}
+            </button>
+          </div>
         </div>
       </div>
     {:else if composeMode}

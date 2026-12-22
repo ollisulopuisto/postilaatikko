@@ -1076,8 +1076,8 @@ func TestShutdownWhileFilterWaitsForAdmissionDoesNotMutate(t *testing.T) {
 	done := make(chan error, 1)
 	go func() { _, err := f.app.applyFilterActions(&rule, []string{f.message.ID}, f.message); done <- err }()
 	select {
-	case <-done:
-		t.Fatal("expected admission wait")
+	case err := <-done:
+		t.Fatal("expected admission wait", err)
 	case <-time.After(30 * time.Millisecond):
 	}
 	f.app.syncOwnerMu.Lock()

@@ -531,7 +531,11 @@ func serve(ctx context.Context, store *scheduledsend.Store, transport scheduleds
 	shutdownErr := errors.Join(server.Shutdown(shutdownContext), apiServer.Stop(shutdownContext))
 	if !workerStopped {
 		select {
-		case <-workerError:
+		case err := <-workerError:
+			if err != nil && !errors.Is(err, context.Canceled) {
+				log := logging.WithComponent("helper")
+				log.Warn().Err(err).Msg("Mail worker stopped with an error during shutdown")
+			}
 		case <-time.After(35 * time.Second):
 			return errors.Join(shutdownErr, errors.New("helper shutdown interrupted delivery; inspect its durable outcome before retrying"))
 		}

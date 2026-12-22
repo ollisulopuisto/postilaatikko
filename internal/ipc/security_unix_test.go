@@ -4,6 +4,7 @@ package ipc
 
 import (
 	"context"
+	"errors"
 	"net"
 	"os"
 	"testing"
@@ -75,7 +76,13 @@ func TestDelayedIPCStartKeepsCapturedSocketRoot(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
 	go func() { done <- server.Start(ctx) }()
-	defer func() { cancel(); _ = server.Stop(); <-done }()
+	defer func() {
+		cancel()
+		_ = server.Stop()
+		if err := <-done; err != nil && !errors.Is(err, context.Canceled) {
+			t.Error("server stopped with an error:", err)
+		}
+	}()
 	deadline := time.Now().Add(time.Second)
 	for {
 		conn, err := net.DialTimeout("unix", address, 20*time.Millisecond)

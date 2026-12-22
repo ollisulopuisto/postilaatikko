@@ -85,6 +85,13 @@ type DraftDeletedPayload struct {
 	AccountID string `json:"account_id"`
 }
 
+// ComposerReadyPayload is the payload for TypeComposerReady messages. DraftID
+// is the draft the window was opened with; Error says why it did not load.
+type ComposerReadyPayload struct {
+	DraftID string `json:"draft_id,omitempty"`
+	Error   string `json:"error,omitempty"`
+}
+
 // ComposerClosedPayload is the payload for TypeComposerClosed messages.
 type ComposerClosedPayload struct {
 	DraftID *int64 `json:"draft_id,omitempty"`
