@@ -432,7 +432,6 @@
         <div role="search" aria-label={$_('searchUI.find')} class="flex shrink-0 items-center gap-2 border-b border-border p-2">
           <label for="window-reader-find">{$_('searchUI.find')}</label>
           <input id="window-reader-find" bind:this={findInput} bind:value={messageFind.query} type="search" class="min-w-0 flex-1 rounded border border-border bg-background px-3 py-2" onkeydown={event => { if (event.key === 'Escape') { messageFind.open = false; event.stopPropagation() } }} />
-          <button type="button" onclick={() => openAllMail(messageFind.query)}>{$_('searchUI.allMail')}</button>
           <button type="button" aria-label={$_('searchUI.closeFind')} onclick={() => messageFind.open = false}>×</button>
         </div>
       {/if}

@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Find in message: the "All mail" button is gone from the find bar. Pressing the find shortcut again still searches all mail with the same text.
 - Reading pane, dark mode: the background behind the messages is one fixed dark colour, and every message bubble stands out from it. Before, a dark-mode HTML mail made its bubble exactly the colour of the pane.
 - Search: with a remote helper, searching in All inboxes or in a single folder works. Before, every such search failed with "Viestejä ei voitu ladata juuri nyt"; only All mail worked. Both the app and the helper need this version.
 
