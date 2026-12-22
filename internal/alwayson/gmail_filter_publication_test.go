@@ -446,8 +446,7 @@ func TestHelperPublicationRetainsLeaseUntilPreparationEnds(t *testing.T) {
 	select {
 	case <-teardown:
 		close(release)
-		<-done
-		t.Fatal("ownership teardown passed active preparation")
+		t.Fatal("ownership teardown passed active preparation", <-done)
 	case <-time.After(50 * time.Millisecond):
 	}
 	close(release)
