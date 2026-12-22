@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Search: a search whose hits include a message without a subject no longer fails with "Viestejä ei voitu ladata juuri nyt". Before, one such message broke the whole result list.
+
 ## Postilaatikko 2026.12.21.1
 
 - Snooze: the Snooze dialog opened from the message context menu closes after you confirm or pick a preset. Before, it stayed open as if nothing had happened, although the conversation was snoozed.

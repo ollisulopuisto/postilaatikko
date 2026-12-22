@@ -348,7 +348,7 @@ func (s *Store) ListReplyLaterConversations(offset, limit int, sortOrder, filter
 	query := `
 		SELECT
 			COALESCE(m.thread_id, m.id) as conv_thread_id,
-			MIN(m.subject) as subject,
+			COALESCE(MIN(m.subject), '') as subject,
 			MAX(m.snippet) as snippet,
 			COUNT(*) as message_count,
 			SUM(CASE WHEN m.is_read = 0 THEN 1 ELSE 0 END) as unread_count,
@@ -391,7 +391,7 @@ func (s *Store) ListReadLaterConversations(offset, limit int, sortOrder, filter 
 		orderClause = "ORDER BY latest_date ASC"
 	}
 	query := `
-		SELECT COALESCE(m.thread_id,m.id), MIN(m.subject), MAX(m.snippet), COUNT(*),
+		SELECT COALESCE(m.thread_id,m.id), COALESCE(MIN(m.subject), ''), MAX(m.snippet), COUNT(*),
 		 SUM(CASE WHEN m.is_read=0 THEN 1 ELSE 0 END), MAX(CASE WHEN m.has_attachments=1 THEN 1 ELSE 0 END),
 		 MAX(CASE WHEN m.is_starred=1 THEN 1 ELSE 0 END), MAX(m.date) AS latest_date, GROUP_CONCAT(m.id ORDER BY m.date ASC, m.id ASC),
 		 MAX(CASE WHEN m.smime_encrypted=1 OR m.pgp_encrypted=1 THEN 1 ELSE 0 END), MAX(m.inbox_category),
@@ -415,7 +415,7 @@ func (s *Store) ListSnoozedConversations(offset, limit int, sortOrder, filter st
 	if sortOrder == "oldest" {
 		orderClause = "ORDER BY latest_date ASC"
 	}
-	query := `SELECT COALESCE(m.thread_id,m.id),MIN(m.subject),MAX(m.snippet),COUNT(*),
+	query := `SELECT COALESCE(m.thread_id,m.id),COALESCE(MIN(m.subject), ''),MAX(m.snippet),COUNT(*),
 	 SUM(CASE WHEN m.is_read=0 THEN 1 ELSE 0 END),MAX(CASE WHEN m.has_attachments=1 THEN 1 ELSE 0 END),
 		 MAX(CASE WHEN m.is_starred=1 THEN 1 ELSE 0 END),MAX(m.date),GROUP_CONCAT(m.id ORDER BY m.date ASC, m.id ASC),
 	 MAX(CASE WHEN m.smime_encrypted=1 OR m.pgp_encrypted=1 THEN 1 ELSE 0 END),MAX(m.inbox_category),
@@ -482,7 +482,7 @@ func buildConversationAggregateQueryFor(nFolders int, excludeInboxCopies, recipi
 	return fmt.Sprintf(`
 		SELECT 
 			COALESCE(m.thread_id, m.id) as conv_thread_id,
-			MIN(m.subject) as subject,
+			COALESCE(MIN(m.subject), '') as subject,
 			MAX(m.snippet) as snippet,
 			COUNT(*) as message_count,
 			SUM(CASE WHEN m.is_read = 0 THEN 1 ELSE 0 END) as unread_count,
@@ -3532,7 +3532,7 @@ func (s *Store) SearchConversations(folderID, query string, offset, limit int, f
 	searchQuery := `
 		SELECT 
 			COALESCE(m.thread_id, m.id) as conv_thread_id,
-			MIN(m.subject) as subject,
+			COALESCE(MIN(m.subject), '') as subject,
 			MAX(m.snippet) as snippet,
 			MIN(m.from_name) as from_name,
 			COUNT(*) as message_count,
@@ -3685,7 +3685,7 @@ func (s *Store) searchConversationsByFolderIDs(folderIDs []string, query string,
 	searchQuery := fmt.Sprintf(`
 		SELECT 
 			COALESCE(m.thread_id, m.id) as conv_thread_id,
-			MIN(m.subject) as subject,
+			COALESCE(MIN(m.subject), '') as subject,
 			MAX(m.snippet) as snippet,
 			MIN(m.from_name) as from_name,
 			COUNT(*) as message_count,
