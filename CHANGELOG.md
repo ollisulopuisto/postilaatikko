@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Compose: a name dragged between To, Cc and Bcc can be dropped anywhere on the field's row, and the row lights up. Before, it had to land exactly on another name or the text box. Cc and Bcc appear while you drag, and a name dropped elsewhere stays where it was.
+
 ## Postilaatikko 2026.12.22.3
 
 - Compose panel: collapse it to a small bar with the arrow in its title bar, or move it by dragging the title bar (or with the arrow keys on the grip), so you can read the message you are answering. A collapsed message keeps its text. Starting a new message or reply brings it back instead of replacing it.
