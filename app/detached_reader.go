@@ -335,6 +335,8 @@ func (a *App) readerMethods() map[string]any {
 		"UpdateScheduledMessage":               a.UpdateScheduledMessage,
 		"RescheduleMessage":                    a.RescheduleMessage,
 		"GetScheduledPage":                     a.GetScheduledPage,
+		"GetScheduledInThread":                 a.GetScheduledInThread,
+		"EditScheduledMessage":                 a.EditScheduledMessage,
 		"SendMessageWithDraftGuard":            a.SendMessageWithDraftGuard,
 		"GetAccentBarUnread":                   a.GetAccentBarUnread,
 		"GetAccountProfilePhotos":              a.GetAccountProfilePhotos,

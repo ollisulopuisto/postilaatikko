@@ -52,6 +52,17 @@ func (o *scheduledSendOperations) Get(ctx context.Context, jobID string) (v1.Sch
 	return o.pending(ctx, status, err)
 }
 
+func (o *scheduledSendOperations) Content(ctx context.Context, jobID string) (v1.ScheduledSendContent, error) {
+	delivery, ok, err := o.store.PendingDeliveryLocal(ctx, jobID)
+	if err != nil {
+		return v1.ScheduledSendContent{}, v1.InternalError(err)
+	}
+	if !ok {
+		return v1.ScheduledSendContent{}, v1.ErrScheduledSendNotFound
+	}
+	return v1.ScheduledSendContent{ID: jobID, AccountID: delivery.AccountID, From: delivery.From, To: delivery.To, RFC822: delivery.RFC822}, nil
+}
+
 func (o *scheduledSendOperations) Cancel(ctx context.Context, jobID string) (v1.ScheduledSendStatus, error) {
 	status, err := o.store.CancelLocal(ctx, jobID)
 	return scheduledStatus(status, err)
@@ -80,6 +91,7 @@ func (o *scheduledSendOperations) withPendingMeta(ctx context.Context, status v1
 	}
 	status.AccountID, status.From, status.To = meta.AccountID, meta.Preview.From, meta.Preview.To
 	status.ToCount, status.Subject, status.Repeat = meta.Preview.ToCount, meta.Preview.Subject, meta.Preview.Repeat
+	status.ReplyTo = meta.ReplyTo
 	return status
 }
 

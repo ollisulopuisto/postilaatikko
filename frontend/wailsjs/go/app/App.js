@@ -498,6 +498,10 @@ export function DraftHistoryTree(arg1) {
   return window['go']['app']['App']['DraftHistoryTree'](arg1);
 }
 
+export function EditScheduledMessage(arg1) {
+  return window['go']['app']['App']['EditScheduledMessage'](arg1);
+}
+
 export function EmptyTrash(arg1, arg2) {
   return window['go']['app']['App']['EmptyTrash'](arg1, arg2);
 }
@@ -948,6 +952,10 @@ export function GetSMIMEEncryptPolicy(arg1) {
 
 export function GetSMIMESignPolicy(arg1) {
   return window['go']['app']['App']['GetSMIMESignPolicy'](arg1);
+}
+
+export function GetScheduledInThread(arg1, arg2) {
+  return window['go']['app']['App']['GetScheduledInThread'](arg1, arg2);
 }
 
 export function GetScheduledPage(arg1, arg2, arg3, arg4) {

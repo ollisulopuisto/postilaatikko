@@ -33,6 +33,9 @@ func (f *fakeScheduledOps) Get(context.Context, string) (ScheduledSendStatus, er
 func (f *fakeScheduledOps) Cancel(_ context.Context, id string) (ScheduledSendStatus, error) {
 	return ScheduledSendStatus{ID: id, State: "cancelled"}, f.err
 }
+func (f *fakeScheduledOps) Content(_ context.Context, id string) (ScheduledSendContent, error) {
+	return ScheduledSendContent{ID: id}, f.err
+}
 func (f *fakeScheduledOps) Reschedule(_ context.Context, id string, due time.Time) (ScheduledSendStatus, error) {
 	f.dueAt = due
 	return ScheduledSendStatus{ID: id, State: "queued", DueAt: due}, f.err

@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import argparse
+import errno
 import os
 import plistlib
 import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 # Finder owns both real icons and their labels. None are painted into welcome.png.
@@ -66,22 +68,52 @@ def is_mounted(mounted: Path) -> bool:
     )
 
 
-def detach(mounted: Path) -> None:
-    """Detach, tolerating only a mount that is already gone.
+# Seconds between detach attempts: 75 s in all.
+BUSY_WAITS = (1, 2, 4, 8, 15, 15, 15, 15)
 
-    On CI runners the volume can disappear between the layout step and the
-    detach, so hdiutil reports "No such file or directory". That is fine when
-    hdiutil confirms the mount point is no longer attached. Any other failure,
-    including a busy volume that is still attached, stays a hard error.
+
+def attached_device(image: Path) -> str | None:
+    """The disk an image is attached as, even with its volume unmounted."""
+    info = plistlib.loads(run("hdiutil", "info", "-plist"))
+    for entry in info.get("images", []):
+        if os.path.realpath(entry.get("image-path", "")) == os.path.realpath(image):
+            devices = [
+                e["dev-entry"]
+                for e in entry.get("system-entities", [])
+                if e.get("dev-entry")
+            ]
+            return min(devices, key=len) if devices else None
+    return None
+
+
+def detach(mounted: Path, image: Path) -> None:
+    """Detach, waiting out a busy volume and tolerating one already gone.
+
+    On CI runners Finder or Spotlight can hold the volume for a while after the
+    layout step, so a busy answer is retried. The volume can also disappear
+    before the detach. That is fine once hdiutil confirms that neither the mount
+    point nor the image's disk is attached; a disk left behind would still hold
+    the image open, so it is detached by name. A volume that stays busy is never forced: that and any
+    other failure stay a hard error.
     """
-    try:
-        run("hdiutil", "detach", str(mounted))
-    except subprocess.CalledProcessError as exc:
-        gone = b"No such file or directory" in (exc.output or b"")
-        if gone and not is_mounted(mounted):
-            print(f"Mount already detached: {mounted.name}")
+    target = str(mounted)
+    for wait in (*BUSY_WAITS, None):
+        try:
+            run("hdiutil", "detach", target)
             return
-        raise
+        except subprocess.CalledProcessError as exc:
+            # Judge by what is attached and the exit code: hdiutil's text follows
+            # the system language.
+            still_mounted = is_mounted(mounted)
+            device = None if still_mounted else attached_device(image)
+            if not still_mounted and device is None:
+                print(f"Mount already detached: {mounted.name}")
+                return
+            if wait is None or (still_mounted and exc.returncode != errno.EBUSY):
+                raise
+            target = device or str(mounted)
+            print(f"Volume is busy; trying to detach again in {wait} s")
+            time.sleep(wait)
 
 
 def restyle(image: Path, app_name: str, background: Path) -> None:
@@ -161,7 +193,7 @@ def restyle(image: Path, app_name: str, background: Path) -> None:
             if not ds_store.is_file() or ds_store.stat().st_size == 0:
                 raise RuntimeError("Finder did not save the layout")
             run("sync")
-            detach(mounted)
+            detach(mounted, writable)
             attached = False
             final = work / "styled.dmg"
             print(
@@ -182,7 +214,7 @@ def restyle(image: Path, app_name: str, background: Path) -> None:
         finally:
             if attached:
                 # Do not force-detach a possibly busy disk. Failure is visible.
-                detach(mounted)
+                detach(mounted, writable)
     print(f"DMG welcome layout saved: {image.name}; sign/notarize only after this step")
     if (
         os.environ.get("DMG_WELCOME_CAPTURE_LOG") == "1"

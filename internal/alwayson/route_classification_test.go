@@ -213,6 +213,7 @@ var classifiedRoutes = []routeClassification{
 	post("POST /v1/scheduled-sends", false),
 	get("GET /v1/scheduled-sends", false),
 	get("GET /v1/scheduled-sends/{id}", false),
+	get("GET /v1/scheduled-sends/{id}/content", false),
 	post("POST /v1/scheduled-sends/{id}/cancel", false),
 	post("POST /v1/scheduled-sends/{id}/reschedule", false),
 	// Calendar surface.

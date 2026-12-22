@@ -1752,6 +1752,15 @@
     }
   },
   "sendLater": {
+    "inThread": {
+      "label": "Lähtee {when}",
+      "changeTime": "Vaihda aika",
+      "edit": "Muokkaa",
+      "editHint": "Peruu ajastuksen ja avaa viestin luonnoksena",
+      "textUnavailable": "Tämän viestin tekstiä ei voi näyttää tässä.",
+      "composerBusy": "Lähetä tai sulje ensin avoinna oleva viesti.",
+      "attachments": "Liitteitä: {count}"
+    },
     "title": "Lähetä myöhemmin",
     "description": "Jatkuvasti käynnissä oleva Studio lähettää viestin valittuna aikana. Jonossa oleva sisältö salataan paritetulle apuohjelmalle.",
     "deliveryTime": "Lähetysaika",

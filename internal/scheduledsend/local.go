@@ -5,6 +5,9 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"net/mail"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -184,33 +187,65 @@ func (s *Store) ListLocal(ctx context.Context, limit, offset int) ([]Status, err
 type PendingMeta struct {
 	AccountID string
 	Preview   Preview
+	// ReplyTo holds the Message-IDs of the thread the message answers.
+	ReplyTo []string
 }
 
 // PendingMetaLocal returns the account, sender, recipients and subject of a
 // locally submitted job that is still queued or waiting to retry. It reports
 // false for every other state, for cancel tombstones and for other clients' jobs.
 func (s *Store) PendingMetaLocal(ctx context.Context, jobID string) (PendingMeta, bool, error) {
+	delivery, ok, err := s.PendingDeliveryLocal(ctx, jobID)
+	if err != nil || !ok {
+		return PendingMeta{}, false, err
+	}
+	defer clear(delivery.RFC822)
+	preview, err := deliveryPreview(delivery)
+	if err != nil {
+		return PendingMeta{}, false, nil
+	}
+	return PendingMeta{AccountID: delivery.AccountID, Preview: preview, ReplyTo: replyTo(delivery.RFC822)}, true, nil
+}
+
+// maxReplyTo bounds the thread references reported for one job.
+const maxReplyTo = 50
+
+// replyTo reads References and In-Reply-To, oldest first. In a long thread the
+// newest references are kept: they are the likeliest to be on screen.
+func replyTo(raw []byte) []string {
+	message, err := mail.ReadMessage(bytes.NewReader(raw))
+	if err != nil {
+		return nil
+	}
+	var ids []string
+	for _, field := range strings.Fields(message.Header.Get("References") + " " + message.Header.Get("In-Reply-To")) {
+		id := strings.Trim(field, "<>,")
+		if id != "" && !slices.Contains(ids, id) {
+			ids = append(ids, id)
+		}
+	}
+	return ids[max(0, len(ids)-maxReplyTo):]
+}
+
+// PendingDeliveryLocal opens a locally submitted job that is still queued or
+// waiting to retry, for its owner to read. The caller clears the message.
+func (s *Store) PendingDeliveryLocal(ctx context.Context, jobID string) (*Delivery, bool, error) {
 	var owner string
 	var state State
 	var envelope []byte
 	err := s.db.QueryRowContext(ctx, "SELECT client_key, state, envelope FROM jobs WHERE id = ?", jobID).Scan(&owner, &state, &envelope)
 	if errors.Is(err, sql.ErrNoRows) {
-		return PendingMeta{}, false, nil
+		return nil, false, nil
 	}
 	if err != nil {
-		return PendingMeta{}, false, err
+		return nil, false, err
 	}
 	if owner != s.helper.PublicKey().String() || (state != Queued && state != Retry) {
-		return PendingMeta{}, false, nil
+		return nil, false, nil
 	}
 	command, _, err := OpenCommand(envelope, s.helper)
 	if err != nil || command.Action != "schedule" || command.Delivery == nil {
-		return PendingMeta{}, false, nil
+		return nil, false, nil
 	}
-	defer clear(command.Delivery.RFC822)
-	preview, err := deliveryPreview(command.Delivery)
-	if err != nil {
-		return PendingMeta{}, false, nil
-	}
-	return PendingMeta{AccountID: command.Delivery.AccountID, Preview: preview}, true, nil
+	return command.Delivery, true, nil
 }
