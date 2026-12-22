@@ -22,13 +22,12 @@
 
   import { onDestroy, onMount, tick, untrack } from 'svelte'
   import Sidebar from './lib/components/sidebar/Sidebar.svelte'
-  import { messageFind } from './lib/components/viewer/messageFind.svelte'
+  import { messageFind, openMessageFind } from './lib/components/viewer/messageFind.svelte'
   import GlobalSearch from './lib/components/common/GlobalSearch.svelte'
 
   let showGlobalSearch = $state(false)
   let allMailSearchActive = $state(false)
   let globalSearchQuery = $state('')
-  let findInput = $state<HTMLInputElement>()
   // One search (#448): open the list's search field on "Kaikki posti"
   // directly instead of a separate overlay first.
   function openAllMail(query = '') {
@@ -38,8 +37,7 @@
   }
   function findInMessage() {
     if (!selectedThreadId || messageFind.open) { openAllMail(messageFind.query); return }
-    messageFind.open = true
-    setTimeout(() => findInput?.focus(), 0)
+    openMessageFind()
   }
   function submitAllMail(query: string) {
     returnToPrimaryContextForFolderNavigation()
@@ -2920,13 +2918,6 @@
       onclick={() => handlePaneClick('viewer')}
     >
       {#if activeMailWorkspace === 'primary'}
-      {#if messageFind.open}
-        <div class="flex shrink-0 items-center gap-2 border-b border-border p-2" role="search" aria-label={$_('searchUI.find')}>
-          <label for="reader-find" class="text-sm">{$_('searchUI.find')}</label>
-          <input id="reader-find" bind:this={findInput} bind:value={messageFind.query} type="search" class="min-w-0 flex-1 rounded border border-border bg-background px-3 py-2 focus:ring-2 focus:ring-ring" onkeydown={event => { if (event.key === 'Escape') { messageFind.open = false; event.stopPropagation() } }} />
-          <button type="button" aria-label={$_('searchUI.closeFind')} class="px-2" onclick={() => messageFind.open = false}>×</button>
-        </div>
-      {/if}
       <ConversationViewer
         bind:this={viewerRef}
         threadId={selectedThreadId}

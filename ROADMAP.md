@@ -193,7 +193,7 @@ Parser checkpoint: PR #33 (`74ed7ff`) integrates plain-text extraction, then sta
 
 ### Find in message: smaller box (2026-12-22)
 
-Owner asked for a smaller find box. Mocked, waiting for the owner's choice: A, a floating field with Close; B, the same with a match count and previous/next (new work: today find only scrolls to the first match). Done: the all-mail button is removed from the bar (#619).
+Done (owner chose mock B): a small box floats over the thread's head, counts matches over every message in the thread and steps through them (Enter, Shift+Enter, arrows). The all-mail button is gone (#619). A collapsed message in list mode is not searched, because its body is not rendered.
 
 ### Compose in its own window (2026-12-22)
 

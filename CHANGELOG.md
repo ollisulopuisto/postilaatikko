@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Find in message: a small box in the corner of the message replaces the full-width bar, so the message stays in place. It shows how many matches the whole thread has, and Enter, Shift+Enter or the arrows step through them.
+
 ## Postilaatikko 2026.12.22.2
 
 - Helper: if the mail worker stops with an error while the helper shuts down, the error is now in the log. Before, it was dropped.
