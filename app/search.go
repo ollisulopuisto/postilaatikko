@@ -12,6 +12,7 @@ import (
 	"github.com/ollisulopuisto/postilaatikko/internal/logging"
 	"github.com/ollisulopuisto/postilaatikko/internal/message"
 	"github.com/ollisulopuisto/postilaatikko/internal/sync"
+	"github.com/ollisulopuisto/postilaatikko/internal/views"
 	wailsRuntime "github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
@@ -22,6 +23,13 @@ import (
 // SearchConversations searches for conversations in a folder using full-text search
 // Returns matching conversations with highlighted text
 func (a *App) SearchConversations(accountID, folderID, query string, offset, limit int, filter string) ([]*message.ConversationSearchResult, error) {
+	if a.remoteServiceMode {
+		page, err := a.searchRemoteScope(views.Scope{Kind: views.ScopeFolder, AccountID: accountID, FolderID: folderID}, query, offset, limit, filter)
+		if err != nil {
+			return nil, err
+		}
+		return page.Results, nil
+	}
 	if err := a.validateSearchFolder(accountID, folderID); err != nil {
 		return nil, err
 	}
@@ -31,6 +39,13 @@ func (a *App) SearchConversations(accountID, folderID, query string, offset, lim
 
 // GetSearchCount returns the total count of search results in a folder
 func (a *App) GetSearchCount(accountID, folderID, query, filter string) (int, error) {
+	if a.remoteServiceMode {
+		page, err := a.searchRemoteScope(views.Scope{Kind: views.ScopeFolder, AccountID: accountID, FolderID: folderID}, query, 0, 1, filter)
+		if err != nil {
+			return 0, err
+		}
+		return page.TotalCount, nil
+	}
 	if err := a.validateSearchFolder(accountID, folderID); err != nil {
 		return 0, err
 	}

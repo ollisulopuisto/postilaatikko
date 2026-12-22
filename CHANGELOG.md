@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Search: with a remote helper, searching in All inboxes or in a single folder works. Before, every such search failed with "Viestejä ei voitu ladata juuri nyt"; only All mail worked. Both the app and the helper need this version.
+
 ## Postilaatikko 2026.12.21.1
 
 - Snooze: the Snooze dialog opened from the message context menu closes after you confirm or pick a preset. Before, it stayed open as if nothing had happened, although the conversation was snoozed.
