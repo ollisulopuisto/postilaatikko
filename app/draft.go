@@ -1183,6 +1183,7 @@ func (a *App) SaveComposerDraft(accountID string, msg smtp.ComposeMessage, draft
 		revision = current.Revision
 	}
 	var enc *encryptResult
+	editable := msg
 	if a.remoteServiceMode {
 		attachments := msg.Attachments
 		if len(attachments) > 0 {
@@ -1191,6 +1192,7 @@ func (a *App) SaveComposerDraft(accountID string, msg smtp.ComposeMessage, draft
 				return nil, err
 			}
 		}
+		editable.Attachments = attachments
 		attachmentsData, marshalErr := json.Marshal(attachments)
 		if marshalErr != nil {
 			return nil, marshalErr
@@ -1225,7 +1227,11 @@ func (a *App) SaveComposerDraft(accountID string, msg smtp.ComposeMessage, draft
 	if err != nil {
 		return nil, err
 	}
-	return &DraftResult{Draft: draftFromHelperDocument(saved)}, nil
+	stored := draftFromHelperDocument(saved)
+	if a.remoteServiceMode && stored != nil {
+		a.rememberSavedDraft(accountID, DraftEditResult{DraftID: stored.ID, Revision: stored.StorageVersion, Message: &editable})
+	}
+	return &DraftResult{Draft: stored}, nil
 }
 
 // DeleteComposerDraft removes a helper-owned draft using its read revision.
