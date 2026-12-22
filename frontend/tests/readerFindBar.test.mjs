@@ -1,16 +1,12 @@
-// Owner 2026-12-22: the find-in-message bar searches the message only; the
-// all-mail button there read as a scope switch and is gone from both windows.
+// Owner 2026-12-22: the find box searches the open message only; an all-mail
+// button there read as a scope switch.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-for (const file of ['App.svelte', 'MailWindowApp.svelte']) {
-  test(`${file}: the find bar has a field and Close, no all-mail button`, () => {
-    const source = readFileSync(new URL(`../src/${file}`, import.meta.url), 'utf8')
-    const start = source.search(/\{#if (active && )?messageFind\.open\}/)
-    assert.ok(start > 0, 'find bar present')
-    const bar = source.slice(start, source.indexOf('{/if}', start))
-    assert.match(bar, /reader-find/)
-    assert.match(bar, /searchUI\.closeFind/)
-    assert.doesNotMatch(bar, /openAllMail|searchUI\.allMail/)
-  })
-}
+const read = path => readFileSync(new URL(`../src/${path}`, import.meta.url), 'utf8')
+test('the find box has no all-mail button, and neither window draws its own find bar', () => {
+  const box = read('lib/components/viewer/FindBox.svelte')
+  assert.match(box, /searchUI\.closeFind/)
+  assert.doesNotMatch(box, /openAllMail|searchUI\.allMail/)
+  for (const file of ['App.svelte', 'MailWindowApp.svelte']) assert.doesNotMatch(read(file), /searchUI\.find|\{#if [^}]*messageFind\.open/)
+})

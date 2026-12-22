@@ -13,6 +13,8 @@
   import { message as messageModels, account, operations } from '../../../../wailsjs/go/models'
   import AttachmentList from './AttachmentList.svelte'
   import ConversationMessage from './ConversationMessage.svelte'
+  import FindBox from './FindBox.svelte'
+  import { messageFind } from './messageFind.svelte'
   import InlineReply from './InlineReply.svelte'
   import { reactionLayout } from './reactionLayout'
   import { bubbleLayout, readerSelf, senderAddress } from './bubbleLayout'
@@ -2339,6 +2341,9 @@
         </button>
       </div>
     </div>
+
+    <!-- Floats over the thread's head, so opening it moves nothing. -->
+    {#if messageFind.open && isViewerVisible}<div class="relative z-20 h-0 shrink-0"><FindBox /></div>{/if}
 
     <!-- Conversation Content -->
     <div bind:this={contentContainerRef} class="spark-viewer-scroll flex-1 min-h-0 overflow-y-auto scrollbar-thin" style={`--thread-head-height: ${threadHeadHeight}px`} onfocusin={() => setFocusedPane('viewer')}>

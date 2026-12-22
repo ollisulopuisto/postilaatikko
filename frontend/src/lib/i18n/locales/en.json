@@ -14,6 +14,8 @@
     "enterHint": "Enter: open results in message list",
     "find": "Find in message",
     "closeFind": "Close find",
+    "previousMatch": "Previous match",
+    "nextMatch": "Next match",
     "closeSearch": "Close search",
     "resultCount": "{count, plural, one {# result} other {# results}}",
     "searchServerToo": "Not found? Search the server too",
