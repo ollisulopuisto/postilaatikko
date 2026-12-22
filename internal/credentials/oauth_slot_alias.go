@@ -3,8 +3,7 @@ package credentials
 import (
 	"database/sql"
 	"fmt"
-
-	gokeyring "github.com/zalando/go-keyring"
+	"github.com/ollisulopuisto/postilaatikko/internal/osvault"
 )
 
 // User-pickable OAuth slot alias (Settings → OAuth Credentials → pick
@@ -50,7 +49,7 @@ func (s *Store) SetOAuthSlotAlias(configID, targetSlot string) error {
 	}
 
 	if s.keyringEnabled {
-		kerr := gokeyring.Set(serviceName, oauthSlotAliasKeyringPrefix+configID, targetSlot)
+		kerr := osvault.Set(oauthSlotAliasKeyringPrefix+configID, targetSlot)
 		if kerr == nil {
 			s.log.Debug().Str("config_id", configID).Str("target", targetSlot).Msg("OAuth slot alias stored in OS keyring")
 			s.clearSlotAliasDB(configID)
@@ -83,11 +82,11 @@ func (s *Store) GetOAuthSlotAlias(configID string) (string, bool, error) {
 	}
 
 	if s.keyringEnabled {
-		target, kerr := gokeyring.Get(serviceName, oauthSlotAliasKeyringPrefix+configID)
+		target, kerr := osvault.Get(oauthSlotAliasKeyringPrefix + configID)
 		if kerr == nil {
 			return target, true, nil
 		}
-		if kerr != gokeyring.ErrNotFound {
+		if kerr != osvault.ErrNotFound {
 			s.log.Warn().Err(kerr).Msg("Error reading OAuth slot alias from keyring, trying fallback")
 		}
 	}

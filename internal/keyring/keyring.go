@@ -4,12 +4,9 @@ package keyring
 import (
 	"errors"
 	"fmt"
+	"github.com/ollisulopuisto/postilaatikko/internal/osvault"
 	"log/slog"
-
-	gokeyring "github.com/zalando/go-keyring"
 )
-
-const serviceName = "aerion"
 
 // Keyring provides secure credential storage
 type Keyring struct{}
@@ -21,7 +18,7 @@ func New() *Keyring {
 
 // SetPassword stores a password for an account
 func (k *Keyring) SetPassword(accountID, password string) error {
-	err := gokeyring.Set(serviceName, accountID, password)
+	err := osvault.Set(accountID, password)
 	if err != nil {
 		return keyringFailure("failed to store password", err)
 	}
@@ -30,8 +27,8 @@ func (k *Keyring) SetPassword(accountID, password string) error {
 
 // GetPassword retrieves a password for an account
 func (k *Keyring) GetPassword(accountID string) (string, error) {
-	password, err := gokeyring.Get(serviceName, accountID)
-	if err == gokeyring.ErrNotFound {
+	password, err := osvault.Get(accountID)
+	if err == osvault.ErrNotFound {
 		return "", ErrCredentialNotFound
 	}
 	if err != nil {
@@ -42,8 +39,8 @@ func (k *Keyring) GetPassword(accountID string) (string, error) {
 
 // DeletePassword removes a password for an account
 func (k *Keyring) DeletePassword(accountID string) error {
-	err := gokeyring.Delete(serviceName, accountID)
-	if err == gokeyring.ErrNotFound {
+	err := osvault.Delete(accountID)
+	if err == osvault.ErrNotFound {
 		return nil // Already deleted, not an error
 	}
 	if err != nil {
@@ -54,7 +51,7 @@ func (k *Keyring) DeletePassword(accountID string) error {
 
 // SetSecret stores a non-account credential such as a local service token.
 func (k *Keyring) SetSecret(name, secret string) error {
-	err := gokeyring.Set(serviceName, name, secret)
+	err := osvault.Set(name, secret)
 	if err != nil {
 		return keyringFailure("failed to store secret", err)
 	}
@@ -63,8 +60,8 @@ func (k *Keyring) SetSecret(name, secret string) error {
 
 // GetSecret retrieves a non-account credential such as a local service token.
 func (k *Keyring) GetSecret(name string) (string, error) {
-	secret, err := gokeyring.Get(serviceName, name)
-	if err == gokeyring.ErrNotFound {
+	secret, err := osvault.Get(name)
+	if err == osvault.ErrNotFound {
 		return "", ErrCredentialNotFound
 	}
 	if err != nil {
@@ -75,8 +72,8 @@ func (k *Keyring) GetSecret(name string) (string, error) {
 
 // DeleteSecret removes a non-account credential if it exists.
 func (k *Keyring) DeleteSecret(name string) error {
-	err := gokeyring.Delete(serviceName, name)
-	if err == gokeyring.ErrNotFound {
+	err := osvault.Delete(name)
+	if err == osvault.ErrNotFound {
 		return nil
 	}
 	if err != nil {
@@ -88,11 +85,11 @@ func (k *Keyring) DeleteSecret(name string) error {
 // SetOAuthTokens stores OAuth2 tokens for an account
 func (k *Keyring) SetOAuthTokens(accountID, accessToken, refreshToken string) error {
 	// Store access token
-	if err := gokeyring.Set(serviceName, accountID+":access_token", accessToken); err != nil {
+	if err := osvault.Set(accountID+":access_token", accessToken); err != nil {
 		return keyringFailure("failed to store access token", err)
 	}
 	// Store refresh token
-	if err := gokeyring.Set(serviceName, accountID+":refresh_token", refreshToken); err != nil {
+	if err := osvault.Set(accountID+":refresh_token", refreshToken); err != nil {
 		return keyringFailure("failed to store refresh token", err)
 	}
 	return nil
@@ -100,16 +97,16 @@ func (k *Keyring) SetOAuthTokens(accountID, accessToken, refreshToken string) er
 
 // GetOAuthTokens retrieves OAuth2 tokens for an account
 func (k *Keyring) GetOAuthTokens(accountID string) (accessToken, refreshToken string, err error) {
-	accessToken, err = gokeyring.Get(serviceName, accountID+":access_token")
-	if err == gokeyring.ErrNotFound {
+	accessToken, err = osvault.Get(accountID + ":access_token")
+	if err == osvault.ErrNotFound {
 		return "", "", ErrCredentialNotFound
 	}
 	if err != nil {
 		return "", "", keyringFailure("failed to retrieve access token", err)
 	}
 
-	refreshToken, err = gokeyring.Get(serviceName, accountID+":refresh_token")
-	if err == gokeyring.ErrNotFound {
+	refreshToken, err = osvault.Get(accountID + ":refresh_token")
+	if err == osvault.ErrNotFound {
 		return "", "", ErrCredentialNotFound
 	}
 	if err != nil {
@@ -135,8 +132,8 @@ func keyringFailure(operation string, err error) error {
 	return fmt.Errorf("%s: keyring unavailable — run in a desktop session with an unlocked keyring", operation)
 }
 func deleteEntry(key string) error {
-	err := gokeyring.Delete(serviceName, key)
-	if err == nil || errors.Is(err, gokeyring.ErrNotFound) {
+	err := osvault.Delete(key)
+	if err == nil || errors.Is(err, osvault.ErrNotFound) {
 		return nil
 	}
 	return keyringFailure("failed to delete credential", err)

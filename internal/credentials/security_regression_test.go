@@ -3,6 +3,7 @@ package credentials
 import (
 	"bytes"
 	"database/sql"
+	"github.com/ollisulopuisto/postilaatikko/internal/osvault"
 	"github.com/rs/zerolog"
 	gokeyring "github.com/zalando/go-keyring"
 	"strings"
@@ -58,7 +59,7 @@ func TestDeleteOAuthTokensRemovesClientConfigKeyringSlots(t *testing.T) {
 	}
 	for _, slot := range []string{"google-mail", "google-contacts"} {
 		for _, kind := range []string{"access_token", "refresh_token"} {
-			if _, err := gokeyring.Get(serviceName, "account-to-delete:"+slot+":"+kind); err != gokeyring.ErrNotFound {
+			if _, err := gokeyring.Get(osvault.Service, "account-to-delete:"+slot+":"+kind); err != gokeyring.ErrNotFound {
 				t.Fatal("orphaned keyring token", err)
 			}
 		}

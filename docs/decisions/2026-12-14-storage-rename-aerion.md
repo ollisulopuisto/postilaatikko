@@ -41,3 +41,9 @@ Steps, one PR each:
 
 - When to run it on the Cube (the helper restarts; no long downtime expected, unlike the one-row collapse).
 - One possible Keychain prompt on the first start after step 3.
+
+## Step 3 as built (2026-12-23)
+
+- `internal/osvault` is the only place that touches the keyring under the app's name (guarded by a test). Reads fall back to `aerion` and copy; writes also update an existing `aerion` item; deletes remove both.
+- Not covered: a password changed in an earlier version after an upgrade. The newer version keeps its own copy.
+- Send later device keys already have a keyring name of their own and are unchanged.

@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Passwords and sign-ins: the Keychain now lists them under "postilaatikko" instead of "aerion". Nothing has to be entered again: existing items are copied when first used and kept up to date, so an earlier version still works.
+
 - Send later: cancelling a scheduled message keeps it in Drafts. Before, the text was gone for good. If it can't be saved, the message stays scheduled and you choose whether to cancel anyway. Needs this version of the app; the helper is fine as it is from 2026.12.22.4.
 
 ## Postilaatikko 2026.12.22.4
