@@ -144,6 +144,9 @@ func TestFlagMutationFallsBackOnlyWhenMailboxServiceIsUnavailable(t *testing.T) 
 			}
 			a := &App{ctx: context.Background(), messageStore: messages, folderStore: folder.NewStore(db), mailboxService: connector, runtimeEventEmitter: func(string, ...interface{}) {}}
 			err := a.MarkAsRead([]string{"m"})
+			// The change goes on in the background; the database's folder must not
+			// be removed under it.
+			a.background.Wait()
 			if (err != nil) != tc.wantError {
 				t.Fatalf("MarkAsRead error = %v, wantError=%t", err, tc.wantError)
 			}
