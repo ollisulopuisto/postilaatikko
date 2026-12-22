@@ -100,10 +100,36 @@
     imagesLoaded?: boolean
     /** Compact visual treatment for the inline composer. */
     variant?: 'default' | 'compact'
+    /** Compact only: just the title bar shows; the draft stays as it is. */
+    collapsed?: boolean
+    onCollapsedChange?: (collapsed: boolean) => void
   }
 
-  let { accountId, initialMessage = null, draftId = null, focusRecipients = false, messageId = null, onClose, onSent, api: propApi, isDetached = false, closeRequested = false, onCloseHandled, onTitleChange, imagesLoaded = false, variant = 'default' }: Props = $props()
+  let { accountId, initialMessage = null, draftId = null, focusRecipients = false, messageId = null, onClose, onSent, api: propApi, isDetached = false, closeRequested = false, onCloseHandled, onTitleChange, imagesLoaded = false, variant = 'default', collapsed = false, onCollapsedChange }: Props = $props()
   const isCompact = $derived(!isDetached && variant === 'compact')
+  const isCollapsed = $derived(isCompact && collapsed)
+
+  // Collapsing gives the cursor to the bar; expanding returns it to where the
+  // writer was.
+  let collapseReturn: HTMLElement | null = null
+  let collapsedTitle = $state<HTMLButtonElement>()
+  let wasCollapsed = false
+  $effect.pre(() => {
+    if (isCollapsed && !wasCollapsed) {
+      const active = untrack(() => document.activeElement)
+      const body = untrack(() => composerRoot)?.querySelector('[data-composer-form]')
+      collapseReturn = active instanceof HTMLElement && body?.contains(active) ? active : null
+    }
+  })
+  $effect(() => {
+    if (isCollapsed === wasCollapsed) return
+    wasCollapsed = isCollapsed
+    untrack(() => {
+      if (isCollapsed) { historyPanelOpen = false; collapsedTitle?.focus() }
+      else if (collapseReturn?.isConnected) collapseReturn.focus()
+      else editor?.commands.focus()
+    })
+  })
 
   // Get API from context, props, or create default main window API
   const contextApi = getContext<ComposerApi | undefined>(COMPOSER_API_KEY)
@@ -2126,6 +2152,8 @@
   // Keyboard shortcuts
   function handleKeyDown(e: KeyboardEvent) {
     if (!composerRoot?.getClientRects().length || composerRoot.closest('[hidden], [inert], [aria-hidden="true"]')) return
+    // Collapsed, the keys belong to the mail behind: never send or close from there.
+    if (isCollapsed) return
     if (showSendLaterDialog || sending || poppingOut) return
     // Security mode key handling (must be early in handleKeyDown)
     if (securityMode) {
@@ -2552,9 +2580,16 @@
   {/if}
 
   <!-- Header -->
-  <div class="flex items-center justify-between gap-3 border-b border-border shrink-0 {isCompact ? 'px-6 h-[52px]' : 'px-4 py-3'}">
-    <div class="flex items-center gap-3 min-w-0 flex-1">
+  <div data-composer-titlebar={isCompact ? '' : undefined} class="flex items-center justify-between gap-3 border-b border-border shrink-0 {isCompact ? 'pl-2 pr-6 h-[52px] cursor-move' : 'px-4 py-3'} {isCollapsed ? 'pr-3' : ''}">
+    <div class="flex items-center {isCompact ? 'gap-1' : 'gap-3'} min-w-0 flex-1">
       {#if isCompact}
+        <button type="button" data-composer-move data-composer-grip class="flex h-8 w-5 shrink-0 cursor-move touch-none items-center justify-center rounded text-muted-foreground hover:text-foreground" title={$_('composer.move')} aria-label={$_('composer.move')}>
+          <Icon icon="lucide:grip-vertical" class="w-4 h-4" />
+        </button>
+      {/if}
+      {#if isCollapsed}
+        <button type="button" bind:this={collapsedTitle} data-composer-move class="min-w-0 flex-1 touch-none truncate rounded px-1 py-1 text-left text-sm font-medium" title={$_('composer.expand')} aria-label={`${$_('composer.expand')}: ${subject || $_('shortcuts.action.compose')}`} aria-expanded="false" onclick={() => onCollapsedChange?.(false)}>{subject || $_('shortcuts.action.compose')}</button>
+      {:else if isCompact}
         <label for="composer-subject" class="sr-only">{$_('composer.subject')}</label>
         <input id="composer-subject" bind:value={subject} oninput={() => historyCommit('subject')} type="text" placeholder={$_('composer.subject')} class="w-full min-w-0 bg-transparent text-lg font-medium placeholder:text-muted-foreground focus:outline-none" />
       {/if}
@@ -2580,6 +2615,7 @@
       {/if}
     </div>
     <div class="flex items-center gap-2">
+      {#if !isCollapsed}
       <!-- Branching undo controls -->
       <button
         data-native-action="edit.undo" onclick={() => void historyUndo()}
@@ -2608,6 +2644,19 @@
       >
         <Icon icon="mdi:history" class="w-4 h-4" />
       </button>
+      {/if}
+      {#if isCompact && onCollapsedChange}
+        <button
+          type="button" onclick={() => onCollapsedChange?.(!isCollapsed)}
+          disabled={poppingOut || sending}
+          class="p-1.5 text-muted-foreground hover:text-foreground hover:bg-muted rounded-md transition-colors disabled:opacity-50"
+          title={$_(isCollapsed ? 'composer.expand' : 'composer.collapse')}
+          aria-label={$_(isCollapsed ? 'composer.expand' : 'composer.collapse')}
+          aria-expanded={!isCollapsed}
+        >
+          <Icon icon={isCollapsed ? 'mdi:chevron-up' : 'mdi:chevron-down'} class="w-4 h-4" />
+        </button>
+      {/if}
       <!-- Pop-out button (only shown in main window, not detached) -->
       {#if !isDetached && api.openComposerWindow}
         <button
@@ -2667,7 +2716,7 @@
   </div>
 
   <!-- Compose form -->
-  <div class="flex-1 flex flex-col min-h-0 overflow-hidden">
+  <div data-composer-form class="flex-1 flex-col min-h-0 overflow-hidden {isCollapsed ? 'hidden' : 'flex'}">
     {#if scheduledDraftState}
       <p class="border-b border-border bg-muted px-4 py-2 text-xs" role="status">{$_('sendLater.draftRetained')}</p>
     {/if}
