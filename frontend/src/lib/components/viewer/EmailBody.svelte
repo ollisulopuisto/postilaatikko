@@ -3,7 +3,8 @@
   import { viewportPopup } from '../../utils/viewportPopup'
   import { adaptEmailDarkMode, compositeSurface } from '../../utils/emailDarkMode'
   import { isSimpleEmailHtml } from '../../utils/simpleEmailHtml'
-  import { messageFind, highlightMessageText } from './messageFind.svelte'
+  import { messageFind, reportFindMatches, forgetFindBody, findIndexIn } from './messageFind.svelte'
+  import { highlightMessageText, selectMessageMatch, revealFindMatch } from './messageFindDom'
   import LaterQueueButton from '../common/LaterQueueButton.svelte'
   import Icon from '@iconify/svelte'
   import { ClipboardSetText } from '../../../../wailsjs/runtime/runtime'
@@ -72,8 +73,30 @@
 
   $effect(() => {
     const query = messageFind.open ? messageFind.query : ''
+    void bodyText // a new plain text loses its highlights
     if (iframeReady && iframeElement?.contentWindow) iframeElement.contentWindow.postMessage({type: 'reader-find', query}, '*')
-    if (plainTextElement) highlightMessageText(plainTextElement, query)
+    const element = plainTextElement
+    if (element) untrack(() => foundMatches(element, highlightMessageText(element, query)))
+  })
+
+  // Find in message: this body's share of the thread's matches.
+  const findKey = {}
+  let findRevision = $state(0)
+  function foundMatches(element: HTMLElement, count: number) {
+    if (count) reportFindMatches(findKey, element, count)
+    else forgetFindBody(findKey)
+    findRevision += 1
+  }
+  $effect(() => () => forgetFindBody(findKey))
+  $effect(() => {
+    void findRevision // fresh highlights need the current one marked again
+    if (!messageFind.open) return
+    const index = findIndexIn(findKey)
+    if (iframeReady && iframeElement?.contentWindow) iframeElement.contentWindow.postMessage({type: 'reader-find-select', index}, '*')
+    if (plainTextElement) {
+      const match = selectMessageMatch(plainTextElement, index)
+      if (match) revealFindMatch(plainTextElement, match.top, match.height)
+    }
   })
 
   // Outer iframe element bg: matches the dark-mail surface color (derived from
@@ -184,8 +207,14 @@
 
     const iframeScript = `
       window.addEventListener('message', function(event) {
-        if (event.source !== window.parent || event.data?.type !== 'reader-find' || typeof event.data.query !== 'string') return;
-        (${highlightMessageText.toString()})(document.body, event.data.query);
+        if (event.source !== window.parent) return;
+        if (event.data?.type === 'reader-find' && typeof event.data.query === 'string') {
+          var count = (${highlightMessageText.toString()})(document.body, event.data.query);
+          window.parent.postMessage({ type: 'reader-find-count', query: event.data.query, count: count }, '*');
+        } else if (event.data?.type === 'reader-find-select' && typeof event.data.index === 'number') {
+          var match = (${selectMessageMatch.toString()})(document.body, event.data.index);
+          if (match) window.parent.postMessage({ type: 'reader-find-match', top: match.top, height: match.height }, '*');
+        }
       });
 
       var lastSentHeight = 0;
@@ -548,6 +577,11 @@ ${processedHtml}
       }
     } else if (event.data?.type === 'iframe-background') {
       onBackground?.(typeof event.data.color === 'string' ? event.data.color : '')
+    } else if (event.data?.type === 'reader-find-count' && iframeElement) {
+      // An answer to an earlier query is out of date.
+      if (event.data.query === (messageFind.open ? messageFind.query : '') && Number.isInteger(event.data.count) && event.data.count >= 0) foundMatches(iframeElement, event.data.count)
+    } else if (event.data?.type === 'reader-find-match' && iframeElement) {
+      if (messageFind.open && Number.isFinite(event.data.top) && Number.isFinite(event.data.height)) revealFindMatch(iframeElement, iframeElement.getBoundingClientRect().top + event.data.top, event.data.height)
     } else if (event.data?.type === 'iframe-ready') {
       iframeReady = true
     } else if (event.data?.type === 'open-link') {

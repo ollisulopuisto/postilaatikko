@@ -3,7 +3,7 @@
   import { onMount, untrack, tick } from 'svelte'
   import Icon from '@iconify/svelte'
   import GlobalSearch from './lib/components/common/GlobalSearch.svelte'
-  import { messageFind } from './lib/components/viewer/messageFind.svelte'
+  import { messageFind, openMessageFind } from './lib/components/viewer/messageFind.svelte'
   import MessageList from './lib/components/list/MessageList.svelte'
   import ConversationViewer from './lib/components/viewer/ConversationViewer.svelte'
   import ToastContainer from './lib/components/ui/toast/ToastContainer.svelte'
@@ -52,7 +52,6 @@
   let globalSearchQuery = $state('')
   let searchWorkspace = $state(false)
   let searchActive = $state(false)
-  let findInput = $state<HTMLInputElement>()
   function openAllMail(query = '') {
     globalSearchQuery = query
     messageFind.open = false
@@ -60,8 +59,7 @@
   }
   function findInMessage() {
     if (!windowState.thread || messageFind.open) { openAllMail(messageFind.query); return }
-    messageFind.open = true
-    setTimeout(() => findInput?.focus(), 0)
+    openMessageFind()
   }
   async function submitAllMail(query: string) {
     searchWorkspace = true
@@ -428,13 +426,6 @@
     </section>
     {/if}
     <section class="mail-reader flex w-full flex-col flex-1 min-w-0 min-h-0" role="presentation" onclick={() => setFocusedPane('viewer')}>
-      {#if active && messageFind.open}
-        <div role="search" aria-label={$_('searchUI.find')} class="flex shrink-0 items-center gap-2 border-b border-border p-2">
-          <label for="window-reader-find">{$_('searchUI.find')}</label>
-          <input id="window-reader-find" bind:this={findInput} bind:value={messageFind.query} type="search" class="min-w-0 flex-1 rounded border border-border bg-background px-3 py-2" onkeydown={event => { if (event.key === 'Escape') { messageFind.open = false; event.stopPropagation() } }} />
-          <button type="button" aria-label={$_('searchUI.closeFind')} onclick={() => messageFind.open = false}>×</button>
-        </div>
-      {/if}
       {#if active && windowState.thread}
         {@const thread = windowState.thread}
         <ConversationViewer nativeOwnsMailActions={active && mailActive && getFocusedPane()==='viewer'} bind:this={viewer} threadId={thread.threadId} folderId={thread.folderId} accountId={thread.accountId} folderType={searchActive ? 'search' : windowState.scope.folderType}

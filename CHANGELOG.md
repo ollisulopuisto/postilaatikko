@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Find in message: a small box in the corner of the message replaces the full-width bar, so the message stays in place. It shows how many matches the whole thread has, and Enter, Shift+Enter or the arrows step through them.
+
 ## Postilaatikko 2026.12.22.1
 
 - Find in message: the "All mail" button is gone from the find bar. Pressing the find shortcut again still searches all mail with the same text.
