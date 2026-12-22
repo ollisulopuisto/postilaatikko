@@ -54,10 +54,49 @@ func TestDataFolderAndDatabaseNameHaveOneSource(t *testing.T) {
 	}
 }
 
-func TestDatabaseFileAndDefaultDataDir(t *testing.T) {
-	if got := DatabaseFile(filepath.Join("x", "y")); got != filepath.Join("x", "y", "aerion.db") {
-		t.Fatalf("DatabaseFile = %q", got)
+func TestResolveFolder(t *testing.T) {
+	root := t.TempDir()
+	f := StorageFolder{Old: filepath.Join(root, "Aerion"), New: filepath.Join(root, "Postilaatikko"), Data: true}
+	write := func(path string) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
 	}
+	if got := ResolveFolder(f); got != f.New {
+		t.Fatalf("new install: %s", got)
+	}
+	write(filepath.Join(f.Old, "device.db"))
+	write(filepath.Join(f.New, "someone-elses-file"))
+	if got := ResolveFolder(f); got != f.Old {
+		t.Fatalf("a folder of another program won: %s", got)
+	}
+	write(filepath.Join(f.New, "device.db"))
+	if got := ResolveFolder(f); got != f.New {
+		t.Fatalf("both installed: %s", got)
+	}
+}
+
+func TestDatabaseFileAndDefaultDataDir(t *testing.T) {
+	dataDir := t.TempDir()
+	expect := func(when, name string) {
+		t.Helper()
+		if got := DatabaseFile(dataDir); got != filepath.Join(dataDir, name) {
+			t.Fatalf("%s: DatabaseFile = %q", when, got)
+		}
+	}
+	expect("new install", "postilaatikko.db")
+	if err := os.WriteFile(filepath.Join(dataDir, "aerion.db"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	expect("before the rename", "aerion.db")
+	if err := os.Rename(filepath.Join(dataDir, "aerion.db"), filepath.Join(dataDir, "postilaatikko.db")); err != nil {
+		t.Fatal(err)
+	}
+	expect("after the rename", "postilaatikko.db")
 	paths, err := GetPaths()
 	if err != nil {
 		t.Fatal(err)

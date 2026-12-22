@@ -16,6 +16,7 @@ import (
 	"github.com/ollisulopuisto/postilaatikko/internal/perflog"
 	"github.com/ollisulopuisto/postilaatikko/internal/platform"
 	"github.com/ollisulopuisto/postilaatikko/internal/settings"
+	"github.com/ollisulopuisto/postilaatikko/internal/storagemove"
 	"github.com/wailsapp/wails/v2/pkg/options"
 	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
 	"github.com/wailsapp/wails/v2/pkg/options/linux"
@@ -118,6 +119,18 @@ func main() {
 	runMainMode(mailtoData, rawMailtoArg)
 }
 
+// moveStorage gives the data folder its current name, before anything opens a
+// file in it. When it cannot, the app goes on with the old names.
+func moveStorage() {
+	paths, err := platform.GetPaths()
+	if err != nil {
+		return
+	}
+	if err := storagemove.Move(paths.StorageFolders()); err != nil {
+		fmt.Fprintln(os.Stderr, "Data folder keeps its earlier name for now:", err)
+	}
+}
+
 // runMainMode runs the main application window
 func runMainMode(mailtoData *app.MailtoData, rawMailtoArg string) {
 	// Determine activation message: pass raw mailto URL if present, otherwise just "show"
@@ -144,6 +157,7 @@ func runMainMode(mailtoData *app.MailtoData, rawMailtoArg string) {
 		return
 	}
 	defer lock.Unlock()
+	moveStorage()
 	if *perfLogMode {
 		session, err := perflog.Start()
 		if err != nil {

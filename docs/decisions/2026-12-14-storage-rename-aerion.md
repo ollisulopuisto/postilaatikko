@@ -41,3 +41,14 @@ Steps, one PR each:
 
 - When to run it on the Cube (the helper restarts; no long downtime expected, unlike the one-row collapse).
 - One possible Keychain prompt on the first start after step 3.
+
+## Step 2 as built (2026-12-23)
+
+- `internal/storagemove` does the move; the app calls it right after the single-instance lock and before any file is opened.
+- It needs both mailbox locks. If a helper on the same computer has the mailbox open, nothing moves and the next start tries again.
+- The database's write-ahead log is folded in first, so a rename can never separate changes from the database.
+- `platform.ResolveFolder` and `platform.DatabaseFile` accept both names, so a stop after any single step still finds the mailbox. Tests stop it after each one.
+- No copy is made: a rename does not rewrite the database. Back up the folder before the first live run.
+- Changed from the plan: the app runs the move, not the helper. The helper only renames its own database, and only on request, because the Cube updates itself from `main`.
+- Windows is left on the old names.
+- Attachment paths stored in the database still say `Aerion` and work through the link. Step 5 must rewrite them before it removes the link.

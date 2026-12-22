@@ -29,6 +29,7 @@ import (
 	"github.com/ollisulopuisto/postilaatikko/internal/perflog"
 	"github.com/ollisulopuisto/postilaatikko/internal/scheduledsend"
 	"github.com/ollisulopuisto/postilaatikko/internal/servicebootstrap"
+	"github.com/ollisulopuisto/postilaatikko/internal/storagemove"
 )
 
 type allowFlags []string
@@ -192,6 +193,12 @@ func run(args []string) error {
 			return err
 		}
 	case "serve":
+		// Only on request: a helper on another computer updates itself.
+		if renamed, err := storagemove.RenameOnRequest(*data); err != nil {
+			fmt.Fprintln(os.Stderr, "The database keeps its earlier name for now:", err)
+		} else if renamed {
+			fmt.Fprintln(os.Stderr, "The database is now postilaatikko.db; the earlier name is a link to it.")
+		}
 		if err := prepareExistingServiceDatabase(*data, false); err != nil {
 			return err
 		}
