@@ -229,3 +229,39 @@ func TestScheduledSendContentNeedsDraftRead(t *testing.T) {
 		}
 	}
 }
+
+// #427: every change to the queue is announced, whoever made it, so open
+// windows need not poll.
+func TestScheduledSendChangesAreAnnounced(t *testing.T) {
+	_, store := scheduledAPIFixture(t)
+	announced := 0
+	changed := func() { announced++ }
+	mux := http.NewServeMux()
+	v1.MountScheduledSendRoutes(mux, &scheduledSendOperations{store: store, changed: changed}, func(http.ResponseWriter, *http.Request, v1.Capability) bool { return true })
+	expect := func(what string, want int) {
+		t.Helper()
+		if announced != want {
+			t.Fatalf("%s: announced %d times, want %d", what, announced, want)
+		}
+	}
+	id := uuid.NewString()
+	scheduledAPIRequest(t, mux, "POST", "/v1/scheduled-sends", id, scheduledAPIMessage(time.Now().Add(time.Hour)))
+	expect("schedule", 1)
+	scheduledAPIRequest(t, mux, "GET", "/v1/scheduled-sends", "", nil)
+	expect("list", 1)
+	scheduledAPIRequest(t, mux, "POST", "/v1/scheduled-sends/"+id+"/reschedule", "", v1.ScheduledSendReschedule{DueAt: time.Now().Add(2 * time.Hour).Format(time.RFC3339)})
+	expect("reschedule", 2)
+	scheduledAPIRequest(t, mux, "POST", "/v1/scheduled-sends/"+id+"/cancel", "", nil)
+	expect("cancel", 3)
+	scheduledAPIRequest(t, mux, "POST", "/v1/scheduled-sends/"+uuid.NewString()+"/cancel", "", nil)
+	expect("refused cancel", 3)
+
+	scheduledAPIRequest(t, mux, "POST", "/v1/scheduled-sends", uuid.NewString(), scheduledAPIMessage(time.Now().Add(1100*time.Millisecond)))
+	expect("schedule another", 4)
+	time.Sleep(2200 * time.Millisecond)
+	worker := &scheduledsend.Worker{Store: store, Transport: &recordingTransport{}, Changed: changed}
+	if ok, err := worker.ProcessNext(context.Background()); err != nil || !ok {
+		t.Fatalf("not sent: %v %v", ok, err)
+	}
+	expect("sent", 5)
+}

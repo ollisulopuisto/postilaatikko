@@ -1766,6 +1766,8 @@
     "deliveryTime": "Lähetysaika",
     "timezone": "Aikavyöhykkeesi",
     "connection": "Studio-yhteys",
+    "needsPairing": "Tämä laite on paritettu ennen kuin ajastus oli käytössä.",
+    "needsPairingHelp": "Jos haluat ajastaa viestejä, parita se uudelleen asetusten kohdassa Postipalvelu.",
     "viaService": "Postipalvelusi lähettää viestin valittuna ajankohtana.",
     "pairingHelp": "Luo tämän laitteen avain ja parita se Studiossa. Syötä sitten Studion apuohjelman avain ja siellä näkyvä tilitunniste. Vertaa apuohjelman avainta suoraan Studiossa ennen tallennusta.",
     "createKey": "Luo laitteen avain",

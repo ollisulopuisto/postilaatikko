@@ -1396,6 +1396,7 @@ export namespace app {
 	    clientKey: string;
 	    keyAvailable: boolean;
 	    viaMailboxService: boolean;
+	    needsPairing: boolean;
 	
 	    static createFrom(source: any = {}) {
 	        return new SendLaterSetup(source);
@@ -1407,6 +1408,7 @@ export namespace app {
 	        this.clientKey = source["clientKey"];
 	        this.keyAvailable = source["keyAvailable"];
 	        this.viaMailboxService = source["viaMailboxService"];
+	        this.needsPairing = source["needsPairing"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {

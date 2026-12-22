@@ -24,6 +24,9 @@ type SendLaterSetup struct {
 	// ViaMailboxService is true when Send later goes through the paired
 	// mailbox service, so the Studio connection needs no setup.
 	ViaMailboxService bool `json:"viaMailboxService"`
+	// NeedsPairing is true when the service would do it, but this device was
+	// paired before scheduling existed.
+	NeedsPairing bool `json:"needsPairing"`
 }
 
 // ScheduleResult retains a persisted job ID even when no authenticated helper
@@ -221,6 +224,7 @@ func (a *App) GetSendLaterSetup(accountID string) (SendLaterSetup, error) {
 		return setup, err
 	}
 	setup.ViaMailboxService = a.sendLaterViaService()
+	setup.NeedsPairing = a.sendLaterNeedsPairing()
 	return setup, nil
 }
 

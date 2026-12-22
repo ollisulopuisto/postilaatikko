@@ -486,7 +486,7 @@ func serve(ctx context.Context, store *scheduledsend.Store, transport scheduleds
 	if err := syncRuntime.StartTriageMaintenance(workerContext); err != nil {
 		return err
 	}
-	worker := &scheduledsend.Worker{Store: store, Transport: transport}
+	worker := &scheduledsend.Worker{Store: store, Transport: transport, Changed: syncRuntime.ScheduledSendsChanged}
 	if withSync {
 		syncRuntime.Start(workerContext)
 	}

@@ -26,6 +26,7 @@
   let keyAvailable = $state(false)
   let keyVerified = $state(false)
   let viaService = $state(false)
+  let needsPairing = $state(false)
   let configured = $state(false)
   let settingsOpen = $state(false)
   let due = $state('')
@@ -63,6 +64,7 @@
       viaService = !!setup.viaMailboxService
       configured = viaService || (!!helperKey && !!setup.config.endpoint && keyAvailable)
       keyVerified = configured
+      needsPairing = !!setup.needsPairing
       settingsOpen = !viaService && (setupOnly || !configured)
       jobs = await api.listScheduledMessages(id) || []
     } catch (err) {
@@ -192,6 +194,11 @@
 
     {#if viaService}
       <p data-testid="send-later-service-note" class="text-xs text-muted-foreground">{$_('sendLater.viaService')}</p>
+    {:else if needsPairing}
+      <div class="rounded-md border border-border p-3 text-sm" role="status">
+        <p class="font-medium">{$_('sendLater.needsPairing')}</p>
+        <p class="mt-1 text-xs text-muted-foreground">{$_('sendLater.needsPairingHelp')}</p>
+      </div>
     {:else}
     <details bind:open={settingsOpen} class="rounded-md border border-border p-3">
       <summary class="cursor-pointer text-sm font-medium">{$_('sendLater.connection')}</summary>

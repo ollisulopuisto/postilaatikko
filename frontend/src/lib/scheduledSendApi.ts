@@ -13,6 +13,7 @@ export interface SendLaterSetup {
   clientKey: string
   keyAvailable: boolean
   viaMailboxService?: boolean
+  needsPairing?: boolean
 }
 
 export interface ScheduledJob {

@@ -65,6 +65,18 @@ func (a *App) sendLaterViaService() bool {
 	return a.mailboxService.sendLaterProbe.Supported(probeCtx, key, scheduledSendLister(a.mailboxService.listScheduledSends))
 }
 
+// sendLaterNeedsPairing is true when the service is connected but this device's
+// pairing predates scheduling: pairing again is all it takes.
+func (a *App) sendLaterNeedsPairing() bool {
+	if a.sendLaterViaService() || a == nil || a.mailboxService == nil {
+		return false
+	}
+	a.mailboxService.mu.Lock()
+	key := a.mailboxService.endpoint
+	a.mailboxService.mu.Unlock()
+	return a.mailboxService.sendLaterProbe.Denied(key)
+}
+
 // ScheduleSend queues a prepared message on the connected service.
 func (c *mailboxServiceConnector) ScheduleSend(ctx context.Context, request v1.ScheduledSendRequest, idempotencyKey string) (*v1.ScheduledSendStatus, error) {
 	if c.scheduleSendFunc != nil {

@@ -12,7 +12,17 @@ import (
 
 // scheduledSendOperations adapts the helper's encrypted Send later queue to
 // the authenticated /v1/scheduled-sends routes.
-type scheduledSendOperations struct{ store *scheduledsend.Store }
+type scheduledSendOperations struct {
+	store *scheduledsend.Store
+	// changed announces a change to the queue; nil announces nothing.
+	changed func()
+}
+
+func (o *scheduledSendOperations) announce(err error) {
+	if err == nil && o.changed != nil {
+		o.changed()
+	}
+}
 
 // SetScheduledSends enables the /v1/scheduled-sends routes on the mailbox API
 // using the helper's durable queue. Call it before creating the API server.
@@ -20,7 +30,12 @@ func (r *SyncRuntime) SetScheduledSends(store *scheduledsend.Store) {
 	if r == nil || store == nil {
 		return
 	}
-	r.scheduledSends = &scheduledSendOperations{store: store}
+	r.scheduledSends = &scheduledSendOperations{store: store, changed: r.ScheduledSendsChanged}
+}
+
+// ScheduledSendsChanged tells connected clients that the Send later queue changed.
+func (r *SyncRuntime) ScheduledSendsChanged() {
+	r.publishChange(v1.EventScheduledSendChanged, "", "")
 }
 
 func (o *scheduledSendOperations) Schedule(ctx context.Context, jobID string, req v1.ScheduledSendRequest, dueAt time.Time, until *time.Time) (v1.ScheduledSendStatus, error) {
@@ -32,6 +47,7 @@ func (o *scheduledSendOperations) Schedule(ctx context.Context, jobID string, re
 		return v1.ScheduledSendStatus{}, v1.InvalidRequest(err.Error(), err)
 	}
 	status, err := o.store.ScheduleLocal(ctx, jobID, delivery)
+	o.announce(err)
 	return o.pending(ctx, status, err)
 }
 
@@ -65,11 +81,13 @@ func (o *scheduledSendOperations) Content(ctx context.Context, jobID string) (v1
 
 func (o *scheduledSendOperations) Cancel(ctx context.Context, jobID string) (v1.ScheduledSendStatus, error) {
 	status, err := o.store.CancelLocal(ctx, jobID)
+	o.announce(err)
 	return scheduledStatus(status, err)
 }
 
 func (o *scheduledSendOperations) Reschedule(ctx context.Context, jobID string, dueAt time.Time) (v1.ScheduledSendStatus, error) {
 	status, err := o.store.RescheduleLocal(ctx, jobID, dueAt)
+	o.announce(err)
 	return o.pending(ctx, status, err)
 }
 

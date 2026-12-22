@@ -67,6 +67,7 @@ func TestMailboxEventsReachTheUI(t *testing.T) {
 			{Sequence: 3, Type: v1.EventMailboxChanged, AccountID: "b", FolderID: "work"},
 			{Sequence: 4, Type: v1.EventTriageChanged},
 			{Sequence: 5, Type: v1.EventResync},
+			{Sequence: 6, Type: v1.EventScheduledSendChanged},
 		} {
 			if err := on(ev); err != nil {
 				return err
@@ -94,7 +95,7 @@ func TestMailboxEventsReachTheUI(t *testing.T) {
 		t.Fatalf("folder:synced = %v, want one per changed folder", synced)
 	}
 	names := rec.names()
-	for _, want := range []string{"readLater:refresh", "replyLater:refresh", "mail:reconciled"} {
+	for _, want := range []string{"readLater:refresh", "replyLater:refresh", "mail:reconciled", "scheduled:changed"} {
 		found := false
 		for _, n := range names {
 			found = found || n == want

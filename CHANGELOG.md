@@ -4,6 +4,9 @@
 
 - Compose: a file dropped on the text of a Markdown message is attached. Before, it was ignored without a word, or a text file's contents were pasted into the message. Markdown is the default format.
 - Compose: a name dragged between To, Cc and Bcc can be dropped anywhere on the field's row, and the row lights up. Before, it had to land exactly on another name or the text box. Cc and Bcc appear while you drag, and a name dropped elsewhere stays where it was.
+- Send later: the Scheduled view and the thread update as soon as a scheduled message is added, moved, cancelled or sent, also from another window or device. Needs the new helper.
+- Send later: a device paired with the helper before scheduling existed is told to pair again, instead of being shown the old Studio setup.
+- Shortcut list and menus: "Kohdista ketjuun" has the same target icon as its button.
 - Threads: a reply you have scheduled shows at the end of its thread as a dashed bubble with its text and sending time. You can change the time there, or edit the message: it is saved as a draft first and only then taken off the schedule. Needs this version of both the app and the mailbox helper.
 - Release build (macOS): packaging waits when the system still holds the disk image, instead of failing the whole build. This stopped the Intel build of 2026.12.22.3.
 

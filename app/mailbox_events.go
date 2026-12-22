@@ -69,6 +69,9 @@ func relayMailboxEvents(ctx context.Context, subscribe subscribeFunc, emit func(
 		case v1.EventResync:
 			// Events were missed: every list reloads from the helper.
 			emit("mail:reconciled", map[string]any{"state": "reset_required"})
+			emit("scheduled:changed", nil)
+		case v1.EventScheduledSendChanged:
+			emit("scheduled:changed", nil)
 		case v1.EventTriageChanged:
 			emit("readLater:refresh", nil)
 			emit("replyLater:refresh", nil)

@@ -25,6 +25,16 @@ type Lister interface {
 type Probe struct {
 	mu    sync.Mutex
 	known map[string]bool
+	// denied marks connections whose grant lacks the schedule scopes.
+	denied map[string]bool
+}
+
+// Denied reports whether the helper behind key serves scheduled sends but not
+// to this device. Ask after Supported.
+func (p *Probe) Denied(key string) bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.denied[key]
 }
 
 // Supported reports whether the helper behind key serves scheduled sends.
@@ -42,6 +52,14 @@ func (p *Probe) Supported(ctx context.Context, key string, api Lister) bool {
 		return true
 	case definitelyUnsupported(err):
 		p.store(key, false)
+		if statusOf(err) == http.StatusForbidden {
+			p.mu.Lock()
+			if p.denied == nil {
+				p.denied = map[string]bool{}
+			}
+			p.denied[key] = true
+			p.mu.Unlock()
+		}
 	}
 	return false
 }
@@ -49,7 +67,7 @@ func (p *Probe) Supported(ctx context.Context, key string, api Lister) bool {
 // Reset forgets every cached answer, for example after the connection changes.
 func (p *Probe) Reset() {
 	p.mu.Lock()
-	p.known = nil
+	p.known, p.denied = nil, nil
 	p.mu.Unlock()
 }
 
@@ -63,13 +81,18 @@ func (p *Probe) store(key string, value bool) {
 }
 
 func definitelyUnsupported(err error) bool {
+	code := statusOf(err)
+	return code == http.StatusNotFound || code == http.StatusForbidden
+}
+
+func statusOf(err error) int {
 	var api *client.APIError
 	if errors.As(err, &api) {
-		return api.StatusCode == http.StatusNotFound || api.StatusCode == http.StatusForbidden
+		return api.StatusCode
 	}
 	var plain *client.HTTPError
 	if errors.As(err, &plain) {
-		return plain.StatusCode == http.StatusNotFound || plain.StatusCode == http.StatusForbidden
+		return plain.StatusCode
 	}
-	return false
+	return 0
 }

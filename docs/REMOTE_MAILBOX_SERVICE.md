@@ -79,9 +79,9 @@ Limits to know about:
 - The Scheduled pane lists service jobs together with legacy ones, sorted by due time. While a message is pending, the helper returns its account, sender, recipients and subject. Once it is sent or cancelled the helper keeps nothing readable, so those rows show state and time only.
 - Cancel, refresh and reschedule work on service jobs. Once the helper has started delivery it answers 409, and the desktop shows "This message is already being sent and can no longer be changed." Retry does not apply; the helper retries on its own.
 - Messages are prepared without the local S/MIME and PGP stores, so signing or encrypting a scheduled message is refused on the service route.
-- Remote-mode drafts are not cleaned up automatically after a service job is queued.
-- Status is read by polling; `scheduledsend.changed` events are not wired yet. The list shows at most the helper's first 100 jobs.
-- If a create call times out, check the Scheduled pane before scheduling again, or the message may be sent twice.
+- The draft is deleted once the helper has confirmed the job. Editing a scheduled reply in its thread saves it as a draft again before cancelling the job.
+- Every change to the queue is announced on the event stream as `scheduledsend.changed`, and open windows reload. A device paired before scheduling existed is told to pair again. The list shows at most the helper's first 100 jobs.
+- If a create call times out, scheduling the same draft for the same time again does not create a second job.
 
 ## What runs on each computer
 

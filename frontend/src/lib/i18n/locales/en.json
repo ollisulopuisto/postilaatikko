@@ -1766,6 +1766,8 @@
     "deliveryTime": "Delivery time",
     "timezone": "Your timezone",
     "connection": "Studio connection",
+    "needsPairing": "This device was paired before scheduling was available.",
+    "needsPairingHelp": "To schedule messages, pair it again in Settings under Mailbox service.",
     "viaService": "Sent by your mailbox service at the chosen time.",
     "pairingHelp": "Create this device key, pair it on your Studio, then enter the helper key and the account ID shown there. Verify the helper key directly on the Studio before saving.",
     "createKey": "Create device key",
