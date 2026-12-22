@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"sync"
@@ -129,5 +130,87 @@ func remoteDraftConnector(endpoint string) *mailboxServiceConnector {
 		statusFunc: func(context.Context) MailboxServiceStatus {
 			return MailboxServiceStatus{Connected: true, Capabilities: []string{"draft.read", "draft.write"}}
 		},
+	}
+}
+
+// The main window keeps its own editor until the new window has the draft. A
+// window that does not get there is closed, so two editors never share a draft.
+func TestPopOutWaitsUntilTheWindowHasTheDraft(t *testing.T) {
+	ready := func(draftID, failure string) func(*App, chan struct{}) {
+		return func(a *App, _ chan struct{}) {
+			msg, err := ipc.NewMessage(ipc.TypeComposerReady, ipc.ComposerReadyPayload{DraftID: draftID, Error: failure})
+			if err != nil {
+				t.Error(err)
+			}
+			a.handleIPCMessage("composer", msg)
+		}
+	}
+	for _, tc := range []struct {
+		name     string
+		happens  func(*App, chan struct{})
+		wantErr  bool
+		wantKill bool
+	}{
+		{"window has the draft", ready("d1", ""), false, false},
+		{"window could not load it", ready("d1", "helper timed out"), true, true},
+		{"window crashed", func(_ *App, exited chan struct{}) { close(exited) }, true, false},
+		{"another window is ready", ready("d2", ""), true, true},
+		{"nothing is heard", func(*App, chan struct{}) {}, true, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			a := &App{ctx: context.Background()}
+			exited := make(chan struct{})
+			killed := false
+			opened := a.expectComposer("d1")
+			tc.happens(a, exited)
+			err := a.awaitComposer("d1", opened, exited, func() { killed = true }, 50*time.Millisecond)
+			if (err != nil) != tc.wantErr || killed != tc.wantKill {
+				t.Fatalf("err=%v killed=%v", err, killed)
+			}
+			if len(a.composerOpening) != 0 {
+				t.Fatal("the wait was not cleaned up")
+			}
+		})
+	}
+}
+
+// A window that cannot be started is an error: the main window used to be
+// told it had opened, and closed the only editor.
+func TestOpenComposerWindowReportsThatItCouldNotStart(t *testing.T) {
+	if err := (&App{ctx: context.Background()}).OpenComposerWindow("acc", "new", "", "d1", ""); err == nil {
+		t.Fatal("want an error")
+	}
+}
+
+type readyParent struct {
+	scriptedParent
+	sent []ipc.ComposerReadyPayload
+}
+
+func (p *readyParent) Send(msg ipc.Message) error {
+	var payload ipc.ComposerReadyPayload
+	if msg.Type == ipc.TypeComposerReady {
+		_ = msg.ParsePayload(&payload)
+		p.sent = append(p.sent, payload)
+	}
+	return nil
+}
+
+func TestComposerWindowSaysWhetherItGotTheDraft(t *testing.T) {
+	parent := &readyParent{}
+	parent.replies = []func() (*ipc.Message, error){
+		func() (*ipc.Message, error) { return nil, errors.New("helper timed out") },
+		func() (*ipc.Message, error) {
+			raw, err := json.Marshal(DraftEditResult{DraftID: "canonical", Message: &smtp.ComposeMessage{Subject: "Kesken"}})
+			return &ipc.Message{Payload: raw}, err
+		},
+	}
+	c := NewComposerApp(ComposerConfig{AccountID: "a", DraftID: "d1"}, nil)
+	c.ctx, c.ipcClient = context.Background(), parent
+	_, _ = c.GetDraft()
+	_, _ = c.GetDraft()
+	if len(parent.sent) != 2 || parent.sent[0].DraftID != "d1" || parent.sent[0].Error == "" ||
+		parent.sent[1].DraftID != "d1" || parent.sent[1].Error != "" {
+		t.Fatalf("sent %+v", parent.sent)
 	}
 }

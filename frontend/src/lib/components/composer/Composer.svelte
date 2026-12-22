@@ -508,6 +508,7 @@
     await historyRefreshNav()
   }
   let lastContent = ''  // Track content changes to avoid unnecessary saves
+  let editedDuringStartup = false
 
   // Computed draft status indicator
   let draftStatusIcon = $derived.by(() => {
@@ -848,6 +849,9 @@
   // Note: All expensive operations (hasContent, getContentHash) are inside the timeout
   // to avoid lag on every keystroke
   function scheduleDraftSave() {
+    // The new window is taking the draft over; saving here would race it.
+    if (poppingOut) return
+
     // Clear any pending save
     if (saveTimeoutId) {
       clearTimeout(saveTimeoutId)
@@ -1157,7 +1161,9 @@
       signatureSelectionReady = true
       if (initialMessage) {
         // Capture only after restored state and the initial signature settle.
-        lastContent = getContentHash()
+        // Text typed meanwhile (startup waits for the helper) is not saved yet.
+        lastContent = editedDuringStartup ? '' : getContentHash()
+        if (editedDuringStartup) scheduleDraftSave()
       }
       // Recipient repair always returns focus to To; otherwise replies focus
       // the body and new/forward messages focus the recipient field.
@@ -2026,15 +2032,30 @@
       return
     }
 
+    if (poppingOut) return
     poppingOut = true
+    if (saveTimeoutId) {
+      clearTimeout(saveTimeoutId)
+      saveTimeoutId = null
+    }
 
     try {
+      // A save already running may be creating the draft: wait for its ID, or
+      // the save below would create a second one.
+      if (isSaving) await savingComplete
+
       // Save draft first to get a draft ID
+      const contentHash = getContentHash()
       const message = buildMessage()
       const result = await api.saveDraft(activeAccountId, message, currentDraftId || '')
       const savedDraftId = result.id
+      const hadNoDraftId = !currentDraftId
+      currentDraftId = savedDraftId
+      if (hadNoDraftId && savedDraftId) historyCtl?.moveKey(historyDraftKey())
+      lastContent = contentHash
 
-      // Open detached composer window with the active account
+      // Resolves once the new window has the draft. Until then this panel
+      // stays, locked; if the window fails, it is the editor again.
       await api.openComposerWindow(
         activeAccountId,
         getDisplayMode(),
@@ -2506,6 +2527,9 @@
   ondrop={handleDrop}
   role="region"
   aria-label={$_('aria.emailComposer')}
+  oninput={() => { if (!signatureSelectionReady) editedDuringStartup = true }}
+  aria-busy={poppingOut}
+  inert={poppingOut}
   data-composer-root bind:this={composerRoot}
 >
   {#if historyPanelOpen}

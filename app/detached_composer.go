@@ -78,6 +78,7 @@ type ComposerApp struct {
 	initDone       chan struct{}
 	ipcReadyOnce   goSync.Once
 	initDoneOnce   goSync.Once
+	openedDraftID  string               // the draft ID the main window asked for
 	initialMessage *smtp.ComposeMessage // draft content loaded at startup, handed out once
 
 	// Composer state
@@ -94,8 +95,9 @@ type ComposerApp struct {
 // NewComposerApp creates a new ComposerApp with the given configuration.
 func NewComposerApp(config ComposerConfig, debugModeFn func() bool) *ComposerApp {
 	c := &ComposerApp{
-		config:    config,
-		debugMode: debugModeFn,
+		config:        config,
+		openedDraftID: config.DraftID,
+		debugMode:     debugModeFn,
 	}
 	c.ipcReady = make(chan struct{})
 	c.initDone = make(chan struct{})
@@ -145,7 +147,9 @@ func (c *ComposerApp) connectAndLoad(ctx context.Context) {
 	if err := c.loadInitialData(); err != nil {
 		log.Error().Err(err).Msg("Failed to load initial data")
 	}
-	c.notifyReady()
+	if c.openedDraftID == "" {
+		c.notifyReady(nil) // with a draft, GetDraft reports whether it loaded
+	}
 }
 
 func (c *ComposerApp) markIPCReady() { c.ipcReadyOnce.Do(func() { close(c.ipcReady) }) }
@@ -351,13 +355,18 @@ func (c *ComposerApp) loadInitialData() error {
 	return nil
 }
 
-// notifyReady sends a ready notification to the main window.
-func (c *ComposerApp) notifyReady() {
+// notifyReady tells the main window that this one can take over, or that its
+// draft did not load.
+func (c *ComposerApp) notifyReady(loadErr error) {
 	if c.ipcClient == nil {
 		return
 	}
 
-	msg, err := ipc.NewMessage(ipc.TypeComposerReady, nil)
+	payload := ipc.ComposerReadyPayload{DraftID: c.openedDraftID}
+	if loadErr != nil {
+		payload.Error = loadErr.Error()
+	}
+	msg, err := ipc.NewMessage(ipc.TypeComposerReady, payload)
 	if err != nil {
 		return
 	}
@@ -511,8 +520,11 @@ func (c *ComposerApp) GetOriginalMessage() (*message.Message, error) {
 // GetDraft returns the current draft being edited. When the draft did not load
 // at startup it is loaded again; the window must never show an empty message
 // in its place, because saving or discarding that would destroy the draft.
-func (c *ComposerApp) GetDraft() (*smtp.ComposeMessage, error) {
+func (c *ComposerApp) GetDraft() (message *smtp.ComposeMessage, err error) {
 	c.waitInit()
+	if c.openedDraftID != "" {
+		defer func() { c.notifyReady(err) }()
+	}
 	if c.currentDraft == nil && c.initialMessage == nil && c.config.DraftID != "" {
 		if err := c.loadInitialData(); err != nil {
 			return nil, err

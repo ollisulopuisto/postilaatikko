@@ -1,6 +1,8 @@
 package app
 
 import (
+	"errors"
+	"fmt"
 	"strings"
 	"time"
 
@@ -82,4 +84,72 @@ func (a *App) composerDraftForWindow(accountID, ref string) (*DraftEditResult, e
 	}
 	a.composerCallMu.Unlock()
 	return a.GetComposerDraftForEdit(accountID, ref)
+}
+
+// composerOpenTimeout covers starting the window and one full helper timeout.
+const composerOpenTimeout = 45 * time.Second
+
+// expectComposer registers interest in the window about to open a draft.
+func (a *App) expectComposer(draftID string) chan error {
+	opened := make(chan error, 1)
+	a.composerCallMu.Lock()
+	defer a.composerCallMu.Unlock()
+	if a.composerOpening == nil {
+		a.composerOpening = map[string]chan error{}
+	}
+	a.composerOpening[draftID] = opened
+	return opened
+}
+
+func (a *App) forgetComposer(draftID string, opened chan error) {
+	a.composerCallMu.Lock()
+	defer a.composerCallMu.Unlock()
+	if opened != nil && a.composerOpening[draftID] == opened {
+		delete(a.composerOpening, draftID)
+	}
+}
+
+// composerReady passes a window's answer to whoever opened it.
+func (a *App) composerReady(payload ipc.ComposerReadyPayload) {
+	a.composerCallMu.Lock()
+	defer a.composerCallMu.Unlock()
+	opened := a.composerOpening[payload.DraftID]
+	if opened == nil {
+		return
+	}
+	delete(a.composerOpening, payload.DraftID)
+	if payload.Error != "" {
+		opened <- fmt.Errorf("compose window could not load the draft: %s", payload.Error)
+		return
+	}
+	opened <- nil
+}
+
+// awaitComposer waits until the new window has the draft. A window that fails
+// or takes too long is closed: the caller goes on editing the same draft, and
+// two editors would overwrite each other.
+func (a *App) awaitComposer(draftID string, opened chan error, exited <-chan struct{}, kill func(), timeout time.Duration) error {
+	defer a.forgetComposer(draftID, opened)
+	timer := time.NewTimer(timeout)
+	defer timer.Stop()
+	select {
+	case err := <-opened:
+		if err != nil {
+			kill()
+		}
+		return err
+	case <-exited:
+		return errors.New("compose window closed before it had the draft")
+	case <-timer.C:
+	}
+	a.forgetComposer(draftID, opened)
+	select {
+	case err := <-opened: // answered just as the time ran out
+		if err == nil {
+			return nil
+		}
+	default:
+	}
+	kill()
+	return errors.New("compose window took too long to load the draft")
 }

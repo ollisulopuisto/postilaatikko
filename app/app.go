@@ -279,9 +279,10 @@ type App struct {
 	syncCancelled      bool                          // set by CancelAllSyncs to stop SyncAllComplete loop
 	wakeSyncing        bool                          // guards syncAfterWake against concurrent calls
 	syncMu             goSync.Mutex                  // protects sync maps
-	composerCallMu     goSync.Mutex                  // protects the two fields below
+	composerCallMu     goSync.Mutex                  // protects the three fields below
 	composerCallTail   map[string]chan struct{}      // last ordered call per compose window
 	lastSavedDraft     *draftHandover                // for the next popped-out compose window
+	composerOpening    map[string]chan error         // compose windows awaited, by draft ID
 	bodyPrefetchMu     goSync.Mutex
 	bodyPrefetchQueues map[string]*folderBodyPrefetchQueue
 	bodyPrefetchSlots  chan struct{}
