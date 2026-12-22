@@ -27,6 +27,7 @@
   let keyVerified = $state(false)
   let viaService = $state(false)
   let needsPairing = $state(false)
+  let atRiskId = $state('')
   let configured = $state(false)
   let settingsOpen = $state(false)
   let due = $state('')
@@ -106,7 +107,8 @@
     error = ''
     try {
       const result = await api.updateScheduledMessage(job.id, action)
-      error = result.error || ''
+      atRiskId = result.textAtRisk ? job.id : ''
+      error = result.textAtRisk ? $_('sendLater.textAtRisk') : result.error || ''
       jobs = await api.listScheduledMessages(accountId) || []
     } catch (err) {
       error = String(err)
@@ -251,7 +253,11 @@
                   <button type="button" onclick={() => update(job, 'retry')} disabled={busy} class="underline disabled:opacity-50">{$_('sendLater.retry')}</button>
                 {/if}
                 {#if ['queued', 'retry', 'awaiting_ack', 'reschedule_awaiting_ack'].includes(job.state)}
-                  <button type="button" onclick={() => update(job, 'cancel')} disabled={busy} class="underline disabled:opacity-50">{$_('sendLater.cancelDelivery')}</button>
+                  {#if atRiskId === job.id}
+                    <button type="button" onclick={() => update(job, 'cancel_discard')} disabled={busy} class="text-destructive underline disabled:opacity-50">{$_('sendLater.cancelAnyway')}</button>
+                  {:else}
+                    <button type="button" onclick={() => update(job, 'cancel')} disabled={busy} class="underline disabled:opacity-50">{$_('sendLater.cancelDelivery')}</button>
+                  {/if}
                 {/if}
               </div>
             </li>
