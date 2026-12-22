@@ -372,7 +372,7 @@
   [data-theme="dark"] .message-list-scroll [data-conversation-row] {
     margin-block: calc(var(--list-card-gap) / 2);
     border: 1px solid transparent !important;
-    border-radius: 0.75rem;
+    border-radius: var(--radius-md);
   }
 
   [data-theme="dark"] .spark-viewer-toolbar {
@@ -430,7 +430,7 @@
   [data-theme="dark"] .spark-message-card {
     background: #27292f;
     border-color: #3a3d45;
-    border-radius: 1.25rem;
+    border-radius: var(--radius-lg);
     box-shadow: 0 10px 30px rgb(0 0 0 / 0.12);
   }
 
@@ -1755,10 +1755,6 @@ mark {
 
 .inbox-chronological-items {
   padding: 0;
-}
-
-[data-theme="dark"] .inbox-display-chronological [data-conversation-row] {
-  border-radius: 0.65rem;
 }
 
 .inbox-display-category[data-category="people"] .inbox-category-icon {

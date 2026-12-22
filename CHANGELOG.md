@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Look: message bubbles and list rows have tighter corners, the same as in the Selkeä design system (bubbles 10 px, every list row 6 px).
+
 ## Postilaatikko 2026.12.22.4
 
 - Compose: a file dropped on the text of a Markdown message is attached. Before, it was ignored without a word, or a text file's contents were pasted into the message. Markdown is the default format.
