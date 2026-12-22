@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"mime"
+	"net/http"
 	"net/mail"
 	"slices"
 	"strings"
@@ -114,9 +115,24 @@ func (a *App) EditScheduledMessage(id string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	message, err := composeFromScheduled(content)
+	draftID, _, err := a.scheduledToDraft(api, id, content)
 	if err != nil {
 		return "", err
+	}
+	a.scheduledChanged(nil)
+	return draftID, nil
+}
+
+// errDraftNotSaved means the message is still scheduled: nothing was changed.
+var errDraftNotSaved = errors.New("the message is still scheduled; its draft could not be saved")
+
+// scheduledToDraft saves a scheduled message as a draft and only then takes it
+// off the queue, which holds the only copy.
+func (a *App) scheduledToDraft(api sendlaterservice.Manager, id string, content *v1.ScheduledSendContent) (string, scheduledsend.ClientJob, error) {
+	var none scheduledsend.ClientJob
+	message, err := composeFromScheduled(content)
+	if err != nil {
+		return "", none, fmt.Errorf("%w: %w", errDraftNotSaved, err)
 	}
 	if identities, err := a.GetIdentities(content.AccountID); err == nil {
 		for _, identity := range identities {
@@ -128,23 +144,45 @@ func (a *App) EditScheduledMessage(id string) (string, error) {
 	}
 	saved, err := a.SaveDraft(content.AccountID, *message, "")
 	if err != nil {
-		return "", fmt.Errorf("the message is still scheduled; its draft could not be saved: %w", err)
+		return "", none, fmt.Errorf("%w: %w", errDraftNotSaved, err)
 	}
-	if _, err := sendlaterservice.Cancel(a.ctx, api, id); err != nil {
+	job, err := sendlaterservice.Cancel(a.ctx, api, id)
+	if err != nil {
 		// Only a clear refusal means the queue still has the message. After a
 		// lost answer it may be cancelled, and this draft the only copy.
 		var refused *automationclient.APIError
 		if !errors.As(err, &refused) && !sendlaterservice.IsRefusal(err) {
-			return "", fmt.Errorf("could not confirm that the scheduled message was stopped; its text is in Drafts: %w", err)
+			return "", none, fmt.Errorf("could not confirm that the scheduled message was stopped; its text is in Drafts: %w", err)
 		}
 		if deleteErr := a.removeSavedDraft(a.ctx, content.AccountID, saved.Draft); deleteErr != nil {
 			log := logging.WithComponent("app")
 			log.Warn().Err(deleteErr).Msg("Could not remove the draft of a message that is still scheduled")
 		}
-		return "", err
+		return "", none, err
 	}
-	a.scheduledChanged(nil)
-	return saved.Draft.ID, nil
+	return saved.Draft.ID, job, nil
+}
+
+// cancelKeepingText stops a scheduled message and keeps it as a draft. When the
+// text cannot be kept the message stays scheduled and the result says so; the
+// user may then stop it anyway with "cancel_discard".
+func (a *App) cancelKeepingText(ctx context.Context, api sendlaterservice.Manager, id string) (ScheduleResult, error) {
+	var result ScheduleResult
+	content, err := api.GetScheduledSendContent(ctx, id)
+	if err == nil {
+		_, result.Job, err = a.scheduledToDraft(api, id, content)
+		if errors.Is(err, errDraftNotSaved) {
+			return ScheduleResult{Error: err.Error(), TextAtRisk: true}, nil
+		}
+		return result, err
+	}
+	var api404 *automationclient.APIError
+	if errors.As(err, &api404) && api404.StatusCode == http.StatusNotFound {
+		// Not pending any more: there is no text, and the answer says why.
+		result.Job, err = sendlaterservice.Cancel(ctx, api, id)
+		return result, err
+	}
+	return ScheduleResult{Error: err.Error(), TextAtRisk: true}, nil
 }
 
 func (a *App) removeSavedDraft(ctx context.Context, accountID string, saved *draft.Draft) error {

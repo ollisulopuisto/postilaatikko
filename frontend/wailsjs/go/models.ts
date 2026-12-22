@@ -1362,6 +1362,7 @@ export namespace app {
 	export class ScheduleResult {
 	    job: scheduledsend.ClientJob;
 	    error?: string;
+	    textAtRisk?: boolean;
 	
 	    static createFrom(source: any = {}) {
 	        return new ScheduleResult(source);
@@ -1371,6 +1372,7 @@ export namespace app {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.job = this.convertValues(source["job"], scheduledsend.ClientJob);
 	        this.error = source["error"];
+	        this.textAtRisk = source["textAtRisk"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
