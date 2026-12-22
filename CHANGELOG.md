@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Find in message: the "All mail" button is gone from the find bar. Pressing the find shortcut again still searches all mail with the same text.
+
 ## Postilaatikko 2026.12.21.1
 
 - Snooze: the Snooze dialog opened from the message context menu closes after you confirm or pick a preset. Before, it stayed open as if nothing had happened, although the conversation was snoozed.
