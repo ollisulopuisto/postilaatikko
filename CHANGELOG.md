@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Release build (macOS): packaging waits when the system still holds the disk image, instead of failing the whole build. This stopped the Intel build of 2026.12.22.3.
+
 ## Postilaatikko 2026.12.22.3
 
 - Compose panel: collapse it to a small bar with the arrow in its title bar, or move it by dragging the title bar (or with the arrow keys on the grip), so you can read the message you are answering. A collapsed message keeps its text. Starting a new message or reply brings it back instead of replacing it.
