@@ -10,7 +10,8 @@ import (
 )
 
 // ConversationSearchRequest asks the helper's indexed header cache for one
-// bounded page of results within a unified system folder.
+// bounded page of results within all inboxes, one folder or a unified system
+// folder.
 type ConversationSearchRequest struct {
 	Scope  views.Scope `json:"scope"`
 	Query  string      `json:"query"`
@@ -25,12 +26,25 @@ type ConversationSearchPage struct {
 	TotalCount int                                 `json:"totalCount"`
 }
 
-// ConversationSearchOperations searches a helper-owned unified system folder.
+// ConversationSearchOperations searches helper-owned folders.
 type ConversationSearchOperations interface {
 	SearchConversationsUnifiedFolder(folderType, query string, offset, limit int, filter string) ([]*message.ConversationSearchResult, int, error)
+	SearchConversationsUnifiedInbox(query string, offset, limit int, filter string) ([]*message.ConversationSearchResult, int, error)
+	SearchConversationsFolder(accountID, folderID, query string, offset, limit int, filter string) ([]*message.ConversationSearchResult, int, error)
 }
 
-// MountConversationSearchRoute mounts bounded unified-folder header search.
+func searchConversationScope(ops ConversationSearchOperations, req ConversationSearchRequest) ([]*message.ConversationSearchResult, int, error) {
+	switch req.Scope.Kind {
+	case views.ScopeAllInboxes:
+		return ops.SearchConversationsUnifiedInbox(req.Query, req.Offset, req.Limit, req.Filter)
+	case views.ScopeFolder:
+		return ops.SearchConversationsFolder(req.Scope.AccountID, req.Scope.FolderID, req.Query, req.Offset, req.Limit, req.Filter)
+	default:
+		return ops.SearchConversationsUnifiedFolder(req.Scope.FolderType, req.Query, req.Offset, req.Limit, req.Filter)
+	}
+}
+
+// MountConversationSearchRoute mounts bounded folder header search.
 func MountConversationSearchRoute(mux RouteMux, ops ConversationSearchOperations, requireCap func(http.ResponseWriter, *http.Request, Capability) bool) {
 	mux.HandleFunc("POST /v1/conversations/search", func(w http.ResponseWriter, r *http.Request) {
 		if !requireCap(w, r, CapabilityMailRead) {
@@ -41,8 +55,8 @@ func MountConversationSearchRoute(mux RouteMux, ops ConversationSearchOperations
 			writeHeaderError(w, r, http.StatusBadRequest, CodeInvalidRequest, "Malformed request body", false)
 			return
 		}
-		if err := request.Scope.Validate(); err != nil || request.Scope.Kind != views.ScopeUnifiedFolder {
-			writeHeaderError(w, r, http.StatusBadRequest, CodeInvalidRequest, "Search requires a supported unified-folder scope", false)
+		if err := request.Scope.Validate(); err != nil || (request.Scope.Kind != views.ScopeUnifiedFolder && request.Scope.Kind != views.ScopeAllInboxes && request.Scope.Kind != views.ScopeFolder) {
+			writeHeaderError(w, r, http.StatusBadRequest, CodeInvalidRequest, "Search requires all_inboxes, a folder or a supported unified-folder scope", false)
 			return
 		}
 		request.Query = strings.TrimSpace(request.Query)
@@ -62,7 +76,7 @@ func MountConversationSearchRoute(mux RouteMux, ops ConversationSearchOperations
 			writeHeaderError(w, r, http.StatusBadRequest, CodeInvalidRequest, "Unsupported conversation filter", false)
 			return
 		}
-		results, count, err := ops.SearchConversationsUnifiedFolder(request.Scope.FolderType, request.Query, request.Offset, request.Limit, request.Filter)
+		results, count, err := searchConversationScope(ops, request)
 		if err != nil {
 			writeHeaderError(w, r, http.StatusInternalServerError, CodeInternal, "Failed to search conversations", true)
 			return
