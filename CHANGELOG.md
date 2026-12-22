@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Helper, Gmail: mail you have moved to Trash no longer comes back in All Mail as unread. Messages already filed in both places are corrected at the next syncs.
+
 ## Postilaatikko 2026.12.22.4
 
 - Compose: a file dropped on the text of a Markdown message is attached. Before, it was ignored without a word, or a text file's contents were pasted into the message. Markdown is the default format.
