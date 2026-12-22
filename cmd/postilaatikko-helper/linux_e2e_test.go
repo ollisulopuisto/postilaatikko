@@ -33,6 +33,7 @@ import (
 	"github.com/ollisulopuisto/postilaatikko/internal/certificate"
 	"github.com/ollisulopuisto/postilaatikko/internal/database"
 	"github.com/ollisulopuisto/postilaatikko/internal/pairing"
+	"github.com/ollisulopuisto/postilaatikko/internal/platform"
 )
 
 // TestLinuxSetupPairAndAddAccount drives a built helper binary on a real
@@ -195,7 +196,7 @@ func TestLinuxScheduledSendE2E(t *testing.T) {
 		t.Fatalf("CreateAccount: %v", err)
 	}
 
-	db, err := database.Open(filepath.Join(data, "aerion.db"))
+	db, err := database.Open(platform.DatabaseFile(data))
 	if err != nil {
 		t.Fatalf("open helper db: %v", err)
 	}
