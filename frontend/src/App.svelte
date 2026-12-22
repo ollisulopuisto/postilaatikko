@@ -495,6 +495,7 @@
   function expandCollapsedComposer(): boolean {
     if (!showComposer || !composerCollapsed) return false
     composerCollapsed = false
+    addToast({ type: 'info', message: $_('composer.finishFirst') })
     return true
   }
   let composerAccountId = $state<string | null>(null)
@@ -1572,6 +1573,8 @@
     const accountId = resolveAccountId(selectedConversationAccountId) || resolveAccountId(selectedAccountId)
     if (!accountId) return
 
+    if (expandCollapsedComposer()) return
+
     composerAccountId = accountId
     composerDraftId = null
     // Create a minimal ComposeMessage with just the To address
@@ -1617,6 +1620,8 @@
       OpenComposerWindow(accountId, 'new', '', '', rawMailtoURL)
       return
     }
+
+    if (expandCollapsedComposer()) return
 
     composerAccountId = accountId
     composerDraftId = null

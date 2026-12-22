@@ -568,6 +568,7 @@
     "collapse": "Collapse to a bar",
     "expand": "Restore message",
     "move": "Move message",
+    "finishFirst": "This message is still open. Send or close it before starting another.",
     "requestReadReceipt": "Request read receipt",
     "pgpSign": "PGP sign this message",
     "pgpEncrypt": "PGP encrypt this message",

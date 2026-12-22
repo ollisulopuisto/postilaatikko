@@ -72,9 +72,12 @@
   }
 </script>
 
+<!-- On the window: a quick drag leaves the panel before it starts to follow. -->
+<svelte:window {onpointermove} onpointerup={endDrag} onpointercancel={endDrag} />
+
 <div bind:this={host} class="compact-composer-host" class:collapsed role="presentation"
   style:--composer-left-clearance={leftClearance} style:transform={offset.x || offset.y ? `translate(${offset.x}px, ${offset.y}px)` : undefined}
-  {onpointerdown} {onpointermove} onpointerup={endDrag} onpointercancel={endDrag} {onkeydown}>
+  {onpointerdown} {onkeydown}>
   {@render children()}
 </div>
 

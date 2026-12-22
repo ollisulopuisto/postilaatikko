@@ -568,6 +568,7 @@
     "collapse": "Pienennä palkiksi",
     "expand": "Palauta viesti",
     "move": "Siirrä viestiä",
+    "finishFirst": "Tämä viesti on vielä kesken. Lähetä tai sulje se ennen uuden aloittamista.",
     "requestReadReceipt": "Pyydä lukukuittausta",
     "pgpSign": "Allekirjoita tämä viesti PGP:llä",
     "pgpEncrypt": "Salaa tämä viesti PGP:llä",
