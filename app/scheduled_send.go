@@ -34,6 +34,9 @@ type SendLaterSetup struct {
 type ScheduleResult struct {
 	Job   scheduledsend.ClientJob `json:"job"`
 	Error string                  `json:"error,omitempty"`
+	// TextAtRisk is true when a cancel was held back because the message could
+	// not be kept as a draft.
+	TextAtRisk bool `json:"textAtRisk,omitempty"`
 }
 
 func clientStore(data string) (*scheduledsend.ClientStore, error) {

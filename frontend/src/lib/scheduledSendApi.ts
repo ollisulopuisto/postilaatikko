@@ -43,6 +43,8 @@ export interface ScheduledPage {
 export interface ScheduleResult {
   job: ScheduledJob
   error?: string
+  /** A cancel was held back: the message could not be kept as a draft. */
+  textAtRisk?: boolean
 }
 
 /** A scheduled reply as it shows in the thread it answers. */

@@ -12,6 +12,7 @@ import (
 
 	automationclient "github.com/ollisulopuisto/postilaatikko/internal/automation/client"
 	v1 "github.com/ollisulopuisto/postilaatikko/internal/automation/v1"
+	"github.com/ollisulopuisto/postilaatikko/internal/platform"
 	"github.com/ollisulopuisto/postilaatikko/internal/smtp"
 )
 
@@ -153,5 +154,79 @@ func TestEditScheduledMessageSavesTheDraftBeforeCancelling(t *testing.T) {
 				t.Fatalf("attachments %v %v", files, err)
 			}
 		})
+	}
+}
+
+// #634: cancelling erased the only copy of the text. It is kept as a draft; if
+// that fails the message can still be stopped, but only knowingly.
+func TestCancelScheduledMessageKeepsItsText(t *testing.T) {
+	raw := scheduledReplyRaw(t)
+	gone := &automationclient.APIError{StatusCode: http.StatusNotFound, Fault: v1.NewFault(v1.CodeNotFound, "gone", false, nil)}
+	started := &automationclient.APIError{StatusCode: http.StatusConflict, Fault: v1.NewFault(v1.CodeConflict, "started", false, nil)}
+	for _, tc := range []struct {
+		name       string
+		action     string
+		repeat     string
+		contentErr error
+		cancelErr  error
+		saveFails  bool
+		want       string
+		state      string
+		textAtRisk bool
+		wantErr    bool
+	}{
+		{name: "keeps a draft", action: "cancel", want: "save,cancel", state: "cancelled"},
+		{name: "a series keeps one draft", action: "cancel", repeat: "week:1", want: "save,cancel", state: "cancelled"},
+		{name: "draft not saved", action: "cancel", saveFails: true, want: "save", textAtRisk: true},
+		{name: "text not readable", action: "cancel", contentErr: errors.New("denied"), textAtRisk: true},
+		{name: "stopped knowingly", action: "cancel_discard", contentErr: errors.New("denied"), want: "cancel", state: "cancelled"},
+		{name: "nothing left to keep", action: "cancel", contentErr: gone, cancelErr: started, want: "cancel", wantErr: true},
+		{name: "sending has started", action: "cancel", cancelErr: started, want: "save,cancel,delete", wantErr: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var steps []string
+			server := httptest.NewServer(scheduledDraftHandler(&steps, tc.saveFails))
+			defer server.Close()
+			connector := remoteDraftConnector(server.URL)
+			connector.statusFunc = func(context.Context) MailboxServiceStatus {
+				return MailboxServiceStatus{Connected: true, WriteAuthorized: true, Capabilities: []string{"draft.read", "draft.write"}}
+			}
+			connector.listScheduledSendsFunc = func(context.Context) ([]v1.ScheduledSendStatus, error) { return nil, nil }
+			connector.scheduledSendManager = &scheduledManager{steps: &steps, cancelErr: tc.cancelErr, status: v1.ScheduledSendStatus{ID: "job", State: "queued", Repeat: tc.repeat},
+				content: func() (*v1.ScheduledSendContent, error) {
+					if tc.contentErr != nil {
+						return nil, tc.contentErr
+					}
+					return &v1.ScheduledSendContent{AccountID: "acc", From: "me@example.test", To: []string{"asa@example.test"}, RFC822: append([]byte(nil), raw...)}, nil
+				}}
+			a := &App{ctx: context.Background(), remoteServiceMode: true, mailboxService: connector, paths: &platform.Paths{Data: t.TempDir()}}
+			result, err := a.UpdateScheduledMessage("job", tc.action)
+			if (err != nil) != tc.wantErr || strings.Join(steps, ",") != tc.want || result.Job.State != tc.state || result.TextAtRisk != tc.textAtRisk || (result.Error != "") != tc.textAtRisk {
+				t.Fatalf("result=%+v err=%v steps=%v", result, err, steps)
+			}
+		})
+	}
+}
+
+func scheduledDraftHandler(steps *[]string, saveFails bool) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		saved := v1.Response[v1.DraftDocument]{Data: v1.DraftDocument{ID: "draft-9", AccountID: "acc", Revision: "r1"}}
+		switch {
+		case strings.HasSuffix(r.URL.Path, "/identities"):
+			_ = json.NewEncoder(w).Encode(map[string]any{"data": map[string]any{"items": []any{}}})
+		case r.Method == http.MethodPost:
+			*steps = append(*steps, "save")
+			if saveFails {
+				w.WriteHeader(http.StatusInternalServerError)
+				return
+			}
+			_ = json.NewEncoder(w).Encode(saved)
+		case r.Method == http.MethodDelete:
+			*steps = append(*steps, "delete")
+			w.WriteHeader(http.StatusNoContent)
+		default:
+			_ = json.NewEncoder(w).Encode(saved)
+		}
 	}
 }
