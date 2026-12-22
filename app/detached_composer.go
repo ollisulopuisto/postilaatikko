@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"github.com/ollisulopuisto/postilaatikko/internal/proofread"
 	"io"
@@ -333,17 +334,17 @@ func (c *ComposerApp) loadInitialData() error {
 			log.Error().Err(err).Str("draftID", c.config.DraftID).Msg("Failed to get draft from store")
 			return fmt.Errorf("failed to load draft: %w", err)
 		}
-		if loaded != nil {
-			c.currentDraft = &draft.Draft{ID: loaded.DraftID, AccountID: c.config.AccountID, StorageVersion: loaded.Revision}
-			c.initialMessage = loaded.Message
-			c.config.DraftID = loaded.DraftID
-			log.Info().
-				Str("draftID", c.config.DraftID).
-				Str("subject", loaded.Message.Subject).
-				Msg("Loaded draft into currentDraft")
-		} else {
+		if loaded == nil || loaded.Message == nil {
 			log.Warn().Str("draftID", c.config.DraftID).Msg("Draft not found in database")
+			return errors.New("draft not found")
 		}
+		c.currentDraft = &draft.Draft{ID: loaded.DraftID, AccountID: c.config.AccountID, StorageVersion: loaded.Revision}
+		c.initialMessage = loaded.Message
+		c.config.DraftID = loaded.DraftID
+		log.Info().
+			Str("draftID", c.config.DraftID).
+			Str("subject", loaded.Message.Subject).
+			Msg("Loaded draft into currentDraft")
 		return nil
 	}
 
@@ -507,9 +508,16 @@ func (c *ComposerApp) GetOriginalMessage() (*message.Message, error) {
 	return callParentValue[*message.Message](c, "GetComposerOriginalMessage", c.config.AccountID, c.config.MessageID)
 }
 
-// GetDraft returns the current draft being edited.
+// GetDraft returns the current draft being edited. When the draft did not load
+// at startup it is loaded again; the window must never show an empty message
+// in its place, because saving or discarding that would destroy the draft.
 func (c *ComposerApp) GetDraft() (*smtp.ComposeMessage, error) {
 	c.waitInit()
+	if c.currentDraft == nil && c.initialMessage == nil && c.config.DraftID != "" {
+		if err := c.loadInitialData(); err != nil {
+			return nil, err
+		}
+	}
 	if c.initialMessage != nil {
 		loaded := c.initialMessage
 		c.initialMessage = nil

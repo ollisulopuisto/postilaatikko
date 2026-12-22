@@ -64,8 +64,7 @@ func (a *App) handleIPCMessage(clientID string, msg ipc.Message) {
 
 	switch msg.Type {
 	case composerCallType:
-		// Composer calls stay in order: an autosave must not land after send.
-		a.handleReaderCall(clientID, msg)
+		a.dispatchComposerCall(clientID, msg)
 
 	case readerCallType, mailWindowCallType:
 		// Answer each call on its own goroutine. The read loop delivers one

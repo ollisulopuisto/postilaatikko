@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- Compose in its own window: the window opens without waiting for a slow helper, and a message popped out of the main window brings its text along instead of being fetched again.
+- Compose in its own window: if the draft can't be loaded, the window says so and offers a retry. Before, it opened as an empty message still tied to the draft, and saving or discarding there could destroy the draft.
+
 ## Postilaatikko 2026.12.22.1
 
 - Find in message: the "All mail" button is gone from the find bar. Pressing the find shortcut again still searches all mail with the same text.

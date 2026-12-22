@@ -195,6 +195,10 @@ Parser checkpoint: PR #33 (`74ed7ff`) integrates plain-text extraction, then sta
 
 Owner asked for a smaller find box. Mocked, waiting for the owner's choice: A, a floating field with Close; B, the same with a match count and previous/next (new work: today find only scrolls to the first match). Done: the all-mail button is removed from the bar (#619).
 
+### Compose in its own window (2026-12-22)
+
+Owner: the pop-out took dozens of seconds and then came up empty. Fixed in code: a slow draft load no longer blocks the window, the popped-out draft is handed over by the main app, and a draft that did not load gives an error with a retry instead of an empty editor. Not verified in the Mac app or against the owner's helper. Not known: why that one load failed.
+
 ### Search through a remote helper (2026-12-22)
 
 All inboxes and single-folder search go through the helper's `/v1/conversations/search` (#617). Not verified against the owner's real helper; it needs a helper build with the same change.
