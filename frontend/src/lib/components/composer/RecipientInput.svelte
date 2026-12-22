@@ -1,13 +1,7 @@
-<script module lang="ts">
-  // Module-scope counter — gives each RecipientInput instance a unique ID so
-  // drag-and-drop can tell intra-field reorder from cross-field move without
-  // any shared store.
-  let nextInstanceId = 0
-</script>
-
 <script lang="ts">
   import { acceptSuggestions } from './recipientSuggestions'
   import { getContext } from 'svelte'
+  import { RECIPIENT_MIME, endRecipientDrag, insertionIndex, recipientDrag } from './recipientDrag.svelte'
   import Icon from '@iconify/svelte'
   // @ts-ignore - Wails generated imports
   import { smtp, contact } from '../../../../wailsjs/go/models'
@@ -23,9 +17,6 @@
   }
 
   let { recipients = $bindable([]), placeholder = 'Add recipients...', searchContactsFn, compact = false }: Props = $props()
-
-  nextInstanceId += 1
-  const instanceId = nextInstanceId
 
   // Get API from context or create default
   const contextApi = getContext<ComposerApi | undefined>(COMPOSER_API_KEY)
@@ -156,104 +147,77 @@
   }
 
   // ─── Drag-and-drop: reorder within field, move between To/Cc/Bcc fields ───
+  // The whole row takes the drop, label and empty space included (owner
+  // 2026-12-22: it was "SUPER particular about the location").
 
-  const DND_MIME = 'application/x-aerion-recipient'
-
-  let draggingIndex = $state<number | null>(null)
-  let dropTargetIndex = $state<number | null>(null)
+  const field = Symbol('recipient field')
+  const draggingIndex = $derived(recipientDrag.current?.source === field ? recipients.indexOf(recipientDrag.current.recipient) : -1)
+  const dropIndex = $derived(recipientDrag.over?.field === field ? recipientDrag.over.index : -1)
 
   function handleChipDragStart(e: DragEvent, index: number) {
     if (!e.dataTransfer) return
-    e.dataTransfer.setData(DND_MIME, JSON.stringify({
-      sourceId: instanceId,
-      recipient: recipients[index],
-    }))
+    const recipient = recipients[index]
+    e.dataTransfer.setData(RECIPIENT_MIME, '1')
     e.dataTransfer.effectAllowed = 'move'
-    draggingIndex = index
+    const composer = containerElement.closest('[data-composer-root]')
+    // Fields that were hidden appear now; changing the page inside dragstart
+    // itself would cancel the drag.
+    setTimeout(() => {
+      recipientDrag.current = { source: field, recipient, composer, take: () => { recipients = recipients.filter(item => item !== recipient) } }
+    }, 0)
   }
 
-  function handleChipDragEnd(e: DragEvent) {
-    // Source removes its chip only if a cross-field move actually happened.
-    // Intra-field reorder clears draggingIndex inside handleDrop so this skips.
-    // dropEffect is 'none' for cancelled drops.
-    if (e.dataTransfer?.dropEffect === 'move' && draggingIndex !== null) {
-      removeRecipient(draggingIndex)
-    }
-    draggingIndex = null
-    dropTargetIndex = null
+  function accepts(e: DragEvent): boolean {
+    const drag = recipientDrag.current
+    return !!drag && !!e.dataTransfer?.types.includes(RECIPIENT_MIME) && !!drag.composer?.contains(containerElement)
   }
 
-  function hasDndPayload(e: DragEvent): boolean {
-    return !!e.dataTransfer?.types.includes(DND_MIME)
-  }
-
-  function handleDragEnter(e: DragEvent, targetIndex: number) {
-    if (!hasDndPayload(e)) return
-    e.preventDefault()
-    dropTargetIndex = targetIndex
-  }
-
-  function handleDragOver(e: DragEvent, targetIndex: number) {
-    if (!hasDndPayload(e)) return
+  function handleRowDragOver(e: DragEvent) {
+    if (!accepts(e)) return
     e.preventDefault()  // required to allow drop
+    e.stopPropagation()
     if (e.dataTransfer) e.dataTransfer.dropEffect = 'move'
-    dropTargetIndex = targetIndex
+    const chips = [...containerElement.querySelectorAll('[data-recipient-chip]')].map(chip => chip.getBoundingClientRect())
+    const index = insertionIndex(chips, e.clientX, e.clientY)
+    if (recipientDrag.over?.field !== field || recipientDrag.over.index !== index) recipientDrag.over = { field, index }
   }
 
-  function handleDragLeave() {
-    dropTargetIndex = null
-  }
-
-  function handleDrop(e: DragEvent, targetIndex: number) {
-    const raw = e.dataTransfer?.getData(DND_MIME)
-    if (!raw) {
-      dropTargetIndex = null
-      return
-    }
-
-    let payload: { sourceId: number; recipient: smtp.Address }
-    try {
-      payload = JSON.parse(raw)
-    } catch {
-      dropTargetIndex = null
-      return
-    }
-
-    if (payload.sourceId === instanceId) {
-      // Intra-field reorder: splice from source index to target index.
-      e.preventDefault()
-      const from = draggingIndex
-      if (from === null || from === targetIndex || from + 1 === targetIndex) {
-        // No move (dropping on self or immediately after self)
-        draggingIndex = null
-        dropTargetIndex = null
-        return
-      }
-      const next = [...recipients]
-      const [moved] = next.splice(from, 1)
-      const adjusted = from < targetIndex ? targetIndex - 1 : targetIndex
-      next.splice(adjusted, 0, moved)
-      recipients = next
-      // Clear draggingIndex so handleChipDragEnd skips removal (move already done).
-      draggingIndex = null
-      dropTargetIndex = null
-      return
-    }
-
-    // Cross-field move: append to destination via the existing addRecipient
-    // pipeline (parse, dedup, clear). Source's handleChipDragEnd will remove
-    // from source on dragend.
+  function handleRowDrop(e: DragEvent) {
+    const drag = recipientDrag.current
+    if (!drag || !accepts(e)) return
     e.preventDefault()
-    const r = payload.recipient
-    const name = r?.name?.trim()
-    const address = (r?.address || '').trim()
-    if (!address) {
-      dropTargetIndex = null
+    e.stopPropagation()
+    const index = dropIndex < 0 ? recipients.length : dropIndex
+    endRecipientDrag()
+    const addressOf = (item: smtp.Address) => (item.address || (item as any).email || '').trim().toLowerCase()
+    if (drag.source === field) {
+      const from = recipients.indexOf(drag.recipient)
+      if (from < 0) return
+      const next = recipients.filter((_, i) => i !== from)
+      next.splice(from < index ? index - 1 : index, 0, drag.recipient)
+      recipients = next
       return
     }
-    addRecipient(name ? `${name} <${address}>` : address)
-    dropTargetIndex = null
+    if (!recipients.some(item => addressOf(item) === addressOf(drag.recipient))) {
+      recipients = [...recipients.slice(0, index), drag.recipient, ...recipients.slice(index)]
+    }
+    drag.take()
   }
+
+  $effect(() => {
+    const row = containerElement.closest<HTMLElement>('[data-recipient-row]') || containerElement
+    row.addEventListener('dragenter', handleRowDragOver)
+    row.addEventListener('dragover', handleRowDragOver)
+    row.addEventListener('drop', handleRowDrop)
+    return () => {
+      row.removeEventListener('dragenter', handleRowDragOver)
+      row.removeEventListener('dragover', handleRowDragOver)
+      row.removeEventListener('drop', handleRowDrop)
+    }
+  })
+  $effect(() => {
+    containerElement.closest<HTMLElement>('[data-recipient-row]')?.toggleAttribute('data-drop-target', dropIndex >= 0)
+  })
 
   function handleBlur() {
     // A pending search must not reopen the list once the user has moved on.
@@ -306,14 +270,11 @@
     {#each recipients as recipient, index (recipient.address + ':' + index)}
       <div
         role="listitem"
+        data-recipient-chip
         draggable="true"
         ondragstart={(e) => handleChipDragStart(e, index)}
-        ondragend={handleChipDragEnd}
-        ondragenter={(e) => handleDragEnter(e, index)}
-        ondragover={(e) => handleDragOver(e, index)}
-        ondragleave={handleDragLeave}
-        ondrop={(e) => handleDrop(e, index)}
-        class="flex items-center gap-1 px-2 py-0.5 bg-muted rounded-md text-sm transition-opacity cursor-grab {compact ? 'rounded-lg' : ''} {draggingIndex === index ? 'opacity-50' : ''} {dropTargetIndex === index ? 'border-l-2 border-primary -ml-0.5 pl-[7px]' : ''}"
+        ondragend={endRecipientDrag}
+        class="flex items-center gap-1 px-2 py-0.5 bg-muted rounded-md text-sm transition-opacity cursor-grab {compact ? 'rounded-lg' : ''} {draggingIndex === index ? 'opacity-50' : ''} {dropIndex === index ? 'border-l-2 border-primary -ml-0.5 pl-[7px]' : ''}"
       >
         <span>
           {#if recipient.name}
@@ -332,7 +293,6 @@
       </div>
     {/each}
 
-    <!-- Input — also a drop target for "insert at end" -->
     <input
       bind:this={inputElement}
       bind:value={inputValue}
@@ -341,13 +301,9 @@
       onblur={handleBlur}
       onfocus={handleFocus}
       onpaste={handlePaste}
-      ondragenter={(e) => handleDragEnter(e, recipients.length)}
-      ondragover={(e) => handleDragOver(e, recipients.length)}
-      ondragleave={handleDragLeave}
-      ondrop={(e) => handleDrop(e, recipients.length)}
       type="email"
       {placeholder}
-      class="flex-1 min-w-[120px] bg-transparent text-sm focus:outline-none {dropTargetIndex === recipients.length ? 'border-l-2 border-primary' : ''}"
+      class="flex-1 min-w-[120px] bg-transparent text-sm focus:outline-none {dropIndex === recipients.length ? 'border-l-2 border-primary' : ''}"
     />
   </div>
 

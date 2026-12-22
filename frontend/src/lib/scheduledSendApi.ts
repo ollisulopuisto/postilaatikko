@@ -44,7 +44,20 @@ export interface ScheduleResult {
   error?: string
 }
 
+/** A scheduled reply as it shows in the thread it answers. */
+export interface ScheduledThreadMessage {
+  job: ScheduledJob
+  contentAvailable: boolean
+  fromName: string
+  fromEmail: string
+  bodyHtml: string
+  bodyText: string
+  attachmentCount: number
+}
+
 interface Backend {
+  GetScheduledInThread(accountId: string, messageIds: string[]): Promise<ScheduledThreadMessage[]>
+  EditScheduledMessage(id: string): Promise<string>
   GetSendLaterSetup(accountId: string): Promise<SendLaterSetup>
   InitializeSendLaterClient(): Promise<string>
   SaveSendLaterConfig(config: SendLaterConfig): Promise<void>

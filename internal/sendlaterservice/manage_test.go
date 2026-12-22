@@ -27,6 +27,10 @@ func (f *fakeManager) CancelScheduledSend(_ context.Context, id string) (*v1.Sch
 	f.calls = append(f.calls, "cancel "+id)
 	return f.result(id)
 }
+func (*fakeManager) GetScheduledSendContent(context.Context, string) (*v1.ScheduledSendContent, error) {
+	return nil, errors.New("not used")
+}
+
 func (f *fakeManager) RescheduleScheduledSend(_ context.Context, id string, due time.Time) (*v1.ScheduledSendStatus, error) {
 	f.calls = append(f.calls, "reschedule "+id)
 	f.due = due

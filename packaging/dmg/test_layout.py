@@ -128,6 +128,78 @@ class Contract(unittest.TestCase):
     def test_detach_failure_of_attached_mount_is_still_an_error(self):
         self._simulate(detach_missing="still-attached")
 
+    def _detach(self, outcomes, attached=True, device=None):
+        """Run detach against scripted hdiutil answers; return its calls."""
+        calls, waits = [], []
+        answers = iter(outcomes)
+
+        def fake_run(*args):
+            if args[:2] == ("hdiutil", "info"):
+                entities = [{"mount-point": "/tmp/mounted"}] if attached else []
+                if device:
+                    entities = [{"dev-entry": f"{device}s1"}, {"dev-entry": device}]
+                return plistlib.dumps(
+                    {
+                        "images": [
+                            {
+                                "image-path": "/tmp/writable.dmg",
+                                "system-entities": entities,
+                            }
+                        ]
+                    }
+                )
+            calls.append(args)
+            answer = next(answers)
+            if answer:
+                raise subprocess.CalledProcessError(
+                    16 if b"busy" in answer or b"varattu" in answer else 1, args, answer
+                )
+            return b"ok"
+
+        with (
+            mock.patch.object(layout, "run", fake_run),
+            mock.patch.object(layout.time, "sleep", waits.append),
+        ):
+            try:
+                layout.detach(Path("/tmp/mounted"), Path("/tmp/writable.dmg"))
+            except subprocess.CalledProcessError as exc:
+                return calls, waits, exc
+        return calls, waits, None
+
+    BUSY = b'hdiutil: couldn\'t eject "disk22" - Resource busy'
+
+    def test_busy_volume_is_retried(self):
+        # Release 2026.12.22.3 failed twice: Spotlight or Finder still held it.
+        calls, waits, error = self._detach([self.BUSY, self.BUSY, None])
+        self.assertIsNone(error)
+        self.assertEqual(len(calls), 3)
+        self.assertEqual(len(waits), 2)
+
+    def test_busy_is_recognised_in_any_system_language(self):
+        _, _, error = self._detach([b"hdiutil: Resurssi on varattu", None])
+        self.assertIsNone(error)
+
+    def test_volume_that_stays_busy_is_an_error_and_never_forced(self):
+        calls, _, error = self._detach([self.BUSY] * 100)
+        self.assertIsNotNone(error)
+        self.assertLessEqual(len(calls), 10)
+        self.assertFalse(any("-force" in call for call in calls))
+
+    def test_other_detach_errors_are_not_retried(self):
+        calls, _, error = self._detach([b"hdiutil: detach failed - Permission denied"])
+        self.assertIsNotNone(error)
+        self.assertEqual(len(calls), 1)
+
+    def test_volume_gone_after_a_busy_answer_is_tolerated(self):
+        gone = b"hdiutil: detach failed - No such file or directory"
+        _, _, error = self._detach([self.BUSY, gone], attached=False)
+        self.assertIsNone(error)
+
+    def test_disk_left_behind_by_a_gone_volume_is_detached(self):
+        calls, _, error = self._detach([self.BUSY, None], device="/dev/disk9")
+        self.assertIsNone(error)
+        self.assertEqual(calls[-1], ("hdiutil", "detach", "/dev/disk9"))
+
     def test_finder_failure_preserves_original(self):
         self._simulate(fail=True)
 

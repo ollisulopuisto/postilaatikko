@@ -33,6 +33,7 @@
     filename: string
   }
   import RecipientInput from './RecipientInput.svelte'
+  import { RECIPIENT_MIME, recipientDrag } from './recipientDrag.svelte'
   import { DraftHistoryController } from './draftHistory'
   import EditorToolbar from './EditorToolbar.svelte'
   import QuickReplies from './QuickReplies.svelte'
@@ -179,6 +180,11 @@
   let scheduledDraftState = $state('')
   let poppingOut = $state(false)  // Pop-out in progress
   let composerRoot = $state<HTMLElement | null>(null)
+  // While a name is dragged every field shows, so it can be dropped in one that
+  // was hidden; a field that got a name stays.
+  const draggingRecipient = $derived(!!recipientDrag.current && recipientDrag.current.composer === composerRoot)
+  const ccVisible = $derived(showCc || ccRecipients.length > 0 || draggingRecipient)
+  const bccVisible = $derived(showBcc || bccRecipients.length > 0 || draggingRecipient)
   let editorElement = $state<HTMLElement | null>(null)
   let editor = $state<Editor | null>(null)
 
@@ -2448,11 +2454,11 @@
   // claim them as file drops (which would make the chip's dragend think a
   // successful move happened and remove it from the source field).
   function isRecipientChipDrag(e: DragEvent): boolean {
-    return !!e.dataTransfer?.types.includes('application/x-aerion-recipient')
+    return !!e.dataTransfer?.types.includes(RECIPIENT_MIME)
   }
 
   function handleDragOver(e: DragEvent) {
-    if (isRecipientChipDrag(e)) return
+    if (isRecipientChipDrag(e)) { recipientDrag.over = null; return }
     e.preventDefault()
     e.stopPropagation()
     isDraggingOver = true
@@ -2463,6 +2469,14 @@
     e.preventDefault()
     e.stopPropagation()
     isDraggingOver = false
+  }
+
+  // The Markdown editor takes dropped files itself: it pastes the contents of a
+  // text file and silently ignores every other kind. Attach them instead.
+  function handleDropCapture(e: DragEvent) {
+    if (!(e.target instanceof Element) || !e.target.closest('.cm-editor')) return
+    const paths = parseFileUris(e.dataTransfer?.getData('text/uri-list') || '')
+    if (e.dataTransfer?.files.length || paths.length) void handleDrop(e)
   }
 
   async function handleDrop(e: DragEvent) {
@@ -2552,6 +2566,7 @@
   class:ring-inset={isDraggingOver}
   ondragover={handleDragOver}
   ondragleave={handleDragLeave}
+  ondropcapture={handleDropCapture}
   ondrop={handleDrop}
   role="region"
   aria-label={$_('aria.emailComposer')}
@@ -2772,7 +2787,7 @@
     {/if}
 
     <!-- To -->
-    <div class="flex items-start gap-2 px-4 py-2 border-b border-border {isCompact ? 'compact-recipient-row' : ''}">
+    <div class="flex items-start gap-2 px-4 py-2 border-b border-border {isCompact ? 'compact-recipient-row' : ''}" data-recipient-row="to">
       <span class="text-sm text-muted-foreground {isCompact ? 'w-10' : 'w-16'} pt-1">{$_('composer.to')}:</span>
       <div class="flex-1">
         <RecipientInput
@@ -2782,12 +2797,12 @@
           compact={isCompact}
         />
       </div>
-      {#if !showCc || !showBcc}
+      {#if !ccVisible || !bccVisible}
         <div class="flex items-center gap-1 text-sm text-muted-foreground">
-          {#if !showCc}
+          {#if !ccVisible}
             <button data-native-action="composer.cc" onclick={() => showCc = true} class="hover:text-foreground">{$_('composer.cc')}</button>
           {/if}
-          {#if !showBcc}
+          {#if !bccVisible}
             <button data-native-action="composer.bcc" onclick={() => showBcc = true} class="hover:text-foreground">{$_('composer.bcc')}</button>
           {/if}
         </div>
@@ -2795,8 +2810,8 @@
     </div>
 
     <!-- Cc -->
-    {#if showCc}
-      <div class="flex items-start gap-2 px-4 py-2 border-b border-border {isCompact ? 'compact-recipient-row' : ''}">
+    {#if ccVisible}
+      <div class="flex items-start gap-2 px-4 py-2 border-b border-border {isCompact ? 'compact-recipient-row' : ''}" data-recipient-row="cc">
         <span class="text-sm text-muted-foreground {isCompact ? 'w-10' : 'w-16'} pt-1">{$_('composer.cc')}:</span>
         <div class="flex-1">
           <RecipientInput
@@ -2809,8 +2824,8 @@
     {/if}
 
     <!-- Bcc -->
-    {#if showBcc}
-      <div class="flex items-start gap-2 px-4 py-2 border-b border-border {isCompact ? 'compact-recipient-row' : ''}">
+    {#if bccVisible}
+      <div class="flex items-start gap-2 px-4 py-2 border-b border-border {isCompact ? 'compact-recipient-row' : ''}" data-recipient-row="bcc">
         <span class="text-sm text-muted-foreground {isCompact ? 'w-10' : 'w-16'} pt-1">{$_('composer.bcc')}:</span>
         <div class="flex-1">
           <RecipientInput
@@ -3205,6 +3220,7 @@
 
   .compact-recipient-row { padding: 10px 24px; min-height: 46px; flex-shrink: 0; }
   .compact-recipient-row > div { min-width: 0; }
+  [data-recipient-row]:global([data-drop-target]) { background: color-mix(in srgb, var(--primary) 14%, transparent); }
   .compact-recipient-row > span { flex-shrink: 0; width: auto; }
   .compact-footer { min-height: 56px; padding: 8px 20px; flex-shrink: 0; flex-wrap: wrap; }
   .composer-formatting-panel { flex-shrink: 0; max-height: 112px; overflow: auto; }

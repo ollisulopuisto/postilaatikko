@@ -1752,6 +1752,15 @@
     }
   },
   "sendLater": {
+    "inThread": {
+      "label": "Will be sent {when}",
+      "changeTime": "Change time",
+      "edit": "Edit",
+      "editHint": "Stops the scheduled sending and opens the message as a draft",
+      "textUnavailable": "The text of this message can’t be shown here.",
+      "composerBusy": "Send or close the open message first.",
+      "attachments": "Attachments: {count}"
+    },
     "title": "Send Later",
     "description": "Your always-on Studio sends the message at the chosen time. Queued content is encrypted for your paired helper.",
     "deliveryTime": "Delivery time",
