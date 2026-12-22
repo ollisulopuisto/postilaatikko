@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 - Threads: a reply you have scheduled shows at the end of its thread as a dashed bubble with its text and sending time. You can change the time there, or edit the message: it is saved as a draft first and only then taken off the schedule. Needs this version of both the app and the mailbox helper.
+- Release build (macOS): packaging waits when the system still holds the disk image, instead of failing the whole build. This stopped the Intel build of 2026.12.22.3.
 
 ## Postilaatikko 2026.12.22.3
 
