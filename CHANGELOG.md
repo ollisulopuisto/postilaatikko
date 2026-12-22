@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+
+- Helper, Gmail: mail you have moved to Trash no longer comes back in All Mail as unread. Messages already filed in both places are corrected at the next syncs.
 - Send later: cancelling a scheduled message keeps it in Drafts. Before, the text was gone for good. If it can't be saved, the message stays scheduled and you choose whether to cancel anyway. Needs this version of the app; the helper is fine as it is from 2026.12.22.4.
 
 ## Postilaatikko 2026.12.22.4
