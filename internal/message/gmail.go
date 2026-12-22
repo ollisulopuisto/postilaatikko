@@ -125,6 +125,30 @@ func (s *Store) GmailMessageByCacheKey(accountID, folderID string, key uint32) (
 	return s.Get(id)
 }
 
+// GmailTrashConflicts lists Gmail ids filed both in Trash or Spam and in All
+// Mail or Archive. Gmail keeps those apart, so one of the two is stale.
+func (s *Store) GmailTrashConflicts(accountID string, limit int) ([]string, error) {
+	rows, err := s.db.Query(`SELECT DISTINCT r.provider_id FROM folders f
+ JOIN gmail_message_refs r ON r.account_id=f.account_id AND r.folder_id=f.id
+ WHERE f.account_id=? AND f.folder_type IN ('trash','spam') AND EXISTS (
+  SELECT 1 FROM gmail_message_refs o JOIN folders k ON k.id=o.folder_id
+  WHERE o.account_id=r.account_id AND o.provider_id=r.provider_id AND k.folder_type IN ('all','archive'))
+ LIMIT ?`, accountID, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var ids []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	return ids, rows.Err()
+}
+
 func (s *Store) DeleteGmailProviderCopies(accountID, providerID string) error {
 	_, err := s.db.Exec(gmailDeleteProviderCopiesSQL, accountID, accountID, providerID)
 	return err

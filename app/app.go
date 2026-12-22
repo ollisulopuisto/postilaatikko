@@ -162,6 +162,7 @@ type App struct {
 	syncOwnerError        error
 	syncOwnerCancel       context.CancelFunc
 	syncOwnerWait         goSync.WaitGroup
+	background            goSync.WaitGroup // work a flag change leaves running after it returns
 	syncShutdown          bool
 	pendingReceiptMu      goSync.Mutex
 	pendingReceiptCancel  context.CancelFunc
