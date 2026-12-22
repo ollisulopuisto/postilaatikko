@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Helper: if the mail worker stops with an error while the helper shuts down, the error is now in the log. Before, it was dropped.
+
 ## Postilaatikko 2026.12.22.1
 
 - Find in message: the "All mail" button is gone from the find bar. Pressing the find shortcut again still searches all mail with the same text.
