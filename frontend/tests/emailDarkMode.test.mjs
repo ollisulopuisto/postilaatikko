@@ -92,4 +92,8 @@ test('a translucent bubble tint is composited over what lies beneath it', () => 
   assert.equal(compositeSurface(['rgba(255, 0, 0, 0.5)', 'rgb(0, 0, 255)']), 'rgb(128, 0, 128)')
   assert.equal(compositeSurface(['rgba(0, 0, 0, 0)', 'rgb(27, 29, 34)']), 'rgb(27, 29, 34)')
   assert.equal(compositeSurface(['rgba(0, 0, 0, 0)']), null)
+  // A color-mix() tint computes to color(srgb …): skipping it gave the mail,
+  // and then its bubble, the colour of the pane behind (owner 2026-12-22).
+  assert.equal(compositeSurface(['color(srgb 0.2 0.4 0.6)', 'rgb(0, 0, 0)']), 'rgb(51, 102, 153)')
+  assert.equal(compositeSurface(['color(srgb 1 0 0 / 0.5)', 'rgb(0, 0, 255)']), 'rgb(128, 0, 128)')
 })

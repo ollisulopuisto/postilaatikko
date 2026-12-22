@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Reading pane, dark mode: the background behind the messages is one fixed dark colour, and every message bubble stands out from it. Before, a dark-mode HTML mail made its bubble exactly the colour of the pane.
+
 ## Postilaatikko 2026.12.21.1
 
 - Snooze: the Snooze dialog opened from the message context menu closes after you confirm or pick a preset. Before, it stayed open as if nothing had happened, although the conversation was snoozed.
