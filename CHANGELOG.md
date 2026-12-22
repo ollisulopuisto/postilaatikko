@@ -2,7 +2,7 @@
 
 ## [Unreleased]
 
-- Search: a search whose hits include a message without a subject no longer fails with "Viestejä ei voitu ladata juuri nyt". Before, one such message broke the whole result list.
+- Search: with a remote helper, searching in All inboxes or in a single folder works. Before, every such search failed with "Viestejä ei voitu ladata juuri nyt"; only All mail worked. Both the app and the helper need this version.
 
 ## Postilaatikko 2026.12.21.1
 
