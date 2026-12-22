@@ -30,6 +30,8 @@
   import type { ReaderMode } from './readerMode'
   import { getReaderMode, setReaderMode } from '$lib/stores/uiState.svelte'
   import Avatar from '$lib/components/kit/Avatar.svelte'
+  import ScheduledBubble from './ScheduledBubble.svelte'
+  import { sendLaterBackend, type ScheduledThreadMessage } from '$lib/scheduledSendApi'
   import { toasts } from '$lib/stores/toast'
   // @ts-ignore - wailsjs bindings
   import { Calendar_DetectDateTimes, Calendar_CreateICSFromDetails } from '../../../../wailsjs/go/app/App'
@@ -425,6 +427,7 @@
     )
 
     cleanupFunctions.push(
+      EventsOn('scheduled:changed', () => void loadScheduledReplies()),
       EventsOn('messages:moved', (data: { messageIds: string[], destFolderId: string }) => {
         if (!conversation?.messages?.some(m => data.messageIds.includes(m.id))) return
         // A destructive/move action owns these messages. Leaving the viewer
@@ -1942,6 +1945,44 @@
       : readerMessages
   )
 
+  // Replies waiting to be sent show at the end of their thread (owner
+  // 2026-12-22). Reread when the thread or the queue changes, and once a reply
+  // is due, since it is then on its way out of the queue.
+  let scheduledReplies = $state<ScheduledThreadMessage[]>([])
+  let scheduledRequest = 0
+  let scheduledTimer: ReturnType<typeof setTimeout> | undefined
+  const scheduledScope = $derived(JSON.stringify([
+    accountId || conversation?.messages?.[0]?.accountId || '',
+    (conversation?.messages || []).map(message => message.messageId || '').filter(Boolean),
+  ]))
+  async function loadScheduledReplies() {
+    const request = ++scheduledRequest
+    clearTimeout(scheduledTimer)
+    const [account, ids] = JSON.parse(scheduledScope) as [string, string[]]
+    let found: ScheduledThreadMessage[] = []
+    if (account && ids.length) {
+      try { found = await sendLaterBackend().GetScheduledInThread(account, ids) || [] }
+      catch (err) { console.warn('Could not load scheduled replies:', err); if (request === scheduledRequest) return }
+    }
+    if (request !== scheduledRequest) return
+    scheduledReplies = found
+    if (!found.length) return
+    const wait = Math.min(...found.map(item => new Date(item.job.dueAt).getTime())) - Date.now()
+    scheduledTimer = setTimeout(() => void loadScheduledReplies(), Math.min(Math.max(wait + 10_000, 30_000), 3_600_000))
+  }
+  $effect(() => {
+    void scheduledScope
+    untrack(() => { scheduledReplies = []; void loadScheduledReplies() })
+    return () => { scheduledRequest++; clearTimeout(scheduledTimer) }
+  })
+  async function editScheduledReply(item: ScheduledThreadMessage) {
+    // Another open message would hide the draft this one is about to become.
+    if (isComposerOpen()) throw new Error($_('sendLater.inThread.composerBusy'))
+    const draftId = await sendLaterBackend().EditScheduledMessage(item.job.id)
+    onEditDraft?.(draftId)
+    void loadScheduledReplies()
+  }
+
   // The account this conversation is read in is "me"; my other accounts are
   // the other side, so mail between two of my own accounts still alternates.
   const readingAccountId = $derived(accountId || conversation?.messages?.[0]?.accountId || '')
@@ -2870,6 +2911,11 @@
               </MessageContextMenu>
             {/each}
           </div>
+        {/if}
+        {#if !(inFocusMode && focusModeKind === 'message')}
+          {#each scheduledReplies as item (item.job.id)}
+            <div class="mt-4"><ScheduledBubble {item} beside={readerMode === 'conversation' && getShowViewerCircles()} when={formatDate(item.job.dueAt)} onEdit={editScheduledReply} onChanged={() => void loadScheduledReplies()} /></div>
+          {/each}
         {/if}
         {#if inlineReplyTarget && inlineReplyTarget.threadId === (threadId || '')}
           <div data-inline-reply>

@@ -23,7 +23,7 @@ var mailWindowEvents = []string{
 	"messages:readChanged", "messages:starredChanged", "messages:moved", "messages:deleted",
 	"replyLater:changed", "replyLater:refresh", "replyLater:synced", "readLater:changed", "readLater:refresh", "readLater:synced",
 	"sync:progress", "fts:progress", "fts:complete", "fts:indexing", "contacts:changed",
-	"sent:synced", "network:online", "network:offline",
+	"sent:synced", "scheduled:changed", "network:online", "network:offline",
 	"virtualfolder:cacheUpdated",
 	"virtualfolder:refreshError",
 	"virtualfolder:refreshComplete",

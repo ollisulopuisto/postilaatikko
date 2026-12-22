@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Threads: a reply you have scheduled shows at the end of its thread as a dashed bubble with its text and sending time. You can change the time there, or edit the message: it is saved as a draft first and only then taken off the schedule. Needs this version of both the app and the mailbox helper.
+
 ## Postilaatikko 2026.12.22.3
 
 - Compose panel: collapse it to a small bar with the arrow in its title bar, or move it by dragging the title bar (or with the arrow keys on the grip), so you can read the message you are answering. A collapsed message keeps its text. Starting a new message or reply brings it back instead of replacing it.
