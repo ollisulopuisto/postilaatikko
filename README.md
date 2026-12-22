@@ -41,12 +41,12 @@ The helper also exposes a capability-checked mailbox API. A desktop can use a us
 
 ## Build from source
 
-Use Go **1.26+**, Node.js **24** with npm, and Wails **v2.16.0**. Install the operating-system dependencies from the [Wails installation guide](https://wails.io/docs/gettingstarted/installation). Linux builds use the `webkit2_41` tag and need GTK/WebKitGTK development libraries.
+Use Go **1.26+**, Node.js **24** with npm, and Wails **v2.17.4**. Install the operating-system dependencies from the [Wails installation guide](https://wails.io/docs/gettingstarted/installation). Linux builds use the `webkit2_41` tag and need GTK/WebKitGTK development libraries.
 
 ```sh
 git clone https://github.com/ollisulopuisto/postilaatikko.git
 cd postilaatikko
-go install github.com/wailsapp/wails/v2/cmd/wails@v2.16.0
+go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.4
 # Ensure the Go bin directory is on PATH.
 npm ci --prefix frontend
 make dev

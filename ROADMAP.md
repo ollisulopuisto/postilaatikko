@@ -309,7 +309,7 @@ Use the [task board](TASKS.md) for current claims and integration status; the [D
 
 ## Planned
 
-- **Wails 2.17.** We are on Wails v2.16.0 (#561, Aerion port). Upstream 2.17.x carries a Linux IPC security fix; bump once it is checked against our build (macOS DMG, Flatpak go.mod/modules list). Not started.
+- **Wails 2.17.4** (2026-12-23): bumped for the Linux IPC security fix. Go tests pass and the Mac binary compiles; not yet run as an app, and the Flatpak has not been built with it.
 - **Reply Later and Focus & Reply.** Personal queue and focused reply sessions, preserving skipped items/drafts and completing entries only on confirmed send acceptance; UX-025–027. Separate from Send Later scheduling.
 - **People and attachment browsing.** Optional correspondent grouping with topic boundaries, plus scoped attachment discovery with explicit downloads and incomplete-cache indicators; UX-030–032.
 - **Layout/search refinements.** Related searches/save view, configurable columns/density and optional sender bundles; UX-028/033/034. Optional saved-view tabs and hiding empty views remain later decisions.
