@@ -195,6 +195,10 @@ Parser checkpoint: PR #33 (`74ed7ff`) integrates plain-text extraction, then sta
 
 Done (owner chose mock B): a small box floats over the thread's head, counts matches over every message in the thread and steps through them (Enter, Shift+Enter, arrows). The all-mail button is gone (#619). A collapsed message in list mode is not searched, because its body is not rendered.
 
+### Compose in its own window (2026-12-22)
+
+Owner: the pop-out took dozens of seconds and then came up empty. Fixed in code: a slow draft load no longer blocks the window, the popped-out draft is handed over by the main app, and a draft that did not load gives an error with a retry instead of an empty editor. The panel stays, locked, until the new window reports it has the draft; a window that fails or needs over 45 s is closed. Not verified in the Mac app or against the owner's helper. Likely cause of the empty window, not confirmed: the helper took longer than the 30 s the app waits. Not known: why the helper was that slow. `popOutHandover` and `detachedDraftLoad` browser tests run locally only: adding them to `ci.yml` needs the owner's yes.
+
 ### Search through a remote helper (2026-12-22)
 
 All inboxes and single-folder search go through the helper's `/v1/conversations/search` (#617). Not verified against the owner's real helper; it needs a helper build with the same change.

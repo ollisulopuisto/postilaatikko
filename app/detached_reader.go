@@ -281,7 +281,7 @@ func (a *App) readerMethods() map[string]any {
 		"GetDraft":                             a.GetDraft,
 		"GetDraftForEdit":                      a.GetDraftForEdit,
 		"GetComposerDraft":                     a.GetComposerDraft,
-		"GetComposerDraftForEdit":              a.GetComposerDraftForEdit,
+		"GetComposerDraftForEdit":              a.composerDraftForWindow,
 		"SaveComposerDraft":                    a.SaveComposerDraft,
 		"DeleteComposerDraft":                  a.DeleteComposerDraft,
 		"SaveDraft":                            a.SaveDraft,

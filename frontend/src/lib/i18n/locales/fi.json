@@ -552,6 +552,8 @@
       "sent": "Valittu, koska lähetit viimeksi osoitteeseen {recipient} tältä osoitteelta",
       "received": "Valittu, koska viestit osoitteesta {recipient} ovat tällä tilillä"
     },
+    "draftLoadFailed": "Luonnosta ei voitu ladata.",
+    "draftLoadFailedHint": "Tämä ikkuna ei ole muuttanut sitä. Yritä uudelleen tai sulje ikkuna ja avaa luonnos Luonnokset-kansiosta.",
     "editDraft": "Muokkaa luonnosta",
     "to": "Vastaanottaja",
     "cc": "Kopio",
