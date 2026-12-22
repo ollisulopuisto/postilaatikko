@@ -3,7 +3,9 @@ package alwayson
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -167,5 +169,63 @@ func TestScheduledSendAPIShowsMetadataOnlyWhilePending(t *testing.T) {
 	_, got = scheduledAPIRequest(t, mux, "GET", "/v1/scheduled-sends/"+sending, "", nil)
 	if !strings.Contains(toJSON(got), `"state":"sent"`) || strings.Contains(toJSON(got), "subject") || strings.Contains(toJSON(got), "you@example.com") {
 		t.Fatalf("sent job still carries metadata: %v", got)
+	}
+}
+
+// Owner request 2026-12-22: a scheduled reply shows in its thread. The queue
+// says which message it answers and, to a client that may read drafts, what
+// it says. Nothing of that remains once it is cancelled.
+func TestScheduledSendAPITellsItsThreadAndContentWhilePending(t *testing.T) {
+	mux, _ := scheduledAPIFixture(t)
+	id := uuid.NewString()
+	request := scheduledAPIMessage(time.Now().Add(time.Hour))
+	request.To = []string{"you@example.com", "hidden@example.com"}
+	request.RFC822 = []byte("From: me@example.com\r\nTo: you@example.com\r\nMessage-ID: <api@example.com>\r\nIn-Reply-To: <b@example.com>\r\nReferences: <a@example.com>\r\n <b@example.com>\r\nSubject: API\r\n\r\nBody\r\n")
+	if code, body := scheduledAPIRequest(t, mux, "POST", "/v1/scheduled-sends", id, request); code != 200 {
+		t.Fatalf("create = %d %v", code, body)
+	}
+	code, body := scheduledAPIRequest(t, mux, "GET", "/v1/scheduled-sends", "", nil)
+	if code != 200 || !strings.Contains(toJSON(body), `"replyTo":["a@example.com","b@example.com"]`) {
+		t.Fatalf("list = %d %s", code, toJSON(body))
+	}
+	if strings.Contains(toJSON(body), "Body") {
+		t.Fatal("the list must not carry message text")
+	}
+	code, body = scheduledAPIRequest(t, mux, "GET", "/v1/scheduled-sends/"+id+"/content", "", nil)
+	data, _ := body["data"].(map[string]any)
+	raw, _ := base64.StdEncoding.DecodeString(fmt.Sprint(data["rfc822"]))
+	if code != 200 || !bytes.Equal(raw, request.RFC822) || fmt.Sprint(data["to"]) != "[you@example.com hidden@example.com]" || data["accountId"] != "acc" {
+		t.Fatalf("content = %d %v", code, body)
+	}
+	if code, _ = scheduledAPIRequest(t, mux, "POST", "/v1/scheduled-sends/"+id+"/cancel", "", nil); code != 200 {
+		t.Fatalf("cancel = %d", code)
+	}
+	if code, _ = scheduledAPIRequest(t, mux, "GET", "/v1/scheduled-sends/"+id+"/content", "", nil); code != 404 {
+		t.Fatalf("content after cancel = %d, want 404", code)
+	}
+}
+
+func TestScheduledSendContentNeedsDraftRead(t *testing.T) {
+	helper, err := scheduledsend.GenerateIdentity()
+	if err != nil {
+		t.Fatal(err)
+	}
+	store, err := scheduledsend.OpenStore(filepath.Join(t.TempDir(), "queue"), helper)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = store.Close() })
+	for _, missing := range []v1.Capability{v1.CapabilityDraftRead, v1.CapabilityScheduleRead} {
+		mux := http.NewServeMux()
+		v1.MountScheduledSendRoutes(mux, &scheduledSendOperations{store: store}, func(w http.ResponseWriter, _ *http.Request, c v1.Capability) bool {
+			if c == missing {
+				w.WriteHeader(http.StatusForbidden)
+				return false
+			}
+			return true
+		})
+		if code, _ := scheduledAPIRequest(t, mux, "GET", "/v1/scheduled-sends/"+uuid.NewString()+"/content", "", nil); code != 403 {
+			t.Fatalf("without %s = %d, want 403", missing, code)
+		}
 	}
 }

@@ -1383,6 +1383,19 @@ func (c *Client) GetScheduledSend(ctx context.Context, id string) (*v1.Scheduled
 	return c.scheduledSend(ctx, http.MethodGet, "/v1/scheduled-sends/"+url.PathEscape(id), nil, "")
 }
 
+// GetScheduledSendContent reads the message of a pending scheduled send.
+func (c *Client) GetScheduledSendContent(ctx context.Context, id string) (*v1.ScheduledSendContent, error) {
+	data, err := c.doRequest(ctx, http.MethodGet, "/v1/scheduled-sends/"+url.PathEscape(id)+"/content", nil, "")
+	if err != nil {
+		return nil, err
+	}
+	var response v1.Response[v1.ScheduledSendContent]
+	if err := json.Unmarshal(data, &response); err != nil {
+		return nil, err
+	}
+	return &response.Data, nil
+}
+
 // CancelScheduledSend cancels a pending scheduled send.
 func (c *Client) CancelScheduledSend(ctx context.Context, id string) (*v1.ScheduledSendStatus, error) {
 	return c.scheduledSend(ctx, http.MethodPost, "/v1/scheduled-sends/"+url.PathEscape(id)+"/cancel", nil, "")

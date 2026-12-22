@@ -195,6 +195,10 @@ Parser checkpoint: PR #33 (`74ed7ff`) integrates plain-text extraction, then sta
 
 Done (owner chose mock B): a small box floats over the thread's head, counts matches over every message in the thread and steps through them (Enter, Shift+Enter, arrows). The all-mail button is gone (#619). A collapsed message in list mode is not searched, because its body is not rendered.
 
+### Scheduled replies in their thread (2026-12-22)
+
+Owner: "scheduled messages should show up in threads!" A pending reply from the mailbox helper's queue shows as a dashed bubble with "Vaihda aika" and "Muokkaa"; the helper reports which thread a job answers and, with `schedule.read` and `draft.read`, its content. Not verified against the owner's helper or in the Mac app. Left out: messages scheduled through the older Studio channel (it does not tell the thread), "send now" on the bubble, a mark in the message list, editing a repeating series. Open: cancelling in the Scheduled view still erases the text for good, because scheduling deletes the draft; "Muokkaa" in the thread is the safe way.
+
 ### Compose panel: collapse and move (2026-12-22)
 
 Owner wanted to see the message being answered. The panel collapses to a bar and moves within the window; its place is not remembered for the next message. While a draft is collapsed, the mail behind works with the mouse and Cmd-F, but the other mail shortcuts stay off. Not verified in the Mac app.

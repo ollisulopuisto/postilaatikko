@@ -240,11 +240,12 @@ func (a *App) SaveSendLaterConfig(config scheduledsend.ClientConfig) error {
 }
 
 // ScheduleMessage prepares MIME once and queues an E2EE delivery to the helper.
-func (a *App) ScheduleMessage(accountID string, message smtp.ComposeMessage, draftID, due string, repeat scheduledsend.Repeat) (ScheduleResult, error) {
+func (a *App) ScheduleMessage(accountID string, message smtp.ComposeMessage, draftID, due string, repeat scheduledsend.Repeat) (result ScheduleResult, err error) {
+	defer func() { a.scheduledChanged(err) }()
 	if a.sendLaterViaService() {
 		return a.scheduleMessageViaService(a.ctx, accountID, message, draftID, due, repeat)
 	}
-	result, err := scheduleMessage(a.ctx, a.paths.Data, &a.composeOps, a.draftStore, accountID, message, draftID, due, repeat)
+	result, err = scheduleMessage(a.ctx, a.paths.Data, &a.composeOps, a.draftStore, accountID, message, draftID, due, repeat)
 	if err == nil {
 		result.Job = cleanupScheduledDraft(a.ctx, a.paths.Data, result.Job, &a.draftOps, a.cancelDraftSync, func(accountID, draftID string) {
 			_ = a.draftHistoryStore().Clear(accountID + ":" + draftID)
@@ -268,11 +269,12 @@ func (a *App) ListScheduledMessages(accountID string) ([]scheduledsend.ClientJob
 }
 
 // UpdateScheduledMessage retries, refreshes, or cancels a stored encrypted job.
-func (a *App) UpdateScheduledMessage(id, action string) (ScheduleResult, error) {
+func (a *App) UpdateScheduledMessage(id, action string) (result ScheduleResult, err error) {
+	defer func() { a.scheduledChanged(err) }()
 	if a.isServiceScheduledJob(a.ctx, id) {
 		return a.updateServiceScheduledMessage(a.ctx, id, action)
 	}
-	result, err := updateScheduledMessage(a.ctx, a.paths.Data, id, action)
+	result, err = updateScheduledMessage(a.ctx, a.paths.Data, id, action)
 	if err == nil {
 		result.Job = cleanupScheduledDraft(a.ctx, a.paths.Data, result.Job, &a.draftOps, a.cancelDraftSync, func(accountID, draftID string) {
 			_ = a.draftHistoryStore().Clear(accountID + ":" + draftID)
@@ -365,11 +367,12 @@ func scheduledPage(ctx context.Context, data, accountID string, history bool, li
 }
 
 // RescheduleMessage changes a pending job's time using an authenticated revision.
-func (a *App) RescheduleMessage(id, due string) (ScheduleResult, error) {
+func (a *App) RescheduleMessage(id, due string) (result ScheduleResult, err error) {
+	defer func() { a.scheduledChanged(err) }()
 	if a.isServiceScheduledJob(a.ctx, id) {
 		return a.rescheduleServiceMessage(a.ctx, id, due)
 	}
-	result, err := rescheduleMessage(a.ctx, a.paths.Data, id, due)
+	result, err = rescheduleMessage(a.ctx, a.paths.Data, id, due)
 	if err == nil {
 		result.Job = cleanupScheduledDraft(a.ctx, a.paths.Data, result.Job, &a.draftOps, a.cancelDraftSync, func(accountID, draftID string) {
 			_ = a.draftHistoryStore().Clear(accountID + ":" + draftID)

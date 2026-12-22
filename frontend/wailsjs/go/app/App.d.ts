@@ -281,6 +281,8 @@ export function DraftHistoryState(arg1:string):Promise<string>;
 
 export function DraftHistoryTree(arg1:string):Promise<drafthistory.Tree>;
 
+export function EditScheduledMessage(arg1:string):Promise<string>;
+
 export function EmptyTrash(arg1:string,arg2:string):Promise<void>;
 
 export function EmptyUnifiedTrash():Promise<void>;
@@ -506,6 +508,8 @@ export function GetSMIMECertificateForEmail(arg1:string,arg2:string):Promise<smi
 export function GetSMIMEEncryptPolicy(arg1:string):Promise<string>;
 
 export function GetSMIMESignPolicy(arg1:string):Promise<string>;
+
+export function GetScheduledInThread(arg1:string,arg2:Array<string>):Promise<Array<app.ScheduledThreadMessage>>;
 
 export function GetScheduledPage(arg1:string,arg2:boolean,arg3:number,arg4:number):Promise<scheduledsend.ClientPage>;
 

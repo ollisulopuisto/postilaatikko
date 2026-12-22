@@ -14,6 +14,7 @@ import (
 // Manager is the set of helper calls that act on an existing scheduled send.
 type Manager interface {
 	GetScheduledSend(ctx context.Context, id string) (*v1.ScheduledSendStatus, error)
+	GetScheduledSendContent(ctx context.Context, id string) (*v1.ScheduledSendContent, error)
 	CancelScheduledSend(ctx context.Context, id string) (*v1.ScheduledSendStatus, error)
 	RescheduleScheduledSend(ctx context.Context, id string, dueAt time.Time) (*v1.ScheduledSendStatus, error)
 }
@@ -43,15 +44,26 @@ func finish(status *v1.ScheduledSendStatus, err error) (scheduledsend.ClientJob,
 	return JobFromStatus(*status), nil
 }
 
+var (
+	errDeliveryStarted = errors.New("This message is already being sent and can no longer be changed.")
+	errNotFound        = errors.New("This scheduled message was not found on the mailbox service.")
+)
+
+// IsRefusal reports whether the service answered that it did not change the
+// job, as opposed to giving no answer.
+func IsRefusal(err error) bool {
+	return errors.Is(err, errDeliveryStarted) || errors.Is(err, errNotFound)
+}
+
 // userError turns helper answers into text a person can act on.
 func userError(err error) error {
 	var api *client.APIError
 	if errors.As(err, &api) {
 		switch api.StatusCode {
 		case http.StatusConflict:
-			return errors.New("This message is already being sent and can no longer be changed.")
+			return errDeliveryStarted
 		case http.StatusNotFound:
-			return errors.New("This scheduled message was not found on the mailbox service.")
+			return errNotFound
 		}
 	}
 	return err

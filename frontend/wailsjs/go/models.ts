@@ -1317,6 +1317,48 @@ export namespace app {
 		    return a;
 		}
 	}
+	export class ScheduledThreadMessage {
+	    job: scheduledsend.ClientJob;
+	    contentAvailable: boolean;
+	    fromName: string;
+	    fromEmail: string;
+	    bodyHtml: string;
+	    bodyText: string;
+	    attachmentCount: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new ScheduledThreadMessage(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.job = this.convertValues(source["job"], scheduledsend.ClientJob);
+	        this.contentAvailable = source["contentAvailable"];
+	        this.fromName = source["fromName"];
+	        this.fromEmail = source["fromEmail"];
+	        this.bodyHtml = source["bodyHtml"];
+	        this.bodyText = source["bodyText"];
+	        this.attachmentCount = source["attachmentCount"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
 	export class ScheduleResult {
 	    job: scheduledsend.ClientJob;
 	    error?: string;

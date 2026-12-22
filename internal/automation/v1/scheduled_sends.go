@@ -57,6 +57,19 @@ type ScheduledSendStatus struct {
 	ToCount   int    `json:"toCount,omitempty"`
 	Subject   string `json:"subject,omitempty"`
 	Repeat    string `json:"repeat,omitempty"` // "unit:every" for a repeating series
+	// ReplyTo lists the Message-IDs, without angle brackets, of the thread this
+	// message answers, oldest first.
+	ReplyTo []string `json:"replyTo,omitempty"`
+}
+
+// ScheduledSendContent is a pending scheduled message as it will be sent. To
+// lists every envelope recipient, Bcc included.
+type ScheduledSendContent struct {
+	ID        string   `json:"id"`
+	AccountID string   `json:"accountId"`
+	From      string   `json:"from"`
+	To        []string `json:"to"`
+	RFC822    []byte   `json:"rfc822"`
 }
 
 // ScheduledSendList is one page of scheduled sends.
@@ -71,6 +84,7 @@ type ScheduledSendOperations interface {
 	Schedule(ctx context.Context, jobID string, request ScheduledSendRequest, dueAt time.Time, until *time.Time) (ScheduledSendStatus, error)
 	List(ctx context.Context, limit, offset int) ([]ScheduledSendStatus, error)
 	Get(ctx context.Context, jobID string) (ScheduledSendStatus, error)
+	Content(ctx context.Context, jobID string) (ScheduledSendContent, error)
 	Cancel(ctx context.Context, jobID string) (ScheduledSendStatus, error)
 	Reschedule(ctx context.Context, jobID string, dueAt time.Time) (ScheduledSendStatus, error)
 }
@@ -132,6 +146,19 @@ func MountScheduledSendRoutes(mux RouteMux, ops ScheduledSendOperations, require
 			return
 		}
 		writeAPIResponse(w, r, http.StatusOK, status)
+	})
+	// Unsent text is draft content, so reading it also needs draft.read.
+	mux.HandleFunc("GET /v1/scheduled-sends/{id}/content", func(w http.ResponseWriter, r *http.Request) {
+		if !requireCap(w, r, CapabilityScheduleRead) || !requireCap(w, r, CapabilityDraftRead) {
+			return
+		}
+		content, err := ops.Content(r.Context(), r.PathValue("id"))
+		if err != nil {
+			writeScheduledSendError(w, r, err)
+			return
+		}
+		defer clear(content.RFC822)
+		writeAPIResponse(w, r, http.StatusOK, content)
 	})
 	mux.HandleFunc("POST /v1/scheduled-sends/{id}/cancel", func(w http.ResponseWriter, r *http.Request) {
 		if !requireCap(w, r, CapabilityScheduleWrite) {
