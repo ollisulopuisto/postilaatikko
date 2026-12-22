@@ -2465,6 +2465,14 @@
     isDraggingOver = false
   }
 
+  // The Markdown editor takes dropped files itself: it pastes the contents of a
+  // text file and silently ignores every other kind. Attach them instead.
+  function handleDropCapture(e: DragEvent) {
+    if (!(e.target instanceof Element) || !e.target.closest('.cm-editor')) return
+    const paths = parseFileUris(e.dataTransfer?.getData('text/uri-list') || '')
+    if (e.dataTransfer?.files.length || paths.length) void handleDrop(e)
+  }
+
   async function handleDrop(e: DragEvent) {
     if (isRecipientChipDrag(e)) return
     e.stopPropagation()
@@ -2552,6 +2560,7 @@
   class:ring-inset={isDraggingOver}
   ondragover={handleDragOver}
   ondragleave={handleDragLeave}
+  ondropcapture={handleDropCapture}
   ondrop={handleDrop}
   role="region"
   aria-label={$_('aria.emailComposer')}
