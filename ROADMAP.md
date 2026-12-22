@@ -199,6 +199,10 @@ Done (owner chose mock B): a small box floats over the thread's head, counts mat
 
 Owner: "scheduled messages should show up in threads!" A pending reply from the mailbox helper's queue shows as a dashed bubble with "Vaihda aika" and "Muokkaa"; the helper reports which thread a job answers and, with `schedule.read` and `draft.read`, its content. Not verified against the owner's helper or in the Mac app. Left out: messages scheduled through the older Studio channel (it does not tell the thread), "send now" on the bubble, a mark in the message list, editing a repeating series. Open: cancelling in the Scheduled view still erases the text for good, because scheduling deletes the draft; "Muokkaa" in the thread is the safe way.
 
+### Send later over the paired helper (#427) and redesign round 1 (#448): done (2026-12-22)
+
+#427: scheduling, listing, moving, cancelling, live updates and the notice for old pairings all go through the paired connection. The older Studio channel stays for setups without a paired helper; removing it is a separate decision. #448: all items built; the owner confirmed that "Myöhemmin" holds only what is saved for later, not unread mail.
+
 ### Compose panel: collapse and move (2026-12-22)
 
 Owner wanted to see the message being answered. The panel collapses to a bar and moves within the window; its place is not remembered for the next message. While a draft is collapsed, the mail behind works with the mouse and Cmd-F, but the other mail shortcuts stay off. Not verified in the Mac app.

@@ -56,6 +56,15 @@ func (e *DeliveryError) Unwrap() error { return e.Err }
 type Worker struct {
 	Store     *Store
 	Transport Transport
+	// Changed, when set, is told after a job's state was stored. It must not block.
+	Changed func()
+}
+
+func (w *Worker) stored(err error) error {
+	if err == nil && w.Changed != nil {
+		w.Changed()
+	}
+	return err
 }
 
 // Run waits for each due job, wakes on accepted local commands, and processes
@@ -173,7 +182,7 @@ func (w *Worker) finishRun(ctx context.Context, job claimedJob, delivery *Delive
 		if seq, due, ok := delivery.Repeat.next(delivery.DueAt, job.seq, job.sends+1, time.Now().UTC()); ok {
 			writeContext, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 			defer cancel()
-			return w.Store.advance(writeContext, job, seq, due)
+			return w.stored(w.Store.advance(writeContext, job, seq, due))
 		}
 	}
 	if sentCopyLost {
@@ -189,5 +198,5 @@ func (w *Worker) complete(ctx context.Context, job claimedJob, state State, code
 	// the claim in 'sending', which later becomes unknown rather than retrying.
 	writeContext, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer cancel()
-	return w.Store.finish(writeContext, job, state, code, next)
+	return w.stored(w.Store.finish(writeContext, job, state, code, next))
 }

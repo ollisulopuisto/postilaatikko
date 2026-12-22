@@ -28,3 +28,24 @@ for (const viaMailboxService of [true, false]) test(`send later dialog ${viaMail
     assert.deepEqual(errors,[])
   }finally{await browser.close();await server.close()}
 })
+
+// #427: a device paired before scheduling existed is told to pair again.
+test('send later dialog says when the pairing is too old',{skip:!browserModule,timeout:60000},async()=>{
+  const root=fileURLToPath(new URL('..',import.meta.url))
+  const server=await createServer({cacheDir:fileURLToPath(new URL(`../node_modules/.vite-test/${process.pid}/sendLaterPairing`,import.meta.url)),root,plugins:[{name:'mount-helper',resolveId(id){if(id==='/rescue-mount.js')return id},load(id){if(id==='/rescue-mount.js')return `export {mount,unmount} from 'svelte'`}}],server:{host:'127.0.0.1',port:0,strictPort:false,fs:{allow:[root,realpathSync(join(root,'node_modules'))]}},logLevel:'error'})
+  await server.listen();const port=server.httpServer.address().port;const{chromium}=await import(browserModule);const browser=await chromium.launch({executablePath:process.env.POSTI_CHROMIUM_BUNDLED?undefined:process.env.POSTI_CHROMIUM_PATH,headless:true,args:['--no-sandbox']})
+  try{
+    const page=await browser.newPage({viewport:{width:940,height:800}})
+    await page.route('**/rescue-fixture',route=>route.fulfill({contentType:'text/html',body:'<html data-theme="light"><body><div id="fixture"></div></body></html>'}));await page.goto(`http://127.0.0.1:${port}/rescue-fixture`)
+    await page.evaluate(async()=>{
+      await import('/src/app.css');await(await import('/src/lib/i18n/index.ts')).initI18n('en')
+      const api={getSendLaterSetup:async()=>({config:{accountId:'a',endpoint:'',helperKey:'',helperAccountId:''},clientKey:'',keyAvailable:false,viaMailboxService:false,needsPairing:true}),listScheduledMessages:async()=>[]}
+      const{mount}=await import('/rescue-mount.js');const Component=(await import('/src/lib/components/composer/SendLaterDialog.svelte')).default
+      mount(Component,{target:document.querySelector('#fixture'),props:{open:true,accountId:'a',api,canSchedule:true,sending:false,onSchedule:async()=>{}}})
+    })
+    const dialog=page.getByRole('alertdialog');await dialog.waitFor();await page.waitForTimeout(200)
+    assert.equal(await dialog.getByText('This device was paired before scheduling was available.').count(),1)
+    assert.equal(await dialog.getByText('Studio connection',{exact:true}).count(),0)
+    assert.equal(await dialog.getByRole('button',{name:'Schedule message',exact:true}).isEnabled(),false)
+  }finally{await browser.close();await server.close()}
+})

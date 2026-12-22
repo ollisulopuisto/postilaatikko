@@ -2,6 +2,8 @@
   import { onMount, untrack } from 'svelte'
   import Icon from '@iconify/svelte'
   import { _ } from '$lib/i18n'
+  // @ts-ignore - wailsjs runtime
+  import { EventsOn } from '../../../../wailsjs/runtime/runtime'
   import { parseRepeatSummary } from '$lib/scheduledRepeat'
   import { accountStore } from '$lib/stores/accounts.svelte'
   import { setActiveExtension } from '$lib/stores/uiState.svelte'
@@ -42,7 +44,9 @@
 
   onMount(() => {
     const interval = setInterval(() => { if (autoRefresh) void refreshBatch() }, 15000)
-    return () => { destroyed = true; generation++; clearInterval(interval) }
+    // The mailbox service announces changes; the interval covers older channels.
+    const stopListening = EventsOn('scheduled:changed', () => { void load() })
+    return () => { destroyed = true; generation++; clearInterval(interval); stopListening?.() }
   })
 
   async function load(selection = { accountId, history, offset }, refresh = false) {

@@ -492,3 +492,30 @@ func TestScheduledPageMergesServiceJobs(t *testing.T) {
 		t.Fatalf("route off should list legacy only: %+v, %v", page, err)
 	}
 }
+
+// A device paired before scheduling existed lacks the permission. It is told to
+// pair again instead of being shown the old Studio setup.
+func TestSendLaterSaysWhenPairingIsTooOld(t *testing.T) {
+	connected := MailboxServiceStatus{Connected: true, WriteAuthorized: true}
+	refuse := func(code int) func(context.Context) ([]v1.ScheduledSendStatus, error) {
+		return func(context.Context) ([]v1.ScheduledSendStatus, error) {
+			return nil, &automationclient.APIError{StatusCode: code, Fault: v1.NewFault(v1.CodeCapabilityDenied, "no", false, nil)}
+		}
+	}
+	for name, tc := range map[string]struct {
+		app  *App
+		want bool
+	}{
+		"permission missing": {sendLaterApp(connected, refuse(http.StatusForbidden)), true},
+		"older helper":       {sendLaterApp(connected, refuse(http.StatusNotFound)), false},
+		"works":              {sendLaterApp(connected, func(context.Context) ([]v1.ScheduledSendStatus, error) { return nil, nil }), false},
+		"not connected":      {sendLaterApp(MailboxServiceStatus{}, refuse(http.StatusForbidden)), false},
+		"no service":         {&App{ctx: context.Background()}, false},
+	} {
+		for range 2 { // asked again, from the cached answer
+			if got := tc.app.sendLaterNeedsPairing(); got != tc.want {
+				t.Errorf("%s: %v, want %v", name, got, tc.want)
+			}
+		}
+	}
+}
