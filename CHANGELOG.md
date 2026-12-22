@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## Postilaatikko 2026.12.22.2
+
 - Helper: if the mail worker stops with an error while the helper shuts down, the error is now in the log. Before, it was dropped.
 - Compose in its own window: the window opens without waiting for a slow helper, and a message popped out of the main window brings its text along instead of being fetched again.
 - Compose, open in its own window: the compose panel stays, locked, until the new window has the message. If the window can't open or load it within 45 seconds, it is closed and you go on writing in the panel. Before, the panel closed at once. Pressing the button during an autosave no longer creates a second draft.
