@@ -235,6 +235,25 @@ func (o *catalogReadOperations) CountConversationsUnifiedFolder(folderType, filt
 	return physical + virtual, err
 }
 
+func (o *catalogReadOperations) SearchConversationsUnifiedInbox(query string, offset, limit int, filter string) ([]*message.ConversationSearchResult, int, error) {
+	folderIDs, err := resolveSpecialFolderIDs(o.accounts, o.folders, folder.TypeInbox)
+	if err != nil {
+		return nil, 0, err
+	}
+	return o.messages.SearchConversationsByFolderIDs(folderIDs, query, offset, limit, filter)
+}
+
+func (o *catalogReadOperations) SearchConversationsFolder(accountID, folderID, query string, offset, limit int, filter string) ([]*message.ConversationSearchResult, int, error) {
+	item, err := o.folders.Get(folderID)
+	if err != nil {
+		return nil, 0, err
+	}
+	if item == nil || item.AccountID != accountID {
+		return nil, 0, fmt.Errorf("folder does not belong to account")
+	}
+	return o.messages.SearchConversations(folderID, query, offset, limit, filter)
+}
+
 func (o *catalogReadOperations) SearchConversationsUnifiedFolder(folderType, query string, offset, limit int, filter string) ([]*message.ConversationSearchResult, int, error) {
 	if opts, ok := triage.ParseScopeType(folderType); ok {
 		items, err := triage.FolderScope(o.accounts, o.folders, opts)

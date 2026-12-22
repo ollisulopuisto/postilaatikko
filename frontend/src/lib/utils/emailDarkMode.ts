@@ -80,7 +80,10 @@ export function adaptEmailDarkMode(doc: Document, surface = '#20242b'): 'authore
 export function compositeSurface(layers: string[]): string | null {
   const parse = (value: string) => {
     const m = value.match(/^rgba?\(\s*([\d.]+)[, ]+([\d.]+)[, ]+([\d.]+)(?:\s*[,/]\s*([\d.]+))?\s*\)$/)
-    return m ? [Number(m[1]), Number(m[2]), Number(m[3]), m[4] === undefined ? 1 : Number(m[4])] : null
+    if (m) return [Number(m[1]), Number(m[2]), Number(m[3]), m[4] === undefined ? 1 : Number(m[4])]
+    // What color-mix() computes to; channels run 0–1.
+    const c = value.match(/^color\(srgb\s+([\d.e-]+)\s+([\d.e-]+)\s+([\d.e-]+)(?:\s*\/\s*([\d.]+))?\s*\)$/)
+    return c ? [Number(c[1]) * 255, Number(c[2]) * 255, Number(c[3]) * 255, c[4] === undefined ? 1 : Number(c[4])] : null
   }
   const stack: number[][] = []
   for (const layer of layers) {

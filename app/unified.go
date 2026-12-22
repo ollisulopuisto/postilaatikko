@@ -214,9 +214,15 @@ func isRemoteUnifiedFolderType(folderType string) bool {
 }
 
 func (a *App) searchRemoteUnifiedFolder(folderType, query string, offset, limit int, filterValue string) (*v1.ConversationSearchPage, error) {
-	if !isRemoteUnifiedFolderType(folderType) {
+	scope, ok := sharedUnifiedScope(folderType)
+	if !ok {
 		return nil, fmt.Errorf("unified %s search is not available from the remote mailbox service", folderType)
 	}
+	return a.searchRemoteScope(scope, query, offset, limit, filterValue)
+}
+
+// searchRemoteScope searches one scope in the remote helper's header index.
+func (a *App) searchRemoteScope(scope views.Scope, query string, offset, limit int, filterValue string) (*v1.ConversationSearchPage, error) {
 	if a.mailboxService == nil {
 		return nil, errors.New("remote mailbox service is not connected")
 	}
@@ -226,8 +232,7 @@ func (a *App) searchRemoteUnifiedFolder(folderType, query string, offset, limit 
 		return nil, fmt.Errorf("remote mailbox service search unavailable: %s", status.Message)
 	}
 	return a.mailboxService.searchUnifiedFolder(ctx, v1.ConversationSearchRequest{
-		Scope: views.Scope{Kind: views.ScopeUnifiedFolder, FolderType: folderType},
-		Query: query, Offset: offset, Limit: limit, Filter: filterValue,
+		Scope: scope, Query: query, Offset: offset, Limit: limit, Filter: filterValue,
 	})
 }
 

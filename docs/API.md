@@ -82,6 +82,7 @@ acknowledgement.
   - Counts an account-qualified folder, `all_inboxes`, a supported `unified_folder`, or a saved `virtual_folder`. Folder scopes verify account ownership. Saved-view counts apply the stored criteria and saved query; they do not accept an additional filter.
 - `POST /v1/conversations/search` (Requires `mail.read`)
   - Request body: `{ "scope": { "kind": "unified_folder", "folderType": "archive" }, "query": "invoice", "offset": 0, "limit": 50 }`
+  - Searches `all_inboxes`, an account-qualified `folder` or a supported `unified_folder`. Folder scopes verify account ownership.
   - Searches helper-indexed headers with bounded offset/limit and returns an exact count. Archive search excludes Inbox copies, matching unified Archive list membership.
 
 ### 3. Search and message reads
