@@ -271,6 +271,20 @@ func (e *Engine) syncGmailMessages(ctx context.Context, c *gmail.Client, f *fold
 	if err != nil {
 		return err
 	}
+	// The listing can lag behind the labels: a message just moved to Trash is
+	// still listed under All Mail. Filing it there again would leave it there,
+	// because Gmail reports no further change.
+	left := []gmail.Message{}
+	items = slices.DeleteFunc(items, func(item gmail.Message) bool {
+		if gmailMessageIn(f, label, item.LabelIDs) {
+			return false
+		}
+		left = append(left, item)
+		return true
+	})
+	if err = e.reconcileGmailMemberships(f.AccountID, left); err != nil {
+		return err
+	}
 	prior, err := e.messageStore.GmailFolderMessages(f.AccountID, f.ID)
 	if err != nil {
 		return err
@@ -502,6 +516,9 @@ func (e *Engine) SyncGmailAccount(ctx context.Context, accountID string) ([]stri
 			return nil, err
 		}
 	}
+	if err = e.repairGmailTrash(ctx, c, accountID); err != nil {
+		return nil, err
+	}
 	if changes.NextPageToken == "" && changes.HistoryID != "" {
 		history = changes.HistoryID
 	}
@@ -571,6 +588,35 @@ func (e *Engine) LockGmailAccountForeground(ctx context.Context, accountID strin
 	return e.folderLocks.lockForeground(ctx, "gmail-account:"+accountID)
 }
 
+// gmailMessageIn reports whether a message with these labels belongs in a
+// folder. All Mail and Archive have no label of their own.
+func gmailMessageIn(f *folder.Folder, label string, labelIDs []string) bool {
+	if label != "" {
+		return slices.Contains(labelIDs, label)
+	}
+	if slices.Contains(labelIDs, "SPAM") || slices.Contains(labelIDs, "TRASH") {
+		return false
+	}
+	return f.Type == folder.TypeAll || f.Type == folder.TypeArchive && !slices.Contains(labelIDs, "INBOX")
+}
+
+// repairGmailTrash asks Gmail about messages filed both in Trash or Spam and
+// in All Mail, which Gmail never does, and files them as it says.
+func (e *Engine) repairGmailTrash(ctx context.Context, c *gmail.Client, accountID string) error {
+	ids, err := e.messageStore.GmailTrashConflicts(accountID, 25)
+	if err != nil || len(ids) == 0 {
+		return err
+	}
+	items, err := c.Metadata(ctx, ids)
+	if err != nil {
+		return err
+	}
+	if _, err = e.CacheGmailResults(ctx, accountID, items, nil); err != nil {
+		return err
+	}
+	return e.reconcileGmailMemberships(accountID, items)
+}
+
 func (e *Engine) reconcileGmailMemberships(accountID string, items []gmail.Message) error {
 	fs, err := e.folderStore.List(accountID)
 	if err != nil {
@@ -582,9 +628,8 @@ func (e *Engine) reconcileGmailMemberships(accountID string, items []gmail.Messa
 	}
 	for _, item := range items {
 		valid := []string{}
-		spamTrash := slices.Contains(item.LabelIDs, "SPAM") || slices.Contains(item.LabelIDs, "TRASH")
 		for _, f := range fs {
-			if (labels[f.ID] != "" && slices.Contains(item.LabelIDs, labels[f.ID])) || (f.Type == folder.TypeAll && !spamTrash) || (f.Type == folder.TypeArchive && !spamTrash && !slices.Contains(item.LabelIDs, "INBOX")) {
+			if gmailMessageIn(f, labels[f.ID], item.LabelIDs) {
 				valid = append(valid, f.ID)
 			}
 		}
