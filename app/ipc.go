@@ -2,6 +2,8 @@ package app
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 
@@ -64,8 +66,7 @@ func (a *App) handleIPCMessage(clientID string, msg ipc.Message) {
 
 	switch msg.Type {
 	case composerCallType:
-		// Composer calls stay in order: an autosave must not land after send.
-		a.handleReaderCall(clientID, msg)
+		a.dispatchComposerCall(clientID, msg)
 
 	case readerCallType, mailWindowCallType:
 		// Answer each call on its own goroutine. The read loop delivers one
@@ -110,7 +111,12 @@ func (a *App) handleIPCMessage(clientID string, msg ipc.Message) {
 		a.handlePendingSendQueued(payload)
 
 	case ipc.TypeComposerReady:
-		log.Info().Str("clientID", clientID).Msg("Composer window ready")
+		var payload ipc.ComposerReadyPayload
+		if err := msg.ParsePayload(&payload); err != nil {
+			log.Warn().Err(err).Msg("Failed to parse composer_ready payload")
+		}
+		log.Info().Str("clientID", clientID).Bool("loaded", payload.Error == "").Msg("Composer window ready")
+		a.composerReady(payload)
 
 	case ipc.TypeComposerClosed:
 		var payload ipc.ComposerClosedPayload
@@ -206,16 +212,18 @@ func (a *App) handleComposerDraftDeleted(payload ipc.DraftDeletedPayload) {
 // OpenComposerWindow spawns a new detached composer window.
 // This creates a separate process of the same executable with composer mode flags.
 // If mailtoURL is non-empty, the --mailto flag is appended for the composer to handle.
+// With a draft ID it returns only when the window has loaded that draft; on an
+// error no window is left open and the caller keeps its own editor.
 func (a *App) OpenComposerWindow(accountID, mode, messageID, draftID, mailtoURL string) error {
 	log := logging.WithComponent("app.ipc")
 
 	if a.ipcServer == nil || a.ipcTokenMgr == nil {
-		return nil // IPC not initialized - not an error, just skip
+		return errors.New("compose windows are unavailable")
 	}
 
 	execPath, err := os.Executable()
 	if err != nil {
-		return nil // Can't get executable path - skip
+		return fmt.Errorf("find the app executable: %w", err)
 	}
 
 	// Build command line arguments
@@ -262,7 +270,13 @@ func (a *App) OpenComposerWindow(accountID, mode, messageID, draftID, mailtoURL 
 		if childLog != nil {
 			_ = childLog.Close()
 		}
-		return nil // Can't create stdin pipe - skip
+		return fmt.Errorf("open compose window: %w", err)
+	}
+
+	// Listen before the window starts, so its answer cannot be missed.
+	var opened chan error
+	if draftID != "" {
+		opened = a.expectComposer(draftID)
 	}
 
 	// Start the process
@@ -270,10 +284,13 @@ func (a *App) OpenComposerWindow(accountID, mode, messageID, draftID, mailtoURL 
 		if childLog != nil {
 			_ = childLog.Close()
 		}
-		return nil // Can't start process - skip
+		a.forgetComposer(draftID, opened)
+		return fmt.Errorf("start compose window: %w", err)
 	}
+	exited := make(chan struct{})
 	go func() {
 		defer recoverPanic("app.ipc", "wait composer child")
+		defer close(exited)
 		defer func() {
 			if childLog != nil {
 				_ = childLog.Close()
@@ -292,7 +309,14 @@ func (a *App) OpenComposerWindow(accountID, mode, messageID, draftID, mailtoURL 
 
 	log.Info().Int("pid", cmd.Process.Pid).Msg("Composer window spawned")
 
-	return nil
+	if opened == nil {
+		return nil
+	}
+	err = a.awaitComposer(draftID, opened, exited, func() { _ = cmd.Process.Kill() }, composerOpenTimeout)
+	if err != nil {
+		log.Error().Err(err).Msg("Composer window did not get its draft")
+	}
+	return err
 }
 
 // BroadcastThemeChange notifies all composer windows that the theme has changed.

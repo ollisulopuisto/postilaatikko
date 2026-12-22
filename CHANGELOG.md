@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- Compose in its own window: the window opens without waiting for a slow helper, and a message popped out of the main window brings its text along instead of being fetched again.
+- Compose, open in its own window: the compose panel stays, locked, until the new window has the message. If the window can't open or load it within 45 seconds, it is closed and you go on writing in the panel. Before, the panel closed at once. Pressing the button during an autosave no longer creates a second draft.
+- Compose: text you type while the composer is still starting up is autosaved. Before, it was taken as already saved until you typed more.
+- Compose in its own window: if the draft can't be loaded, the window says so and offers a retry. Before, it opened as an empty message still tied to the draft, and saving or discarding there could destroy the draft.
+
 ## Postilaatikko 2026.12.22.1
 
 - Find in message: the "All mail" button is gone from the find bar. Pressing the find shortcut again still searches all mail with the same text.
