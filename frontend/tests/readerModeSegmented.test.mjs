@@ -22,7 +22,7 @@ test('reading mode is a two-state toggle with both modes visible', async () => {
 test('the reading-mode toggle is a compact segmented control', async () => {
   const toggle = await readFile(new URL('../src/lib/components/viewer/ReaderModeToggle.svelte', import.meta.url), 'utf8')
   assert.match(toggle, /:global\(\.spark-viewer-toolbar\) \.reader-mode-toggle \.reader-mode-option\s*\{[^}]*height:\s*1\.75rem/)
-  assert.match(toggle, /\.reader-mode-active[^{]*\{[^}]*color:\s*var\(--primary\)/)
+  assert.match(toggle, /\.reader-mode-active[^{]*\{[^}]*color:\s*var\(--accent\)/)
   assert.doesNotMatch(toggle, /background:\s*var\(--primary\)/)
   // One outline icon set (owner 2026-12-14): the raised thumb, not a filled
   // icon, says which half is on.

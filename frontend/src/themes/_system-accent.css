@@ -1,15 +1,32 @@
 /* Selkeä's light and dark themes follow the system accent colour where the
    engine knows the CSS system colours (a Mac app's web view); Selkeä's teal is
-   the fallback. Other theme families keep their own accent. Unlayered and
-   imported last, so it wins over both Selkeä's values and built-in.css. */
+   the fallback. Fills take the accent as it is. Accent-coloured text, outlines
+   and focus rings keep the lightness Selkeä tuned for each theme and take only
+   the hue, so every accent stays readable. Other theme families keep their own
+   accent. Unlayered and imported after Selkeä's values and built-in.css. */
 @supports (color: AccentColor) {
   :root,
   [data-theme="light"],
   [data-theme="dark"] {
     --accent: AccentColor;
+    --accent-fill: AccentColor;
+    --accent-fill-hover: color-mix(in oklab, AccentColor 88%, var(--text));
     --accent-text: AccentColor;
-    --text-on-accent: AccentColorText;
     --accent-subtle: color-mix(in srgb, AccentColor 22%, transparent);
     --focus-ring: AccentColor;
+    --text-on-accent-fill: AccentColorText;
+  }
+}
+@supports (color: oklch(from AccentColor l c h)) {
+  :root,
+  [data-theme="light"] {
+    --accent: oklch(from AccentColor 0.49 min(c, 0.15) h);
+    --accent-text: oklch(from AccentColor 0.38 min(c, 0.12) h);
+    --focus-ring: oklch(from AccentColor 0.43 min(c, 0.14) h);
+  }
+  [data-theme="dark"] {
+    --accent: oklch(from AccentColor 0.76 min(c, 0.12) h);
+    --accent-text: oklch(from AccentColor 0.81 min(c, 0.1) h);
+    --focus-ring: oklch(from AccentColor 0.81 min(c, 0.1) h);
   }
 }

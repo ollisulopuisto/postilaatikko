@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Look: up to date with the Selkeä design system. Text on buttons in the accent colour is black or white, whichever is easier to read (black on the Mac's blue). Accent-coloured text and outlines are lighter in dark mode and darker in light mode. The app uses the system font instead of Inter.
+
 - Look: message bubbles and list rows have tighter corners, the same as in the Selkeä design system (bubbles 10 px, every list row 6 px).
 
 ## Postilaatikko 2026.12.22.4
