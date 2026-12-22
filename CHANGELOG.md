@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Send later: cancelling a scheduled message keeps it in Drafts. Before, the text was gone for good. If it can't be saved, the message stays scheduled and you choose whether to cancel anyway. Needs this version of the app; the helper is fine as it is from 2026.12.22.4.
+
 ## Postilaatikko 2026.12.22.4
 
 - Compose: a file dropped on the text of a Markdown message is attached. Before, it was ignored without a word, or a text file's contents were pasted into the message. Markdown is the default format.
