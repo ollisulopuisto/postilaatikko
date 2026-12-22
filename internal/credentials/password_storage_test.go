@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/ollisulopuisto/postilaatikko/internal/database"
+	"github.com/ollisulopuisto/postilaatikko/internal/osvault"
 	gokeyring "github.com/zalando/go-keyring"
 )
 
@@ -232,7 +233,7 @@ func TestCredentialSnapshotRestoresLegacyAbsenceAndRejectsEmptyKeyringValue(t *t
 		t.Fatalf("legacy absence returned %v", err)
 	}
 
-	if err := gokeyring.Set(serviceName, "account", ""); err != nil {
+	if err := gokeyring.Set(osvault.Service, "account", ""); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := db.Exec("UPDATE accounts SET password_storage = ? WHERE id = ?", credentialStorageKeyring, "account"); err != nil {

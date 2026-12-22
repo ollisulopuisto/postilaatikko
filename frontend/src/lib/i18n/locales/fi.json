@@ -1752,6 +1752,10 @@
     }
   },
   "sendLater": {
+    "cancelledKept": "Viestiä ei lähetetä. Se on luonnoksissa.",
+    "textAtRisk": "Viesti on yhä ajastettu, koska sitä ei saatu ensin tallennettua luonnokseksi. Jos perut silti, teksti katoaa.",
+    "cancelAnyway": "Peru silti",
+    "keepScheduled": "Pidä ajastettuna",
     "inThread": {
       "label": "Lähtee {when}",
       "changeTime": "Vaihda aika",

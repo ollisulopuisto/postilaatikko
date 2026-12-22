@@ -2,6 +2,7 @@
   import { onMount, untrack } from 'svelte'
   import Icon from '@iconify/svelte'
   import { _ } from '$lib/i18n'
+  import { addToast } from '$lib/stores/toast'
   // @ts-ignore - wailsjs runtime
   import { EventsOn } from '../../../../wailsjs/runtime/runtime'
   import { parseRepeatSummary } from '$lib/scheduledRepeat'
@@ -21,6 +22,8 @@
   let loading = $state(false)
   let error = $state('')
   let connectionNote = $state('')
+  // A message whose text could not be kept: cancelling it needs a second word.
+  let atRiskId = $state('')
   let busyIds = $state<string[]>([])
   let autoRefresh = $state(true)
   let setupOpen = $state(false)
@@ -73,6 +76,9 @@
     try {
       const result = await backend.UpdateScheduledMessage(job.id, action)
       if (destroyed) return
+      if (result.textAtRisk) { atRiskId = job.id; return }
+      if (action === 'cancel' && result.job.state === 'cancelled') addToast({ type: 'success', message: $_('sendLater.cancelledKept') })
+      if (action.startsWith('cancel')) atRiskId = ''
       if (result.error) {
         if (background) connectionNote = $_('sendLater.cachedStatus')
         if (!background) error = result.error
@@ -197,6 +203,15 @@
                 {#if ['queued', 'retry', 'awaiting_ack', 'reschedule_awaiting_ack'].includes(job.state)}<button type="button" data-native-action="scheduled.cancel" onclick={() => update(job, 'cancel')} disabled={!page.keyAvailable || busyIds.includes(job.id)} class="underline disabled:opacity-50">{$_('sendLater.cancelDelivery')}</button>{/if}
               </div></td>
             </tr>
+            {#if atRiskId === job.id}
+              <tr class="border-b border-border"><td colspan="4" class="pb-4">
+                <div class="flex flex-wrap items-center gap-3 rounded-md bg-muted p-3 text-sm" role="alert">
+                  <p class="flex-1">{$_('sendLater.textAtRisk')}</p>
+                  <button type="button" disabled={busyIds.includes(job.id)} onclick={() => update(job, 'cancel_discard')} class="rounded bg-destructive px-3 py-2 text-xs text-destructive-foreground disabled:opacity-50">{$_('sendLater.cancelAnyway')}</button>
+                  <button type="button" onclick={() => atRiskId = ''} class="px-3 py-2 text-xs">{$_('sendLater.keepScheduled')}</button>
+                </div>
+              </td></tr>
+            {/if}
             {#if rescheduleId === job.id}
               <tr class="border-b border-border"><td colspan="4" class="pb-4">
                 <form onsubmit={event => reschedule(job, event)} class="flex flex-wrap items-end gap-3 rounded-md bg-muted p-3">

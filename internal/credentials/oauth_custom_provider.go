@@ -4,8 +4,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-
-	gokeyring "github.com/zalando/go-keyring"
+	"github.com/ollisulopuisto/postilaatikko/internal/osvault"
 )
 
 // Per-account custom OAuth provider config — the storage that makes "bring your own
@@ -65,7 +64,7 @@ func (s *Store) SetCustomOAuthProvider(accountID string, cfg CustomOAuthProvider
 	}
 
 	if s.keyringEnabled {
-		kerr := gokeyring.Set(serviceName, customOAuthProviderKeyringPrefix+accountID, string(payload))
+		kerr := osvault.Set(customOAuthProviderKeyringPrefix+accountID, string(payload))
 		if kerr == nil {
 			s.log.Debug().Str("account_id", accountID).Msg("custom OAuth provider stored in OS keyring")
 			// Keyring is primary — clear any encrypted-DB copy.
@@ -104,7 +103,7 @@ func (s *Store) GetCustomOAuthProvider(accountID string) (CustomOAuthProvider, b
 	}
 
 	if s.keyringEnabled {
-		payload, kerr := gokeyring.Get(serviceName, customOAuthProviderKeyringPrefix+accountID)
+		payload, kerr := osvault.Get(customOAuthProviderKeyringPrefix + accountID)
 		if kerr == nil {
 			var cfg CustomOAuthProvider
 			if jerr := json.Unmarshal([]byte(payload), &cfg); jerr != nil {
@@ -112,7 +111,7 @@ func (s *Store) GetCustomOAuthProvider(accountID string) (CustomOAuthProvider, b
 			}
 			return cfg, true, nil
 		}
-		if kerr != gokeyring.ErrNotFound {
+		if kerr != osvault.ErrNotFound {
 			s.log.Warn().Err(kerr).Msg("Error reading custom OAuth provider from keyring, trying fallback")
 		}
 	}

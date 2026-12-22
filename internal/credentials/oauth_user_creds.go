@@ -4,8 +4,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-
-	gokeyring "github.com/zalando/go-keyring"
+	"github.com/ollisulopuisto/postilaatikko/internal/osvault"
 )
 
 // User-supplied OAuth client credentials (Settings → OAuth Credentials).
@@ -61,7 +60,7 @@ func (s *Store) SetUserClientCreds(configID, clientID, clientSecret string) erro
 	}
 
 	if s.keyringEnabled {
-		kerr := gokeyring.Set(serviceName, userOAuthKeyringPrefix+configID, string(payload))
+		kerr := osvault.Set(userOAuthKeyringPrefix+configID, string(payload))
 		if kerr == nil {
 			s.log.Debug().Str("config_id", configID).Msg("user OAuth client creds stored in OS keyring")
 			// Keyring is primary — clear any encrypted-DB copy.
@@ -103,7 +102,7 @@ func (s *Store) GetUserClientCreds(configID string) (clientID, clientSecret stri
 	}
 
 	if s.keyringEnabled {
-		payload, kerr := gokeyring.Get(serviceName, userOAuthKeyringPrefix+configID)
+		payload, kerr := osvault.Get(userOAuthKeyringPrefix + configID)
 		if kerr == nil {
 			var rec userClientCredsRecord
 			if jerr := json.Unmarshal([]byte(payload), &rec); jerr != nil {
@@ -111,7 +110,7 @@ func (s *Store) GetUserClientCreds(configID string) (clientID, clientSecret stri
 			}
 			return rec.ClientID, rec.ClientSecret, true, nil
 		}
-		if kerr != gokeyring.ErrNotFound {
+		if kerr != osvault.ErrNotFound {
 			s.log.Warn().Err(kerr).Msg("Error reading user OAuth client creds from keyring, trying fallback")
 		}
 	}
