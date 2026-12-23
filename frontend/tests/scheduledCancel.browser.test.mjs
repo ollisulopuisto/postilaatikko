@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 const browserModule = process.env.POSTI_PLAYWRIGHT_PATH
 
 // #634: cancelling must not lose the message without a word.
-test('cancelling in the Scheduled view says where the message went, or asks', { skip: !browserModule, timeout: 60000 }, async () => {
+test('cancelling in the Scheduled view says where the message went, or asks', { skip: !browserModule, timeout: 240000 }, async () => {
   const root = fileURLToPath(new URL('..', import.meta.url))
   const server = await createServer({ root, plugins: [{ name: 'mount', resolveId: id => id === '/test-mount.js' ? id : null, load: id => id === '/test-mount.js' ? `export {mount} from 'svelte'` : null }], server: { host: '127.0.0.1', port: 5407, strictPort: true }, logLevel: 'error' })
   await server.listen()

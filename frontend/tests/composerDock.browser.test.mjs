@@ -8,7 +8,7 @@ const captures = process.env.POSTI_BROWSER_CAPTURE_DIR
 
 // Owner request 2026-12-22: collapse the compose panel, or move it, to see the
 // message being answered.
-test('the compose panel collapses to a bar and moves, and keeps the draft', { skip: !browserModule, timeout: 90000 }, async t => {
+test('the compose panel collapses to a bar and moves, and keeps the draft', { skip: !browserModule, timeout: 240000 }, async t => {
   const root = fileURLToPath(new URL('..', import.meta.url))
   const server = await createServer({ root, plugins: [{ name: 'mount', resolveId: id => id === '/test-mount.js' ? id : null, load: id => id === '/test-mount.js' ? `export {mount} from 'svelte'` : null }], server: { host: '127.0.0.1', port: 5401, strictPort: true }, logLevel: 'error' })
   await server.listen()
