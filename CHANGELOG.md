@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 - The update window shows only what is new since your version, instead of the whole GitHub page. The first update to show it is the one after this change.
+- Attachments in a message have one header instead of two.
 
 ## Postilaatikko 2026.12.23.4
 

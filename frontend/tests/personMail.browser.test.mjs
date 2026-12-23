@@ -32,9 +32,12 @@ test('mail with one person opens in the list, and closing it brings the list bac
       const inbox = Array.from({ length: 30 }, (_, i) => row(`t${i + 1}`, 28 - Math.floor(i / 2), i === 19 ? mirja : petri))
       const message = (id, thread, day, from, text) => ({ id, accountId: 'demo', folderId: 'inbox', threadId: thread, messageId: `<${id}@example.test>`, subject: `Aihe ${thread}`, fromName: from.name, fromEmail: from.email, toList: JSON.stringify([from === me ? mirja : me]), ccList: '[]', date: date(day), isRead: true, bodyFetched: true, bodyText: text })
       const long = 'Rivi tekstiä.\n'.repeat(60)
+      const attachment = { id: 'a1', filename: 'Tarjous.pdf', contentType: 'application/pdf', size: 245760 }
       const threads = { plan: ['1', '2', '3', '4'].map((n, i) => message(`plan-${n}`, 'plan', 10 + i, i % 2 ? me : mirja, `Viesti ${n}\n${long}`)) }
+      threads.plan[2].hasAttachments = true
       const file = (id, messageId, filename, day, thread = 'plan') => ({ id, accountId: 'demo', folderId: 'inbox', threadId: thread, messageId, filename, contentType: 'application/pdf', size: 245760, subject: 'Remontin aikataulu', date: date(day) })
       const calls = {
+        GetMessageAttachments: async (account, id) => id === 'plan-3' ? [attachment] : [],
         GetConversation: async (...args) => { const id = args.find(arg => typeof arg === 'string' && (threads[arg] || /^t\d+$/.test(arg))); return { id, threadId: id, subject: `Aihe ${id}`, messages: threads[id] || [message(`${id}-1`, id, 20, id === 't20' ? mirja : petri, 'Moi')] } },
         GetPersonThreads: async (...args) => { window.asked.push(['threads', ...args]); return { total: 2, conversations: [row('plan', 18, me, { subject: 'Remontin aikataulu', messageCount: 4, sentLast: true }), row('t20', 11, mirja, { subject: 'Kuvia kohteesta', sentLast: false })] } },
         GetPersonAttachments: async (email, cursor, provider) => {
@@ -108,6 +111,17 @@ test('mail with one person opens in the list, and closing it brings the list bac
     await panel.waitFor()
     await panel.getByRole('button', { name: 'Takaisin listaan' }).click()
     await panel.waitFor({ state: 'detached' })
+    // The list of attachments has its own header; the message adds no second one.
+    const card = page.locator('[data-message-id="plan-3"]')
+    const attachments = card.locator('.attachment-set')
+    const shot = async name => { if (captures) { await attachments.scrollIntoViewIfNeeded(); await page.screenshot({ path: `${captures}/${name}.png` }) } }
+    await card.scrollIntoViewIfNeeded()
+    await attachments.waitFor()
+    await shot('attachments-folded')
+    assert.equal(await card.getByText(/Liitteet/).count(), 0, 'a short folded list shows only its files')
+    await attachments.locator('.attachment-toggle').click()
+    await shot('attachments-open')
+    assert.deepEqual((await card.getByText(/Liitteet/).allTextContents()).map(text => text.trim()), ['Liitteet (1)'])
     assert.deepEqual(errors, [])
   } finally { await browser?.close(); server.kill() }
 })
