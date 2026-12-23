@@ -13,7 +13,7 @@
     --surface-raised: hsl(220 23% 95%);              /* base */
    /* text */
     --accent: hsl(266 85% 58%);              /* mauve #8839EF */
-    --text-on-accent: hsl(220 23% 95%);   /* base */
+    --text-on-accent-fill: hsl(220 23% 95%);   /* base */
     --surface-sunken: hsl(223 16% 83%);            /* surface0 #CCD0DA */
  /* text */
     --text-secondary: hsl(233 13% 41%);     /* subtext1 #5C5F77 */
@@ -51,7 +51,7 @@
     --surface-panel: hsl(229 19% 23%);                 /* base */
     --surface-raised: hsl(229 19% 23%);              /* base */
     --accent: hsl(277 59% 76%);              /* mauve #CA9EE6 */
-    --text-on-accent: hsl(229 19% 23%);   /* base */
+    --text-on-accent-fill: hsl(229 19% 23%);   /* base */
     --surface-sunken: hsl(230 16% 30%);            /* surface0 #414559 */
     --text-secondary: hsl(227 44% 80%);     /* subtext1 #B5BFE2 */
     --surface-hover: hsl(230 16% 30%);               /* surface0 */
@@ -87,7 +87,7 @@
     --surface-panel: hsl(232 23% 18%);                 /* base */
     --surface-raised: hsl(232 23% 18%);              /* base */
     --accent: hsl(267 83% 80%);              /* mauve #C6A0F6 */
-    --text-on-accent: hsl(232 23% 18%);   /* base */
+    --text-on-accent-fill: hsl(232 23% 18%);   /* base */
     --surface-sunken: hsl(230 19% 26%);            /* surface0 #363A4F */
     --text-secondary: hsl(228 39% 80%);     /* subtext1 #B8C0E0 */
     --surface-hover: hsl(230 19% 26%);               /* surface0 */
@@ -125,7 +125,7 @@
     --surface-raised: hsl(240 21% 15%);              /* base */
    /* text */
     --accent: hsl(267 84% 81%);              /* mauve #CBA6F7 */
-    --text-on-accent: hsl(240 21% 15%);   /* base */
+    --text-on-accent-fill: hsl(240 21% 15%);   /* base */
     --surface-sunken: hsl(237 16% 23%);            /* surface0 #313244 */
  /* text */
     --text-secondary: hsl(227 36% 80%);     /* subtext1 #BAC2DE */

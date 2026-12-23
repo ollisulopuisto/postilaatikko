@@ -77,7 +77,7 @@ function parseColor(value) {
 const luminance = rgb => rgb.map(c => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)).reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0)
 const contrast = (a, b) => { const [x, y] = [luminance(a), luminance(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05) }
 
-const pairs = [['--text', '--surface-app'], ['--text', '--surface-panel'], ['--text', '--surface-raised'], ['--text-secondary', '--surface-app'], ['--text-secondary', '--surface-panel'], ['--text-on-accent', '--accent']]
+const pairs = [['--text', '--surface-app'], ['--text', '--surface-panel'], ['--text', '--surface-raised'], ['--text-secondary', '--surface-app'], ['--text-secondary', '--surface-panel'], ['--text-on-accent-fill', '--accent']]
 // Pairs that already failed before Selkeä (2026-12-13), with their ratio:
 // they may not get worse; fix them and remove the entry.
 const known = JSON.parse(await readFile(new URL('./fixtures/selkeaContrastKnown.json', import.meta.url), 'utf8'))

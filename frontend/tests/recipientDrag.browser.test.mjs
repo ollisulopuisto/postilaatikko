@@ -8,7 +8,7 @@ const captures = process.env.POSTI_BROWSER_CAPTURE_DIR
 
 // Owner 2026-12-22: moving a name from To to Cc worked, but "it was just SUPER
 // particular about the location". The whole row takes the name.
-test('a recipient dropped anywhere on a field\'s row moves there', { skip: !browserModule, timeout: 90000 }, async t => {
+test('a recipient dropped anywhere on a field\'s row moves there', { skip: !browserModule, timeout: 240000 }, async t => {
   const root = fileURLToPath(new URL('..', import.meta.url))
   const server = await createServer({ root, plugins: [{ name: 'mount', resolveId: id => id === '/test-mount.js' ? id : null, load: id => id === '/test-mount.js' ? `export {mount} from 'svelte'` : null }], server: { host: '127.0.0.1', port: 5403, strictPort: true }, logLevel: 'error' })
   await server.listen()

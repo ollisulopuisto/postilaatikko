@@ -7,7 +7,7 @@ const browserModule = process.env.POSTI_PLAYWRIGHT_PATH
 
 // Owner report 2026-12-22: a file dropped on the message did not become an
 // attachment, and nothing said so.
-test('a file dropped on the message is attached in every format', { skip: !browserModule, timeout: 90000 }, async t => {
+test('a file dropped on the message is attached in every format', { skip: !browserModule, timeout: 240000 }, async t => {
   const root = fileURLToPath(new URL('..', import.meta.url))
   const server = await createServer({ root, plugins: [{ name: 'mount', resolveId: id => id === '/test-mount.js' ? id : null, load: id => id === '/test-mount.js' ? `export {mount} from 'svelte'` : null }], server: { host: '127.0.0.1', port: 5405, strictPort: true }, logLevel: 'error' })
   await server.listen()

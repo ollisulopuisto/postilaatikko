@@ -2930,7 +2930,7 @@
     width: min(82%, 76rem);
     max-width: calc(100% - 3.125rem);
     min-width: 0;
-    border-radius: 1rem;
+    border-radius: var(--radius-lg);
     background: var(--bubble-fill) !important;
     border-color: color-mix(in srgb, var(--bubble-accent) 30%, var(--border));
   }
@@ -2974,7 +2974,7 @@
     top: var(--thread-head-height, 0px);
     z-index: 1;
     background: var(--bubble-fill);
-    border-radius: 1rem 1rem 0 0;
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
   }
   .viewer-toolbar-action :global(svg) {
     transition: color 150ms ease, transform 150ms ease;

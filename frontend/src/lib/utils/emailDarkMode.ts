@@ -31,6 +31,9 @@ export function adaptEmailDarkMode(doc: Document, surface = '#20242b'): 'authore
   }
   const win = doc.defaultView
   if (!win) return 'adapted'
+  // What was light takes the bubble's colour. A variable, so it can follow when
+  // the bubble takes the colour of the mail's main block (mainBlockColour).
+  const page = `var(--reader-page, ${surface})`
   const lightness = (value: string): number | null => {
     const parts = value.match(/^rgba?\(\s*([\d.]+)[, ]+([\d.]+)[, ]+([\d.]+)(?:\s*[,/]\s*([\d.]+))?\s*\)$/)
     if (!parts || (parts[4] !== undefined && Number(parts[4]) < 0.1)) return null
@@ -63,15 +66,36 @@ export function adaptEmailDarkMode(doc: Document, surface = '#20242b'): 'authore
       node.style.setProperty('color', originalColor, 'important')
       continue
     }
-    if (background !== null && background > 0.55) node.style.setProperty('background-color', surface, 'important')
+    if (background !== null && background > 0.55) node.style.setProperty('background-color', page, 'important')
     if (color !== null && color < 0.55 && (background !== null || !overImage(node))) {
       node.style.setProperty('color', node.tagName === 'A' ? '#90bcff' : '#e4e7ec', 'important')
     }
   }
   doc.documentElement.style.colorScheme = 'dark'
-  doc.documentElement.style.setProperty('background-color', surface, 'important')
-  doc.body.style.setProperty('background-color', surface, 'important')
+  doc.documentElement.style.setProperty('background-color', page, 'important')
+  doc.body.style.setProperty('background-color', page, 'important')
   return 'adapted'
+}
+
+/** The colour of the one block that fills most of a darkened mail (a dark
+ * newsletter body on what was a white page), or null. A banner or a card that
+ * covers less leaves the page's colour alone. `page` is the colour the light
+ * parts were given. Runs inside the mail's frame, so it uses nothing outside. */
+export function mainBlockColour(doc: Document, page: string): string | null {
+  const win = doc.defaultView
+  if (!win || !doc.body) return null
+  const height = Math.max(doc.body.scrollHeight, 1), width = Math.max(doc.documentElement.clientWidth, 1)
+  let best: string | null = null, area = 0
+  for (const node of Array.from(doc.body.querySelectorAll<HTMLElement>('table, tbody, tr, td, div, section, article, main, center'))) {
+    const style = win.getComputedStyle(node)
+    const colour = style.backgroundColor
+    if (style.backgroundImage !== 'none' || colour === page || !/^rgb\(/.test(colour)) continue
+    const box = node.getBoundingClientRect()
+    if (box.height < height * 0.45 || box.width < width * 0.5 || box.width * box.height <= area) continue
+    best = colour
+    area = box.width * box.height
+  }
+  return best
 }
 
 /** The colour a stack of backgrounds shows, nearest layer first: translucent

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte'
   import { viewportPopup } from '../../utils/viewportPopup'
-  import { adaptEmailDarkMode, compositeSurface } from '../../utils/emailDarkMode'
+  import { adaptEmailDarkMode, compositeSurface, mainBlockColour } from '../../utils/emailDarkMode'
   import { isSimpleEmailHtml } from '../../utils/simpleEmailHtml'
   import { messageFind, reportFindMatches, forgetFindBody, findIndexIn } from './messageFind.svelte'
   import { highlightMessageText, selectMessageMatch, revealFindMatch } from './messageFindDom'
@@ -321,11 +321,22 @@
       });
 
       window.addEventListener('load', function() {
-        ${applyDarken ? `try { (${adaptEmailDarkMode.toString()})(document, ${JSON.stringify(surface)}); } catch (error) { console.warn("Email dark mode adaptation failed", error); }` : ''}
+        var adapted = '';
+        ${applyDarken ? `try { adapted = (${adaptEmailDarkMode.toString()})(document, ${JSON.stringify(surface)}); } catch (error) { console.warn("Email dark mode adaptation failed", error); }` : ''}
         decorateTextLinks();
         attachImageHandlers();
         sendHeight();
-        window.parent.postMessage({ type: 'iframe-background', color: edgeBackground() }, '*');
+        // A darkened mail lost its own page colour: its main block decides the
+        // bubble's colour, and the parts that were light follow it. Without such
+        // a block the bubble keeps its tint, whatever touches the edge.
+        var colour = '';
+        if (adapted === 'adapted') {
+          colour = (${mainBlockColour.toString()})(document, getComputedStyle(document.body).backgroundColor) || '';
+          if (colour) document.documentElement.style.setProperty('--reader-page', colour);
+        } else {
+          colour = edgeBackground();
+        }
+        window.parent.postMessage({ type: 'iframe-background', color: colour }, '*');
         window.parent.postMessage({ type: 'iframe-ready' }, '*');
       });
       

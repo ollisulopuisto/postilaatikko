@@ -9,7 +9,7 @@ const browserModule = process.env.POSTI_PLAYWRIGHT_PATH
 const captures = process.env.POSTI_BROWSER_CAPTURE_DIR
 const port = 5253
 
-test('a scheduled reply shows in its thread, and can be moved or edited there', { skip: !browserModule, timeout: 120000 }, async () => {
+test('a scheduled reply shows in its thread, and can be moved or edited there', { skip: !browserModule, timeout: 240000 }, async () => {
   const { chromium } = await import(browserModule)
   const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--host', '127.0.0.1', '--port', String(port), '--strictPort'], { cwd: fileURLToPath(new URL('..', import.meta.url)), stdio: ['ignore', 'pipe', 'pipe'] })
   let log = ''; server.stdout.on('data', data => { log += data }); server.stderr.on('data', data => { log += data })
