@@ -2096,6 +2096,12 @@
         )
         : conversations
   )
+  // What every row shares needs no mark on each (Selkeä, marks on the content).
+  // The inboxes of several accounts count as one folder.
+  const foldersDiffer = $derived(new Set(activeList.map((row: any) => {
+    const type = row.folderType || accountStore.folderIndex[row.folderId]?.type
+    return type && type !== 'folder' ? type : row.folderId || ''
+  })).size > 1)
   // By identity, not by place, so the rows below a removed one are not drawn
   // again. The same conversation can be listed twice, once per folder.
   const searchRowKeys = $derived.by(() => {
@@ -3752,9 +3758,9 @@
         {#each triageSegments as segment (segment.value)}
           <button
             type="button"
-            class="min-w-0 flex-1 truncate rounded-[7px] px-1 py-1.5 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring {segment.active ? 'bg-foreground/10 font-semibold text-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}"
+            class="min-w-0 flex-auto truncate rounded-[7px] px-1.5 py-1.5 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring {segment.active ? 'bg-foreground/10 font-semibold text-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}"
             aria-pressed={segment.active}
-            title={withShortcut(segment.label, segment.shortcut)}
+            title={withShortcut(segment.count ? `${segment.label} · ${segment.count}` : segment.label, segment.shortcut)}
             aria-label={segment.count ? `${segment.label}, ${segment.count}` : segment.label}
             onclick={() => chooseView(segment.value)}
           >{segment.label}{#if segment.count}<span class="ml-1.5 text-[11px] font-normal tabular-nums opacity-75" data-view-count={segment.value} aria-hidden="true">{segment.count}</span>{/if}</button>
@@ -4016,6 +4022,7 @@
             {@const resultFolderId = result.folderId || folderId}
             <ConversationRow
               bind:this={rowRefs[result.threadId]}
+              showFolder={foldersDiffer}
               conversation={result}
               density={getMessageListDensity()}
               selected={focusedRowIdentity === focusedRowKey(result, accountId || '', folderId || '')}
@@ -4108,6 +4115,7 @@
           {@const resultFolderId = result.folderId || folderId}
           <ConversationRow
             bind:this={rowRefs[result.threadId]}
+            showFolder={foldersDiffer}
             conversation={result}
             density={getMessageListDensity()}
             selected={focusedRowIdentity === focusedRowKey(result, accountId || '', folderId || '')}
@@ -4220,6 +4228,7 @@
                 {@const convFolderId = (conv as any).folderId || folderId}
                 <ConversationRow
                   bind:this={rowRefs[conv.threadId]}
+                  showFolder={foldersDiffer}
                   conversation={conv}
                   density={getMessageListDensity()}
                   selected={focusedRowIdentity === focusedRowKey(conv, accountId || '', folderId || '')}
@@ -4270,6 +4279,7 @@
         {@const convFolderId = (conv as any).folderId || folderId}
         <ConversationRow
           bind:this={rowRefs[conv.threadId]}
+          showFolder={foldersDiffer}
           conversation={conv}
           density={getMessageListDensity()}
           selected={focusedRowIdentity === focusedRowKey(conv, accountId || '', folderId || '')}

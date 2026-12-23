@@ -4,6 +4,12 @@
 
 - The update window shows only what is new since your version, instead of the whole GitHub page. The first update to show it is the one after this change.
 - Attachments in a message have one header instead of two.
+- Done is now archive and mark as read, with one button and the key E, both in the reader and on a message row. Archiving without marking as read is in the ⋯ menu.
+- A starred message has a star in the list and beside its subject.
+- Reading toolbar: nine buttons on one row, on a shade of its own beside the message list. Archive, Spam, the reading mode, Focus thread and Print are in the new ⋯ menu, with their keys. In a narrow window more buttons move into the menu instead of wrapping onto a second row.
+- Message list: a row shows the folder icon only when the list has mail from more than one folder, and the names All, Unread and Later are no longer cut off.
+- A message in a conversation shows its date once, beside the picture; the full date is in the tooltip of its heading and in its details.
+- The light theme and the other themes have the same rounded message rows and header as the dark one.
 
 ## Postilaatikko 2026.12.23.4
 

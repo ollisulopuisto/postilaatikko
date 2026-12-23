@@ -19,4 +19,14 @@
     --avatar-13: 271 91% 65%;  /* purple */
     --avatar-14: 330 81% 60%;  /* pink */
   }
+
+  /* Selkeä tokens the theme families have no value of their own for. Without
+     these they got the light theme's, in dark families too. */
+  [data-theme]:where(:not([data-theme="light"], [data-theme="dark"])) {
+    --surface-active: color-mix(in srgb, var(--text) 14%, var(--surface-raised));
+    --border-subtle: color-mix(in srgb, var(--border) 60%, var(--surface-panel));
+    --text-disabled: color-mix(in srgb, var(--text) 50%, var(--surface-panel));
+    --accent-text: var(--accent);
+    --shadow-raised: 0 8px 24px rgb(0 0 0 / 0.3), 0 0 0 1px var(--border);
+  }
 }
