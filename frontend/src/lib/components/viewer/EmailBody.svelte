@@ -423,7 +423,9 @@
         'F', '#', 'd', 'Backspace', 'Delete', 'Escape'
       ]);
       document.addEventListener('keydown', function(e) {
-        var interactiveTarget = isInteractiveElement(e.target);
+        // F6 leaves the message from anywhere in it, a link included.
+        var paneKey = e.key === 'F6' && !e.altKey && !e.ctrlKey && !e.metaKey;
+        var interactiveTarget = !paneKey && isInteractiveElement(e.target);
         if (!interactiveTarget && (e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === 'c') {
           var selectedText = window.getSelection();
           var text = selectedText ? selectedText.toString() : '';
@@ -433,10 +435,10 @@
             return;
           }
         }
-        var isUnmodifiedShortcut = !e.altKey && !e.ctrlKey && !e.metaKey && forwardedShortcutKeys.has(e.key);
+        var isUnmodifiedShortcut = !e.altKey && !e.ctrlKey && !e.metaKey && (paneKey || forwardedShortcutKeys.has(e.key));
         if (!interactiveTarget && (e.altKey || e.ctrlKey || e.metaKey || isUnmodifiedShortcut)) {
           // For pane navigation, blur inside iframe first
-          if (e.altKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'h' || e.key === 'l')) {
+          if (paneKey || e.altKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'h' || e.key === 'l')) {
             if (document.activeElement) {
               document.activeElement.blur();
             }

@@ -77,12 +77,16 @@ export const HISTORY_BACK = (e: KeyboardEvent): boolean =>
 export const HISTORY_FORWARD = (e: KeyboardEvent): boolean =>
   e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && e.key === 'ArrowRight'
 
-// Pane focus cycling — Alt+H/L / Alt+Left/Right
+// Pane focus cycling — F6 / Shift+F6 from anywhere, text fields included
+// (Selkeä), and Alt+H/L / Alt+Left/Right.
+export const PANE_KEY = (e: KeyboardEvent): boolean =>
+  e.key === 'F6' && !e.altKey && !e.ctrlKey && !e.metaKey
+
 export const PANE_FOCUS_NEXT = (e: KeyboardEvent): boolean =>
-  altOnly(e) && (e.key === 'l' || e.key === 'ArrowRight')
+  (PANE_KEY(e) && !e.shiftKey) || (altOnly(e) && (e.key === 'l' || e.key === 'ArrowRight'))
 
 export const PANE_FOCUS_PREV = (e: KeyboardEvent): boolean =>
-  altOnly(e) && (e.key === 'h' || e.key === 'ArrowLeft')
+  (PANE_KEY(e) && e.shiftKey) || (altOnly(e) && (e.key === 'h' || e.key === 'ArrowLeft'))
 
 // Folder/source navigation within a sidebar — Alt+Up/Down / Alt+J/K
 export const SIDEBAR_NEXT = (e: KeyboardEvent): boolean =>

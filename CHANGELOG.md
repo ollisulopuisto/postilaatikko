@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- **F6 moves to the next pane,** Shift+F6 to the previous one: folders, list, message. It works from a search field and from inside a message too. On a laptop, press fn+F6 unless your F keys are set as standard function keys. Alt with the arrow keys works as before.
+
 ## Postilaatikko 2026.12.23.5
 
 - **Menu bar in the app's language.** On the Mac, the Window menu and the menu with About, Hide and Quit now follow the language chosen in the app; they were always in English. In Finnish, the second menu called "Postilaatikko" is now "Kansio".

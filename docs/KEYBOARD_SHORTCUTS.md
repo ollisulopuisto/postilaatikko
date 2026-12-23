@@ -42,8 +42,8 @@ On macOS, `⌘` works wherever `Ctrl` is listed below, unless macOS reserves the
 |----------|--------|
 | `⌘←` (macOS only) | Back to previous message |
 | `⌘→` (macOS only) | Forward to next message |
-| `Alt+→` (macOS `⌥→`) / `Alt+L` (macOS `⌥L`) | Focus next pane |
-| `Alt+←` (macOS `⌥←`) / `Alt+H` (macOS `⌥H`) | Focus previous pane |
+| `Alt+→` (macOS `⌥→`) / `Alt+L` (macOS `⌥L`) / `F6` | Focus next pane |
+| `Alt+←` (macOS `⌥←`) / `Alt+H` (macOS `⌥H`) / `Shift+F6` (macOS `⇧F6`) | Focus previous pane |
 | `Alt+↓` (macOS `⌥↓`) / `Alt+J` (macOS `⌥J`) | Next folder |
 | `Alt+↑` (macOS `⌥↑`) / `Alt+K` (macOS `⌥K`) | Previous folder |
 | `Alt+G` (macOS `⌥G`) | First folder |
