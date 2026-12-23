@@ -122,7 +122,14 @@ func (a *App) startMailboxEventRelay(ctx context.Context) {
 		}
 		return client.SubscribeEvents(ctx, after, on)
 	}
+	news := a.newRemoteMailNotifier()
 	emit := func(name string, data any) {
+		// New mail also gives a desktop notification; the UI does not wait for it.
+		if folder, ok := data.(map[string]string); ok && name == "folder:synced" {
+			go news.changed(ctx, folder["accountId"], folder["folderId"])
+		} else if name == "mail:reconciled" {
+			go news.changed(ctx, "", "")
+		}
 		if data == nil {
 			a.emitRuntimeEvent(name)
 			return

@@ -314,7 +314,7 @@ Use the [task board](TASKS.md) for current claims and integration status; the [D
 - **People and attachment browsing.** Optional correspondent grouping with topic boundaries, plus scoped attachment discovery with explicit downloads and incomplete-cache indicators; UX-030–032.
 - **Layout/search refinements.** Related searches/save view, configurable columns/density and optional sender bundles; UX-028/033/034. Optional saved-view tabs and hiding empty views remain later decisions.
 - **macOS Contacts integration.** Start with read-only address book browsing and recipient lookup/autocomplete, with macOS privacy authorization. For edits, link to the selected person in Apple's Contacts app; do not write contact changes from Postilaatikko in the initial version.
-- **Smart notifications.** Per-sender and rule-based controls for deciding which messages produce notifications. Not started; lower priority.
+- **Smart notifications.** Done: rules per sender and domain (Settings > Inbox), and since 2026-12-23 notifications also in remote mode, where there were none. Not yet confirmed on the owner's Mac. Possible later: muting a sender from the message's menu.
 - **Snooze and reminders.** Snooze presets and custom time shipped in PR #216. Live-device verification is still open.
 
 - Punakynä (Finnish proofreading) in the composer: merged (#462). Punakynä.app install/update from Settings: in review (feat/punakyna-app-updater); waits for the first signed Punakynä.app release (punakyna #63, #64, signing secrets in that repo). Untested on the owner's Mac until Punakynä is installed there (`uv tool install`, needs punakyna PR #63). Next: F7 to step through Punakynä hits, and style-advice settings (sentence length, actor clarity) in Settings.
