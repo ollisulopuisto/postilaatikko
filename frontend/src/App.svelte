@@ -302,6 +302,7 @@
   }
 
   function openListThreadInTab(accountId: string, folderId: string, threadId: string, folderType: string, subject: string) {
+    if (selectedThreadId === threadId) viewerRef?.handOverToTab()
     const scope = currentMailScope()
     openReaderScope({ ...scope, folderType, threadId, threadAccountId: accountId, threadFolderId: folderId, threadSubject: subject })
   }

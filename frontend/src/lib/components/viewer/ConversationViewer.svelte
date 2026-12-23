@@ -386,6 +386,13 @@
     }
   }
 
+  /** The same thread goes on in a tab, so nobody has left it: the tab's viewer
+   * marks it read when the user leaves that. */
+  export function handOverToTab() {
+    clearMarkAsReadTimer()
+    pendingReadOnLeave.clear()
+  }
+
   export function prepareForSuspend() {
     handleReadOnLeave()
   }
