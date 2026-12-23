@@ -3158,6 +3158,206 @@ export namespace mailservice {
 
 export namespace message {
 	
+	export class PersonAttachment {
+	    id: string;
+	    accountId: string;
+	    folderId: string;
+	    threadId: string;
+	    messageId: string;
+	    filename: string;
+	    contentType: string;
+	    size: number;
+	    subject: string;
+	    date: any;
+	
+	    static createFrom(source: any = {}) {
+	        return new PersonAttachment(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.accountId = source["accountId"];
+	        this.folderId = source["folderId"];
+	        this.threadId = source["threadId"];
+	        this.messageId = source["messageId"];
+	        this.filename = source["filename"];
+	        this.contentType = source["contentType"];
+	        this.size = source["size"];
+	        this.subject = source["subject"];
+	        this.date = this.convertValues(source["date"], null);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class PersonIssue {
+	    accountName: string;
+	    message: string;
+	    reauthorize: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new PersonIssue(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.accountName = source["accountName"];
+	        this.message = source["message"];
+	        this.reauthorize = source["reauthorize"];
+	    }
+	}
+	export class PersonAttachments {
+	    items: PersonAttachment[];
+	    pending: number;
+	    cursor: string;
+	    issues: PersonIssue[];
+	
+	    static createFrom(source: any = {}) {
+	        return new PersonAttachments(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.items = this.convertValues(source["items"], PersonAttachment);
+	        this.pending = source["pending"];
+	        this.cursor = source["cursor"];
+	        this.issues = this.convertValues(source["issues"], PersonIssue);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class PersonThread {
+	    threadId: string;
+	    subject: string;
+	    snippet: string;
+	    messageCount: number;
+	    unreadCount: number;
+	    hasAttachments: boolean;
+	    isStarred: boolean;
+	    latestDate: any;
+	    participants: Address[];
+	    messageIds: string[];
+	    isEncrypted: boolean;
+	    inboxCategory?: string;
+	    messages?: Message[];
+	    accountId?: string;
+	    accountName?: string;
+	    accountColor?: string;
+	    folderId?: string;
+	    folderName: string;
+	    folderType: string;
+	    sentLast: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new PersonThread(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.threadId = source["threadId"];
+	        this.subject = source["subject"];
+	        this.snippet = source["snippet"];
+	        this.messageCount = source["messageCount"];
+	        this.unreadCount = source["unreadCount"];
+	        this.hasAttachments = source["hasAttachments"];
+	        this.isStarred = source["isStarred"];
+	        this.latestDate = this.convertValues(source["latestDate"], null);
+	        this.participants = this.convertValues(source["participants"], Address);
+	        this.messageIds = source["messageIds"];
+	        this.isEncrypted = source["isEncrypted"];
+	        this.inboxCategory = source["inboxCategory"];
+	        this.messages = this.convertValues(source["messages"], Message);
+	        this.accountId = source["accountId"];
+	        this.accountName = source["accountName"];
+	        this.accountColor = source["accountColor"];
+	        this.folderId = source["folderId"];
+	        this.folderName = source["folderName"];
+	        this.folderType = source["folderType"];
+	        this.sentLast = source["sentLast"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class PersonThreads {
+	    conversations: PersonThread[];
+	    total: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new PersonThreads(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.conversations = this.convertValues(source["conversations"], PersonThread);
+	        this.total = source["total"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
 	export class Address {
 	    name: string;
 	    email: string;

@@ -268,6 +268,8 @@ The current route families in v1 are:
 | `POST /v1/accounts`, `PUT /v1/accounts/{accountId}`, `DELETE /v1/accounts/{accountId}`, `PATCH /v1/accounts/{accountId}/enabled`, `PUT /v1/accounts/order`, `POST /v1/accounts/shared-mailboxes`, `POST /v1/accounts/{accountId}/oauth` | `account.manage` | HOSTED-SERVER-035 / -036 / -037 |
 | `POST /v1/search`, `POST /v1/threads/read`, `GET /v1/messages/{messageId}/header`, `POST /v1/messages/body` | `mail.read`; explicit fetch also needs `mail.body.fetch` | UX-021 / HOSTED-SERVER-038 |
 | `POST /v1/messages/attachments/list`, `POST /v1/messages/attachments/read` | `mail.attachment.read` | UX-021 |
+| `POST /v1/people/threads` (`email`, `offset`, `limit`) | `mail.read` | UX-031 |
+| `POST /v1/people/attachments` (`email`, `cursor`, `provider`: also ask Gmail for names) | `mail.attachment.read` | UX-032 |
 | `/v1/drafts` | `draft.read`, `draft.write` | UX-037 |
 | `/v1/actions` | `mail.write` | UX-022 |
 | `POST /v1/send`, `GET /v1/send/receipts/{idempotencyKey}` | `mail.send` | UX-037 / HOSTED-SERVER-038 |

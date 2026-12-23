@@ -50,6 +50,20 @@
     messageListRef?.startAllMailSearch(query)
     setFocusedPane('messageList')
   }
+  // The list goes back to where it was, so nothing else about the view changes.
+  function openPerson(person: { email: string; name: string }) {
+    returnToPrimaryContextForFolderNavigation()
+    contextPaneMode = 'messages'
+    contextPaneAutoHide = false
+    focusMode = 'off'; focusedMessageIdInFocus = null
+    if (isResponsive()) { hideViewer(); hideSidebar() }
+    messageListRef?.openPerson(person)
+    setFocusedPane('messageList')
+  }
+  function openMessageInThread(item: { threadId: string; folderId: string; accountId: string; messageId: string; subject: string }) {
+    handleConversationSelect(item.threadId, item.folderId, item.accountId, item.subject)
+    viewerRef?.revealMessage(item.messageId)
+  }
   let showUndoHistory = $state(false)
   import ScheduledPane from './lib/components/scheduled/ScheduledPane.svelte'
   import MessageList from './lib/components/list/MessageList.svelte'
@@ -1335,6 +1349,7 @@
     add('nav.toggleCheck',()=>messageListRef?.toggleCheck(),mail)
     add('nav.checkAll',()=>messageListRef?.selectAll(),mail)
     add('nav.escape',()=>KEY_HANDLERS['list.escape'](),()=>mail()&&!!selectedThreadId)
+    add('viewer.person',()=>viewerRef?.showPerson(),()=>mail()&&!!selectedThreadId)
     add('viewer.source',()=>viewerRef?.showSource(),()=>mail()&&!!selectedThreadId)
     add('viewer.scrollUp',()=>viewerRef?.scrollUp(),()=>mail()&&!!selectedThreadId)
     add('viewer.scrollDown',()=>viewerRef?.scrollDown(),()=>mail()&&!!selectedThreadId)
@@ -1845,6 +1860,7 @@
     'viewer.selectText': () => viewerRef?.selectAllText(),
     'viewer.threadFocus': () => { if (selectedThreadId !== null) toggleThreadFocus() },
     'viewer.print': () => viewerRef?.print(),
+    'viewer.person': () => viewerRef?.showPerson(),
     'viewer.source': () => viewerRef?.showSource(),
     'viewer.loadImages': () => viewerRef?.loadImages(),
     'viewer.alwaysLoadImages': () => viewerRef?.openAlwaysLoadDropdown(),
@@ -2305,8 +2321,10 @@
       if (messageListRef?.hasCheckedMessages()) {
         // First: clear checkboxes
         messageListRef.clearChecked()
+      } else if (messageListRef?.closePerson()) {
+        // Second: back from a person's mail; the conversation stays open
       } else if (selectedThreadId) {
-        // Second: close conversation viewer
+        // Third: close conversation viewer
         selectedThreadId = null
         selectedConversationFolderId = null
         selectedConversationAccountId = null
@@ -2911,6 +2929,7 @@
           readerSelection={selectedThreadId ? { threadId: selectedThreadId, accountId: selectedConversationAccountId || selectedAccountId || '', folderId: selectedConversationFolderId || selectedFolderId || '' } : null}
           onConversationSelect={handleConversationSelect}
           onOpenInTab={openListThreadInTab}
+          onOpenMessage={openMessageInThread}
           onReply={handleReply}
           onRowActionComplete={handleMessageListActionComplete}
           onBulkMarkRead={handleBulkMarkRead}
@@ -2955,6 +2974,7 @@
         onReply={handleReply}
         onReplyStart={() => messageListRef?.releaseFrozenOrder?.()}
         onComposeToAddress={handleComposeToAddress}
+        onShowPerson={openPerson}
         onEditDraft={handleEditDraft}
         onActionComplete={(autoSelectNext) => messageListRef?.handleActionComplete(autoSelectNext)}
         isFocused={activeMailWorkspace === 'primary' && getFocusedPane() === 'viewer'}
@@ -2972,7 +2992,7 @@
       {:else}
         {#each mailWorkspaceTabs.filter(tab => tab.kind === 'reader') as tab (tab.id)}
           <div class="flex w-full flex-1 min-w-0 min-h-0 overflow-hidden" style:display={activeMailWorkspace === tab.id ? 'flex' : 'none'}>
-            <MailWindowApp bind:this={mailWindowTabInstances[tab.id]} config={tab.scope} embedded readerTab deferMarkAsReadUntilLeave={(triageStatus === 'unread' || triageStatus === 'needsMe') || (tab.scope.folderType === 'virtual' && virtualFoldersStore.folders.find(item => item.id === tab.scope.folderId)?.readStatus === 'unread')} onCloseTab={() => closeWorkspaceTab(tab.id)} active={activeMailWorkspace === tab.id} mailActive={getActiveExtension()==='mail'} onScopeChange={scope => updateWorkspaceScope(tab.id, scope)} onNewTab={openWorkspaceTab} onOpenInTab={openReaderScope} />
+            <MailWindowApp bind:this={mailWindowTabInstances[tab.id]} config={tab.scope} embedded readerTab deferMarkAsReadUntilLeave={(triageStatus === 'unread' || triageStatus === 'needsMe') || (tab.scope.folderType === 'virtual' && virtualFoldersStore.folders.find(item => item.id === tab.scope.folderId)?.readStatus === 'unread')} onCloseTab={() => closeWorkspaceTab(tab.id)} active={activeMailWorkspace === tab.id} mailActive={getActiveExtension()==='mail'} onScopeChange={scope => updateWorkspaceScope(tab.id, scope)} onNewTab={openWorkspaceTab} onOpenInTab={openReaderScope} onShowPerson={openPerson} />
           </div>
         {/each}
       {/if}

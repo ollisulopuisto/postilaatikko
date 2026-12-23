@@ -148,9 +148,15 @@ type Message struct {
 // bounded concurrency, preserving the input order. Messages that no longer
 // exist are skipped.
 func (c *Client) Metadata(ctx context.Context, ids []string) ([]Message, error) {
+	return fetchEach(ctx, ids, c.metadataOne)
+}
+
+// fetchEach reads ids with bounded concurrency, preserving the input order and
+// skipping messages that no longer exist. The first other error stops it.
+func fetchEach[T any](ctx context.Context, ids []string, one func(context.Context, string) (*T, error)) ([]T, error) {
 	workCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	results := make([]*Message, len(ids))
+	results := make([]*T, len(ids))
 	sem := make(chan struct{}, metadataConcurrency)
 	var wg sync.WaitGroup
 	var mu sync.Mutex
@@ -166,7 +172,7 @@ enqueue:
 		go func(i int, id string) {
 			defer wg.Done()
 			defer func() { <-sem }()
-			m, err := c.metadataOne(workCtx, id)
+			m, err := one(workCtx, id)
 			if err != nil && !isNotFound(err) {
 				mu.Lock()
 				if firstErr == nil {
@@ -186,7 +192,7 @@ enqueue:
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	out := make([]Message, 0, len(ids))
+	out := make([]T, 0, len(ids))
 	for _, m := range results {
 		if m != nil {
 			out = append(out, *m)

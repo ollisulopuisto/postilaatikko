@@ -56,6 +56,8 @@
     onActionComplete?: (autoSelectNext?: boolean, actedThreadIds?: string[], actedMessageIds?: string[]) => void
     /** Shows the message's source; absent where one message is not the target. */
     onShowSource?: () => void
+    /** Shows the mail with the message's sender or recipient in the list. */
+    onShowPerson?: () => void
     onReply?: (mode: 'reply' | 'reply-all' | 'forward', messageId: string) => void
     // Opens this conversation in a new tab (single conversation only).
     onOpenInTab?: () => void
@@ -78,6 +80,7 @@
     onActionComplete,
     onReply,
     onShowSource,
+    onShowPerson,
     onOpenInTab,
     onOpenChange,
     children,
@@ -609,6 +612,14 @@
       {$_(isRead ? 'shortcuts.action.markUnread' : 'shortcuts.action.markRead')}
       <ShortcutHint id={isRead ? 'mail.markUnread' : 'mail.markRead'} />
     </ContextMenuItem>
+    {#if onShowPerson}
+      <ContextMenuSeparator />
+      <ContextMenuItem onSelect={() => onShowPerson?.()}>
+        <Icon icon="lucide:user-round-search" class="mr-2 h-4 w-4" />
+        {$_('person.showMail')}
+        <ShortcutHint id="viewer.person" />
+      </ContextMenuItem>
+    {/if}
     {#if onShowSource}
       <ContextMenuSeparator />
       <ContextMenuItem onSelect={() => onShowSource?.()}>

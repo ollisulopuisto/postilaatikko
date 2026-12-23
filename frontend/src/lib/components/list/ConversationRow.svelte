@@ -243,6 +243,8 @@
 
   // Get display name for participants
   function getParticipantNames(): string {
+    const label = (conversation as { peopleLabel?: string }).peopleLabel
+    if (label) return label
     if (!conversation.participants || conversation.participants.length === 0) {
       return $_('viewer.unknown')
     }

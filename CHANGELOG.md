@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Mail with one person: click a sender's picture or name (or ⌘⌥P, or the message's menu) and the message list shows everything between the two of you, sent and received, from every account. The cross or Esc brings the list back as it was. People are matched by address, never by name. Mail in the bin and in spam is left out.
+- Attachments by person: the same view has an Attachments tab. Click a file to open its message. File names in mail that is not downloaded are asked from Gmail when you open the tab; the files themselves are not downloaded. For other mail servers it says how many messages are not known. With the mailbox on another computer, the helper there must be updated first.
 - App framework: Wails 2.17.4. On Linux, content embedded in a mail can no longer reach the app's internal commands (GHSA-r5j2-ghh9-2jqw).
 
 ## Postilaatikko 2026.12.23.1

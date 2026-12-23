@@ -906,6 +906,14 @@ export function GetPendingMailto() {
   return window['go']['app']['App']['GetPendingMailto']();
 }
 
+export function GetPersonAttachments(arg1, arg2, arg3) {
+  return window['go']['app']['App']['GetPersonAttachments'](arg1, arg2, arg3);
+}
+
+export function GetPersonThreads(arg1, arg2, arg3) {
+  return window['go']['app']['App']['GetPersonThreads'](arg1, arg2, arg3);
+}
+
 export function GetProofreaderStatus() {
   return window['go']['app']['App']['GetProofreaderStatus']();
 }

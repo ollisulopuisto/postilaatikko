@@ -43,7 +43,7 @@
   import { cn } from '$lib/utils'
   import { Button } from '$lib/components/ui/button'
   // @ts-ignore - wailsjs bindings
-  import { GetMessage, RefreshViewHeaders, SearchMail, CancelMailSearch, MoveToInboxWithUndo, GetConversations, GetConversationCount, SyncFolder, ForceSyncFolder, CancelFolderSync, SetMessageListSortOrder, GetUnifiedFolderConversations, GetUnifiedFolderCount, SearchConversations, SearchUnifiedFolder, GetSearchCount, GetSearchCountUnifiedFolder, SyncUnifiedFolder, SyncVirtualFolder, EmptyUnifiedTrash, GetFTSIndexStatus, IsFTSIndexing, TrashWithUndo, DeletePermanently, EmptyTrash, UndoOperation, IMAPSearchFolder, IMAPSearchUnifiedInbox, FetchServerMessage, GetVirtualFolderConversations, GetVirtualFolderCount, GetVirtualFolderCachedView, PrefetchMessageBodies, GetConversation } from '../../../../wailsjs/go/app/App'
+  import { GetMessage, GetPersonThreads, RefreshViewHeaders, SearchMail, CancelMailSearch, MoveToInboxWithUndo, GetConversations, GetConversationCount, SyncFolder, ForceSyncFolder, CancelFolderSync, SetMessageListSortOrder, GetUnifiedFolderConversations, GetUnifiedFolderCount, SearchConversations, SearchUnifiedFolder, GetSearchCount, GetSearchCountUnifiedFolder, SyncUnifiedFolder, SyncVirtualFolder, EmptyUnifiedTrash, GetFTSIndexStatus, IsFTSIndexing, TrashWithUndo, DeletePermanently, EmptyTrash, UndoOperation, IMAPSearchFolder, IMAPSearchUnifiedInbox, FetchServerMessage, GetVirtualFolderConversations, GetVirtualFolderCount, GetVirtualFolderCachedView, PrefetchMessageBodies, GetConversation } from '../../../../wailsjs/go/app/App'
   import { toasts } from '$lib/stores/toast'
   import { snoozeDialog } from '$lib/stores/snoozeDialog.svelte'
   import { withShortcut, ariaKeyshortcuts, formatShortcut } from '$lib/keyboard/format'
@@ -59,6 +59,9 @@
   import { contactPhotos } from '$lib/stores/contactPhotos.svelte'
   import { domainFromEmail, senderLogos } from '$lib/stores/senderLogos.svelte'
   import { accountStore } from '$lib/stores/accounts.svelte'
+  import Avatar from '$lib/components/kit/Avatar.svelte'
+  import PersonAttachments from './PersonAttachments.svelte'
+  import { personRows, type Person } from './personRows'
   import { virtualFoldersStore } from '$lib/stores/virtualFolders.svelte'
   import { laterQueue as replyLaterQueue } from '$lib/stores/later.svelte'
   import { laterQueue as readLaterQueue, undoLaterChange } from '$lib/stores/later.svelte'
@@ -80,6 +83,8 @@
     readerSelection?: { threadId: string; accountId: string; folderId: string } | null
     onConversationSelect?: (threadId: string, folderId: string, accountId: string, subject?: string) => void
     onOpenInTab?: (accountId: string, folderId: string, threadId: string, folderType: string, subject: string) => void
+    /** Opens a conversation at one of its messages. */
+    onOpenMessage?: (item: { threadId: string; folderId: string; accountId: string; messageId: string; subject: string }) => void
     onReply?: (mode: 'reply' | 'reply-all' | 'forward', messageId: string) => void
     onRowActionComplete?: (autoSelectNext: boolean, openAffected?: boolean) => void
     onBulkMarkRead?: (messageIds: string[]) => void
@@ -110,6 +115,7 @@
     readerSelection = null,
     onConversationSelect,
     onOpenInTab,
+    onOpenMessage,
     onReply,
     onRowActionComplete,
     onBulkMarkRead,
@@ -259,6 +265,13 @@
   let allMailSearch = $state(false)
   $effect(() => { onAllMailSearchChange?.(allMailSearch) })
   let searchAccountScope = $state('')
+  // Mail with one person (owner 2026-12-23, sketch A): the list shows it in
+  // place, over the same result rows as a search, and goes back on closing.
+  let person = $state<Person | null>(null)
+  let personTab = $state<'threads' | 'files'>('threads')
+  let personFiles = $state<PersonAttachments | undefined>()
+  let personFileMessage = $state('')
+  let beforePerson: { row: string | null; thread: string | null; scrollTop: number } | null = null
   let searchSort = $state('newest')
   let searchTypedAt = 0
   let searchLatencyMs = $state<number | null>(null)
@@ -663,6 +676,7 @@
     // Folder sync updates the backing cache, but never replaces an active
     // local or server-search pane.
     if (allMailSearch || isSearchMode) {
+      if (person) personReload = true
       return
     }
     if (isDialogGuardActive()) {
@@ -1014,6 +1028,7 @@
     lastClickedIndex = null
     // Clear search state when folder changes
     allMailSearch = false
+    person = null; beforePerson = null
     localSearchGeneration++
     showSearch = false
     searchQuery = ''
@@ -1070,6 +1085,7 @@
     checkFTSIndexStatus()
   })
 
+  const filesShown = $derived(!!person && personTab === 'files')
   const isSearchMode = $derived(showSearch && (allMailSearch || searchQuery.trim().length > 0))
 
   // Compute selected message IDs from all checked conversations (for multi-select context menu)
@@ -1646,7 +1662,12 @@
       let results: any[] = []
       let count = 0
 
-      if (allMailSearch || isVirtualFolderView) {
+      if (person) {
+        const page = await GetPersonThreads(person.email, 0, PAGE_SIZE)
+        if (generation !== localSearchGeneration || !person) return
+        results = personRows(page.conversations || [], person, sentToLabel)
+        count = page.total
+      } else if (allMailSearch || isVirtualFolderView) {
         const response = await SearchMail(new mailservice.MailSearchRequest({sessionId: virtualSearchSession, query, accountIds: allMailSearch && searchAccountScope ? [searchAccountScope] : [], virtualFolderId: allMailSearch ? '' : folderId!, filter: filterMode, cursor: '', limit: PAGE_SIZE}))
         results = response.conversations || []
         if (generation !== localSearchGeneration || query !== searchQuery.trim()) return
@@ -1676,8 +1697,8 @@
       searchTotalCount = count
       // A list action chooses its own successor. Ordinary local searches
       // retain the existing keyboard-navigation anchor behavior.
-      if (!preserveSelection && searchResults.length > 0) {
-        focusConversation(searchResults[0])
+      if (!preserveSelection && !filesShown && searchResults.length > 0) {
+        focusConversation((person && searchResults.find(row => isOpenRow(row))) || searchResults[0])
       }
     } catch (err) {
       if (generation !== localSearchGeneration || query !== searchQuery.trim() || searchSource !== 'local') {
@@ -1708,7 +1729,13 @@
 
     try {
       let results: any[] = []
-      if (allMailSearch || isVirtualFolderView) {
+      if (person) {
+        const page = await GetPersonThreads(person.email, newOffset, PAGE_SIZE)
+        if (generation !== localSearchGeneration || !person) return
+        results = personRows(page.conversations || [], person, sentToLabel)
+        // An empty page ends the list even if mail left it meanwhile.
+        searchTotalCount = results.length ? page.total : searchResults.length
+      } else if (allMailSearch || isVirtualFolderView) {
         if (!virtualQueryCursor) return
         const response = await SearchMail(new mailservice.MailSearchRequest({ sessionId: virtualSearchSession, query, accountIds: allMailSearch && searchAccountScope ? [searchAccountScope] : [], virtualFolderId: allMailSearch ? '' : folderId!, filter: filterMode, cursor: virtualQueryCursor, limit: PAGE_SIZE }))
         if (generation !== localSearchGeneration || query !== searchQuery.trim()) return
@@ -1728,7 +1755,7 @@
         searchResults = sortSearchRows([...searchResults, ...results.filter(item => !seen.has(`${item.accountId}:${item.threadId}`))])
         searchOffset = newOffset
       }
-      if (allMailSearch || isVirtualFolderView) searchTotalCount = searchResults.length + (virtualQueryCursor ? 1 : 0)
+      if (!person && (allMailSearch || isVirtualFolderView)) searchTotalCount = searchResults.length + (virtualQueryCursor ? 1 : 0)
     } catch (err) {
       if (generation !== localSearchGeneration || query !== searchQuery.trim()) return
       if (isExpectedSearchCancellation(err)) return
@@ -1743,6 +1770,7 @@
   function clearSearch() {
     releaseFrozenOrder()
     allMailSearch = false
+    person = null
     virtualIssues = ''; virtualQueryCursor = ''
     void CancelMailSearch(virtualSearchSession)
     searchQuery = ''
@@ -2224,6 +2252,7 @@
   }
 
   export function handleActionComplete(autoSelectNext: boolean = false, affectedThreadIds?: readonly string[], affectedMessageIds?: readonly string[]) {
+    if (person) personReload = true // the list behind it changed too
     if (messageAnimations.isAnyAnimating()) {
       // Allow the exit animation to visibly conclude before the backend reload
       // removes the elements from the DOM.
@@ -2673,6 +2702,7 @@
   // Select previous message (exposed for keyboard navigation)
   // Just moves focus, doesn't clear checkboxes or open in viewer
   export function selectPrevious() {
+    if (filesShown) { void personFiles?.move(-1); return }
     if (activeList.length === 0) return
 
     const currentIndex = getSelectedIndex()
@@ -2690,6 +2720,7 @@
   // Select next message (exposed for keyboard navigation)
   // Just moves focus, doesn't clear checkboxes or open in viewer
   export function selectNext() {
+    if (filesShown) { void personFiles?.move(1); return }
     if (activeList.length === 0) return
 
     const currentIndex = getSelectedIndex()
@@ -2713,6 +2744,7 @@
 
   // Select + scroll to the first message (g)
   export function selectFirst() {
+    if (filesShown) { void personFiles?.move(-Infinity); return }
     if (activeList.length === 0) return
     focusConversation(activeList[0])
     scrollToIndex(0)
@@ -2723,6 +2755,7 @@
   // Select + scroll to the last LOADED message (G) — does not paginate,
   // consistent with j/k stopping at the loaded window
   export function selectLast() {
+    if (filesShown) { void personFiles?.move(Infinity); return }
     if (activeList.length === 0) return
     const last = activeList.length - 1
     focusConversation(activeList[last])
@@ -2733,6 +2766,7 @@
 
   // Open the currently selected conversation (exposed for keyboard navigation)
   export function openSelected() {
+    if (filesShown) { personFiles?.openActive(); return }
     if (!selectedThreadId) return
 
     const index = getSelectedIndex()
@@ -2788,7 +2822,11 @@
       .map(({ row }) => row)
   }
 
-  export function startAllMailSearch(query: string) {
+  export function startAllMailSearch(query: string, withPerson: Person | null = null) {
+    person = withPerson
+    personTab = 'threads'
+    personFileMessage = ''
+    if (!withPerson) beforePerson = null
     releaseFrozenOrder()
     loadGeneration++
     loading = false
@@ -2805,7 +2843,51 @@
     handleSearchInput()
     if (searchDebounceTimer) clearTimeout(searchDebounceTimer)
     void performSearch()
-    setTimeout(() => searchInputRef?.focus(), 0)
+    if (!withPerson) setTimeout(() => searchInputRef?.focus(), 0)
+  }
+
+  const sentToLabel = (name: string) => $_('person.sentTo', { values: { name } })
+
+  /** Shows the mail between the user and one person in place of the list. */
+  export function openPerson(next: Person) {
+    if (!beforePerson) beforePerson = { row: focusedRowIdentity, thread: selectedThreadId, scrollTop: listContainerRef?.scrollTop ?? 0 }
+    const back = beforePerson
+    const wasLoading = loading
+    if (showSearch) clearSearch()
+    beforePerson = back
+    personReload = personReload || wasLoading
+    searchSort = 'newest'
+    startAllMailSearch(next.email, next)
+    if (listContainerRef) listContainerRef.scrollTop = 0
+  }
+
+  // The folder was still loading, or changed, while the person covered it.
+  let personReload = false
+
+  /** Goes back to the list as it was. False when no person was open. */
+  export function closePerson(): boolean {
+    if (!person) return false
+    const back = beforePerson
+    beforePerson = null
+    clearSearch()
+    const row = conversations.find(item => focusedRowKey(item, accountId || '', folderId || '') === back?.row)
+    focusConversation(row)
+    void tick().then(() => { if (listContainerRef && back) listContainerRef.scrollTop = back.scrollTop })
+    if (personReload || pendingReload) { personReload = false; pendingReload = false; scheduleReload() }
+    return true
+  }
+
+  function openPersonFile(item: message.PersonAttachment) {
+    personFileMessage = item.messageId
+    onOpenMessage?.(item)
+  }
+
+  function setPersonTab(tab: 'threads' | 'files') {
+    personTab = tab
+    clearChecked()
+    // Commands act on the active row, so a hidden row must not stay active.
+    focusConversation(tab === 'files' ? undefined : searchResults.find(row => isOpenRow(row)) || searchResults[0])
+    if (listContainerRef) listContainerRef.scrollTop = 0
   }
 
   export function getSearchQuery(): string {
@@ -3330,7 +3412,23 @@
 </script>
 
 <div bind:this={rootRef} data-native-context={JSON.stringify([accountId,folderId,selectedThreadId,[...checkedThreadIds]])} class="spark-message-list relative flex flex-col h-full {isFlashing ? 'pane-focus-flash' : ''}">
-  {#if showSearch}
+  {#if person}
+    <section class="shrink-0 space-y-2 border-b border-border p-3" aria-label={$_('person.mailWith', { values: { name: person.name || person.email } })}>
+      <div class="flex min-w-0 items-center gap-3">
+        <Avatar email={person.email} name={person.name} size={32} />
+        <div class="min-w-0 flex-1">
+          <h2 class="truncate text-sm font-semibold">{person.name || person.email}</h2>
+          <p class="truncate text-xs text-muted-foreground"><span title={person.email}>{person.email}</span> · <span role="status">{isSearching && !searchResults.length ? $_('searchUI.searching') : $_('person.threadCount', { values: { count: searchTotalCount } })}</span></p>
+        </div>
+        <button type="button" class="shrink-0 rounded-md p-2 text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label={$_('person.close')} title={$_('person.close')} onclick={closePerson}><Icon icon="lucide:x" class="h-4 w-4" /></button>
+      </div>
+      <div class="flex gap-1 rounded-lg bg-muted/40 p-1" role="group" aria-label={$_('person.show')}>
+        {#each [['threads', 'person.threads'], ['files', 'person.files']] as const as [tab, label] (tab)}
+          <button type="button" aria-pressed={personTab === tab} class="flex-1 rounded-md px-2 py-1 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring {personTab === tab ? 'bg-background font-medium text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'}" onclick={() => setPersonTab(tab)}>{$_(label)}</button>
+        {/each}
+      </div>
+    </section>
+  {:else if showSearch}
     <!-- One search (#448): the scope is the first thing in the field, an active
          filter the second; the local index answers first and the server is one
          link away. -->
@@ -3711,7 +3809,7 @@
       <div class="flex items-center justify-center h-32">
         <Icon icon="lucide:loader-circle" class="w-6 h-6 animate-spin text-muted-foreground" />
       </div>
-    {:else if visibleError && activeList.length === 0}
+    {:else if visibleError && activeList.length === 0 && !filesShown}
       <ListLoadError
         kind={visibleErrorKind}
         context={isSearchMode ? 'search' : 'list'}
@@ -3724,6 +3822,8 @@
         <Icon icon="lucide:mail" class="w-12 h-12 mb-2" />
         <p>{$_('messageList.selectFolder')}</p>
       </div>
+    {:else if person && filesShown}
+      <PersonAttachments bind:this={personFiles} email={person.email} openMessageId={personFileMessage} onOpen={openPersonFile} />
     {:else if isSearchMode}
       <!-- Search Results -->
       {#if (isSearching || isServerSearching) && !(allMailSearch && searchResults.length)}
@@ -3811,6 +3911,8 @@
           <Icon icon="lucide:search" class="w-12 h-12 mb-2" />
           {#if !searchQuery.trim()}
             <p>{$_('messageList.searchPrompt')}</p>
+          {:else if person}
+            <p>{$_('person.noThreads')}</p>
           {:else}
             <p>{$_('messageList.noResults', { values: { query: searchQuery } })}</p>
           {/if}
