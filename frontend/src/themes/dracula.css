@@ -13,7 +13,7 @@
     --surface-raised: hsl(231 15% 18%);                /* Background */
       /* Foreground */
     --accent: hsl(265 89% 78%);                /* Purple #BD93F9 */
-    --text-on-accent: hsl(231 15% 18%);     /* Background */
+    --text-on-accent-fill: hsl(231 15% 18%);     /* Background */
     --surface-sunken: hsl(232 14% 31%);              /* Selection #44475A */
     /* Foreground */
     --text-secondary: hsl(224 27% 51%);       /* Comment #6272A4 */

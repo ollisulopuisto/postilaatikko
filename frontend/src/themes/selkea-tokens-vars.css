@@ -16,9 +16,10 @@
   --text-secondary: #263036;
   --text-tertiary: #35414a;
   --text-disabled: #7d878d;
-  --text-on-accent: #ffffff;
+  --text-on-accent-fill: #ffffff;
   --accent: #07705f;
-  --accent-hover: #05604f;
+  --accent-fill: #07705f;
+  --accent-fill-hover: #05604f;
   --accent-text: #04503f;
   --accent-subtle: #98cdc2;
   --control-gain: #1157a4;
@@ -165,9 +166,10 @@
   --text-secondary: #aab4b9;
   --text-tertiary: #8f9aa0;
   --text-disabled: #566066;
-  --text-on-accent: #04211d;
+  --text-on-accent-fill: #04211d;
   --accent: #3dc9b3;
-  --accent-hover: #5ad6c2;
+  --accent-fill: #3dc9b3;
+  --accent-fill-hover: #5ad6c2;
   --accent-text: #5ad6c2;
   --accent-subtle: #133a35;
   --control-gain: #b9daff;
@@ -336,6 +338,11 @@
   --text-md-compact: 12px;
   --text-lg-compact: 14px;
   --text-xl-compact: 18px;
+  --text-xs-monitor: 10px;
+  --text-sm-monitor: 11px;
+  --text-md-monitor: 12px;
+  --text-lg-monitor: 13px;
+  --text-xl-monitor: 16px;
   --topbar-h-compact: 38px;
   --statusbar-h-compact: 22px;
   --sidebar-w-compact: 280px;

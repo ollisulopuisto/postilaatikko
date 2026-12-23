@@ -8,7 +8,7 @@ const source=readFileSync(new URL('../src/lib/utils/emailDarkMode.ts',import.met
 const code=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.None,target:ts.ScriptTarget.ES2022}}).outputText.replace('export function','function')
 test('D1 authored CSS or adaptive colors, photos unchanged and light untouched',{skip:!browserModule},async()=>{
   const {chromium}=await import(browserModule)
-  const browser=await chromium.launch({executablePath:'/usr/bin/google-chrome-stable',headless:true,args:['--no-sandbox']})
+  const browser=await chromium.launch({executablePath:process.env.POSTI_CHROMIUM_BUNDLED?undefined:'/usr/bin/google-chrome-stable',headless:true,args:['--no-sandbox']})
   const captures=process.env.POSTI_BROWSER_CAPTURE_DIR||'/tmp/posti-d1-captures';mkdirSync(captures,{recursive:true})
   try{
     const page=await browser.newPage({viewport:{width:800,height:500},colorScheme:'dark'})

@@ -3,7 +3,12 @@
 ## [Unreleased]
 
 - Notifications: new mail in an inbox gives a desktop notification also when the mailbox is on another computer; until now there was none. It names the sender and the subject, clicking it opens the message, and the sender and domain rules in Settings > Inbox apply. macOS asks for permission the first time.
+- Reading: "View Source" shows a message as it was received, with buttons to copy it or save it as an .eml file. It is in the message's menu, the Message menu and the command palette (⌘⌥U), in both reading modes, and now also works when the mailbox is on another computer (the helper there must be updated too).
+- Esc in a dialog closes only the dialog, not the conversation behind it as well, and the close cross of every dialog is in the dialog's own corner instead of the window's.
+- Reading, dark mode: when one dark block fills most of a mail, the bubble and the parts of the mail that were white take its colour. Before, the mail sat in a frame of another colour. A small coloured banner no longer colours the whole bubble.
+- Look: up to date with the Selkeä design system. Text on buttons in the accent colour is black or white, whichever is easier to read (black on the Mac's blue). Accent-coloured text and outlines are lighter in dark mode and darker in light mode. The app uses the system font instead of Inter.
 
+- Look: message bubbles and list rows have tighter corners, the same as in the Selkeä design system (bubbles 10 px, every list row 6 px).
 - Passwords and sign-ins: the Keychain now lists them under "postilaatikko" instead of "aerion". Nothing has to be entered again: existing items are copied when first used and kept up to date, so an earlier version still works.
 - Data folder: on the Mac and Linux the app's folder is now called Postilaatikko instead of Aerion, and the mail database postilaatikko.db. The app renames them once at start-up, when nothing else has the mailbox open; no mail is copied or downloaded again, and links under the old names keep earlier versions working. A helper on another computer renames its database only when asked (a file named `storage-rename.request` in its data folder). Windows keeps the old names.
 - Helper, Gmail: mail you have moved to Trash no longer comes back in All Mail as unread. Messages already filed in both places are corrected at the next syncs.

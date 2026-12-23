@@ -18,7 +18,7 @@
     --surface-panel: hsl(0 0% 99%);                      /* secondary.base #FCFCFC */
     --surface-raised: hsl(0 0% 99%);                   /* secondary.base */
     --accent: hsl(188 100% 18%);               /* accent_blue #00525A — COSMIC Light deep teal */
-    --text-on-accent: hsl(0 0% 99%);        /* white-ish text on deep teal */
+    --text-on-accent-fill: hsl(0 0% 99%);        /* white-ish text on deep teal */
     --surface-sunken: hsl(0 0% 89%);                 /* gray_2 #E4E4E4 */
     --text-secondary: hsl(0 0% 39%);          /* neutral_5 #636363 */
     --surface-hover: hsl(0 0% 89%);                    /* gray_2 */
@@ -54,7 +54,7 @@
     --surface-panel: hsl(0 0% 15%);                      /* primary.base — flat, Aerion convention */
     --surface-raised: hsl(0 0% 15%);
     --accent: hsl(188 67% 63%);                /* accent_blue #63D0DF — COSMIC default cyan */
-    --text-on-accent: hsl(0 0% 15%);        /* dark text on cyan */
+    --text-on-accent-fill: hsl(0 0% 15%);        /* dark text on cyan */
     --surface-sunken: hsl(0 0% 20%);                 /* secondary.base #343434 */
     --text-secondary: hsl(0 0% 75%);          /* neutral_8 #BEBEBE */
     --surface-hover: hsl(0 0% 20%);

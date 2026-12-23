@@ -12,7 +12,7 @@
     --surface-panel: hsl(0 0% 100%);                     /* canvas.default / neutral.0 #FFFFFF */
     --surface-raised: hsl(0 0% 100%);                  /* canvas.default */
     --accent: hsl(130 54% 39%);                /* button green #2E9A40 — GitHub action color */
-    --text-on-accent: hsl(0 0% 100%);
+    --text-on-accent-fill: hsl(0 0% 100%);
     --surface-sunken: hsl(210 23% 95%);              /* neutral.2 #EFF2F5 */
     --text-secondary: hsl(213 11% 39%);       /* neutral.9 #59636E */
     --surface-hover: hsl(210 23% 95%);                 /* neutral.2 */
@@ -50,7 +50,7 @@
     --surface-panel: hsl(213 17% 17%);                   /* bgColor.default — flat, Aerion convention */
     --surface-raised: hsl(215 14% 18%);                /* bgColor.muted #262C36 — slightly elevated */
     --accent: hsl(124 41% 35%);                /* button.primary.bgColor #347D39 — Soft Dark green */
-    --text-on-accent: hsl(213 73% 96%);     /* fgColor.onEmphasis #F0F6FC */
+    --text-on-accent-fill: hsl(213 73% 96%);     /* fgColor.onEmphasis #F0F6FC */
     --surface-sunken: hsl(215 14% 18%);              /* bgColor.muted */
     --text-secondary: hsl(215 8% 60%);        /* fgColor.muted #9198A1 */
     --surface-hover: hsl(215 14% 18%);
@@ -86,7 +86,7 @@
     --surface-panel: hsl(220 27% 8%);                    /* canvas.default — flat, Aerion convention */
     --surface-raised: hsl(213 25% 11%);                /* neutral.1 #151B23 — slightly elevated */
     --accent: hsl(130 54% 39%);                /* button green #2E9A40 — GitHub action color */
-    --text-on-accent: hsl(0 0% 100%);
+    --text-on-accent-fill: hsl(0 0% 100%);
     --surface-sunken: hsl(213 25% 11%);              /* neutral.1 #151B23 */
     --text-secondary: hsl(215 8% 60%);        /* neutral.8 #9198A1 */
     --surface-hover: hsl(213 25% 11%);                 /* neutral.1 */

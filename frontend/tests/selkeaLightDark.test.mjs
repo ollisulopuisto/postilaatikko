@@ -24,7 +24,7 @@ test('light and dark set no colours of their own: Selkeä tokens apply', () => {
 test('the accent follows the system accent colour in light and dark', () => {
   assert.match(themes, /@import '\.\/themes\/_system-accent\.css'/)
   assert.match(accent, /@supports \(color: AccentColor\)/)
-  for (const token of ['--accent: AccentColor', '--text-on-accent: AccentColorText', '--focus-ring: AccentColor']) assert.ok(accent.includes(token), token)
+  for (const token of ['--accent: AccentColor', '--accent-fill: AccentColor', '--focus-ring: AccentColor']) assert.ok(accent.includes(token), token)
   assert.match(accent, /\[data-theme="light"\]/)
   assert.match(accent, /\[data-theme="dark"\]/)
   assert.doesNotMatch(accent, /data-theme="(nord|dracula|adwaita)/, 'other theme families keep their own accent')
