@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- The update window shows only what is new since your version, instead of the whole GitHub page. The first update to show it is the one after this change.
+
 ## Postilaatikko 2026.12.23.4
 
 - Virtual folders, search results, the mail of one person and the right-click menu now remove mail the way the inbox does: the row leaves and the next message opens at once, a failure or an undo puts it back in its place, and nothing claims new mail afterwards.
