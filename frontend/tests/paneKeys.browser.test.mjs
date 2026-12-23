@@ -9,7 +9,7 @@ const browserModule=process.env.POSTI_PLAYWRIGHT_PATH
 // anywhere: the list, a search field and inside a message's own frame.
 test('F6 and Shift+F6 move between the folders, the list and the message',{skip:!browserModule,timeout:90000},async()=>{
   const root=fileURLToPath(new URL('..',import.meta.url))
-  const server=await createServer({root,cacheDir:join(root,'node_modules/.vite-test',String(process.pid),'paneKeys'),server:{host:'127.0.0.1',port:5391,strictPort:true,fs:{allow:[root,realpathSync(join(root,'node_modules'))]}},logLevel:'error',plugins:[{name:'pane-tab',resolveId:id=>id==='/pane-mount.js'?id:null,load:id=>id==='/pane-mount.js'?"export { mount } from 'svelte'":null}]})
+  const server=await createServer({root,cacheDir:join(root,'node_modules/.vite-test',String(process.pid),'paneKeys'),server:{host:'127.0.0.1',port:5417,strictPort:true,fs:{allow:[root,realpathSync(join(root,'node_modules'))]}},logLevel:'error',plugins:[{name:'pane-tab',resolveId:id=>id==='/pane-mount.js'?id:null,load:id=>id==='/pane-mount.js'?"export { mount } from 'svelte'":null}]})
   await server.listen();const {chromium}=await import(browserModule);const browser=await chromium.launch({executablePath:process.env.POSTI_CHROMIUM_BUNDLED?undefined:'/usr/bin/google-chrome-stable',headless:true,args:['--no-sandbox']})
   try{
     const page=await browser.newPage({viewport:{width:1280,height:900}});const errors=[];page.on('pageerror',e=>errors.push(e.message))
@@ -22,7 +22,7 @@ test('F6 and Shift+F6 move between the folders, the list and the message',{skip:
       const backend=new Proxy({}, {get:(_,key)=>(...args)=>{window.backendCalls.push([key,args]);return Promise.resolve(key==='GetConversation'?{threadId:'thread1',subject:'Fixture subject',messages:[{id:'m1',accountId:'demo',folderId:'inbox',threadId:'thread1',subject:'Fixture subject',fromName:'Fixture sender',fromEmail:'fixture@example.test',toList:'[]',ccList:'[]',date:new Date().toISOString(),bodyHtml:'<p>Fixture body <a href="https://example.test/">fixture link</a></p>',bodyText:'Fixture body',isRead:true,bodyFetched:true}]}:key==='ResolveMailActionTarget'?args[0].messages.map(message=>message.messageId):key in data?data[key]:key.startsWith('Get')||key.startsWith('List')?[]:null)}})
       window.go={app:{App:backend,ComposerApp:backend,ReaderApp:{GetConfig:async()=>null,Call:(operation,args)=>backend[operation](...args)}}}
     })
-    await page.goto('http://127.0.0.1:5391',{waitUntil:'domcontentloaded'})
+    await page.goto('http://127.0.0.1:5417',{waitUntil:'domcontentloaded'})
     await page.locator('[data-mail-row-key]').first().waitFor({timeout:30000})
     const pane=()=>page.evaluate(()=>JSON.parse(document.querySelector('[data-native-context]').dataset.nativeContext)[5])
     const press=async(key,want,why)=>{await page.keyboard.press(key);await page.waitForFunction(want=>JSON.parse(document.querySelector('[data-native-context]').dataset.nativeContext)[5]===want,want,{timeout:2000}).catch(()=>{});assert.equal(await pane(),want,why)}
@@ -58,7 +58,7 @@ test('F6 and Shift+F6 move between the folders, the list and the message',{skip:
     await page.evaluate(()=>document.getElementById('probe-menu').remove())
     // A mail tab has the list and the message only.
     await page.route('**/pane-fixture',route=>route.fulfill({contentType:'text/html',body:'<div id="fixture" style="height:100vh"></div>'}))
-    await page.goto('http://127.0.0.1:5391/pane-fixture')
+    await page.goto('http://127.0.0.1:5417/pane-fixture')
     await page.evaluate(async()=>{
       await import('/src/app.css')
       await (await import('/src/lib/i18n/index.ts')).initI18n('en')
