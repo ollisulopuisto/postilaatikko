@@ -16,7 +16,6 @@
   import DeleteAccountDialog from '$lib/components/settings/DeleteAccountDialog.svelte'
   import SettingsDialog from '$lib/components/settings/SettingsDialog.svelte'
   import VirtualFolderDialog from './VirtualFolderDialog.svelte'
-  import ConfirmDialog from '$lib/components/ui/confirm-dialog/ConfirmDialog.svelte'
   import { Button } from '$lib/components/ui/button'
   import Avatar from '$lib/components/kit/Avatar.svelte'
   import { accountStore } from '$lib/stores/accounts.svelte'
@@ -214,8 +213,6 @@
   })
   let showVirtualFolderDialog = $state(false)
   let editingVirtualFolder = $state<virtualfolder.VirtualFolder | null>(null)
-  let showDeleteVirtualFolderDialog = $state(false)
-  let deletingVirtualFolder = $state<virtualfolder.VirtualFolder | null>(null)
   // Presets use the saved expanded width as their durable value. This keeps
   // manual resizing and the Settings selector in one source of truth.
   const sidebarDensity = $derived(getSidebarWidth() >= 350 ? 'sidebar-density-large' : getSidebarWidth() >= 310 ? 'sidebar-density-medium' : 'sidebar-density-compact')
@@ -390,23 +387,29 @@
     showVirtualFolderDialog = true
   })
 
-  // Asks in the app's own dialog. The browser's native confirm dialog returns
-  // false in the macOS webview (Wails does not provide the JavaScript confirm
-  // panel), which made every delete silently do nothing.
-  function requestDeleteVirtualFolder(item: virtualfolder.VirtualFolder) {
-    deletingVirtualFolder = item
-    showDeleteVirtualFolderDialog = true
-  }
-
-  async function confirmDeleteVirtualFolder() {
-    const item = deletingVirtualFolder
-    deletingVirtualFolder = null
-    if (!item) return
+  // Deletes at once and offers Undo (Selkeä): a virtual folder holds no mail,
+  // and Undo brings back the same record, so favourites still find it.
+  async function deleteVirtualFolder(item: virtualfolder.VirtualFolder) {
+    const deleted = $state.snapshot(item) as virtualfolder.VirtualFolder
     try {
       await virtualFoldersStore.remove(item.id)
-      if (selectedAccountId === 'virtual' && selectedFolderId === item.id) onUnifiedInboxSelect?.()
     } catch (error) {
-      console.error('Failed to delete virtual folder:', error)
+      toasts.error(`${$_('sidebar.deleteVirtualFolderFailed')}: ${error instanceof Error ? error.message : String(error)}`)
+      return
+    }
+    if (selectedAccountId === 'virtual' && selectedFolderId === item.id) onUnifiedInboxSelect?.()
+    toasts.success($_('sidebar.virtualFolderDeleted', { values: { name: item.name } }), [
+      { label: $_('common.undo'), onClick: () => void restoreVirtualFolder(deleted) },
+    ])
+  }
+
+  async function restoreVirtualFolder(item: virtualfolder.VirtualFolder) {
+    try {
+      await virtualFoldersStore.restore(item)
+    } catch (error) {
+      toasts.error(`${$_('sidebar.restoreVirtualFolderFailed')}: ${error instanceof Error ? error.message : String(error)}`, [
+        { label: $_('common.retry'), onClick: () => void restoreVirtualFolder(item) },
+      ])
     }
   }
 
@@ -765,7 +768,7 @@
           <button type="button" class="sidebar-primary-link" onclick={onGlobalSearch}><Icon icon="lucide:search" class="h-5 w-5" />{$_('search.global')}</button>
           <NavigationCards {selectedFolderId} onSelect={selectNavigationEntry}
             onEdit={(entry) => { const item = virtualFoldersStore.folders.find(f => f.id === entry.folderId); if (item) openVirtualFolderDialog(item) }}
-            onDelete={(entry) => { const item = virtualFoldersStore.folders.find(f => f.id === entry.folderId); if (item) requestDeleteVirtualFolder(item) }} />
+            onDelete={(entry) => { const item = virtualFoldersStore.folders.find(f => f.id === entry.folderId); if (item) void deleteVirtualFolder(item) }} />
           <button type="button" class="sr-only" data-native-action="folder.addVirtual" onclick={() => openVirtualFolderDialog()}><Icon icon="lucide:plus" class="h-5 w-5" />{$_('navigation.addVirtual')}</button>
 
         </div>
@@ -861,7 +864,7 @@
                   </button>
                   <button type="button" class="mr-2 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded text-muted-foreground opacity-0 group-hover:opacity-100 hover:bg-background focus-visible:opacity-100"
                     title={$_('common.delete')} aria-label={$_('common.delete')}
-                    onclick={() => requestDeleteVirtualFolder(view)}>
+                    onclick={() => void deleteVirtualFolder(view)}>
                     <Icon icon="lucide:trash-2" class="h-4 w-4" />
                   </button>
                 </div>
@@ -979,16 +982,6 @@
       for (const item of virtualFoldersStore.folders) if (!before.has(item.id)) navigationCards.addQuick(`virtual:${item.id}`)
     }
   }}
-/>
-
-<ConfirmDialog
-  bind:open={showDeleteVirtualFolderDialog}
-  title={$_('sidebar.deleteVirtualFolderTitle')}
-  description={$_('sidebar.deleteVirtualFolderDescription', { values: { name: deletingVirtualFolder?.name ?? '' } })}
-  confirmLabel={$_('common.delete')}
-  variant="destructive"
-  onConfirm={() => void confirmDeleteVirtualFolder()}
-  onCancel={() => { deletingVirtualFolder = null }}
 />
 
 <!-- Capture phase: the tree consumes its own Escape so the window handler that

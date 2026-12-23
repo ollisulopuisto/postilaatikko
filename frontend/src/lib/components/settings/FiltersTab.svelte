@@ -3,11 +3,11 @@
   import Icon from '@iconify/svelte'
   import { Button } from '$lib/components/ui/button'
   import Switch from '$lib/components/ui/switch/Switch.svelte'
-  import { ConfirmDialog } from '$lib/components/ui/confirm-dialog'
   import {
     GetFilterRules,
     UpdateFilterRule,
     DeleteFilterRule,
+    CreateFilterRule,
     ReorderFilterRules,
   } from '../../../../wailsjs/go/app/App'
   // @ts-ignore - wailsjs path
@@ -25,7 +25,9 @@
   let editingRule = $state<mailfilter.Rule | null>(null)
   let gmailRuleId = $state('')
   let showGmail = $state(false)
-  let deleteTarget = $state<mailfilter.Rule | null>(null)
+  // The last deleted rule and the order it stood in, for Undo. Shown in the
+  // list, not as a toast: Settings keeps the keyboard inside its window.
+  let deleted = $state<{ rule: mailfilter.Rule; order: string[] } | null>(null)
 
   async function load() {
     loading = true
@@ -91,19 +93,36 @@
     } finally { busy = false }
   }
 
-  async function confirmDelete() {
-    if (!deleteTarget || busy) return
+  async function deleteRule(rule: mailfilter.Rule) {
+    if (busy) return
     busy = true
+    const order = rules.map(item => item.id)
     try {
-      await DeleteFilterRule(deleteTarget.id)
-      rules = rules.filter(rule => rule.id !== deleteTarget!.id)
-      toasts.success($_('filters.deleted'))
+      await DeleteFilterRule(rule.id)
+      rules = rules.filter(item => item.id !== rule.id)
+      deleted = { rule: mailfilter.Rule.createFrom($state.snapshot(rule)), order }
     } catch (err) {
       toasts.error(`${$_('filters.deleteFailed')}: ${String(err)}`)
-    } finally {
-      busy = false
-      deleteTarget = null
-    }
+    } finally { busy = false }
+  }
+
+  async function undoDelete() {
+    if (!deleted || busy) return
+    busy = true
+    const { rule, order } = deleted
+    try {
+      if (!rules.some(item => item.id === rule.id)) await CreateFilterRule(rule)
+      deleted = null
+      // Order decides which rule runs, so put it back exactly; rules made
+      // since then stay after the old ones.
+      const now = [...rules.map(item => item.id).filter(id => id !== rule.id), rule.id]
+      const place = (id: string) => { const at = order.indexOf(id); return at < 0 ? order.length : at }
+      await ReorderFilterRules(now.sort((a, b) => place(a) - place(b)))
+      await load()
+    } catch (err) {
+      toasts.error(`${$_('filters.restoreFailed')}: ${String(err)}`)
+      await load()
+    } finally { busy = false }
   }
 
   function openCreate() {
@@ -127,6 +146,13 @@
   </div>
 
   <p class="text-xs text-muted-foreground">{$_('gmailFilters.eligibility')}</p>
+
+  <div role="status" class={deleted ? 'flex items-center gap-2 text-sm text-foreground' : 'hidden'}>
+    {#if deleted}
+      <span class="min-w-0 truncate">{$_('filters.deletedName', { values: { name: deleted.rule.name } })}</span>
+      <Button variant="outline" size="sm" disabled={busy} onclick={() => void undoDelete()}>{$_('common.undo')}</Button>
+    {/if}
+  </div>
 
   {#if loading}
     <div class="flex items-center justify-center py-6">
@@ -159,7 +185,7 @@
             <Button variant="ghost" size="icon" class="h-7 w-7" disabled={busy} title={$_('filters.edit')} onclick={() => openEdit(rule)}>
               <Icon icon="lucide:pencil" class="h-4 w-4" />
             </Button>
-            <Button variant="ghost" size="icon" class="h-7 w-7 text-destructive" disabled={busy} title={$_('filters.delete')} onclick={() => { deleteTarget = rule }}>
+            <Button variant="ghost" size="icon" class="h-7 w-7 text-destructive" disabled={busy} title={$_('filters.delete')} onclick={() => void deleteRule(rule)}>
               <Icon icon="lucide:trash-2" class="h-4 w-4" />
             </Button>
           </div>
@@ -172,16 +198,6 @@
 {#if showEditor}
   <FilterDialog bind:open={showEditor} rule={editingRule} onSaved={() => void load()} />
 {/if}
-
-<ConfirmDialog
-  open={Boolean(deleteTarget)}
-  title={$_('filters.deleteTitle')}
-  description={$_('filters.deleteDescription', { values: { name: deleteTarget?.name ?? '' } })}
-  confirmLabel={$_('filters.delete')}
-  variant="destructive"
-  onConfirm={() => void confirmDelete()}
-  onCancel={() => { deleteTarget = null }}
-/>
 
 {#if showGmail}
   <NativeGmailFilterDialog bind:open={showGmail} ruleId={gmailRuleId} onChanged={() => void load()} />

@@ -72,6 +72,20 @@ class VirtualFoldersStore {
     this.unreadCounts = remainingCounts
   }
 
+  /** Bring back a deleted folder with its own id, place and settings. The
+   * list is read again even after an error: the folder may exist although
+   * filling it failed. */
+  async restore(folder: virtualfolder.VirtualFolder): Promise<void> {
+    try {
+      await CreateVirtualFolder(folder)
+    } catch (error) {
+      await this.load(true)
+      if (!this.folders.some((item) => item.id === folder.id)) throw error
+      return
+    }
+    await this.load(true)
+  }
+
   async move(id: string, delta: -1 | 1): Promise<void> {
     const from = this.folders.findIndex((item) => item.id === id)
     const to = from + delta
