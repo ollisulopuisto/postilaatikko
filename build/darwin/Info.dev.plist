@@ -5,6 +5,24 @@
         <string>APPL</string>
         <key>CFBundleName</key>
         <string>{{.Info.ProductName}}</string>
+        <key>CFBundleDevelopmentRegion</key>
+        <string>en</string>
+        <key>CFBundleLocalizations</key>
+        <array>
+            <string>en</string>
+            <string>fi</string>
+            <string>cs</string>
+            <string>de</string>
+            <string>fr</string>
+            <string>it</string>
+            <string>nb</string>
+            <string>pl</string>
+            <string>pt-BR</string>
+            <string>vi</string>
+            <string>zh-Hans</string>
+            <string>zh-Hant</string>
+            <string>zh-HK</string>
+        </array>
         <key>CFBundleExecutable</key>
         <string>{{.OutputFilename}}</string>
         <key>CFBundleIdentifier</key>
