@@ -66,6 +66,16 @@ type MessageReadOperations interface {
 	FetchMessageBody(ctx context.Context, accountID, messageID string) (*message.Message, error)
 }
 
+// MessageSourceOperations reads a message exactly as it was received.
+type MessageSourceOperations interface {
+	ReadMessageSource(ctx context.Context, accountID, messageID string) ([]byte, error)
+}
+
+// MessageSource is a message exactly as it was received (RFC 822).
+type MessageSource struct {
+	RFC822 []byte `json:"rfc822"`
+}
+
 // AttachmentReadOperations defines attachment metadata and byte reads.
 type AttachmentReadOperations interface {
 	GetAttachments(messageID string) ([]*message.Attachment, error)
@@ -158,6 +168,32 @@ func (h *ReadHandler) mountThreadBodyRoutes(mux RouteMux, requireCap func(http.R
 		header := *item
 		header.BodyText, header.BodyHTML = "", ""
 		h.writeResponse(w, r, http.StatusOK, &header, nil)
+	})
+	mux.HandleFunc("GET /v1/messages/{messageID}/source", func(w http.ResponseWriter, r *http.Request) {
+		if !requireCap(w, r, CapabilityMailRead) {
+			return
+		}
+		accountID, messageID := strings.TrimSpace(r.URL.Query().Get("accountId")), strings.TrimSpace(r.PathValue("messageID"))
+		if accountID == "" || messageID == "" {
+			h.writeError(w, r, http.StatusBadRequest, CodeInvalidRequest, "accountId and messageId are required", false)
+			return
+		}
+		sources, ok := h.messages.(MessageSourceOperations)
+		if !ok {
+			h.writeError(w, r, http.StatusNotFound, CodeNotFound, "Message source is not available", false)
+			return
+		}
+		raw, err := sources.ReadMessageSource(r.Context(), accountID, messageID)
+		if err != nil {
+			var fault *Fault
+			if errors.As(err, &fault) && fault.Code == CodeNotFound {
+				h.writeError(w, r, http.StatusNotFound, CodeNotFound, "Message not found", false)
+				return
+			}
+			h.writeError(w, r, http.StatusBadGateway, CodeProviderError, "The mail provider did not return the message", true)
+			return
+		}
+		h.writeResponse(w, r, http.StatusOK, MessageSource{RFC822: raw}, nil)
 	})
 	mux.HandleFunc("/v1/threads/read", func(w http.ResponseWriter, r *http.Request) {
 		if !requireCap(w, r, CapabilityMailRead) {

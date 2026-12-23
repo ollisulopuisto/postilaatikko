@@ -1335,6 +1335,7 @@
     add('nav.toggleCheck',()=>messageListRef?.toggleCheck(),mail)
     add('nav.checkAll',()=>messageListRef?.selectAll(),mail)
     add('nav.escape',()=>KEY_HANDLERS['list.escape'](),()=>mail()&&!!selectedThreadId)
+    add('viewer.source',()=>viewerRef?.showSource(),()=>mail()&&!!selectedThreadId)
     add('viewer.scrollUp',()=>viewerRef?.scrollUp(),()=>mail()&&!!selectedThreadId)
     add('viewer.scrollDown',()=>viewerRef?.scrollDown(),()=>mail()&&!!selectedThreadId)
 
@@ -1844,6 +1845,7 @@
     'viewer.selectText': () => viewerRef?.selectAllText(),
     'viewer.threadFocus': () => { if (selectedThreadId !== null) toggleThreadFocus() },
     'viewer.print': () => viewerRef?.print(),
+    'viewer.source': () => viewerRef?.showSource(),
     'viewer.loadImages': () => viewerRef?.loadImages(),
     'viewer.alwaysLoadImages': () => viewerRef?.openAlwaysLoadDropdown(),
     // Pane focus follows: without it Enter would still act on the old pane
@@ -1872,6 +1874,9 @@
     return true
   }
 
+  // Escape closes a dialog before the window sees the key, so the guard is
+  // already off here; without this the same press also closed the conversation.
+  let dialogAtKeyDown = false
   function handleGlobalKeyDown(e: KeyboardEvent) {
     // Handle history before the secondary-reader-tab early return, but never
     // steal macOS line-start/end from search, recipient fields or an editor.
@@ -1944,7 +1949,7 @@
 
     // Don't intercept while a modal dialog has the guard active — keystrokes
     // (especially Ctrl+A) should target dialog inputs, not the background.
-    if (isDialogGuardActive()) return
+    if (dialogAtKeyDown || isDialogGuardActive()) return
 
     // Undo-send countdown takes priority: Esc / Cmd-Z cancels the pending
     // send, Cmd-Shift-Enter dispatches it immediately (user-approved).
@@ -2743,7 +2748,7 @@
   }
 </script>
 
-<svelte:window onmousemove={handleMouseMove} onmouseup={handleMouseUp} onkeydown={handleGlobalKeyDown} onkeyup={handleGlobalKeyUp} />
+<svelte:window onmousemove={handleMouseMove} onmouseup={handleMouseUp} onkeydowncapture={() => { dialogAtKeyDown = isDialogGuardActive() }} onkeydown={handleGlobalKeyDown} onkeyup={handleGlobalKeyUp} />
 
 <div data-native-view={getActiveExtension()} data-native-mail-primary={getActiveExtension()==='mail' && activeMailWorkspace==='primary'} data-native-context={JSON.stringify([getActiveExtension(),activeMailWorkspace,selectedAccountId,selectedFolderId,selectedThreadId,getFocusedPane(),showComposer])} class="flex flex-col h-full w-full overflow-hidden bg-background">
   <!-- Title strip (#448): window buttons and window-level navigation in one

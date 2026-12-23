@@ -665,7 +665,7 @@ func (a *App) handleNewMailNotification(info sync.NewMailInfo) {
 func (a *App) sendSystemNotification(info sync.NewMailInfo, subject, fromName, fromEmail, threadID string) {
 	log := logging.WithComponent("app.notify")
 
-	// Build notification title and body
+	// Only names and subjects, so there is nothing to translate.
 	var title, body string
 
 	if info.Count == 1 && subject != "" {
@@ -674,12 +674,12 @@ func (a *App) sendSystemNotification(info sync.NewMailInfo, subject, fromName, f
 		if sender == "" {
 			sender = fromEmail
 		}
-		title = "New email from " + sender
+		title = sender
 		body = subject
 	} else {
 		// Multiple messages notification
-		title = "New emails"
-		body = info.AccountName
+		title = info.AccountName
+		body = subject
 	}
 
 	// Use the notifier if available

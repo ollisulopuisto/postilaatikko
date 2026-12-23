@@ -272,6 +272,7 @@ export const CORE_SHORTCUTS: ShortcutDef[] = [
   { id: 'viewer.messageFocus', label: 'shortcuts.action.messageFocus', group: 'viewer', combos: ['Shift+f'], panes: MAIL, external: 'toggleThreadFocus (same key as viewer.threadFocus)' },
   { id: 'viewer.selectText', label: 'shortcuts.action.selectText', group: 'viewer', combos: ['Mod+a'], panes: MAIL, dispatch: true },
   { id: 'viewer.print', icon: 'mdi:printer-outline', label: 'viewer.print', group: 'viewer', combos: ['Mod+p'], panes: MAIL, dispatch: true, anyFocus: true, menu: 'File' },
+  { id: 'viewer.source', icon: 'mdi:code-tags', label: 'viewer.viewSource', group: 'viewer', combos: ['Mod+Alt+u'], panes: MAIL, dispatch: true, anyFocus: true, menu: 'Message' },
   { id: 'viewer.loadImages', label: 'shortcuts.action.loadImages', group: 'viewer', combos: ['Mod+Alt+l'], panes: MAIL, dispatch: true, anyFocus: true },
   { id: 'viewer.alwaysLoadImages', label: 'shortcuts.action.alwaysLoadImages', group: 'viewer', combos: ['Mod+Shift+Alt+l'], panes: MAIL, dispatch: true, anyFocus: true },
 

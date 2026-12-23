@@ -474,6 +474,8 @@
       {
         "label": "View Source",
         "id": "viewer.source",
+        "key": "⌘⌥U",
+        "shortcutId": "viewer.source",
         "labelKey": "viewer.viewSource"
       },
       {

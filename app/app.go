@@ -988,6 +988,7 @@ func (a *App) startRemoteWorkspace(ctx context.Context) {
 	}
 	a.startPendingReceiptReconciler(ctx)
 	// New mail and other helper-side changes reach the UI without a manual sync.
+	a.initNotifications(ctx)
 	a.startMailboxEventRelay(ctx)
 	// Extra mail and reader windows forward their calls to this window over
 	// IPC; without it "Uusi posti-ikkuna" fails in remote mode.
