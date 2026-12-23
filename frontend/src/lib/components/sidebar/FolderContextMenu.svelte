@@ -114,11 +114,11 @@
 
   <ContextMenuContent>
     <ContextMenuItem onSelect={handleMarkAllRead}>
-      <Icon icon="mdi:email-check-outline" class="mr-2 h-4 w-4" />
+      <Icon icon="lucide:mail-check" class="mr-2 h-4 w-4" />
       {$_('contextMenu.markAllAsRead')}
     </ContextMenuItem>
     <ContextMenuItem onSelect={handleMarkAllUnread}>
-      <Icon icon="mdi:email-outline" class="mr-2 h-4 w-4" />
+      <Icon icon="lucide:mail" class="mr-2 h-4 w-4" />
       {$_('contextMenu.markAllAsUnread')}
     </ContextMenuItem>
     {#if accountId !== undefined && folder !== undefined}
@@ -127,7 +127,7 @@
         disabled={policyLoading || policySaving || policy === null}
         onSelect={() => void setContentPolicy(policy?.bodyPrefetch ? 'disabled' : 'enabled')}
       >
-        <Icon icon={policy?.bodyPrefetch ? 'mdi:check-circle-outline' : 'mdi:circle-outline'} class="mr-2 h-4 w-4" />
+        <Icon icon={policy?.bodyPrefetch ? 'lucide:circle-check' : 'lucide:circle'} class="mr-2 h-4 w-4" />
         {$_('contextMenu.autoDownloadContent')}
       </ContextMenuItem>
       <ContextMenuItem disabled class="whitespace-normal text-xs text-muted-foreground">
@@ -135,16 +135,16 @@
       </ContextMenuItem>
       {#if policy?.explicit}
         <ContextMenuItem disabled={policySaving} onSelect={() => void setContentPolicy('inherit')}>
-          <Icon icon="mdi:restore" class="mr-2 h-4 w-4" />
+          <Icon icon="lucide:archive-restore" class="mr-2 h-4 w-4" />
           {$_('contextMenu.useDefaultContentPolicy')}
         </ContextMenuItem>
       {/if}
       <ContextMenuItem onSelect={handleTogglePin}>
-        <Icon icon={pinned ? 'mdi:pin-off-outline' : 'mdi:pin-outline'} class="mr-2 h-4 w-4" />
+        <Icon icon={pinned ? 'lucide:pin-off' : 'lucide:pin'} class="mr-2 h-4 w-4" />
         {pinned ? $_('contextMenu.unpinFromSidebar') : $_('contextMenu.pinToSidebar')}
       </ContextMenuItem>
       <ContextMenuSeparator />
-      <ContextMenuItem onSelect={() => { hideOpen = true }}><Icon icon="mdi:eye-off-outline" class="mr-2 h-4 w-4" />{$_('folderVisibility.hide')}</ContextMenuItem>
+      <ContextMenuItem onSelect={() => { hideOpen = true }}><Icon icon="lucide:eye-off" class="mr-2 h-4 w-4" />{$_('folderVisibility.hide')}</ContextMenuItem>
     {/if}
   </ContextMenuContent>
 </ContextMenuPrimitive.Root>

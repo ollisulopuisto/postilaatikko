@@ -87,7 +87,7 @@
       onclick={hideSidebar}
       aria-label={$_('common.back')}
     >
-      <Icon icon="mdi:arrow-left" class="w-4 h-4" />
+      <Icon icon="lucide:arrow-left" class="w-4 h-4" />
       <span>{$_('common.back')}</span>
     </button>
   {/if}

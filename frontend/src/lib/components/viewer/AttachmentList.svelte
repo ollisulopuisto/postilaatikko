@@ -187,17 +187,17 @@
   }
 
   function getFileIcon(contentType: string): string {
-    if (contentType.startsWith('image/')) return 'mdi:file-image'
-    if (contentType.startsWith('video/')) return 'mdi:file-video'
-    if (contentType.startsWith('audio/')) return 'mdi:file-music'
-    if (contentType === 'application/pdf') return 'mdi:file-pdf-box'
-    if (contentType.includes('word') || contentType === 'application/msword') return 'mdi:file-word'
-    if (contentType.includes('excel') || contentType === 'application/vnd.ms-excel') return 'mdi:file-excel'
-    if (contentType.includes('powerpoint') || contentType === 'application/vnd.ms-powerpoint') return 'mdi:file-powerpoint'
-    if (contentType.includes('zip') || contentType.includes('compressed')) return 'mdi:folder-zip'
-    if (contentType === 'text/plain') return 'mdi:file-document-outline'
-    if (contentType === 'text/html') return 'mdi:language-html5'
-    return 'mdi:file'
+    if (contentType.startsWith('image/')) return 'lucide:file-image'
+    if (contentType.startsWith('video/')) return 'lucide:file-video'
+    if (contentType.startsWith('audio/')) return 'lucide:file-music'
+    if (contentType === 'application/pdf') return 'lucide:file-text'
+    if (contentType.includes('word') || contentType === 'application/msword') return 'lucide:file-text'
+    if (contentType.includes('excel') || contentType === 'application/vnd.ms-excel') return 'lucide:file-spreadsheet'
+    if (contentType.includes('powerpoint') || contentType === 'application/vnd.ms-powerpoint') return 'lucide:presentation'
+    if (contentType.includes('zip') || contentType.includes('compressed')) return 'lucide:folder-archive'
+    if (contentType === 'text/plain') return 'lucide:file-text'
+    if (contentType === 'text/html') return 'lucide:code-xml'
+    return 'lucide:file'
   }
 
   function formatSize(bytes: number): string {
@@ -211,7 +211,7 @@
 
 {#if loading && !isEncrypted}
   <div class="flex items-center gap-2 text-sm text-muted-foreground" role="status">
-    <Icon icon="mdi:loading" class="w-4 h-4 animate-spin" />
+    <Icon icon="lucide:loader-circle" class="w-4 h-4 animate-spin" />
     {$_('attachment.loading')}
   </div>
 {:else if items.length > 0}
@@ -220,7 +220,7 @@
       <button type="button" onkeydown={(event) => event.stopPropagation()} class="attachment-toggle flex min-w-0 items-center gap-1 rounded-md text-sm text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring {items.length>3 || expanded ? 'flex-1' : 'shrink-0'}"
         aria-expanded={expanded} title={$_(expanded?'attachment.collapse':'attachment.expand')} aria-label={$_(expanded?'attachment.collapse':'attachment.expand')}
         onclick={toggleExpanded}>
-        <Icon icon={expanded?'mdi:chevron-down':'mdi:chevron-right'} class="h-4 w-4 shrink-0" />
+        <Icon icon={expanded?'lucide:chevron-down':'lucide:chevron-right'} class="h-4 w-4 shrink-0" />
         {#if items.length>3 || expanded}<span class="truncate">{$_('attachment.listLabel')} ({items.length})</span>{/if}
       </button>
       {#if items.length<=3 && !expanded}
@@ -229,12 +229,12 @@
             <div data-native-row role="group" tabindex="-1" class="attachment-chip flex min-w-[8rem] flex-1 items-center rounded-md border border-border bg-muted/30">
               <button type="button" onkeydown={(event) => event.stopPropagation()} class="flex min-w-0 flex-1 items-center gap-1.5 rounded-md p-1.5 text-left hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 title={item.attachment.filename} aria-label={`${$_('attachment.open')}: ${item.attachment.filename}`} data-native-action="attachment.open" disabled={busy(item)} onclick={()=>openItem(item)}>
-                <Icon icon={busy(item)?'mdi:loading':getFileIcon(item.attachment.contentType)} class="h-4 w-4 shrink-0 text-primary" />
+                <Icon icon={busy(item)?'lucide:loader-circle':getFileIcon(item.attachment.contentType)} class="h-4 w-4 shrink-0 text-primary" />
                 <span class="min-w-0"><span class="block truncate text-xs font-medium">{item.attachment.filename}</span><span class="block whitespace-nowrap text-[10px] text-muted-foreground">{formatSize(item.attachment.size)}</span></span>
               </button>
               <button type="button" onkeydown={(event) => event.stopPropagation()} class="shrink-0 rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 title={`${$_('attachment.download')}: ${item.attachment.filename}`} aria-label={`${$_('attachment.download')}: ${item.attachment.filename}`} data-native-action="attachment.save" disabled={busy(item)} onclick={()=>saveItem(item)}>
-                <Icon icon="mdi:download" class="h-3.5 w-3.5" />
+                <Icon icon="lucide:download" class="h-3.5 w-3.5" />
               </button>
             </div>
           {/each}
@@ -244,7 +244,7 @@
         <button type="button" onkeydown={(event) => event.stopPropagation()} class="shrink-0 flex items-center gap-1 rounded-md p-1.5 text-xs text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           title={$_('attachment.saveAll',{values:{count:items.length}})} aria-label={$_('attachment.saveAll',{values:{count:items.length}})} data-native-action="attachment.saveAll" onclick={handleSaveAll} disabled={savingAll}>
           {#if items.length>3 || expanded}<span class="whitespace-nowrap">{$_('attachment.saveAllShort')}</span>{/if}
-          <Icon icon={savingAll?'mdi:loading':'mdi:download-multiple'} class="h-4 w-4" />
+          <Icon icon={savingAll?'lucide:loader-circle':'lucide:download'} class="h-4 w-4" />
         </button>
       {/if}
     </div>
@@ -255,9 +255,9 @@
             <Icon icon={getFileIcon(item.attachment.contentType)} class="h-5 w-5 shrink-0 text-primary" />
             <div class="min-w-0 flex-1"><span class="block break-all text-sm">{item.attachment.filename}</span><span class="text-xs text-muted-foreground">{formatSize(item.attachment.size)} {item.attachment.isInline?$_('attachment.inline'):''}</span></div>
             <button type="button" onkeydown={(event) => event.stopPropagation()} class="shrink-0 rounded-md p-2 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              aria-label={`${$_('attachment.open')}: ${item.attachment.filename}`} title={$_('attachment.open')} data-native-action="attachment.open" disabled={busy(item)} onclick={()=>openItem(item)}><Icon icon={busy(item)?'mdi:loading':'mdi:open-in-new'} class="h-4 w-4" /></button>
+              aria-label={`${$_('attachment.open')}: ${item.attachment.filename}`} title={$_('attachment.open')} data-native-action="attachment.open" disabled={busy(item)} onclick={()=>openItem(item)}><Icon icon={busy(item)?'lucide:loader-circle':'lucide:external-link'} class="h-4 w-4" /></button>
             <button type="button" onkeydown={(event) => event.stopPropagation()} class="shrink-0 rounded-md p-2 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              aria-label={`${$_('attachment.download')}: ${item.attachment.filename}`} title={$_('attachment.download')} data-native-action="attachment.save" disabled={busy(item)} onclick={()=>saveItem(item)}><Icon icon="mdi:download" class="h-4 w-4" /></button>
+              aria-label={`${$_('attachment.download')}: ${item.attachment.filename}`} title={$_('attachment.download')} data-native-action="attachment.save" disabled={busy(item)} onclick={()=>saveItem(item)}><Icon icon="lucide:download" class="h-4 w-4" /></button>
           </li>
         {/each}
       </ul>

@@ -153,7 +153,7 @@
 
 <section class="flex min-w-0 flex-1 flex-col bg-background" aria-label={$_('sendLater.scheduledView')}>
   <header class="flex flex-wrap items-center gap-3 border-b border-border px-5 py-4">
-    <button type="button" onclick={() => setActiveExtension('mail')} class="rounded p-2 hover:bg-muted" title={$_('sendLater.backToMail')} aria-label={$_('sendLater.backToMail')}><Icon icon="mdi:arrow-left" class="h-5 w-5" /></button>
+    <button type="button" onclick={() => setActiveExtension('mail')} class="rounded p-2 hover:bg-muted" title={$_('sendLater.backToMail')} aria-label={$_('sendLater.backToMail')}><Icon icon="lucide:arrow-left" class="h-5 w-5" /></button>
     <h1 class="text-lg font-semibold">{$_('sendLater.scheduledView')}</h1>
     <label class="sr-only" for="scheduled-account">{$_('sendLater.accountFilter')}</label>
     <select id="scheduled-account" value={accountId} onchange={event => chooseAccount(event.currentTarget.value)} class="rounded-md border border-border bg-background px-3 py-2 text-sm">
@@ -176,7 +176,7 @@
   {#if !page.keyAvailable}<p class="px-5 pb-3 text-sm text-muted-foreground">{$_('sendLater.unlockForActions')}</p>{/if}
   <div class="min-h-0 flex-1 overflow-auto px-5" aria-busy={loading}>
     {#if !page.jobs.length}
-      <div class="py-16 text-center text-muted-foreground"><Icon icon="mdi:clock-outline" class="mx-auto mb-3 h-10 w-10" /><p>{$_('sendLater.empty')}</p></div>
+      <div class="py-16 text-center text-muted-foreground"><Icon icon="lucide:clock" class="mx-auto mb-3 h-10 w-10" /><p>{$_('sendLater.empty')}</p></div>
     {:else}
       <table class="w-full min-w-[680px] text-sm">
         <caption class="sr-only">{$_('sendLater.scheduledView')}</caption>
@@ -190,7 +190,7 @@
                 {#if job.to}<p class="mt-1 truncate text-xs text-muted-foreground" title={job.to}>{job.to}{(job.toCount || 0) > 3 ? ` (+${(job.toCount || 0) - 3})` : ''}</p>{/if}
               </td>
               <td class="py-4 pr-4 whitespace-nowrap"><time datetime={job.dueAt}>{new Date(job.dueAt).toLocaleString(undefined, { timeZoneName: 'short' })}</time>
-                {#if parseRepeatSummary(job.repeat)}{@const rule = parseRepeatSummary(job.repeat)}<p class="mt-1 flex items-center gap-1 text-xs text-muted-foreground"><Icon icon="mdi:repeat" class="h-3.5 w-3.5" />{$_(`sendLater.repeatSummary.${rule?.unit}`, { values: { count: rule?.every } })}</p>{/if}</td>
+                {#if parseRepeatSummary(job.repeat)}{@const rule = parseRepeatSummary(job.repeat)}<p class="mt-1 flex items-center gap-1 text-xs text-muted-foreground"><Icon icon="lucide:repeat" class="h-3.5 w-3.5" />{$_(`sendLater.repeatSummary.${rule?.unit}`, { values: { count: rule?.every } })}</p>{/if}</td>
               <td class="max-w-sm py-4 pr-4">
                 <p>{$_(`sendLater.status.${job.state}`)}</p>
                 {#if job.code}<p class="mt-1 text-xs text-muted-foreground">{$_(`sendLater.errors.${job.code}`)}</p>{/if}

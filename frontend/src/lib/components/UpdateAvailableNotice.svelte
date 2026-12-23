@@ -38,7 +38,7 @@
   >
     <div class="flex items-start gap-3">
       <span class="flex h-9 w-9 flex-none items-center justify-center rounded-xl bg-primary/10 text-primary">
-        <Icon icon="mdi:update" class="h-5 w-5" />
+        <Icon icon="lucide:history" class="h-5 w-5" />
       </span>
 
       <div class="min-w-0 flex-1">
@@ -57,7 +57,7 @@
             aria-label={$_('updates.later')}
             title={$_('updates.later')}
           >
-            <Icon icon="mdi:close" class="h-4 w-4" />
+            <Icon icon="lucide:x" class="h-4 w-4" />
           </button>
         </div>
 

@@ -94,7 +94,7 @@
         aria-label={$_('calendar.viewSwitcher.prev')}
         onclick={() => calendarView.goPrev()}
       >
-        <Icon icon="mdi:chevron-left" class="w-5 h-5 text-muted-foreground" />
+        <Icon icon="lucide:chevron-left" class="w-5 h-5 text-muted-foreground" />
       </button>
       <Button
         size="sm"
@@ -110,7 +110,7 @@
         aria-label={$_('calendar.viewSwitcher.next')}
         onclick={() => calendarView.goNext()}
       >
-        <Icon icon="mdi:chevron-right" class="w-5 h-5 text-muted-foreground" />
+        <Icon icon="lucide:chevron-right" class="w-5 h-5 text-muted-foreground" />
       </button>
     </div>
 
@@ -128,7 +128,7 @@
         variant="outline"
         data-native-action="calendar.new" onclick={() => calendarView.requestNewEvent()}
       >
-        <Icon icon="mdi:plus" class="w-4 h-4 mr-1" />
+        <Icon icon="lucide:plus" class="w-4 h-4 mr-1" />
         {$_('calendar.viewSwitcher.newEvent')}
       </Button>
     {/if}
@@ -139,9 +139,9 @@
       disabled={syncing}
     >
       {#if animateSpin}
-        <Icon icon="mdi:loading" class="w-4 h-4 mr-1 animate-spin" />
+        <Icon icon="lucide:loader-circle" class="w-4 h-4 mr-1 animate-spin" />
       {:else}
-        <Icon icon="mdi:sync" class="w-4 h-4 mr-1" />
+        <Icon icon="lucide:refresh-cw" class="w-4 h-4 mr-1" />
       {/if}
       {$_('calendar.viewSwitcher.sync')}
     </Button>

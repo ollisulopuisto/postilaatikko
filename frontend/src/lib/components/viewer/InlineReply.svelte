@@ -49,7 +49,7 @@
     />
   {:else if !failed}
     <div class="flex h-full items-center justify-center gap-2 rounded-xl border border-border bg-background text-sm text-muted-foreground" role="status">
-      <Icon icon="mdi:loading" class="h-4 w-4 animate-spin" />
+      <Icon icon="lucide:loader-circle" class="h-4 w-4 animate-spin" />
       {$_('common.loading')}
     </div>
   {/if}

@@ -110,7 +110,7 @@
     title={$_('composer.emailTemplates')}
     aria-label={$_('composer.emailTemplates')}
   >
-    <Icon icon="mdi:file-document-edit-outline" class="h-4 w-4" />
+    <Icon icon="lucide:file-pen" class="h-4 w-4" />
     {#if !compact}{$_('composer.emailTemplates')}{/if}
   </DropdownMenu.Trigger>
   <DropdownMenu.Content align="start" class="max-w-sm">
@@ -126,7 +126,7 @@
     {/each}
     <DropdownMenu.Separator />
     <DropdownMenu.Item onSelect={openManage}>
-      <Icon icon="mdi:pencil-outline" class="mr-2 h-4 w-4" />
+      <Icon icon="lucide:pencil" class="mr-2 h-4 w-4" />
       {$_('composer.emailTemplatesManage')}
     </DropdownMenu.Item>
   </DropdownMenu.Content>
@@ -146,10 +146,10 @@
             {#if template.subject}<span class="block truncate text-xs text-muted-foreground" title={template.subject}>{template.subject}</span>{/if}
           </span>
           <button type="button" class="rounded p-1 hover:bg-background" onclick={() => edit(template)} title={$_('common.edit')} aria-label={$_('common.edit')}>
-            <Icon icon="mdi:pencil" class="h-4 w-4" />
+            <Icon icon="lucide:pencil" class="h-4 w-4" />
           </button>
           <button type="button" class="rounded p-1 text-destructive hover:bg-background" onclick={() => void remove(template.id)} title={$_('common.delete')} aria-label={$_('common.delete')}>
-            <Icon icon="mdi:delete-outline" class="h-4 w-4" />
+            <Icon icon="lucide:trash-2" class="h-4 w-4" />
           </button>
         </li>
       {/each}

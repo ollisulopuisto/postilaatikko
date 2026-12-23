@@ -290,7 +290,7 @@
 
     {#if loading}
       <div class="flex items-center justify-center py-8">
-        <Icon icon="mdi:loading" class="w-6 h-6 animate-spin text-muted-foreground" />
+        <Icon icon="lucide:loader-circle" class="w-6 h-6 animate-spin text-muted-foreground" />
       </div>
     {:else}
       <Tabs.Root bind:value={activeTab} class="settings-workspace">
@@ -320,7 +320,7 @@
             {$_('settings.inbox')}
           </Tabs.Trigger>
           <Tabs.Trigger value="filters" class="settings-navigation-item">
-            <span class="inline-flex w-4 h-4 items-center justify-center shrink-0"><Icon icon="mdi:filter-outline" width="16" height="16" /></span>
+            <span class="inline-flex w-4 h-4 items-center justify-center shrink-0"><Icon icon="lucide:funnel" width="16" height="16" /></span>
             {$_('filters.title')}
           </Tabs.Trigger>
           <Tabs.Trigger value="extensions" class="settings-navigation-item">
@@ -425,7 +425,7 @@
           </Button>
           <Button onclick={handleSave} disabled={saving}>
             {#if saving}
-              <Icon icon="mdi:loading" class="w-4 h-4 mr-2 animate-spin" />
+              <Icon icon="lucide:loader-circle" class="w-4 h-4 mr-2 animate-spin" />
             {/if}
             {$_('common.save')}
           </Button>

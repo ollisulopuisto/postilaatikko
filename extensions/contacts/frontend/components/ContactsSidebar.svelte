@@ -37,15 +37,15 @@
   // Reactive — re-runs when locale changes because $_ is referenced inside.
   const sections = $derived.by(() => {
     const builtins: SidebarItem[] = [
-      { id: '', label: $_('contacts.sidebar.all'), icon: 'mdi:account-multiple' },
-      { id: 'local', label: $_('contacts.sidebar.localAll'), icon: 'mdi:folder-account-outline' },
-      { id: 'local:manual', label: $_('contacts.sidebar.localManual'), icon: 'mdi:account-plus-outline' },
-      { id: 'local:collected', label: $_('contacts.sidebar.localCollected'), icon: 'mdi:email-outline' },
+      { id: '', label: $_('contacts.sidebar.all'), icon: 'lucide:users' },
+      { id: 'local', label: $_('contacts.sidebar.localAll'), icon: 'lucide:folder-symlink' },
+      { id: 'local:manual', label: $_('contacts.sidebar.localManual'), icon: 'lucide:user-plus' },
+      { id: 'local:collected', label: $_('contacts.sidebar.localCollected'), icon: 'lucide:mail' },
     ]
     const carddavItems: SidebarItem[] = contactSourcesStore.sources.map(s => ({
       id: s.id,
       label: s.name,
-      icon: 'mdi:server',
+      icon: 'lucide:server',
     }))
     return [
       { items: builtins },
@@ -93,7 +93,7 @@
           aria-keyshortcuts={ariaKeyshortcuts('app.shortcuts')}
           aria-haspopup="dialog"
         >
-          <Icon icon="mdi:keyboard-outline" class="w-4 h-4" />
+          <Icon icon="lucide:keyboard" class="w-4 h-4" />
         </button>
         <button
           class="p-1 rounded hover:bg-muted/40"
@@ -102,7 +102,7 @@
           type="button"
           aria-label={$_('contacts.sidebar.settings')}
         >
-          <Icon icon="mdi:cog-outline" class="w-4 h-4" />
+          <Icon icon="lucide:settings" class="w-4 h-4" />
         </button>
       {/snippet}
     </SidebarFooter>

@@ -27,13 +27,13 @@
 </script>
 
 <article class="mx-3 my-2 flex items-center gap-3 rounded-lg border border-dashed border-border bg-muted/30 px-3 py-3" aria-label={$_('replyLater.unavailable')}>
-  <Icon icon="mdi:cloud-question-outline" class="h-5 w-5 shrink-0 text-muted-foreground" />
+  <Icon icon="lucide:cloud-alert" class="h-5 w-5 shrink-0 text-muted-foreground" />
   <div class="min-w-0 flex-1">
     <p class="text-sm font-medium">{$_('replyLater.unavailable')}</p>
     <p class="truncate text-xs text-muted-foreground">{accountLabel}</p>
     <p class="truncate text-xs text-muted-foreground" title={entry.conversationId}>{$_('replyLater.reference')}: {entry.conversationId}</p>
   </div>
   <button type="button" class="shrink-0 rounded px-2 py-1 text-xs text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-50" onclick={remove} disabled={busy}>
-    {#if busy}<Icon icon="mdi:loading" class="inline h-3.5 w-3.5 animate-spin" />{:else}{$_('replyLater.remove')}{/if}
+    {#if busy}<Icon icon="lucide:loader-circle" class="inline h-3.5 w-3.5 animate-spin" />{:else}{$_('replyLater.remove')}{/if}
   </button>
 </article>

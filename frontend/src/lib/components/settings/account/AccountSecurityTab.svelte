@@ -515,7 +515,7 @@
 <div class="space-y-6">
   {#if loading}
     <div class="flex items-center justify-center py-8">
-      <Icon icon="mdi:loading" class="w-6 h-6 animate-spin text-muted-foreground" />
+      <Icon icon="lucide:loader-circle" class="w-6 h-6 animate-spin text-muted-foreground" />
     </div>
   {:else}
     <!-- PGP Section -->
@@ -524,8 +524,8 @@
         class="w-full flex items-center gap-2 text-sm font-semibold text-foreground hover:text-primary transition-colors text-left"
         onclick={() => pgpCollapsed = !pgpCollapsed}
       >
-        <Icon icon={pgpCollapsed ? 'mdi:chevron-right' : 'mdi:chevron-down'} class="w-4 h-4 flex-shrink-0" />
-        <Icon icon="mdi:key-outline" class="w-4 h-4" />
+        <Icon icon={pgpCollapsed ? 'lucide:chevron-right' : 'lucide:chevron-down'} class="w-4 h-4 flex-shrink-0" />
+        <Icon icon="lucide:key-round" class="w-4 h-4" />
         {$_('security.pgp')}
         {#if pgpKeys.length > 0}
           <span class="text-[10px] px-1.5 py-0.5 rounded bg-muted text-muted-foreground font-medium">{$_('security.keysCount', { values: { count: pgpKeys.length } })}</span>
@@ -538,7 +538,7 @@
         <div class="flex items-center justify-between">
           <h4 class="text-xs font-medium text-muted-foreground uppercase tracking-wider">{$_('security.yourKeys')}</h4>
           <Button variant="outline" size="sm" onclick={handlePickAndImportPGP}>
-            <Icon icon="mdi:key-plus" class="w-4 h-4 mr-1" />
+            <Icon icon="lucide:key-round" class="w-4 h-4 mr-1" />
             {$_('security.importSecretKey')}
           </Button>
         </div>
@@ -551,9 +551,9 @@
               <div class="flex items-start gap-3 p-3 rounded-md border border-border bg-card">
                 <div class="flex-shrink-0 mt-0.5">
                   {#if key.isExpired}
-                    <Icon icon="mdi:key-remove" class="w-5 h-5 text-destructive" />
+                    <Icon icon="lucide:key-round" class="w-5 h-5 text-destructive" />
                   {:else}
-                    <Icon icon="mdi:key" class="w-5 h-5 text-green-600 dark:text-green-400" />
+                    <Icon icon="lucide:key-round" class="w-5 h-5 text-green-600 dark:text-green-400" />
                   {/if}
                 </div>
                 <div class="flex-1 min-w-0">
@@ -577,11 +577,11 @@
                 <div class="flex items-center gap-1 flex-shrink-0">
                   {#if !key.isDefault}
                     <Button variant="ghost" size="sm" onclick={() => handleSetDefaultPGP(key.id)} title={$_('security.setAsDefault')}>
-                      <Icon icon="mdi:star-outline" class="w-4 h-4" />
+                      <Icon icon="lucide:star" class="w-4 h-4" />
                     </Button>
                   {/if}
                   <Button variant="ghost" size="sm" onclick={() => handleDeletePGPKey(key.id)} title={$_('security.removeKey')}>
-                    <Icon icon="mdi:delete-outline" class="w-4 h-4 text-destructive" />
+                    <Icon icon="lucide:trash-2" class="w-4 h-4 text-destructive" />
                   </Button>
                 </div>
               </div>
@@ -658,7 +658,7 @@
           class="w-full flex items-center gap-2 text-xs font-medium text-muted-foreground uppercase tracking-wider hover:text-foreground transition-colors text-left"
           onclick={() => keyServersCollapsed = !keyServersCollapsed}
         >
-          <Icon icon={keyServersCollapsed ? 'mdi:chevron-right' : 'mdi:chevron-down'} class="w-3.5 h-3.5 flex-shrink-0" />
+          <Icon icon={keyServersCollapsed ? 'lucide:chevron-right' : 'lucide:chevron-down'} class="w-3.5 h-3.5 flex-shrink-0" />
           {$_('security.keyServersLabel')}
           <span class="text-[10px] px-1.5 py-0.5 rounded bg-muted text-muted-foreground font-medium">{keyServers.length}</span>
         </button>
@@ -668,10 +668,10 @@
             <div class="space-y-1">
               {#each keyServers as server (server.id)}
                 <div class="flex items-center gap-3 p-2 rounded-md border border-border">
-                  <Icon icon="mdi:web" class="w-4 h-4 text-muted-foreground flex-shrink-0" />
+                  <Icon icon="lucide:globe" class="w-4 h-4 text-muted-foreground flex-shrink-0" />
                   <span class="text-sm flex-1 truncate">{server.url.replace('https://', '')}</span>
                   <Button variant="ghost" size="sm" onclick={() => handleRemoveKeyServer(server.id)} title={$_('security.removeServer')}>
-                    <Icon icon="mdi:close" class="w-3.5 h-3.5" />
+                    <Icon icon="lucide:x" class="w-3.5 h-3.5" />
                   </Button>
                 </div>
               {/each}
@@ -688,7 +688,7 @@
             />
             <Button variant="outline" size="sm" onclick={handleAddKeyServer} disabled={addingKeyServer || !newKeyServerURL.trim()}>
               {#if addingKeyServer}
-                <Icon icon="mdi:loading" class="w-4 h-4 animate-spin" />
+                <Icon icon="lucide:loader-circle" class="w-4 h-4 animate-spin" />
               {:else}
                 {$_('security.addButton')}
               {/if}
@@ -703,7 +703,7 @@
         <div class="flex items-center justify-between">
           <h4 class="text-xs font-medium text-muted-foreground uppercase tracking-wider">{$_('security.recipientKeys')}</h4>
           <Button variant="outline" size="sm" onclick={handlePickPGPRecipientKey}>
-            <Icon icon="mdi:key-plus" class="w-4 h-4 mr-1" />
+            <Icon icon="lucide:key-round" class="w-4 h-4 mr-1" />
             {$_('security.importButton')}
           </Button>
         </div>
@@ -719,9 +719,9 @@
           />
           <Button variant="outline" size="sm" onclick={handleKeyLookup} disabled={keyLookupLoading || !keyLookupEmail.trim()}>
             {#if keyLookupLoading}
-              <Icon icon="mdi:loading" class="w-4 h-4 animate-spin" />
+              <Icon icon="lucide:loader-circle" class="w-4 h-4 animate-spin" />
             {:else}
-              <Icon icon="mdi:magnify" class="w-4 h-4" />
+              <Icon icon="lucide:search" class="w-4 h-4" />
             {/if}
           </Button>
         </div>
@@ -732,7 +732,7 @@
           <div class="space-y-2">
             {#each pgpSenderKeys as key (key.id)}
               <div class="flex items-center gap-3 p-2 rounded-md border border-border">
-                <Icon icon="mdi:key-variant" class="w-4 h-4 text-muted-foreground flex-shrink-0" />
+                <Icon icon="lucide:key-round" class="w-4 h-4 text-muted-foreground flex-shrink-0" />
                 <div class="flex-1 min-w-0">
                   <span class="text-sm truncate block">{key.email}</span>
                   <span class="text-xs text-muted-foreground truncate block">{key.fingerprint?.slice(-16)} &middot; {key.algorithm}</span>
@@ -744,7 +744,7 @@
                   {formatDate(key.lastSeenAt)}
                 </span>
                 <Button variant="ghost" size="sm" onclick={() => handleDeletePGPSenderKey(key.id)} title={$_('security.removeButton')}>
-                  <Icon icon="mdi:close" class="w-3.5 h-3.5" />
+                  <Icon icon="lucide:x" class="w-3.5 h-3.5" />
                 </Button>
               </div>
             {/each}
@@ -760,8 +760,8 @@
         class="w-full flex items-center gap-2 text-sm font-semibold text-foreground hover:text-primary transition-colors text-left"
         onclick={() => smimeCollapsed = !smimeCollapsed}
       >
-        <Icon icon={smimeCollapsed ? 'mdi:chevron-right' : 'mdi:chevron-down'} class="w-4 h-4 flex-shrink-0" />
-        <Icon icon="mdi:shield-lock-outline" class="w-4 h-4" />
+        <Icon icon={smimeCollapsed ? 'lucide:chevron-right' : 'lucide:chevron-down'} class="w-4 h-4 flex-shrink-0" />
+        <Icon icon="lucide:shield-ellipsis" class="w-4 h-4" />
         {$_('security.smime')}
         {#if certificates.length > 0}
           <span class="text-[10px] px-1.5 py-0.5 rounded bg-muted text-muted-foreground font-medium">{$_('security.certsCount', { values: { count: certificates.length } })}</span>
@@ -774,7 +774,7 @@
         <div class="flex items-center justify-between">
           <h4 class="text-xs font-medium text-muted-foreground uppercase tracking-wider">{$_('security.yourCertificates')}</h4>
           <Button variant="outline" size="sm" onclick={handlePickAndImport}>
-            <Icon icon="mdi:certificate" class="w-4 h-4 mr-1" />
+            <Icon icon="lucide:file-badge" class="w-4 h-4 mr-1" />
             {$_('security.importP12')}
           </Button>
         </div>
@@ -787,9 +787,9 @@
               <div class="flex items-start gap-3 p-3 rounded-md border border-border bg-card">
                 <div class="flex-shrink-0 mt-0.5">
                   {#if cert.isExpired}
-                    <Icon icon="mdi:certificate-outline" class="w-5 h-5 text-destructive" />
+                    <Icon icon="lucide:file-badge" class="w-5 h-5 text-destructive" />
                   {:else}
-                    <Icon icon="mdi:certificate" class="w-5 h-5 text-green-600 dark:text-green-400" />
+                    <Icon icon="lucide:file-badge" class="w-5 h-5 text-green-600 dark:text-green-400" />
                   {/if}
                 </div>
                 <div class="flex-1 min-w-0">
@@ -816,11 +816,11 @@
                 <div class="flex items-center gap-1 flex-shrink-0">
                   {#if !cert.isDefault}
                     <Button variant="ghost" size="sm" onclick={() => handleSetDefault(cert.id)} title={$_('security.setAsDefault')}>
-                      <Icon icon="mdi:star-outline" class="w-4 h-4" />
+                      <Icon icon="lucide:star" class="w-4 h-4" />
                     </Button>
                   {/if}
                   <Button variant="ghost" size="sm" onclick={() => handleDeleteCert(cert.id)} title={$_('security.removeCertificate')}>
-                    <Icon icon="mdi:delete-outline" class="w-4 h-4 text-destructive" />
+                    <Icon icon="lucide:trash-2" class="w-4 h-4 text-destructive" />
                   </Button>
                 </div>
               </div>
@@ -896,7 +896,7 @@
         <div class="flex items-center justify-between">
           <h4 class="text-xs font-medium text-muted-foreground uppercase tracking-wider">{$_('security.recipientCertificates')}</h4>
           <Button variant="outline" size="sm" onclick={handlePickRecipientCert}>
-            <Icon icon="mdi:certificate" class="w-4 h-4 mr-1" />
+            <Icon icon="lucide:file-badge" class="w-4 h-4 mr-1" />
             {$_('security.importButton')}
           </Button>
         </div>
@@ -906,7 +906,7 @@
           <div class="space-y-2">
             {#each senderCerts as cert (cert.id)}
               <div class="flex items-center gap-3 p-2 rounded-md border border-border">
-                <Icon icon="mdi:account-key-outline" class="w-4 h-4 text-muted-foreground flex-shrink-0" />
+                <Icon icon="lucide:key-round" class="w-4 h-4 text-muted-foreground flex-shrink-0" />
                 <div class="flex-1 min-w-0">
                   <span class="text-sm truncate block">{cert.email}</span>
                   <span class="text-xs text-muted-foreground truncate block">{cert.subject}</span>
@@ -915,7 +915,7 @@
                   {formatDate(cert.lastSeenAt)}
                 </span>
                 <Button variant="ghost" size="sm" onclick={() => handleDeleteSenderCert(cert.id)} title={$_('security.removeButton')}>
-                  <Icon icon="mdi:close" class="w-3.5 h-3.5" />
+                  <Icon icon="lucide:x" class="w-3.5 h-3.5" />
                 </Button>
               </div>
             {/each}
@@ -968,7 +968,7 @@
         </Button>
         <Button onclick={handleImport} disabled={importing}>
           {#if importing}
-            <Icon icon="mdi:loading" class="w-4 h-4 mr-2 animate-spin" />
+            <Icon icon="lucide:loader-circle" class="w-4 h-4 mr-2 animate-spin" />
           {/if}
           {$_('security.importButton')}
         </Button>
@@ -990,7 +990,7 @@
         </Button>
         <Button onclick={handleImportBER}>
           {#if importing}
-            <Icon icon="mdi:loading" class="w-4 h-4 mr-2 animate-spin" />
+            <Icon icon="lucide:loader-circle" class="w-4 h-4 mr-2 animate-spin" />
           {/if}
           {$_('security.berConversionConfirm')}
         </Button>
@@ -1040,7 +1040,7 @@
         </Button>
         <Button onclick={handleImportRecipientCert} disabled={recipientImporting}>
           {#if recipientImporting}
-            <Icon icon="mdi:loading" class="w-4 h-4 mr-2 animate-spin" />
+            <Icon icon="lucide:loader-circle" class="w-4 h-4 mr-2 animate-spin" />
           {/if}
           {$_('security.importButton')}
         </Button>
@@ -1090,7 +1090,7 @@
         </Button>
         <Button onclick={handleImportPGP} disabled={pgpImporting}>
           {#if pgpImporting}
-            <Icon icon="mdi:loading" class="w-4 h-4 mr-2 animate-spin" />
+            <Icon icon="lucide:loader-circle" class="w-4 h-4 mr-2 animate-spin" />
           {/if}
           {$_('security.importButton')}
         </Button>
@@ -1140,7 +1140,7 @@
         </Button>
         <Button onclick={handleImportPGPRecipientKey} disabled={pgpRecipientImporting}>
           {#if pgpRecipientImporting}
-            <Icon icon="mdi:loading" class="w-4 h-4 mr-2 animate-spin" />
+            <Icon icon="lucide:loader-circle" class="w-4 h-4 mr-2 animate-spin" />
           {/if}
           {$_('security.importButton')}
         </Button>

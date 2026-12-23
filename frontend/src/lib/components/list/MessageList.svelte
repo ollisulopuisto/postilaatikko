@@ -328,8 +328,8 @@
   }
 
   const inboxDisplayOptions = $derived<Array<{ id: InboxDisplayMode; label: string; description: string; icon: string }>>([
-    { id: 'categories', label: $_('listHeader.bySender'), description: $_('inbox.categoriesDescription'), icon: 'mdi:account-group-outline' },
-    { id: 'chronological', label: $_('listHeader.byDay'), description: $_('inbox.chronologicalDescription'), icon: 'mdi:calendar-blank-outline' },
+    { id: 'categories', label: $_('listHeader.bySender'), description: $_('inbox.categoriesDescription'), icon: 'lucide:users-round' },
+    { id: 'chronological', label: $_('listHeader.byDay'), description: $_('inbox.chronologicalDescription'), icon: 'lucide:calendar' },
   ])
 
   const headerTitle = $derived(folderType === 'inbox' && !folderName ? $_('sidebar.inbox') : folderName)
@@ -425,9 +425,9 @@
     // RFC/IMAP headers. Keep the old sender heuristic only as a fallback for
     // messages that were already stored before this feature existed.
     const headerCategory = (conversation as any).inboxCategory as string | undefined
-    if (headerCategory === 'news') return { id: 'news', label: $_('inbox.news'), icon: 'mdi:newspaper-variant-outline' }
-    if (headerCategory === 'notifications') return { id: 'notifications', label: $_('inbox.notifications'), icon: 'mdi:bell-outline' }
-    if (headerCategory === 'commercial') return { id: 'commercial', label: $_('inbox.commercial'), icon: 'mdi:storefront-outline' }
+    if (headerCategory === 'news') return { id: 'news', label: $_('inbox.news'), icon: 'lucide:newspaper' }
+    if (headerCategory === 'notifications') return { id: 'notifications', label: $_('inbox.notifications'), icon: 'lucide:bell' }
+    if (headerCategory === 'commercial') return { id: 'commercial', label: $_('inbox.commercial'), icon: 'lucide:store' }
 
     const sender = `${conversation.participants?.[0]?.name ?? ''} ${conversation.participants?.[0]?.email ?? ''}`.toLowerCase()
     const senderEmail = `${conversation.participants?.[0]?.email ?? ''}`.toLowerCase()
@@ -477,7 +477,7 @@
     if (/(deal|deals|oferta|ofertas|contato|contact|newsletter|news|boletim|informativo|comunicado|comunicados|novidades|promo|promocao|promocoes|offers|conteudo|editorial|imprensa|press|digest|weekly|daily|semanal|diario|community|comunidade)/.test(mailbox) ||
         /(deal|deals|oferta|ofertas|contato|contact|newsletter|news|boletim|informativo|comunicado|novidades|promo|promocao|offers|conteudo|editorial|imprensa|press|digest|community|comunidade)/.test(sender) ||
         /(^|[.-])(shop|shops|store|stores|news|newsletter|noticias|comunicacao|comunicacoes|comunica|marketing|promo|promos|promocao|promocoes|offers|ofertas|deals|blog|blogs|media|mailing|updates|update|digest|conteudo|content|editorial|press|imprensa|community|comunidade|campaign|campaigns)([.-]|$)/.test(domain)) {
-      return { id: 'news', label: $_('inbox.news'), icon: 'mdi:newspaper-variant-outline' }
+      return { id: 'news', label: $_('inbox.news'), icon: 'lucide:newspaper' }
     }
 
     // These are messages that usually require attention or report a state
@@ -485,7 +485,7 @@
     if (domainHas(['alert', 'alerts', 'notify', 'notification', 'notifications', 'security', 'secure', 'account', 'accounts', 'auth', 'login', 'status', 'support']) ||
         /(google search console|discord|support|mercado pago|google)/.test(sender) ||
         /(alert|security|notification|notifica|confirm|approved|aprovad|cancel|payment|pagamento|pix|login|sign-in|access code|c[oó]digo|ticket|verification|verifica[cç][aã]o)/.test(subject)) {
-      return { id: 'notifications', label: $_('inbox.notifications'), icon: 'mdi:bell-outline' }
+      return { id: 'notifications', label: $_('inbox.notifications'), icon: 'lucide:bell' }
     }
 
     // A company address or an automated mailbox is useful to keep separate
@@ -494,14 +494,14 @@
     if (isAutomatedMailbox ||
         domainHas(['bank', 'banco', 'finance', 'financial', 'financas', 'pay', 'payment', 'payments', 'billing', 'invoice', 'cobranca', 'insurance', 'seguro', 'health', 'saude', 'travel', 'viagens', 'hotel', 'delivery', 'entrega', 'food', 'market', 'marketplace', 'commerce', 'ecommerce', 'business', 'empresa', 'corp', 'corporate', 'service', 'services']) ||
         /(deals|empresa|empresas|tower|comunica[cç][aã]o|academy|academia|platform|shop|store|business|bank|banco|giga|pandap[eé]|livelo|caixa|tns money|smiles|gopro|vivo)/.test(sender)) {
-      return { id: 'commercial', label: $_('inbox.commercial'), icon: 'mdi:storefront-outline' }
+      return { id: 'commercial', label: $_('inbox.commercial'), icon: 'lucide:store' }
     }
     // Common consumer-mail domains are a strong signal that the sender is a
     // person. Unknown domains retain the conservative Pessoas fallback below.
     if (domainHas(['gmail', 'googlemail', 'outlook', 'hotmail', 'live', 'yahoo', 'icloud', 'me', 'mac', 'protonmail', 'proton', 'zoho', 'uol', 'bol', 'terra'])) {
-      return { id: 'people', label: $_('inbox.people'), icon: 'mdi:account-outline' }
+      return { id: 'people', label: $_('inbox.people'), icon: 'lucide:user' }
     }
-    return { id: 'people', label: $_('inbox.people'), icon: 'mdi:account-outline' }
+    return { id: 'people', label: $_('inbox.people'), icon: 'lucide:user' }
   }
 
   function inboxGroups(): InboxDisplayGroup[] {
@@ -521,11 +521,11 @@
         const isRead = (basis.unreadCount || 0) === 0
         const classified = categoryForConversation(basis)
         const category = isRead
-          ? { id: 'read', label: $_('inbox.read'), icon: 'mdi:eye-outline' }
+          ? { id: 'read', label: $_('inbox.read'), icon: 'lucide:eye' }
           // Commercial mail is a type of notification in this compact inbox,
           // so the view intentionally has no separate commercial card.
           : classified.id === 'commercial'
-            ? { id: 'notifications', label: $_('inbox.notifications'), icon: 'mdi:bell-outline' }
+            ? { id: 'notifications', label: $_('inbox.notifications'), icon: 'lucide:bell' }
             : classified
         const personAccountID = (conversation as any).accountId || accountId || ''
         if (personAccountID && !isInboxCardAccountVisible(category.id, personAccountID)) continue
@@ -536,7 +536,7 @@
         add(groupID, category.label, category.icon, category.id, conversation, recipient)
       } else {
         const day = dayGroupFor(basis.latestDate, getLanguage() || 'en', { today: $_('inbox.today'), yesterday: $_('inbox.yesterday') })
-        add(day.id, day.label, 'mdi:calendar-blank-outline', 'chronological', conversation)
+        add(day.id, day.label, 'lucide:calendar', 'chronological', conversation)
       }
     }
 
@@ -3274,44 +3274,44 @@
       {
         id: selectedHasUnread ? 'mail.markRead' : 'mail.markUnread',
         label: $_(selectedHasUnread ? 'shortcuts.action.markRead' : 'shortcuts.action.markUnread'),
-        icon: selectedHasUnread ? 'mdi:email-open-outline' : 'mdi:email-outline',
+        icon: selectedHasUnread ? 'lucide:mail-open' : 'lucide:mail',
         shortcut: selectedHasUnread ? 'mail.markRead' : 'mail.markUnread',
       },
       {
         id: 'mail.readLater',
         label: $_(selectedAllReadLater ? 'readLater.remove' : 'shortcuts.action.readLater'),
-        icon: 'mdi:book-clock-outline',
+        icon: 'lucide:bookmark',
         shortcut: 'mail.readLater',
         disabled: !selectedQueueReady,
       },
       {
         id: 'mail.snooze',
         label: $_('snooze.title'),
-        icon: 'mdi:clock-time-four-outline',
+        icon: 'lucide:clock',
         shortcut: 'mail.snooze',
         disabled: selectedQueueRefs.length === 0 || folderType === 'snoozed' || !selectedQueueReady,
       },
       {
         id: 'mail.star',
         label: $_(selectedHasUnstarred ? 'viewer.star' : 'viewer.removeStar'),
-        icon: selectedHasUnstarred ? 'mdi:star-outline' : 'mdi:star-off-outline',
+        icon: selectedHasUnstarred ? 'lucide:star' : 'lucide:star-off',
         shortcut: 'mail.star',
       },
-      { id: 'mail.moveTo', label: $_('shortcuts.action.moveTo'), icon: 'mdi:folder-move-outline', shortcut: 'mail.moveTo' },
+      { id: 'mail.moveTo', label: $_('shortcuts.action.moveTo'), icon: 'lucide:folder-input', shortcut: 'mail.moveTo' },
     ]
     if (folderType !== 'trash') {
-      actions.push({ id: 'mail.archiveAndMarkRead', label: $_('shortcuts.action.archiveAndMarkRead'), icon: 'mdi:archive-check-outline', shortcut: 'mail.archiveAndMarkRead' })
+      actions.push({ id: 'mail.archiveAndMarkRead', label: $_('shortcuts.action.archiveAndMarkRead'), icon: 'lucide:package-check', shortcut: 'mail.archiveAndMarkRead' })
       actions.push({
         id: 'mail.spam',
         label: $_(!allMailSearch && folderType === 'spam' ? 'contextMenu.markAsNotSpam' : 'shortcuts.action.spam'),
-        icon: !allMailSearch && folderType === 'spam' ? 'mdi:shield-check-outline' : 'mdi:alert-octagon-outline',
+        icon: !allMailSearch && folderType === 'spam' ? 'lucide:shield-check' : 'lucide:octagon-alert',
         shortcut: 'mail.spam',
       })
     }
     actions.push({
       id: 'mail.trash',
       label: $_((!allMailSearch && folderType === 'trash') ? 'shortcuts.action.deletePermanently' : 'viewer.delete'),
-      icon: (!allMailSearch && folderType === 'trash') ? 'mdi:delete-forever-outline' : 'mdi:delete-outline',
+      icon: (!allMailSearch && folderType === 'trash') ? 'lucide:trash' : 'lucide:trash-2',
       shortcut: (!allMailSearch && folderType === 'trash') ? 'mail.deletePermanently' : 'mail.trash',
     })
     return actions
@@ -3336,28 +3336,28 @@
          link away. -->
     <section class="shrink-0 space-y-2 border-b border-border p-3" aria-label={$_('searchUI.workspace')}>
       <div class="flex min-w-0 items-center gap-1.5 rounded-lg border-2 border-ring/60 bg-muted/30 px-2 py-1 focus-within:border-ring">
-        <Icon icon="mdi:magnify" width="18" class="shrink-0 text-muted-foreground" />
+        <Icon icon="lucide:search" width="18" class="shrink-0 text-muted-foreground" />
         <DropdownMenu.Root>
           <DropdownMenu.Trigger class="inline-flex max-w-[45%] shrink-0 items-center gap-1 rounded-md bg-primary/15 px-2 py-1 text-xs font-semibold text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label={`${$_('searchUI.scope')}: ${allMailSearch ? (searchAccountScope ? (accountStore.accounts.find(item => item.account.id === searchAccountScope)?.account.name || $_('searchUI.selectedScope')) : $_('searchUI.allMail')) : folderName}`}>
             <span class="truncate">{allMailSearch ? (searchAccountScope ? (accountStore.accounts.find(item => item.account.id === searchAccountScope)?.account.name || $_('searchUI.selectedScope')) : $_('searchUI.allMail')) : folderName}</span>
-            <Icon icon="mdi:chevron-down" class="h-3.5 w-3.5 shrink-0" />
+            <Icon icon="lucide:chevron-down" class="h-3.5 w-3.5 shrink-0" />
           </DropdownMenu.Trigger>
           <DropdownMenu.Portal>
             <DropdownMenu.Content side="bottom" align="start" sideOffset={4} class="z-50 min-w-[200px] rounded-md border bg-popover p-1 text-popover-foreground shadow-md">
               {#if !allMailSearch}
                 <DropdownMenu.Item class="relative flex cursor-default select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none focus:bg-accent focus:text-accent-foreground">
-                  <Icon icon="mdi:check" class="mr-2 h-4 w-4" />{folderName}
+                  <Icon icon="lucide:check" class="mr-2 h-4 w-4" />{folderName}
                 </DropdownMenu.Item>
                 <DropdownMenu.Item onSelect={() => onWidenSearch?.(searchQuery)} class="relative flex cursor-default select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none focus:bg-accent focus:text-accent-foreground">
-                  <Icon icon="mdi:check" class="mr-2 h-4 w-4 invisible" />{$_('searchUI.allMail')}
+                  <Icon icon="lucide:check" class="mr-2 h-4 w-4 invisible" />{$_('searchUI.allMail')}
                 </DropdownMenu.Item>
               {:else}
                 <DropdownMenu.Item onSelect={() => { searchAccountScope = ''; handleSearchInput() }} class="relative flex cursor-default select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none focus:bg-accent focus:text-accent-foreground">
-                  <Icon icon="mdi:check" class="mr-2 h-4 w-4 {searchAccountScope ? 'invisible' : ''}" />{$_('searchUI.allMail')}
+                  <Icon icon="lucide:check" class="mr-2 h-4 w-4 {searchAccountScope ? 'invisible' : ''}" />{$_('searchUI.allMail')}
                 </DropdownMenu.Item>
                 {#each accountStore.accounts as item (item.account.id)}
                   <DropdownMenu.Item onSelect={() => { searchAccountScope = item.account.id; handleSearchInput() }} class="relative flex cursor-default select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none focus:bg-accent focus:text-accent-foreground">
-                    <Icon icon="mdi:check" class="mr-2 h-4 w-4 {searchAccountScope === item.account.id ? '' : 'invisible'}" />{item.account.name || item.account.email}
+                    <Icon icon="lucide:check" class="mr-2 h-4 w-4 {searchAccountScope === item.account.id ? '' : 'invisible'}" />{item.account.name || item.account.email}
                   </DropdownMenu.Item>
                 {/each}
               {/if}
@@ -3367,7 +3367,7 @@
         {#if filterMode}
           <span class="inline-flex shrink-0 items-center rounded-md bg-muted px-2 py-1 text-xs text-foreground">
             {filterLabel}
-            <button type="button" class="ml-1 rounded p-0.5 hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label={$_('messageList.filterAll')} onclick={() => setFilter('')}><Icon icon="mdi:close" class="h-3 w-3" /></button>
+            <button type="button" class="ml-1 rounded p-0.5 hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label={$_('messageList.filterAll')} onclick={() => setFilter('')}><Icon icon="lucide:x" class="h-3 w-3" /></button>
           </span>
         {/if}
         <input bind:this={searchInputRef} bind:value={searchQuery} oninput={handleSearchInput} onkeydown={handleSearchKeydown} type="search" aria-label={$_('searchUI.searchMessages')} placeholder={$_('searchUI.searchMessagesPlaceholder')} class="min-w-[7rem] flex-1 bg-transparent px-1 py-1 text-sm focus:outline-none" />
@@ -3402,7 +3402,7 @@
           aria-label={$_('aria.toggleSidebar')}
           onclick={onToggleSidebar}
         >
-          <Icon icon="mdi:dock-left" class="w-5 h-5 text-muted-foreground" />
+          <Icon icon="lucide:panel-left" class="w-5 h-5 text-muted-foreground" />
         </button>
       {/if}
         <div class="min-w-0">
@@ -3422,7 +3422,7 @@
           disabled={manualSyncing || loading}
           onclick={syncFolder}
         >
-          <Icon icon="mdi:refresh" class={manualSyncing ? 'w-5 h-5 text-muted-foreground animate-spin' : 'w-5 h-5 text-muted-foreground'} />
+          <Icon icon="lucide:refresh-cw" class={manualSyncing ? 'w-5 h-5 text-muted-foreground animate-spin' : 'w-5 h-5 text-muted-foreground'} />
         </button>
       {:else if !isVirtualFolderView && !isSearchMode && (syncing || manualSyncing)}
         <!-- While syncing, show spinning icon that cancels on click -->
@@ -3433,7 +3433,7 @@
           onclick={cancelFolderSync}
         >
           <Icon
-            icon="mdi:refresh"
+            icon="lucide:refresh-cw"
             class="w-5 h-5 text-muted-foreground animate-spin"
           />
         </button>
@@ -3448,7 +3448,7 @@
               disabled={loading}
               onclick={syncFolder}
             >
-              <Icon icon="mdi:refresh" class="w-5 h-5 text-muted-foreground" />
+              <Icon icon="lucide:refresh-cw" class="w-5 h-5 text-muted-foreground" />
             </button>
           </ContextMenu.Trigger>
           <ContextMenu.Portal>
@@ -3459,7 +3459,7 @@
                 onSelect={forceSyncFolder}
                 class="relative flex cursor-default select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none focus:bg-accent focus:text-accent-foreground"
               >
-                <Icon icon="mdi:refresh-auto" class="w-4 h-4 mr-2" />
+                <Icon icon="lucide:refresh-ccw-dot" class="w-4 h-4 mr-2" />
                 {$_('messageList.forceResync')}
               </ContextMenu.Item>
             </ContextMenu.Content>
@@ -3473,7 +3473,7 @@
         aria-label={showSearch ? $_('messageList.clearSearch') : $_('common.search')}
         onclick={toggleSearch}
       >
-        <Icon icon={showSearch ? 'mdi:close' : 'mdi:magnify'} class="w-5 h-5 text-muted-foreground" />
+        <Icon icon={showSearch ? 'lucide:x' : 'lucide:search'} class="w-5 h-5 text-muted-foreground" />
       </button>
       <button
         class="p-2 rounded-md hover:bg-muted transition-colors"
@@ -3482,7 +3482,7 @@
         onclick={toggleSortOrder}
       >
         <Icon
-          icon={getMessageListSortOrder() === 'newest' ? 'mdi:sort-descending' : 'mdi:sort-ascending'}
+          icon={getMessageListSortOrder() === 'newest' ? 'lucide:arrow-down-wide-narrow' : 'lucide:arrow-up-narrow-wide'}
           class="w-5 h-5 text-muted-foreground"
         />
       </button>
@@ -3517,9 +3517,9 @@
           aria-label={`${$_('listHeader.grouping')}: ${inboxDisplayLabel}`}
           onclick={toggleGrouping}
         >
-          <Icon icon={inboxDisplayMode === 'categories' ? 'mdi:account-group-outline' : 'mdi:calendar-blank-outline'} class="h-3.5 w-3.5 shrink-0" />
+          <Icon icon={inboxDisplayMode === 'categories' ? 'lucide:users-round' : 'lucide:calendar'} class="h-3.5 w-3.5 shrink-0" />
           <span class="truncate">{inboxDisplayLabel}</span>
-          <Icon icon="mdi:chevron-down" class="h-3.5 w-3.5 shrink-0" />
+          <Icon icon="lucide:chevron-down" class="h-3.5 w-3.5 shrink-0" />
         </button>
         {#if extraFilterActive}
           <span class="inline-flex h-6 items-center rounded-md bg-primary/15 pl-2 text-xs text-primary">
@@ -3530,7 +3530,7 @@
               aria-label={$_('messageList.clearFilter')}
               title={$_('messageList.clearFilter')}
               onclick={() => setFilter('')}
-            ><Icon icon="mdi:close" class="h-3.5 w-3.5" /></button>
+            ><Icon icon="lucide:x" class="h-3.5 w-3.5" /></button>
           </span>
         {/if}
         <div class="-mr-1 ml-auto flex shrink-0 items-center gap-0.5">
@@ -3540,7 +3540,7 @@
               data-native-action="list.filters"
               aria-label={$_('listHeader.moreFilters')}
               title={$_('listHeader.moreFilters')}
-            ><Icon icon="mdi:filter-variant" class="h-4 w-4" /></DropdownMenu.Trigger>
+            ><Icon icon="lucide:list-filter" class="h-4 w-4" /></DropdownMenu.Trigger>
             <DropdownMenu.Portal>
               <DropdownMenu.Content side="bottom" align="end" sideOffset={4} class="z-50 min-w-[180px] rounded-md border bg-popover p-1 text-popover-foreground shadow-md">
                 {#each extraFilterOptions as opt (opt.value)}
@@ -3548,7 +3548,7 @@
                     onSelect={() => setFilter(filterMode === opt.value ? '' : opt.value)}
                     class="relative flex cursor-default select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none focus:bg-accent focus:text-accent-foreground"
                   >
-                    <Icon icon="mdi:check" class="mr-2 h-4 w-4 {filterMode === opt.value ? '' : 'invisible'}" />
+                    <Icon icon="lucide:check" class="mr-2 h-4 w-4 {filterMode === opt.value ? '' : 'invisible'}" />
                     {opt.label}
                   </DropdownMenu.Item>
                 {/each}
@@ -3560,7 +3560,7 @@
               class="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               aria-label={$_('listHeader.help')}
               title={$_('listHeader.help')}
-            ><Icon icon="mdi:information-outline" class="h-4 w-4" /></DropdownMenu.Trigger>
+            ><Icon icon="lucide:info" class="h-4 w-4" /></DropdownMenu.Trigger>
             <DropdownMenu.Portal>
               <DropdownMenu.Content side="bottom" align="end" sideOffset={4} class="z-50 w-[300px] space-y-2 rounded-md border bg-popover p-3 text-xs text-popover-foreground shadow-md">
                 <p class="text-sm font-semibold">{$_('listHeader.show')}</p>
@@ -3596,7 +3596,7 @@
         class="text-destructive hover:text-destructive hover:bg-destructive/10 border-destructive/50 bg-muted/50"
         data-native-action="folder.emptyTrash" onclick={() => { showEmptyTrashConfirm = true }}
       >
-        <Icon icon="mdi:delete-sweep-outline" class="w-4 h-4 mr-1.5" />
+        <Icon icon="lucide:trash" class="w-4 h-4 mr-1.5" />
         {$_('messageList.emptyTrash')}
       </Button>
     </div>
@@ -3606,7 +3606,7 @@
   {#if showSearch && !indexComplete && isIndexing}
     <div class="px-4 py-2 bg-muted/50 border-b border-border">
       <div class="flex items-center gap-2 text-sm text-muted-foreground">
-        <Icon icon="mdi:database-sync" class="w-4 h-4 animate-pulse" />
+        <Icon icon="lucide:database" class="w-4 h-4 animate-pulse" />
         <span>{$_('messageList.ftsBuilding', { values: { percentage: indexProgress } })}</span>
       </div>
       <div class="h-1 bg-muted rounded-full mt-1.5 overflow-hidden">
@@ -3639,7 +3639,7 @@
       attached
       count={checkedThreadIds.size}
       actions={(!allMailSearch && folderType === 'trash')
-        ? [{ id: 'mail.moveToInbox', label: $_('viewer.moveToInbox'), icon: 'mdi:inbox-arrow-down-outline' }, ...selectionActions]
+        ? [{ id: 'mail.moveToInbox', label: $_('viewer.moveToInbox'), icon: 'lucide:inbox' }, ...selectionActions]
         : selectionActions}
       disabled={moveMutationInFlight || laterQueueMutationInFlight}
       onAction={runSelectedAction}
@@ -3709,7 +3709,7 @@
     {/if}
     {#if loading && conversations.length === 0 && !isSearchMode}
       <div class="flex items-center justify-center h-32">
-        <Icon icon="mdi:loading" class="w-6 h-6 animate-spin text-muted-foreground" />
+        <Icon icon="lucide:loader-circle" class="w-6 h-6 animate-spin text-muted-foreground" />
       </div>
     {:else if visibleError && activeList.length === 0}
       <ListLoadError
@@ -3721,14 +3721,14 @@
       />
     {:else if !allMailSearch && !isUnifiedView && !isVirtualFolderView && (!accountId || !folderId)}
       <div class="flex flex-col items-center justify-center h-full text-muted-foreground">
-        <Icon icon="mdi:email-outline" class="w-12 h-12 mb-2" />
+        <Icon icon="lucide:mail" class="w-12 h-12 mb-2" />
         <p>{$_('messageList.selectFolder')}</p>
       </div>
     {:else if isSearchMode}
       <!-- Search Results -->
       {#if (isSearching || isServerSearching) && !(allMailSearch && searchResults.length)}
         <div class="flex flex-col items-center justify-center h-32 gap-2">
-          <Icon icon="mdi:loading" class="w-6 h-6 animate-spin text-muted-foreground" />
+          <Icon icon="lucide:loader-circle" class="w-6 h-6 animate-spin text-muted-foreground" />
           {#if isServerSearching}
             <span class="text-xs text-muted-foreground">{$_('search.serverSearching')}</span>
           {/if}
@@ -3737,7 +3737,7 @@
         <!-- Server search results -->
         {#if serverSearchResults.length === 0}
           <div class="flex flex-col items-center justify-center h-full text-muted-foreground">
-            <Icon icon="mdi:magnify" class="w-12 h-12 mb-2" />
+            <Icon icon="lucide:search" class="w-12 h-12 mb-2" />
             <p>No results found on server for "{searchQuery}"</p>
             <button class="mt-2 text-sm text-primary hover:underline" onclick={switchToLocalSearch}>{$_('search.localSearch')}</button>
           </div>
@@ -3808,7 +3808,7 @@
         {/if}
       {:else if searchResults.length === 0}
         <div class="flex flex-col items-center justify-center h-full text-muted-foreground">
-          <Icon icon="mdi:magnify" class="w-12 h-12 mb-2" />
+          <Icon icon="lucide:search" class="w-12 h-12 mb-2" />
           {#if !searchQuery.trim()}
             <p>{$_('messageList.searchPrompt')}</p>
           {:else}
@@ -3898,7 +3898,7 @@
       {/if}
     {:else if conversations.length === 0 && unavailableReplyLaterRefs.length === 0 && filterMode}
       <div class="flex flex-col items-center justify-center h-full text-muted-foreground">
-        <Icon icon="mdi:filter-off-outline" class="w-12 h-12 mb-2" />
+        <Icon icon="lucide:funnel-x" class="w-12 h-12 mb-2" />
         <p>{$_('messageList.noFilteredMessages')}</p>
         <button
           class="mt-2 text-sm text-primary hover:underline"
@@ -3909,7 +3909,7 @@
       </div>
     {:else if conversations.length === 0 && unavailableReplyLaterRefs.length === 0}
       <div class="flex flex-col items-center justify-center text-muted-foreground">
-        <Icon icon="mdi:inbox-outline" class="w-12 h-12 mb-2" />
+        <Icon icon="lucide:inbox" class="w-12 h-12 mb-2" />
         <p>{$_('messageList.noMessages')}</p>
         <button
           class="mt-2 inline-flex items-center gap-2 text-sm text-primary hover:underline disabled:opacity-60 disabled:cursor-wait disabled:no-underline"
@@ -3918,7 +3918,7 @@
           aria-busy={syncBusy}
         >
           {#if syncBusy}
-            <Icon icon="mdi:loading" class="w-4 h-4 animate-spin" />
+            <Icon icon="lucide:loader-circle" class="w-4 h-4 animate-spin" />
             {$_('sidebar.syncing')}
           {:else}
             {$_('messageList.syncNow')}
@@ -4006,7 +4006,7 @@
       {/key}
 
       {#if (frozen?.latest.length ?? conversations.length) < totalCount}
-        {#if loading}<div class="flex justify-center py-4 text-sm text-muted-foreground"><Icon icon="mdi:loading" class="mr-2 h-4 w-4 animate-spin" />{$_('common.loading')}</div>{/if}
+        {#if loading}<div class="flex justify-center py-4 text-sm text-muted-foreground"><Icon icon="lucide:loader-circle" class="mr-2 h-4 w-4 animate-spin" />{$_('common.loading')}</div>{/if}
       {/if}
     {:else}
       {#each displayedConversations as conv, index (conv.threadId + '-' + (conv.accountId || accountId || ''))}
@@ -4043,7 +4043,7 @@
 
       <!-- Load more button for pagination -->
       {#if (frozen?.latest.length ?? conversations.length) < totalCount}
-        {#if loading}<div class="flex justify-center py-4 text-sm text-muted-foreground"><Icon icon="mdi:loading" class="mr-2 h-4 w-4 animate-spin" />{$_('common.loading')}</div>{/if}
+        {#if loading}<div class="flex justify-center py-4 text-sm text-muted-foreground"><Icon icon="lucide:loader-circle" class="mr-2 h-4 w-4 animate-spin" />{$_('common.loading')}</div>{/if}
       {/if}
     {/if}
     </div>

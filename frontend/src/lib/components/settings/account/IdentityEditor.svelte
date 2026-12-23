@@ -395,7 +395,7 @@
                 {testState.kind === 'running' ? $_('identity.testing') : $_('identity.testConnection')}
               </Button>
               {#if testState.kind === 'ok'}
-                <span class="text-sm text-green-600 dark:text-green-400" data-smtp-test="ok"><Icon icon="mdi:check" class="w-4 h-4 inline-block" /> {testState.message}</span>
+                <span class="text-sm text-green-600 dark:text-green-400" data-smtp-test="ok"><Icon icon="lucide:check" class="w-4 h-4 inline-block" /> {testState.message}</span>
               {:else if testState.kind === 'error'}
                 <span class="text-sm text-destructive" data-smtp-test="error">{testState.message}</span>
               {/if}
@@ -547,7 +547,7 @@
               <p class="text-xs text-muted-foreground">{$_('identity.contextualSignaturesHelp')}</p>
             </div>
             <Button type="button" variant="outline" size="sm" onclick={addSignatureRule} disabled={signatureRules.length >= 32}>
-              <Icon icon="mdi:plus" class="w-4 h-4 mr-1" /> {$_('identity.addSignatureRule')}
+              <Icon icon="lucide:plus" class="w-4 h-4 mr-1" /> {$_('identity.addSignatureRule')}
             </Button>
           </div>
 
@@ -557,13 +557,13 @@
                 <input type="checkbox" bind:checked={rule.enabled} aria-label={$_('identity.signatureRuleEnabled')} class="w-4 h-4 accent-primary" />
                 <Input bind:value={rule.name} aria-label={$_('identity.signatureRuleName')} class="flex-1" />
                 <Button type="button" variant="ghost" size="sm" disabled={index === 0} onclick={() => moveSignatureRule(index, -1)} aria-label={$_('identity.moveRuleUp')}>
-                  <Icon icon="mdi:arrow-up" class="w-4 h-4" />
+                  <Icon icon="lucide:arrow-up" class="w-4 h-4" />
                 </Button>
                 <Button type="button" variant="ghost" size="sm" disabled={index === signatureRules.length - 1} onclick={() => moveSignatureRule(index, 1)} aria-label={$_('identity.moveRuleDown')}>
-                  <Icon icon="mdi:arrow-down" class="w-4 h-4" />
+                  <Icon icon="lucide:arrow-down" class="w-4 h-4" />
                 </Button>
                 <Button type="button" variant="ghost" size="sm" onclick={() => signatureRules = signatureRules.filter((_, i) => i !== index)} aria-label={$_('identity.removeSignatureRule')}>
-                  <Icon icon="mdi:delete-outline" class="w-4 h-4" />
+                  <Icon icon="lucide:trash-2" class="w-4 h-4" />
                 </Button>
               </div>
               <div class="space-y-1">
@@ -603,7 +603,7 @@
       <!-- Error message -->
       {#if errors.general}
         <div class="flex items-start gap-2 p-3 rounded-lg bg-destructive/10 border border-destructive/20">
-          <Icon icon="mdi:alert-circle" class="w-5 h-5 text-destructive flex-shrink-0 mt-0.5" />
+          <Icon icon="lucide:circle-alert" class="w-5 h-5 text-destructive flex-shrink-0 mt-0.5" />
           <p class="text-sm text-destructive">{errors.general}</p>
         </div>
       {/if}
@@ -615,7 +615,7 @@
         </Button>
         <Button type="submit" disabled={saving}>
           {#if saving}
-            <Icon icon="mdi:loading" class="w-4 h-4 mr-2 animate-spin" />
+            <Icon icon="lucide:loader-circle" class="w-4 h-4 mr-2 animate-spin" />
           {/if}
           {identity ? $_('identity.saveIdentityChanges') : $_('identity.addEmailAddressButton')}
         </Button>

@@ -449,11 +449,11 @@
 
   // Get OAuth button icon based on provider
   function getOAuthButtonIcon(provider: EmailProvider | null): string {
-    if (!provider) return 'mdi:login'
+    if (!provider) return 'lucide:log-in'
     const oauthType = getOAuthProviderType(provider)
     if (oauthType === 'google') return 'logos:google-icon'
     if (oauthType === 'microsoft') return 'logos:microsoft-icon'
-    return 'mdi:login'
+    return 'lucide:log-in'
   }
 
   // Auto-fill settings when provider is selected
@@ -747,14 +747,14 @@
           class="flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground transition-colors"
           onclick={goBackToProviders}
         >
-          <Icon icon="mdi:arrow-left" class="w-4 h-4" />
+          <Icon icon="lucide:arrow-left" class="w-4 h-4" />
           {$_('account.changeProvider')}
         </button>
       {/if}
 
       {#if selectedProvider?.notes}
         <div class="flex items-start gap-2 p-3 rounded-lg bg-amber-500/10 border border-amber-500/20">
-          <Icon icon="mdi:information-outline" class="w-5 h-5 text-amber-500 flex-shrink-0 mt-0.5" />
+          <Icon icon="lucide:info" class="w-5 h-5 text-amber-500 flex-shrink-0 mt-0.5" />
           <p class="text-sm text-amber-600 dark:text-amber-400">
             {selectedProvider.notesKey ? $_(selectedProvider.notesKey) : selectedProvider.notes}
           </p>
@@ -855,7 +855,7 @@
               {:else if oauthStore.flowState === 'pending'}
                 <!-- Waiting for OAuth callback -->
                 <div class="flex flex-col items-center gap-3 py-2">
-                  <Icon icon="mdi:loading" class="w-8 h-8 animate-spin text-primary" />
+                  <Icon icon="lucide:loader-circle" class="w-8 h-8 animate-spin text-primary" />
                   <div class="text-center">
                     <p class="text-sm font-medium">{$_('account.waitingForAuth')}</p>
                     <p class="text-xs text-muted-foreground mt-1">
@@ -869,7 +869,7 @@
                       onclick={handleCopyOAuthLink}
                     >
                       {oauthLinkCopied ? $_('account.linkCopied') : $_('viewer.copyLink')}
-                      <Icon icon={oauthLinkCopied ? 'mdi:check' : 'mdi:content-copy'} class="w-3.5 h-3.5" />
+                      <Icon icon={oauthLinkCopied ? 'lucide:check' : 'lucide:copy'} class="w-3.5 h-3.5" />
                     </button>
                   {/if}
                   <Button
@@ -885,7 +885,7 @@
                 <!-- OAuth completed successfully -->
                 <div class="flex items-center gap-3 py-2">
                   <div class="flex-shrink-0 w-10 h-10 rounded-full bg-green-500/10 flex items-center justify-center">
-                    <Icon icon="mdi:check" class="w-5 h-5 text-green-500" />
+                    <Icon icon="lucide:check" class="w-5 h-5 text-green-500" />
                   </div>
                   <div class="flex-1 min-w-0">
                     <p class="text-sm font-medium text-green-600 dark:text-green-400">
@@ -903,7 +903,7 @@
                       oauthStore.reset()
                     }}
                   >
-                    <Icon icon="mdi:refresh" class="w-4 h-4" />
+                    <Icon icon="lucide:refresh-cw" class="w-4 h-4" />
                   </Button>
                 </div>
               {:else if oauthStore.flowState === 'error'}
@@ -911,7 +911,7 @@
                 <div class="space-y-3">
                   <div class="flex items-start gap-3">
                     <div class="flex-shrink-0 w-10 h-10 rounded-full bg-destructive/10 flex items-center justify-center">
-                      <Icon icon="mdi:alert" class="w-5 h-5 text-destructive" />
+                      <Icon icon="lucide:triangle-alert" class="w-5 h-5 text-destructive" />
                     </div>
                     <div class="flex-1">
                       <p class="text-sm font-medium text-destructive">
@@ -965,7 +965,7 @@
                     onclick={() => authMethod = 'password'}
                     class="flex-1"
                   >
-                    <Icon icon="mdi:key" class="w-4 h-4 mr-2" />
+                    <Icon icon="lucide:key-round" class="w-4 h-4 mr-2" />
                     {$_('account.appPassword')}
                   </Button>
                 </div>
@@ -1003,7 +1003,7 @@
                   onclick={() => authMethod = 'password'}
                   class="flex-1"
                 >
-                  <Icon icon="mdi:key" class="w-4 h-4 mr-2" />
+                  <Icon icon="lucide:key-round" class="w-4 h-4 mr-2" />
                   {$_('account.password')}
                 </Button>
                 <Button
@@ -1013,7 +1013,7 @@
                   onclick={() => authMethod = 'oauth2'}
                   class="flex-1"
                 >
-                  <Icon icon="mdi:shield-key-outline" class="w-4 h-4 mr-2" />
+                  <Icon icon="lucide:shield-ellipsis" class="w-4 h-4 mr-2" />
                   OAuth
                 </Button>
               </div>
@@ -1041,7 +1041,7 @@
                         disabled={!customOAuthIssuer.trim() || customOAuthDiscovering || customOAuthInputsLocked}
                       >
                         {#if customOAuthDiscovering}
-                          <Icon icon="mdi:loading" class="w-4 h-4 animate-spin" />
+                          <Icon icon="lucide:loader-circle" class="w-4 h-4 animate-spin" />
                         {:else}
                           {$_('account.customOAuthDiscover')}
                         {/if}
@@ -1052,7 +1052,7 @@
                       <p class="text-xs text-destructive">{customOAuthDiscoverError}</p>
                     {:else if customOAuthDiscovered}
                       <p class="text-xs text-green-600 dark:text-green-400 inline-flex items-center gap-1">
-                        <Icon icon="mdi:check" class="w-3.5 h-3.5" />
+                        <Icon icon="lucide:check" class="w-3.5 h-3.5" />
                         {$_('account.customOAuthDiscovered')}
                       </p>
                     {/if}
@@ -1102,7 +1102,7 @@
                     class="text-xs text-muted-foreground hover:text-foreground inline-flex items-center gap-1 transition-colors"
                     onclick={() => customOAuthManual = !customOAuthManual}
                   >
-                    <Icon icon={customOAuthManual ? 'mdi:chevron-down' : 'mdi:chevron-right'} class="w-4 h-4" />
+                    <Icon icon={customOAuthManual ? 'lucide:chevron-down' : 'lucide:chevron-right'} class="w-4 h-4" />
                     {$_('account.customOAuthManual')}
                   </button>
                   {#if customOAuthManual}
@@ -1203,7 +1203,7 @@
         onclick={() => (showAdvanced = !showAdvanced)}
       >
         <Icon
-          icon={showAdvanced ? 'mdi:chevron-down' : 'mdi:chevron-right'}
+          icon={showAdvanced ? 'lucide:chevron-down' : 'lucide:chevron-right'}
           class="w-4 h-4"
         />
         {$_('account.advancedSettings')}
@@ -1519,7 +1519,7 @@
               disabled={!editAccount}
             >
               <Icon
-                icon={showFolderMapping ? 'mdi:chevron-down' : 'mdi:chevron-right'}
+                icon={showFolderMapping ? 'lucide:chevron-down' : 'lucide:chevron-right'}
                 class="w-4 h-4"
               />
               {$_('account.folderMapping')}
@@ -1536,7 +1536,7 @@
 
                 {#if loadingFolders}
                   <div class="flex items-center gap-2 text-sm text-muted-foreground">
-                    <Icon icon="mdi:loading" class="w-4 h-4 animate-spin" />
+                    <Icon icon="lucide:loader-circle" class="w-4 h-4 animate-spin" />
                     {$_('account.loadingFolders')}
                   </div>
                 {:else if availableFolders.length === 0}
@@ -1684,7 +1684,7 @@
             : 'bg-destructive/10 border border-destructive/20'}"
         >
           <Icon
-            icon={testResult.success ? 'mdi:check-circle' : 'mdi:alert-circle'}
+            icon={testResult.success ? 'lucide:circle-check' : 'lucide:circle-alert'}
             class="w-5 h-5 flex-shrink-0 mt-0.5 {testResult.success
               ? 'text-green-500'
               : 'text-destructive'}"
@@ -1708,9 +1708,9 @@
           disabled={testing || submitting}
         >
           {#if testing}
-            <Icon icon="mdi:loading" class="w-4 h-4 mr-2 animate-spin" />
+            <Icon icon="lucide:loader-circle" class="w-4 h-4 mr-2 animate-spin" />
           {:else}
-            <Icon icon="mdi:connection" class="w-4 h-4 mr-2" />
+            <Icon icon="lucide:cable" class="w-4 h-4 mr-2" />
           {/if}
           {$_('account.testConnection')}
         </Button>
@@ -1721,7 +1721,7 @@
           </Button>
           <Button type="submit" disabled={submitting || testing}>
             {#if submitting}
-              <Icon icon="mdi:loading" class="w-4 h-4 mr-2 animate-spin" />
+              <Icon icon="lucide:loader-circle" class="w-4 h-4 mr-2 animate-spin" />
             {/if}
             {editAccount ? $_('common.saveChanges') : $_('account.addAccount')}
           </Button>

@@ -49,7 +49,7 @@ test('wide windows share one column: the open pane takes the width and the other
 test('the tree fills the pane, Escape and close return to the list, and the rail has a Folders button', () => {
   assert.match(sidebar, /\{#if showAllFolders \|\| treeMode\}/)
   assert.match(sidebar, /if \(treeMode\) onCloseTree\?\.\(\)/)
-  assert.match(rail, /icon="mdi:folder-multiple-outline"[^\n]*executeCommand\('app\.folders'\)/)
+  assert.match(rail, /icon="lucide:folders"[^\n]*executeCommand\('app\.folders'\)/)
   // Picking a folder already switches the pane back to the message list.
   assert.match(app, /function handleFolderSelect\([\s\S]*?contextPaneMode = 'messages'/)
 })

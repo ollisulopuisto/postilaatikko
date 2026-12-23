@@ -36,11 +36,11 @@
   <div class="rounded-lg border border-border p-3 text-xs" role="status">
     <div class="flex items-center gap-2 font-medium">
       {#if view.tone === 'good'}
-        <Icon icon="mdi:check-circle" class="w-4 h-4 text-green-500" />
+        <Icon icon="lucide:circle-check" class="w-4 h-4 text-green-500" />
       {:else if view.tone === 'warning'}
-        <Icon icon="mdi:alert-circle-outline" class="w-4 h-4 text-amber-500" />
+        <Icon icon="lucide:circle-alert" class="w-4 h-4 text-amber-500" />
       {:else}
-        <Icon icon="mdi:information-outline" class="w-4 h-4 text-muted-foreground" />
+        <Icon icon="lucide:info" class="w-4 h-4 text-muted-foreground" />
       {/if}
       <span>{$_('account.gmailApi.title')}</span>
     </div>

@@ -187,7 +187,7 @@
             <div class="flex items-center pr-2 hover:bg-muted/50 {displayFolders[focusedIndex]?.id === item.id ? 'bg-muted/50' : ''}" style={`padding-left: ${12 + (row.depth || 0) * 20}px`} data-folder-id={item.id}>
               {#if hasChildren}
                 <button type="button" class="h-8 w-7 shrink-0 grid place-items-center text-muted-foreground hover:text-foreground" aria-label={$_(expandedFolders[item.id] || searchQuery.trim() ? 'search.collapseFolder' : 'search.expandFolder')} aria-expanded={!!(expandedFolders[item.id] || searchQuery.trim())} onclick={() => toggleExpanded(item)}>
-                  <Icon icon={expandedFolders[item.id] || searchQuery.trim() ? 'mdi:chevron-down' : 'mdi:chevron-right'} class="w-4 h-4" />
+                  <Icon icon={expandedFolders[item.id] || searchQuery.trim() ? 'lucide:chevron-down' : 'lucide:chevron-right'} class="w-4 h-4" />
                 </button>
               {:else}
                 <span class="w-7 shrink-0"></span>
@@ -196,7 +196,7 @@
                 class="min-w-0 flex-1 flex gap-2 items-start py-2 text-left"
                 aria-label={`${item.path || item.name} · ${item.accountName} · ${item.accountEmail}`}
                 onclick={() => select(item)}>
-                <Icon icon="mdi:folder-outline" class="w-4 h-4 shrink-0 mt-0.5" />
+                <Icon icon="lucide:folder" class="w-4 h-4 shrink-0 mt-0.5" />
                 <span class="min-w-0 flex-1 text-sm break-words">{item.name || item.path}{#if searchQuery.trim() && item.path !== item.name}<span class="block text-xs text-muted-foreground">{item.path}</span>{/if}</span>
               </button>
             </div>

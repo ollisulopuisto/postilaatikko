@@ -66,8 +66,8 @@
         }
         if (definition.dynamicTitle === 'theme') title = isDark ? 'Switch to light theme' : 'Switch to dark theme'
         const icon = definition.dynamicIcon === 'theme'
-          ? (isDark ? 'mdi:weather-sunny' : 'mdi:weather-night')
-          : shortcut?.icon || definition.icon || 'mdi:flash-outline'
+          ? (isDark ? 'lucide:sun' : 'lucide:moon')
+          : shortcut?.icon || definition.icon || 'lucide:zap'
         return {
           id: definition.id,
           title,
@@ -106,7 +106,7 @@
     id: `folder:${JSON.stringify([folder.accountId, folder.folderId])}`,
     title: folder.name,
     category: `${$_('commandPalette.folder')} · ${folder.context}`,
-    icon: 'mdi:folder-outline',
+    icon: 'lucide:folder',
     action: () => onFolderSelect?.(folder),
   })) : [])
   const results = $derived([...filteredCommands, ...folderItems, ...(query.trim() ? [searchFallbackItem()] : [])])
@@ -172,7 +172,7 @@
       id: 'search-fallback',
       title: $_('commandPalette.searchMessages', { values: { query: query.trim() } }),
       category: $_('commandPalette.categories.mail'),
-      icon: 'mdi:magnify',
+      icon: 'lucide:search',
       action: () => executeCommand('app.search'),
     }
   }
@@ -218,7 +218,7 @@
     >
       <!-- Search input bar -->
       <div class="flex items-center gap-3 px-4 py-3.5 border-b border-border bg-card shrink-0">
-        <Icon icon="mdi:magnify" class="w-5 h-5 text-muted-foreground shrink-0" />
+        <Icon icon="lucide:search" class="w-5 h-5 text-muted-foreground shrink-0" />
         <input
           bind:this={inputEl}
           bind:value={query}
@@ -237,7 +237,7 @@
             onclick={() => (query = '')}
             aria-label={$_('commandPalette.clearQuery')}
           >
-            <Icon icon="mdi:close-circle" class="w-4 h-4" />
+            <Icon icon="lucide:circle-x" class="w-4 h-4" />
           </button>
         {/if}
         <kbd class="px-1.5 py-0.5 text-[10px] font-sans font-medium rounded border border-border bg-muted text-muted-foreground select-none">
@@ -254,7 +254,7 @@
       >
         {#if results.length === 0}
           <div class="py-12 px-4 text-center">
-            <Icon icon="mdi:clipboard-search-outline" class="w-8 h-8 text-muted-foreground/50 mx-auto mb-2" />
+            <Icon icon="lucide:clipboard-list" class="w-8 h-8 text-muted-foreground/50 mx-auto mb-2" />
             <p class="text-sm text-muted-foreground">
               {$_('commandPalette.noResults', { values: { query: query.trim() } })}
             </p>
@@ -264,7 +264,7 @@
                 class="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-primary/10 text-primary hover:bg-primary/20 transition-colors"
                 onclick={() => runCommand(searchFallbackItem())}
               >
-                <Icon icon="mdi:magnify" class="w-3.5 h-3.5" />
+                <Icon icon="lucide:search" class="w-3.5 h-3.5" />
                 <span>Search messages for "{query.trim()}"</span>
               </button>
             {/if}

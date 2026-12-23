@@ -2089,3 +2089,8 @@ mark {
   writing-mode: vertical-rl;
   font-size: 0.75rem;
 }
+
+/* Lucide draws outlines only. A state that is on (starred, pinned, unread) is
+   the same icon filled in; the drawing sets fill="none" on its own shapes. */
+.icon-filled [fill="none"],
+.icon-filled [fill="none"] * { fill: currentColor; }

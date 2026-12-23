@@ -52,15 +52,15 @@
         <Button variant="outline" onclick={() => void load()}>{$_('common.retry')}</Button>
       </div>
     {:else if source === null}
-      <p class="flex flex-1 items-center justify-center gap-2 text-sm text-muted-foreground" role="status"><Icon icon="mdi:loading" class="h-4 w-4 animate-spin" />{$_('viewer.loadingSource')}</p>
+      <p class="flex flex-1 items-center justify-center gap-2 text-sm text-muted-foreground" role="status"><Icon icon="lucide:loader-circle" class="h-4 w-4 animate-spin" />{$_('viewer.loadingSource')}</p>
     {:else}
       <!-- Focusable, so arrow keys and select all work in it. -->
       <textarea readonly aria-label={$_('viewer.source')} class="min-h-0 flex-1 resize-none whitespace-pre-wrap break-all rounded-md border border-border bg-muted p-3 font-mono text-xs" value={source.slice(0, SHOWN)}></textarea>
       {#if source.length > SHOWN}<p class="text-xs text-muted-foreground">{$_('viewer.sourceCut')}</p>{/if}
     {/if}
     <Dialog.Footer>
-      <Button variant="outline" data-native-action="viewer.copySource" disabled={source === null} onclick={() => void copy()}><Icon icon="mdi:content-copy" class="mr-2 h-4 w-4" />{$_('viewer.copySource')}</Button>
-      <Button variant="outline" disabled={source === null} onclick={() => void save()}><Icon icon="mdi:download" class="mr-2 h-4 w-4" />{$_('viewer.saveSource')}</Button>
+      <Button variant="outline" data-native-action="viewer.copySource" disabled={source === null} onclick={() => void copy()}><Icon icon="lucide:copy" class="mr-2 h-4 w-4" />{$_('viewer.copySource')}</Button>
+      <Button variant="outline" disabled={source === null} onclick={() => void save()}><Icon icon="lucide:download" class="mr-2 h-4 w-4" />{$_('viewer.saveSource')}</Button>
       <Button onclick={onClose}>{$_('common.close')}</Button>
     </Dialog.Footer>
   </Dialog.Content>

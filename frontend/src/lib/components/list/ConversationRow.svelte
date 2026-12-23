@@ -604,7 +604,7 @@
            while the row nudges right, fading out as the row settles -->
       <div class="swipe-select-indicator-track pointer-events-none absolute inset-y-0 left-1 z-10 flex items-center">
         <div class="swipe-select-indicator flex items-center justify-center rounded-full bg-primary text-primary-foreground w-6 h-6 shadow-md">
-          <Icon icon={checked ? 'mdi:close' : 'mdi:check'} class="w-4 h-4" />
+          <Icon icon={checked ? 'lucide:x' : 'lucide:check'} class="w-4 h-4" />
         </div>
       </div>
     {/if}
@@ -614,7 +614,7 @@
            row nudges left, fading out as the row settles -->
       <div class="swipe-delete-indicator-track pointer-events-none absolute inset-y-0 right-1 z-10 flex items-center">
         <div class="swipe-select-indicator flex items-center justify-center rounded-full bg-destructive text-destructive-foreground w-6 h-6 shadow-md">
-          <Icon icon="mdi:trash-can-outline" class="w-4 h-4" />
+          <Icon icon="lucide:trash-2" class="w-4 h-4" />
         </div>
       </div>
     {/if}
@@ -637,7 +637,7 @@
         disabled={moveMutationInFlight}
         aria-busy={moveMutationInFlight}
       >
-        <Icon icon="mdi:check" class="w-3.5 h-3.5" />
+        <Icon icon="lucide:check" class="w-3.5 h-3.5" />
       </button>
       <button
         type="button"
@@ -646,7 +646,7 @@
         aria-label={$_(ownIsRead ? 'shortcuts.action.markUnread' : 'shortcuts.action.markRead')}
         onclick={handleQuickToggleRead}
       >
-        <Icon icon={ownIsRead ? 'mdi:circle-outline' : 'mdi:circle'} class="w-3.5 h-3.5" />
+        <Icon icon="lucide:circle" class="w-3.5 h-3.5 {!ownIsRead ? 'icon-filled' : ''}" />
       </button>
       <button
         type="button"
@@ -656,7 +656,7 @@
         onclick={handleQuickDelete}
         disabled={moveMutationInFlight}
       >
-        <Icon icon="mdi:trash-can-outline" class="w-3.5 h-3.5" />
+        <Icon icon="lucide:trash-2" class="w-3.5 h-3.5" />
       </button>
     </div>
 
@@ -682,7 +682,7 @@
         onclick={handleCheckboxClick}
       >
         {#if checked}
-          <Icon icon="mdi:check" class="{densityClasses.checkIcon[density]} text-primary-foreground" />
+          <Icon icon="lucide:check" class="{densityClasses.checkIcon[density]} text-primary-foreground" />
         {/if}
       </button>
     </div>
@@ -764,17 +764,17 @@
           {/if}
           {#if conversation.hasAttachments}
             <span title={$_('viewer.attachments')} aria-label={$_('viewer.attachments')}>
-              <Icon icon="mdi:paperclip" class="{densityClasses.icon[density]} text-foreground/70" />
+              <Icon icon="lucide:paperclip" class="{densityClasses.icon[density]} text-foreground/70" />
             </span>
           {/if}
           {#if isNonLocal}
             <span title={$_('search.notSyncedLocally')}>
-              <Icon icon="mdi:cloud-outline" class="{densityClasses.icon[density]} text-muted-foreground" />
+              <Icon icon="lucide:cloud" class="{densityClasses.icon[density]} text-muted-foreground" />
             </span>
           {/if}
           {#if folderName}
             <span title={$_('messageList.foundIn', { values: { folder: folderName } })} aria-label={$_('messageList.foundIn', { values: { folder: folderName } })}>
-              <Icon icon="mdi:folder-outline" class="{densityClasses.icon[density]} opacity-60" />
+              <Icon icon="lucide:folder" class="{densityClasses.icon[density]} opacity-60" />
             </span>
           {/if}
           {#if !selectionActive}

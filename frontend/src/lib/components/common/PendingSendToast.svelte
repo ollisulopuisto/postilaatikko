@@ -16,7 +16,7 @@
 </script>
 
 <div data-pending-send-toast class="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 flex w-max max-w-[calc(100vw-2rem)] flex-wrap items-center gap-x-2 gap-y-1 overflow-hidden max-h-[calc(100dvh-2rem)] rounded-lg border border-border bg-popover px-4 py-3 shadow-lg">
-  <Icon icon="mdi:send-clock-outline" class="size-4 shrink-0 text-muted-foreground" />
+  <Icon icon="lucide:calendar-clock" class="size-4 shrink-0 text-muted-foreground" />
   <span class="min-w-0 flex-1 basis-24 text-sm" role="status" aria-live="polite" aria-atomic="true">{dispatching ? $_('pendingSend.sending') : manualRecovery ? $_('pendingSend.recoveryRequired') : $_('pendingSend.queued')}</span>
   {#if onEditRecipients}
     <button

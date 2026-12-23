@@ -105,7 +105,7 @@
     data-native-action="composer.quickReplies" title={$_('composer.quickReplies')}
     aria-label={$_('composer.quickReplies')}
   >
-    <Icon icon="mdi:message-reply-text-outline" class="w-4 h-4" />
+    <Icon icon="lucide:message-square-reply" class="w-4 h-4" />
     {#if !compact}{$_('composer.quickReplies')}{/if}
   </DropdownMenu.Trigger>
   <DropdownMenu.Content align="start" class="max-w-xs">
@@ -118,7 +118,7 @@
     {/each}
     <DropdownMenu.Separator />
     <DropdownMenu.Item onSelect={openManage}>
-      <Icon icon="mdi:pencil-outline" class="w-4 h-4 mr-2" />
+      <Icon icon="lucide:pencil" class="w-4 h-4 mr-2" />
       {$_('composer.quickRepliesManage')}
     </DropdownMenu.Item>
   </DropdownMenu.Content>
@@ -142,7 +142,7 @@
             title={$_('common.edit')}
             aria-label={$_('common.edit')}
           >
-            <Icon icon="mdi:pencil" class="w-4 h-4" />
+            <Icon icon="lucide:pencil" class="w-4 h-4" />
           </button>
           <button
             type="button"
@@ -151,7 +151,7 @@
             title={$_('common.delete')}
             aria-label={$_('common.delete')}
           >
-            <Icon icon="mdi:delete-outline" class="w-4 h-4" />
+            <Icon icon="lucide:trash-2" class="w-4 h-4" />
           </button>
         </li>
       {/each}
