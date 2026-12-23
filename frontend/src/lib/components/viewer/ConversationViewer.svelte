@@ -125,7 +125,10 @@
 
   // Track which messages have had their remote images loaded by the user
   const messagesWithImagesLoaded = new Set<string>()
-  let moveMutationInFlight = $state(false)
+  // Belongs to the conversation it moves: the next one is open before the
+  // server answers, and its buttons work.
+  let movingThreadId = $state<string | null>(null)
+  const moveMutationInFlight = $derived(!!movingThreadId && movingThreadId === threadId)
 
   // Decrypted attachment metadata
   interface DecryptedAttachment {
@@ -267,7 +270,7 @@
       if (folderPickerMode === 'move') {
         messageAnimations.startRemoval(messageIds, 'move')
         await runMessageMutation(messageIds, async () => {
-          moveMutationInFlight = true
+          movingThreadId = threadId
           try {
             const result = await moveWithUndo(messageIds, destFolderId)
             if (result.coalesced) return
@@ -275,7 +278,7 @@
             showUndoableSuccess($_('toast.movedTo', { values: { folder: _folderName } }), result.operationId)
             onActionComplete?.(true)
           } finally {
-            moveMutationInFlight = false
+            movingThreadId = null
             messageAnimations.settleRemoval(messageIds)
           }
         })
@@ -1359,7 +1362,7 @@
       messageIds = await resolveDisplayedMessageTarget(messageIds)
       messageAnimations.startRemoval(messageIds, 'move')
       await runMessageMutation(messageIds, async () => {
-        moveMutationInFlight = true
+        movingThreadId = threadId
         try {
           pendingReadOnLeave.cancel(messageIds)
           const result = await MoveToInboxWithUndo(messageIds)
@@ -1368,7 +1371,7 @@
           showUndoableSuccess($_('toast.movedTo', { values: { folder: $_('sidebar.inbox') } }), result.operationId)
           onActionComplete?.(true)
         } finally {
-          moveMutationInFlight = false
+          movingThreadId = null
           messageAnimations.settleRemoval(messageIds)
         }
       })
@@ -1386,7 +1389,7 @@
       messageIds = await resolveDisplayedMessageTarget(messageIds)
       messageAnimations.startRemoval(messageIds, 'archive')
       await runArchiveMutation(messageIds, async () => {
-        moveMutationInFlight = true
+        movingThreadId = threadId
         try {
           const result = await archiveWithUndo(messageIds)
           if (result.coalesced) return
@@ -1394,7 +1397,7 @@
           showArchiveUndoToast(result.operationId)
           onActionComplete?.(true)
         } finally {
-          moveMutationInFlight = false
+          movingThreadId = null
           messageAnimations.settleRemoval(messageIds)
         }
       })
@@ -1414,7 +1417,7 @@
       const unreadIds = (conversation?.messages ?? []).filter(m => !m.isRead && messageIds.includes(m.id)).map(m => m.id)
       messageAnimations.startRemoval(messageIds, 'archive')
       await runArchiveMutation(messageIds, async () => {
-        moveMutationInFlight = true
+        movingThreadId = threadId
         try {
           const result = await archiveAndMarkReadWithUndo(messageIds)
           if (result.coalesced) return
@@ -1430,7 +1433,7 @@
           if (result.readFailed) toasts.error($_('toast.failedToUpdateReadStatus'))
           onActionComplete?.(true)
         } finally {
-          moveMutationInFlight = false
+          movingThreadId = null
           messageAnimations.settleRemoval(messageIds)
         }
       })
@@ -1448,7 +1451,7 @@
       messageIds = await resolveDisplayedMessageTarget(messageIds)
       messageAnimations.startRemoval(messageIds, 'archive')
       await runMessageMutation(messageIds, async () => {
-        moveMutationInFlight = true
+        movingThreadId = threadId
         try {
           pendingReadOnLeave.cancel(messageIds)
           const result = await RemoveFromInboxWithUndo(messageIds)
@@ -1457,7 +1460,7 @@
           showArchiveUndoToast(result.operationId)
           onActionComplete?.(true)
         } finally {
-          moveMutationInFlight = false
+          movingThreadId = null
           messageAnimations.settleRemoval(messageIds)
         }
       })
@@ -1481,7 +1484,7 @@
         messageIds = await resolveDisplayedMessageTarget(messageIds)
         messageAnimations.startRemoval(messageIds, 'trash')
         await runMessageMutation(messageIds, async () => {
-          moveMutationInFlight = true
+          movingThreadId = threadId
           try {
             pendingReadOnLeave.cancel(messageIds)
             const result = await TrashWithUndo(messageIds)
@@ -1491,7 +1494,7 @@
             showUndoableSuccess(toastMsg, result.operationId)
             onActionComplete?.(true)
           } finally {
-            moveMutationInFlight = false
+            movingThreadId = null
             messageAnimations.settleRemoval(messageIds)
           }
         })
@@ -1510,14 +1513,14 @@
     try {
       messageIds = await resolveDisplayedMessageTarget(messageIds)
       await runMessageMutation(messageIds, async () => {
-        moveMutationInFlight = true
+        movingThreadId = threadId
         try {
           await DeletePermanently(messageIds)
           toasts.success($_('toast.permanentlyDeleted'))
           showDeleteConfirm = false
           onActionComplete?.(true)
         } finally {
-          moveMutationInFlight = false
+          movingThreadId = null
           messageAnimations.settleRemoval(messageIds)
         }
       })
@@ -1537,14 +1540,14 @@
       // Permanent delete from trash
       try {
         await runMessageMutation([messageID], async () => {
-          moveMutationInFlight = true
+          movingThreadId = threadId
           try {
             await DeletePermanently([messageID])
             toasts.success($_('toast.permanentlyDeleted'))
             focusedMessageId = null
             // Will auto-reload via messages:deleted event
           } finally {
-            moveMutationInFlight = false
+            movingThreadId = null
             messageAnimations.settleRemoval([messageID])
           }
         })
@@ -1556,7 +1559,7 @@
       // Move to trash (undoable)
       try {
         await runMessageMutation([messageID], async () => {
-          moveMutationInFlight = true
+          movingThreadId = threadId
           try {
             pendingReadOnLeave.cancel([messageID])
             const result = await TrashWithUndo([messageID])
@@ -1567,7 +1570,7 @@
             focusedMessageId = null
             // Will auto-reload via messages:deleted event
           } finally {
-            moveMutationInFlight = false
+            movingThreadId = null
             messageAnimations.settleRemoval([messageID])
           }
         })
@@ -1585,7 +1588,7 @@
       messageIds = await resolveDisplayedMessageTarget(messageIds)
       messageAnimations.startRemoval(messageIds, 'spam')
       await runMessageMutation(messageIds, async () => {
-        moveMutationInFlight = true
+        movingThreadId = threadId
         try {
           pendingReadOnLeave.cancel(messageIds)
           if (isSpamFolder) {
@@ -1605,7 +1608,7 @@
           showUndoableSuccess(toastMsg, result.operationId)
           onActionComplete?.(true)
         } finally {
-          moveMutationInFlight = false
+          movingThreadId = null
           messageAnimations.settleRemoval(messageIds)
         }
       })

@@ -4,10 +4,11 @@ import ts from 'typescript'
 import { readFile } from 'node:fs/promises'
 const source = await readFile(new URL('../src/lib/components/list/frozenOrder.ts', import.meta.url), 'utf8')
 const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } })
-const { freezeOrder, updateFrozenOrder, frozenRows, appendFrozenRows, dropFrozenRow } = await import(`data:text/javascript;base64,${Buffer.from(outputText).toString('base64')}`)
+const { freezeOrder, updateFrozenOrder, frozenRows, appendFrozenRows, dropFrozenRows, restoreFrozenRows } = await import(`data:text/javascript;base64,${Buffer.from(outputText).toString('base64')}`)
 const key = row => JSON.stringify([row.accountId, row.threadId])
-const signature = row => JSON.stringify(row)
 const clone = row => structuredClone(row)
+// Cards by sender: an unread row and a read one have different places.
+const signature = { place: row => JSON.stringify([row.latestDate, row.unreadCount > 0]), newer: (row, before) => row.latestDate > before.latestDate, clone }
 const a = { accountId: 'one', threadId: 'same', unreadCount: 1 }
 const b = { accountId: 'two', threadId: 'same', unreadCount: 1 }
 
@@ -90,7 +91,9 @@ test('a row removed from inside a full page still counts', () => {
   const state = freezeOrder(page, clone)
   // t2 was archived elsewhere; t9 moved up to fill the page.
   const next = updateFrozenOrder(state, [1, 3, 4, 5, 6, 7, 8, 9].map(row), key, signature)
-  assert.deepEqual(next.changed.sort(), [key(row(2)), key(row(9))].sort())
+  assert.deepEqual(next.changed, [key(row(2))])
+  assert.deepEqual(next.fresh, [], 'a removal is not new mail')
+  assert.deepEqual(frozenRows(next, key).map(item => item.threadId), ['t1', 't2', 't3', 't4', 't5', 't6', 't7', 't8', 't9'], 'older mail fills the end without notice')
 })
 
 test('a retained row confirmed gone leaves the snapshot and the pending count', () => {
@@ -99,7 +102,45 @@ test('a retained row confirmed gone leaves the snapshot and the pending count', 
   state = updateFrozenOrder(state, [a, b], key, signature)
   assert.deepEqual(frozenRows(state, key).map(row => row.threadId), ['same', 'gone', 'same'], 'passive removal keeps the row in place')
   assert.equal(state.changed.length, 1)
-  state = dropFrozenRow(state, key(c), key)
+  state = dropFrozenRows(state, new Set([key(c)]), key)
   assert.deepEqual(frozenRows(state, key).map(row => row.accountId + row.threadId), ['onesame', 'twosame'])
   assert.equal(state.changed.length, 0, 'nothing left to re-sort for it')
+})
+
+// Owner report 2026-12-23: after an archive the list claimed "3 new or changed".
+// They were the archived row, the older one that filled the page, and the next
+// message, which had been read on opening.
+test('an archive followed by reading the next message claims nothing', () => {
+  const row = (n, unreadCount = 1) => ({ accountId: 'one', threadId: `t${n}`, unreadCount, latestDate: 100 - n })
+  const byDay = { ...signature, place: item => String(item.latestDate) }
+  let state = dropFrozenRows(freezeOrder([1, 2, 3, 4].map(n => row(n)), clone), new Set([key(row(2))]), key)
+  state = updateFrozenOrder(state, [row(1), row(3, 0), row(4), row(5)], key, byDay)
+  assert.deepEqual([state.changed, state.fresh], [[], []])
+  assert.deepEqual(frozenRows(state, key).map(item => [item.threadId, item.unreadCount]), [['t1', 1], ['t3', 0], ['t4', 1], ['t5', 1]])
+})
+
+test('new mail is a new row above, or a newer message in a known one', () => {
+  const row = (n, latestDate = 100 - n) => ({ accountId: 'one', threadId: `t${n}`, unreadCount: 1, latestDate })
+  const state = updateFrozenOrder(freezeOrder([1, 2, 3].map(n => row(n)), clone), [row(9, 200), row(3, 150), row(1), row(2)], key, signature)
+  assert.deepEqual(state.fresh.sort(), [key(row(3)), key(row(9))])
+})
+
+test('mail read in an unread view is not a change to announce', () => {
+  const row = n => ({ accountId: 'one', threadId: `t${n}`, unreadCount: 1, latestDate: 100 - n })
+  let state = freezeOrder([1, 2, 3].map(row), clone)
+  frozenRows(state, key)[1].unreadCount = 0
+  const expected = item => item.unreadCount === 0
+  state = updateFrozenOrder(state, [row(1), row(3)], key, { ...signature, expected })
+  assert.deepEqual(state.changed, [])
+  assert.equal(updateFrozenOrder(state, [row(1)], key, { ...signature, expected }).changed.length, 1, 'an unread one that vanished is')
+})
+
+test('rows whose action failed return to their places', () => {
+  const row = n => ({ accountId: 'one', threadId: `t${n}`, unreadCount: 1, latestDate: 100 - n })
+  const rows = [1, 2, 3, 4].map(row)
+  const dropped = dropFrozenRows(freezeOrder(rows, clone), new Set([key(rows[0]), key(rows[2])]), key)
+  assert.deepEqual(frozenRows(dropped, key).map(item => item.threadId), ['t2', 't4'])
+  const back = restoreFrozenRows(dropped, [{ row: rows[2], index: 2 }, { row: rows[0], index: 0 }], key, clone)
+  assert.deepEqual(frozenRows(back, key).map(item => item.threadId), ['t1', 't2', 't3', 't4'])
+  assert.deepEqual(restoreFrozenRows(back, [{ row: rows[0], index: 0 }], key, clone).baseline.length, 4, 'once')
 })
