@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 - The update window shows only what is new since your version, instead of the whole GitHub page. The first update to show it is the one after this change.
+- Checking for updates no longer fails while a new release is being built; the new version is offered when all its files are ready.
 
 ## Postilaatikko 2026.12.23.4
 
