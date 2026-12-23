@@ -25,6 +25,9 @@ test('the view bar fits the list pane with long names and large counts',{skip:!b
     })
     await page.goto('http://127.0.0.1:5211',{waitUntil:'domcontentloaded'})
     await page.locator('[data-mail-row-key]').first().waitFor({timeout:30000})
+    // The Mac's own font on a Mac. Elsewhere the default differs from machine to
+    // machine, so use one with known widths (Arial, or Liberation Sans in CI).
+    if(process.platform!=='darwin') await page.addStyleTag({content:'[data-list-view-bar] *{font-family:Arial,"Liberation Sans"!important}'})
     const bar=page.locator('[data-list-view-bar]')
     for(const width of [360,480,640,1280]){
       await page.setViewportSize({width,height:900})
