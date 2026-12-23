@@ -127,8 +127,10 @@ test('every MessageContextMenu message mutation uses the shared in-flight guard'
     'handleMoveTo',
     'handleCopyTo',
   ]) {
-    assert.match(extractFunction(menuSource, handler), /runMessageMutation\(targetIds,/)
+    assert.match(extractFunction(menuSource, handler), /(runMessageMutation|runRemoval)\(targetIds,/)
   }
+  // Removals share one wrapper, which holds the guard.
+  assert.match(extractFunction(menuSource, 'runRemoval'), /await runMessageMutation\(ids, mutation\)/)
 })
 
 test('App specific Archive/Spam toasts use returned tokens while Ctrl+Z remains global LIFO', () => {

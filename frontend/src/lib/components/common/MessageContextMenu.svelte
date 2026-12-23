@@ -38,6 +38,7 @@
   import { _ } from '$lib/i18n'
   import { dialogGuardOpen, dialogGuardClose } from '$lib/stores/dialogGuard'
   import { runMessageMutation } from '$lib/components/list/mutationInFlight'
+  import { messageAnimations, type MessageAnimationKind } from '$lib/stores/messageAnimations.svelte'
   import ShortcutHint from '$lib/components/shortcuts/ShortcutHint.svelte'
   import { publishUndoOperationCompleted, publishUndoOperationCreated } from '$lib/components/list/undoMutationEvents'
 
@@ -257,10 +258,23 @@
     }
   }
 
+  /** The rows leave the list when the action starts; a failure brings them back. */
+  async function runRemoval(ids: string[], kind: MessageAnimationKind, mutation: () => Promise<void>) {
+    messageAnimations.startRemoval(ids, kind)
+    try {
+      await runMessageMutation(ids, mutation)
+    } catch (err) {
+      messageAnimations.finishRemoval(ids)
+      throw err
+    } finally {
+      messageAnimations.settleRemoval(ids)
+    }
+  }
+
   async function handleMoveToInbox() {
     try {
       const targetIds = await resolveActionMessages()
-      await runMessageMutation(targetIds, async () => {
+      await runRemoval(targetIds, 'move', async () => {
         const result = await MoveToInboxWithUndo(targetIds)
         if (result.coalesced) return
         showTargetedUndoToast($_('toast.movedTo', { values: { folder: $_('sidebar.inbox') } }), result.operationId, 'move-to-inbox')
@@ -275,7 +289,7 @@
   async function handleArchive() {
     try {
       const targetIds = await resolveActionMessages()
-      await runMessageMutation(targetIds, async () => {
+      await runRemoval(targetIds, 'archive', async () => {
         const result = await archiveWithUndo(targetIds)
         if (result.coalesced) return
         showTargetedUndoToast($_('toast.archived'), result.operationId, 'archive')
@@ -291,7 +305,7 @@
     let archived = false
     try {
       const targetIds = await resolveActionMessages()
-      await runMessageMutation(targetIds, async () => {
+      await runRemoval(targetIds, 'archive', async () => {
         const result = await archiveWithUndo(targetIds)
         if (result.coalesced) return
         archived = true
@@ -319,7 +333,7 @@
     } else {
       try {
         const targetIds = await resolveActionMessages()
-        await runMessageMutation(targetIds, async () => {
+        await runRemoval(targetIds, 'trash', async () => {
           const result = await TrashWithUndo(targetIds)
           if (result.coalesced) return
           const toastMsg = result.movedToTrash ? $_('toast.movedToTrash') : $_('toast.deletedFromFolder')
@@ -352,7 +366,7 @@
   async function handleSpam() {
     try {
       const targetIds = await resolveActionMessages()
-      await runMessageMutation(targetIds, async () => {
+      await runRemoval(targetIds, 'spam', async () => {
         if (isSpamFolder) {
           // If we're in spam folder, mark as NOT spam
           const result = await MarkAsNotSpamWithUndo(targetIds)
@@ -460,7 +474,7 @@
   async function handleMoveTo(destFolderId: string, folderName: string) {
     try {
       const targetIds = await resolveActionMessages()
-      await runMessageMutation(targetIds, async () => {
+      await runRemoval(targetIds, 'move', async () => {
         const result = await moveWithUndo(targetIds, destFolderId)
         if (result.coalesced) return
         showTargetedUndoToast($_('toast.movedTo', { values: { folder: folderName } }), result.operationId, 'move-to-folder')
