@@ -113,12 +113,12 @@ try {
   }
   await archive(`${await rows.count()} rows`, next - 1)
   const scrollList = async () => {
-  await page.waitForTimeout(1500)
-  const box = await rows.nth(5).boundingBox(); await page.mouse.move(box.x + 100, box.y + 20)
-  const frames = page.evaluate(() => window.frames60(5000))
-  for (let i = 0; i < 320; i++) { await page.mouse.wheel(0, i % 80 < 40 ? 60 : -60); await page.waitForTimeout(12) }
-  const gaps = await frames
-  out['scroll'] = { ...summary(gaps), missed: gaps.filter(g => g > 25).length, rowsLoaded: await rows.count() }
+    await page.waitForTimeout(1500)
+    const box = await rows.nth(5).boundingBox(); await page.mouse.move(box.x + 100, box.y + 20)
+    const frames = page.evaluate(() => window.frames60(5000))
+    for (let i = 0; i < 320; i++) { await page.mouse.wheel(0, i % 80 < 40 ? 60 : -60); await page.waitForTimeout(12) }
+    const gaps = await frames
+    out['scroll'] = { ...summary(gaps), missed: gaps.filter(g => g > 25).length, rowsLoaded: await rows.count() }
   }
   await scrollList()
   await page.reload({ waitUntil: 'domcontentloaded' }); await rows.first().waitFor(); await page.waitForTimeout(1500)
