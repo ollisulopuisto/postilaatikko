@@ -179,6 +179,7 @@ var classifiedRoutes = []routeClassification{
 	post("/v1/messages/attachments/read", false),
 	post("/v1/threads/read", true),
 	get("GET /v1/messages/{messageID}/header", false),
+	get("GET /v1/messages/{messageID}/source", false),
 	post("/v1/messages/body", false),
 	// Actions, undo, and action events.
 	post("/v1/actions/resolve", false),

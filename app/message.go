@@ -7,8 +7,10 @@ import (
 	"errors"
 	"fmt"
 	"github.com/ollisulopuisto/postilaatikko/internal/alwayson"
+	"os"
 	"strconv"
 	"strings"
+	"unicode"
 
 	v1 "github.com/ollisulopuisto/postilaatikko/internal/automation/v1"
 	"github.com/ollisulopuisto/postilaatikko/internal/email/textrepair"
@@ -19,6 +21,7 @@ import (
 	"github.com/ollisulopuisto/postilaatikko/internal/pgp"
 	"github.com/ollisulopuisto/postilaatikko/internal/smime"
 	"github.com/ollisulopuisto/postilaatikko/internal/views"
+	wailsRuntime "github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
 // ============================================================================
@@ -49,30 +52,80 @@ func (a *App) GetMessage(id string) (*message.Message, error) {
 	return a.messageStore.Get(id)
 }
 
-// GetMessageSource fetches the raw RFC822 source of a message from the IMAP server
+// GetMessageSource fetches the raw RFC822 source of a message.
 func (a *App) GetMessageSource(messageID string) (string, error) {
-	if a.messageStore == nil || a.syncEngine == nil {
-		return "", errors.New("raw message source is not available from the remote mailbox service")
-	}
-	log := logging.WithComponent("app")
-	log.Debug().Str("message_ref", logging.ShortHash(messageID)).Msg("Fetching message source")
+	return a.GetMessageSourceForAccount("", messageID)
+}
 
-	// Get the message to find the account, folder, and UID
+// GetMessageSourceForAccount fetches the raw source of a message. A desktop
+// without its own mailbox asks the helper, which needs the account.
+func (a *App) GetMessageSourceForAccount(accountID, messageID string) (string, error) {
+	raw, err := a.messageSource(accountID, messageID)
+	return string(raw), err
+}
+
+func (a *App) messageSource(accountID, messageID string) ([]byte, error) {
+	if a.messageStore == nil || a.syncEngine == nil {
+		if a.mailboxService == nil || accountID == "" {
+			return nil, errors.New("the message source is not available without the mailbox service")
+		}
+		client, err := a.mailboxService.getClient()
+		if err != nil {
+			return nil, err
+		}
+		raw, err := client.ReadMessageSource(a.accountContext(), accountID, messageID)
+		if err != nil {
+			return nil, fmt.Errorf("fetch message source through mailbox service: %w", err)
+		}
+		return raw, nil
+	}
 	msg, err := a.messageStore.Get(messageID)
 	if err != nil {
-		return "", fmt.Errorf("failed to get message: %w", err)
+		return nil, fmt.Errorf("failed to get message: %w", err)
 	}
 	if msg == nil {
-		return "", fmt.Errorf("message not found: %s", messageID)
+		return nil, fmt.Errorf("message not found: %s", messageID)
 	}
-
-	// Fetch raw message from IMAP
-	rawBytes, err := a.syncEngine.FetchRawMessage(a.ctx, msg.AccountID, msg.FolderID, msg.UID)
+	raw, err := a.syncEngine.FetchRawMessage(a.ctx, msg.AccountID, msg.FolderID, msg.UID)
 	if err != nil {
-		return "", fmt.Errorf("failed to fetch message source: %w", err)
+		return nil, fmt.Errorf("failed to fetch message source: %w", err)
 	}
+	return raw, nil
+}
 
-	return string(rawBytes), nil
+// SaveMessageSource lets the user save a message as an .eml file. It returns
+// the path, or "" when the user cancels.
+func (a *App) SaveMessageSource(accountID, messageID, name string) (string, error) {
+	path, err := wailsRuntime.SaveFileDialog(a.ctx, wailsRuntime.SaveDialogOptions{DefaultFilename: sourceFileName(name)})
+	if err != nil || path == "" {
+		return "", err
+	}
+	raw, err := a.messageSource(accountID, messageID)
+	if err != nil {
+		return "", err
+	}
+	if err := os.WriteFile(path, raw, 0o600); err != nil {
+		return "", fmt.Errorf("save message source: %w", err)
+	}
+	return path, nil
+}
+
+// sourceFileName makes a file name of a subject.
+func sourceFileName(subject string) string {
+	name := strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) || strings.ContainsRune(`/\:*?"<>|`, r) {
+			return ' '
+		}
+		return r
+	}, subject)
+	name = strings.Trim(strings.Join(strings.Fields(name), " "), ". ")
+	if runes := []rune(name); len(runes) > 80 {
+		name = strings.TrimSpace(string(runes[:80]))
+	}
+	if name == "" {
+		name = "message"
+	}
+	return name + ".eml"
 }
 
 // FetchMessageBody fetches the body for a message on-demand.

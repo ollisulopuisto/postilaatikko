@@ -401,6 +401,22 @@ func (o *mailboxReadOperations) FetchMessageBody(ctx context.Context, accountID,
 	return o.runtime.mailService.FetchMessageBody(ctx, accountID, messageID)
 }
 
+// ReadMessageSource fetches a message from its provider as it was received.
+func (o *mailboxReadOperations) ReadMessageSource(ctx context.Context, accountID, messageID string) ([]byte, error) {
+	msg, err := o.runtime.messages.Get(messageID)
+	if err != nil {
+		return nil, err
+	}
+	if msg == nil || msg.AccountID != accountID {
+		return nil, v1.NewFault(v1.CodeNotFound, "Message not found", false, nil)
+	}
+	if o.runtime.syncEngine == nil {
+		return nil, errors.New("no mail provider is configured")
+	}
+	return o.runtime.syncEngine.FetchRawMessage(ctx, msg.AccountID, msg.FolderID, msg.UID)
+}
+
+var _ v1.MessageSourceOperations = (*mailboxReadOperations)(nil)
 var _ v1.SearchOperations = (*mailboxReadOperations)(nil)
 var _ v1.MessageReadOperations = (*mailboxReadOperations)(nil)
 

@@ -3,7 +3,7 @@
   import { onMount, onDestroy, tick, untrack } from 'svelte'
   import Icon from '@iconify/svelte'
   // @ts-ignore - wailsjs bindings
-  import { GetReaderIdentityEmails, GetIdentities, GetConversation, GetReadReceiptResponsePolicy, SendReadReceipt, IgnoreReadReceipt, GetMessageSource, ProcessSMIMEMessage, ProcessPGPMessage, FetchMessageBodyForAccount, PrintHTML, GetInlineAttachmentsForAccount, GetMessageAttachments } from '../../../../wailsjs/go/app/App'
+  import { GetReaderIdentityEmails, GetIdentities, GetConversation, GetReadReceiptResponsePolicy, SendReadReceipt, IgnoreReadReceipt, ProcessSMIMEMessage, ProcessPGPMessage, FetchMessageBodyForAccount, PrintHTML, GetInlineAttachmentsForAccount, GetMessageAttachments } from '../../../../wailsjs/go/app/App'
   import { archiveAndMarkReadWithUndo, archiveWithUndo, moveWithUndo } from '$lib/actions/actingFolder'
   // @ts-ignore - wailsjs bindings
   import { MoveToInboxWithUndo, GetAccounts, CopyToFolder, MarkAsRead, MarkAsUnread, Star, Unstar, RemoveFromInboxWithUndo, TrashWithUndo, MarkAsSpamWithUndo, MarkAsNotSpamWithUndo, DeletePermanently, ResolveMailActionTarget, UndoOperation } from '../../../../wailsjs/go/app/App'
@@ -11,6 +11,7 @@
   import { EventsOn } from '../../../../wailsjs/runtime/runtime'
   // @ts-ignore - wailsjs path
   import { message as messageModels, account, operations } from '../../../../wailsjs/go/models'
+  import MessageSourceDialog from './MessageSourceDialog.svelte'
   import AttachmentList from './AttachmentList.svelte'
   import ConversationMessage from './ConversationMessage.svelte'
   import FindBox from './FindBox.svelte'
@@ -2177,32 +2178,10 @@
   }
 
   // View source state
-  let viewingSourceMessageId = $state<string | null>(null)
-  let messageSource = $state<string | null>(null)
-  let loadingSource = $state(false)
-
-  // Toggle view source for a message
-  async function toggleViewSource(msgId: string) {
-    if (viewingSourceMessageId === msgId) {
-      // Close source view
-      viewingSourceMessageId = null
-      messageSource = null
-      return
-    }
-
-    viewingSourceMessageId = msgId
-    loadingSource = true
-    messageSource = null
-
-    try {
-      const source = await GetMessageSource(msgId)
-      messageSource = source
-    } catch {
-      toasts.error($_('viewer.failedToLoadSource'))
-      viewingSourceMessageId = null
-    } finally {
-      loadingSource = false
-    }
+  // The source of one message, in a dialog of its own (owner 2026-12-23).
+  let sourceOf = $state<messageModels.Message | null>(null)
+  export function showSource(messageId = focusedMessageId ?? getLastMessageId()) {
+    sourceOf = conversation?.messages?.find(message => message.id === messageId) || null
   }
 
 </script>
@@ -2447,6 +2426,7 @@
                 isRead={msg.isRead}
                 onActionComplete={handleContextMenuActionComplete}
                 onReply={openReply}
+                onShowSource={() => showSource(msg.id)}
               >
                 <div class={readerMode === 'conversation' ? `conversation-bubble-row flex items-start gap-2.5 ${bubble?.side === 'right' ? 'justify-start flex-row-reverse' : 'justify-start'}` : ''}>
                   {#if readerMode === 'conversation' && getShowViewerCircles() && !expandedHeaders.has(msg.id)}
@@ -2870,37 +2850,11 @@
                       {/if}
 
                       {#if readerMode === 'traditional'}
-                      <!-- View Source Button -->
                       <div class="border-t border-border pt-4 mt-4">
-                        <button
-                          data-native-action="viewer.source" onclick={() => toggleViewSource(msg.id)}
-                          class="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors"
-                        >
-                          <Icon icon={viewingSourceMessageId === msg.id ? 'mdi:code-tags' : 'mdi:code-tags'} class="w-4 h-4" />
-                          {viewingSourceMessageId === msg.id ? $_('viewer.hideSource') : $_('viewer.viewSource')}
+                        <button onclick={() => showSource(msg.id)} class="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors">
+                          <Icon icon="mdi:code-tags" class="w-4 h-4" />
+                          {$_('viewer.viewSource')}
                         </button>
-
-                        {#if viewingSourceMessageId === msg.id}
-                          <div class="mt-3">
-                            {#if loadingSource}
-                              <div class="flex items-center gap-2 text-sm text-muted-foreground">
-                                <Icon icon="mdi:loading" class="w-4 h-4 animate-spin" />
-                                {$_('viewer.loadingSource')}
-                              </div>
-                            {:else if messageSource}
-                              <div class="relative">
-                                <button
-                                  data-native-action="viewer.copySource" onclick={() => copyToClipboard(messageSource || '', $_('viewer.viewSource'))}
-                                  class="absolute top-2 right-2 p-1.5 rounded bg-muted hover:bg-muted/80 transition-colors"
-                                  title={$_('viewer.copySource')}
-                                >
-                                  <Icon icon="mdi:content-copy" class="w-4 h-4" />
-                                </button>
-                                <pre class="text-xs bg-muted/50 p-4 rounded-md overflow-x-auto max-h-96 overflow-y-auto whitespace-pre-wrap break-all font-mono">{messageSource}</pre>
-                              </div>
-                            {/if}
-                          </div>
-                        {/if}
                       </div>
                       {/if}
                     </div>
@@ -2947,6 +2901,10 @@
   excludeFolderId={folderId || ''}
   onSelect={handleFolderSelected}
 />
+
+{#if sourceOf}
+  <MessageSourceDialog message={sourceOf} accountId={sourceOf.accountId || accountId || ''} onClose={() => { sourceOf = null }} />
+{/if}
 
 <!-- Permanent Delete Confirmation Dialog -->
 <ConfirmDialog
