@@ -9,11 +9,10 @@ const icons = text => [...text.matchAll(/icon=(?:"([^"]+)"|\{([^}]+)\})/g)].flat
 
 test('every reading-pane toolbar icon is Lucide', () => {
   const viewer = read('viewer/ConversationViewer.svelte')
-  const start = viewer.indexOf('spark-viewer-toolbar')
-  const toolbar = viewer.slice(start, viewer.indexOf('spark-viewer-scroll', start))
+  const actions = viewer.slice(viewer.indexOf('const toolbarGroups'), viewer.indexOf('// Open context menu for the focused'))
   const found = [
-    ...icons(toolbar),
-    ...icons(read('viewer/ReaderModeToggle.svelte')),
+    ...[...actions.matchAll(/icon: '([^']+)'/g)].map(match => match[1]),
+    ...icons(read('viewer/ReaderToolbar.svelte')),
     ...icons(read('common/SnoozeButton.svelte')),
     ...icons(read('common/LaterQueueButton.svelte')),
   ]

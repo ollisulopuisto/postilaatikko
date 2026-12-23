@@ -25,7 +25,8 @@
   import { blockRemoteImages } from '$lib/utils/remoteImages'
   import { deduplicateMessages } from './deduplicateMessages'
   import { accountStore, isConfiguredAccountEmail } from '$lib/stores/accounts.svelte'
-  import ReaderModeToggle from './ReaderModeToggle.svelte'
+  import ReaderToolbar from './ReaderToolbar.svelte'
+  import type { ToolbarAction } from './readerToolbar'
   import { canExtract } from './replyContent'
   import { openTimelineAtTarget, captureScrollAnchor, holdScrollAnchor } from './timelineScroll'
   import type { ReaderMode } from './readerMode'
@@ -45,7 +46,7 @@
   import FilterDialog from '$lib/components/common/FilterDialog.svelte'
   import MessageContextMenu from '$lib/components/common/MessageContextMenu.svelte'
   import FolderPickerDialog from '$lib/components/common/FolderPickerDialog.svelte'
-  import { withShortcut, ariaKeyshortcuts } from '$lib/keyboard/format'
+  import { withShortcut } from '$lib/keyboard/format'
   import { _ } from '$lib/i18n'
   import { isDialogGuardActive, onDialogGuardChange, dialogGuardOpen, dialogGuardClose } from '$lib/stores/dialogGuard'
   import { getShowViewerCircles, getDarkMailContent, getMarkAsReadDelay, getAlwaysLoadImages } from '$lib/stores/settings.svelte'
@@ -2133,6 +2134,7 @@
 
   $effect(() => {
     const available=()=>nativeOwnsMailActions&&nativeMailReady()&&!document.querySelector('[data-composer-root]')
+    const readerReady=()=>!!conversation && !loading && !!contentContainerRef?.getClientRects().length && !document.querySelector('[data-composer-root]')
     const commands:Record<string,()=>unknown>={
       'mail.reply':handleReply,'mail.replyAll':handleReplyAll,'mail.forward':handleForward,
       'mail.archive':handleArchive,'mail.archiveAndMarkRead':handleArchiveAndMarkRead,'mail.trash':requestTrash,
@@ -2143,12 +2145,62 @@
     }
     const removes = [
       ...Object.entries(commands).map(([id,run])=>registerMenuAction(id,run,available)),
-      registerMenuAction('viewer.loadImages',loadImages,()=>!!conversation && !loading && !!contentContainerRef?.getClientRects().length && !document.querySelector('[data-composer-root]')),
-      registerMenuAction('viewer.alwaysLoadImages',openAlwaysLoadDropdown,()=>!!conversation && !loading && !!contentContainerRef?.getClientRects().length && !document.querySelector('[data-composer-root]')),
-      registerMenuAction('viewer.readerMode',()=>switchReaderMode(readerMode==='conversation'?'traditional':'conversation'),()=>!!conversation && !loading && !!contentContainerRef?.getClientRects().length && !document.querySelector('[data-composer-root]')),
+      registerMenuAction('viewer.loadImages',loadImages,readerReady),
+      registerMenuAction('viewer.alwaysLoadImages',openAlwaysLoadDropdown,readerReady),
+      registerMenuAction('viewer.focus',()=>onToggleThreadFocus?.(),readerReady),
+      registerMenuAction('viewer.print',handlePrint,readerReady),
+      registerMenuAction('viewer.expand',expandAll,()=>canExpandAll&&readerReady()),
+      registerMenuAction('viewer.collapse',collapseAll,()=>canExpandAll&&readerReady()),
+      registerMenuAction('viewer.readerMode',()=>switchReaderMode(readerMode==='conversation'?'traditional':'conversation'),readerReady),
     ]
     return ()=>removes.forEach(remove=>remove())
   })
+
+  const canExpandAll = $derived(readerMode === 'traditional' && (conversation?.messages?.length ?? 0) > 1)
+  const threadFocused = $derived(inFocusMode && focusModeKind === 'thread')
+  // Archive has a button and Star is in the menu: Later took over most of what
+  // Star was for, which leaves it for finding a message again (owner 2026-12-23).
+  const toolbarGroups = $derived<ToolbarAction[][]>([
+    [
+      isTrashFolder
+        ? { id: 'inbox', label: $_('viewer.moveToInbox'), icon: 'lucide:inbox', native: 'mail.inbox', run: handleMoveToInbox, disabled: moveMutationInFlight }
+        : { id: 'done', label: $_('common.done'), icon: 'lucide:check', run: handleDone, disabled: moveMutationInFlight, busy: moveMutationInFlight },
+      { id: 'archive', label: $_('shortcuts.action.archiveAndMarkRead'), shortcut: 'mail.archiveAndMarkRead', icon: 'lucide:archive', run: archiveAndMarkRead, disabled: moveMutationInFlight },
+      isTrashFolder
+        ? { id: 'delete', label: $_('shortcuts.action.deletePermanently'), shortcut: 'mail.deletePermanently', icon: 'lucide:trash', run: handleDelete, disabled: moveMutationInFlight }
+        : { id: 'delete', label: $_('viewer.delete'), shortcut: 'mail.trash', icon: 'lucide:trash-2', run: handleDelete, disabled: moveMutationInFlight },
+    ],
+    [
+      { id: 'reply', label: $_('shortcuts.action.reply'), shortcut: 'mail.reply', icon: 'lucide:reply', run: handleReply },
+      { id: 'replyAll', label: $_('shortcuts.action.replyAll'), shortcut: 'mail.replyAll', icon: 'lucide:reply-all', run: handleReplyAll },
+      { id: 'forward', label: $_('shortcuts.action.forward'), shortcut: 'mail.forward', icon: 'lucide:forward', run: handleForward },
+    ],
+    [
+      allRead
+        ? { id: 'read', label: $_('shortcuts.action.markUnread'), shortcut: 'mail.markUnread', icon: 'lucide:mail-open', run: handleMarkRead }
+        : { id: 'read', label: $_('shortcuts.action.markRead'), shortcut: 'mail.markRead', icon: 'lucide:mail', run: handleMarkRead },
+    ],
+  ])
+  const toolbarMore = $derived<ToolbarAction[][]>([
+    [
+      { id: 'star', label: $_(allStarred ? 'viewer.removeStar' : 'viewer.star'), shortcut: 'mail.star', icon: 'lucide:star', on: allStarred, run: handleStar },
+      isSpamFolder
+        ? { id: 'spam', label: $_('viewer.markAsNotSpam'), icon: 'lucide:mail-check', run: handleSpam, disabled: moveMutationInFlight }
+        : { id: 'spam', label: $_('shortcuts.action.spam'), shortcut: 'mail.spam', icon: 'lucide:octagon-alert', run: handleSpam, disabled: moveMutationInFlight },
+    ],
+    [
+      { id: 'conversation', label: $_('viewer.readerConversation'), icon: 'lucide:message-circle', checked: readerMode === 'conversation', run: () => switchReaderMode('conversation') },
+      { id: 'traditional', label: $_('viewer.readerTraditional'), icon: 'lucide:list', checked: readerMode === 'traditional', run: () => switchReaderMode('traditional') },
+      ...(canExpandAll ? [
+        { id: 'expand', label: $_('viewer.expandAll'), icon: 'lucide:chevrons-up-down', run: expandAll },
+        { id: 'collapse', label: $_('viewer.collapseAll'), icon: 'lucide:chevrons-down-up', run: collapseAll },
+      ] : []),
+    ],
+    [
+      ...(threadFocused ? [] : [{ id: 'focus', label: $_('viewer.focusThread'), shortcut: 'viewer.threadFocus', icon: 'lucide:crosshair', run: () => onToggleThreadFocus?.() }]),
+      { id: 'print', label: $_('viewer.print'), shortcut: 'viewer.print', icon: 'lucide:printer', run: handlePrint },
+    ],
+  ])
 
   // Open context menu for the focused (or last) message
   export function openContextMenu() {
@@ -2263,154 +2315,25 @@
     </div>
   {:else if conversation}
     <div class="conversation-viewer-content flex flex-col h-full">
-    <!-- Header with Actions -->
-    <div class="spark-viewer-toolbar relative z-20 shrink-0 flex flex-wrap gap-2 items-center justify-between px-4 py-3 border-b border-border">
-      <div class="flex flex-wrap items-center gap-2">
-        {#if showBackButton}
-          <button
-            class="viewer-toolbar-action p-2 rounded-md hover:bg-muted transition-colors duration-150 mr-1"
-            data-tooltip={$_('responsive.back')}
-            aria-label={$_('aria.backToList')}
-            onclick={onBack}
-          >
-            <Icon icon="lucide:arrow-left" class="w-5 h-5 text-muted-foreground" />
-          </button>
-          <div class="w-px h-5 bg-border mx-1"></div>
-        {/if}
-        <button
-          class="viewer-toolbar-action p-2 rounded-md bg-muted/70 hover:bg-muted transition-colors duration-150"
-          data-tooltip={$_('common.done')}
-          aria-label={$_('common.done')}
-          onclick={handleDone}
-          disabled={moveMutationInFlight}
-          aria-busy={moveMutationInFlight}
-        >
-          <Icon icon="lucide:check" class="w-5 h-5 text-muted-foreground" />
+    <ReaderToolbar groups={toolbarGroups} more={toolbarMore} dropOrder={['read', 'forward', 'replyAll', 'delete', 'archive']}
+      lead={showBackButton || threadFocused ? toolbarLead : undefined} tail={toolbarTail} tailCount={folderType === 'snoozed' ? 1 : 2} />
+    {#snippet toolbarLead()}
+      {#if showBackButton}
+        <button type="button" class="viewer-toolbar-action" data-tooltip={$_('responsive.back')} aria-label={$_('aria.backToList')} onclick={onBack}>
+          <Icon icon="lucide:arrow-left" class="h-5 w-5" />
         </button>
-        <button
-          class="viewer-toolbar-action p-2 rounded-md hover:bg-muted transition-colors duration-150"
-          data-tooltip={withShortcut($_('shortcuts.action.reply'), 'mail.reply')}
-          aria-label={$_('shortcuts.action.reply')}
-          aria-keyshortcuts={ariaKeyshortcuts('mail.reply')}
-          onclick={handleReply}
-        >
-          <Icon icon="lucide:reply" class="w-5 h-5 text-muted-foreground" />
+      {/if}
+      {#if threadFocused}
+        <!-- A mode that is on shows, with the way out of it. -->
+        <button type="button" class="viewer-toolbar-action" data-tooltip={withShortcut($_('viewer.exitFocus'), 'viewer.threadFocus')} aria-label={$_('viewer.exitFocus')} data-native-action="viewer.focus" onclick={onToggleThreadFocus}>
+          <Icon icon="lucide:locate-fixed" class="h-5 w-5" />
         </button>
-        <button
-          class="viewer-toolbar-action p-2 rounded-md hover:bg-muted transition-colors duration-150"
-          data-tooltip={withShortcut($_('shortcuts.action.replyAll'), 'mail.replyAll')}
-          aria-label={$_('shortcuts.action.replyAll')}
-          aria-keyshortcuts={ariaKeyshortcuts('mail.replyAll')}
-          onclick={handleReplyAll}
-        >
-          <Icon icon="lucide:reply-all" class="w-5 h-5 text-muted-foreground" />
-        </button>
-        <button
-          class="viewer-toolbar-action p-2 rounded-md hover:bg-muted transition-colors duration-150"
-          data-tooltip={withShortcut($_('shortcuts.action.forward'), 'mail.forward')}
-          aria-label={$_('shortcuts.action.forward')}
-          aria-keyshortcuts={ariaKeyshortcuts('mail.forward')}
-          onclick={handleForward}
-        >
-          <Icon icon="lucide:forward" class="w-5 h-5 text-muted-foreground" />
-        </button>
-
-        <div class="w-px h-5 bg-border mx-1"></div>
-        {#if isTrashFolder}
-          <button class="inline-flex items-center gap-2 rounded-md px-3 py-2 text-sm hover:bg-muted" data-native-action="mail.inbox" onclick={handleMoveToInbox} disabled={moveMutationInFlight}>
-            <Icon icon="lucide:inbox" class="w-5 h-5" />
-            {$_('viewer.moveToInbox')}
-          </button>
-        {/if}
-        <button
-          class="viewer-toolbar-action p-2 rounded-md hover:bg-muted transition-colors duration-150"
-          data-tooltip={withShortcut($_('shortcuts.action.archiveAndMarkRead'), 'mail.archiveAndMarkRead')}
-          aria-label={$_('shortcuts.action.archiveAndMarkRead')}
-          aria-keyshortcuts={ariaKeyshortcuts('mail.archiveAndMarkRead')}
-          onclick={archiveAndMarkRead}
-          disabled={moveMutationInFlight}
-        >
-          <Icon icon="lucide:archive" class="w-5 h-5 text-muted-foreground" />
-        </button>
-        <button
-          class="viewer-toolbar-action p-2 rounded-md hover:bg-muted transition-colors duration-150"
-          data-tooltip={withShortcut($_(isTrashFolder ? 'shortcuts.action.deletePermanently' : 'viewer.delete'), isTrashFolder ? 'mail.deletePermanently' : 'mail.trash')}
-          aria-label={$_(isTrashFolder ? 'shortcuts.action.deletePermanently' : 'viewer.delete')}
-          onclick={handleDelete}
-          disabled={moveMutationInFlight}
-        >
-          <Icon icon={isTrashFolder ? 'lucide:trash' : 'lucide:trash-2'} class="w-5 h-5 text-muted-foreground" />
-        </button>
-        <button
-          class="viewer-toolbar-action p-2 rounded-md hover:bg-muted transition-colors duration-150"
-          data-tooltip={isSpamFolder ? $_('viewer.markAsNotSpam') : withShortcut($_('shortcuts.action.spam'), 'mail.spam')}
-          aria-label={$_(isSpamFolder ? 'viewer.markAsNotSpam' : 'shortcuts.action.spam')}
-          onclick={handleSpam}
-          disabled={moveMutationInFlight}
-        >
-          <Icon icon={isSpamFolder ? 'lucide:mail-check' : 'lucide:octagon-alert'} class="w-5 h-5 text-muted-foreground" />
-        </button>
-
-        <div class="w-px h-5 bg-border mx-1"></div>
-
-        <button
-          class="viewer-toolbar-action p-2 rounded-md hover:bg-muted transition-colors duration-150"
-          data-tooltip={withShortcut($_(allStarred ? 'viewer.removeStar' : 'viewer.star'), 'mail.star')}
-          aria-label={$_(allStarred ? 'viewer.removeStar' : 'viewer.star')}
-          onclick={handleStar}
-        >
-          <Icon icon="lucide:star" class="w-5 h-5 {allStarred ? 'text-yellow-500 icon-filled' : 'text-muted-foreground'}" />
-        </button>
-        <button
-          class="viewer-toolbar-action p-2 rounded-md hover:bg-muted transition-colors duration-150"
-          data-tooltip={withShortcut($_(allRead ? 'shortcuts.action.markUnread' : 'shortcuts.action.markRead'), allRead ? 'mail.markUnread' : 'mail.markRead')}
-          aria-label={$_(allRead ? 'shortcuts.action.markUnread' : 'shortcuts.action.markRead')}
-          onclick={handleMarkRead}
-        >
-          <Icon icon={allRead ? 'lucide:mail-open' : 'lucide:mail'} class="w-5 h-5 text-muted-foreground" />
-        </button>
-      </div>
-
-      <div class="flex flex-wrap items-center gap-2">
-        <LaterQueueButton onComplete={() => onActionComplete?.(false)} nativeMenu={nativeOwnsMailActions && isFocused} accountId={conversation.messages?.[0]?.accountId || accountId || ''} conversationId={threadId || ''} />
-        {#if folderType !== 'snoozed'}<SnoozeButton nativeMenu={nativeOwnsMailActions && isFocused} accountId={conversation.messages?.[0]?.accountId || accountId || ''} conversationId={threadId || ''} />{/if}
-        <ReaderModeToggle mode={readerMode} onChange={switchReaderMode} />
-        {#if readerMode === 'traditional' && conversation.messages && conversation.messages.length > 1}
-          <button
-            class="viewer-toolbar-action p-2 rounded-md hover:bg-muted transition-colors duration-150"
-            data-tooltip={$_('viewer.expandAll')}
-            aria-label={$_('viewer.expandAll')}
-            data-native-action="viewer.expand" onclick={expandAll}
-          >
-            <Icon icon="lucide:chevrons-up-down" class="w-5 h-5 text-muted-foreground" />
-          </button>
-          <button
-            class="viewer-toolbar-action p-2 rounded-md hover:bg-muted transition-colors duration-150"
-            data-tooltip={$_('viewer.collapseAll')}
-            aria-label={$_('viewer.collapseAll')}
-            data-native-action="viewer.collapse" onclick={collapseAll}
-          >
-            <Icon icon="lucide:chevrons-down-up" class="w-5 h-5 text-muted-foreground" />
-          </button>
-        {/if}
-        <button
-          class="viewer-toolbar-action p-2 rounded-md hover:bg-muted transition-colors duration-150"
-          data-tooltip={withShortcut(inFocusMode && focusModeKind === 'thread' ? $_('viewer.exitFocus') : $_('viewer.focusThread'), 'viewer.threadFocus')}
-          aria-label={inFocusMode && focusModeKind === 'thread' ? $_('viewer.exitFocus') : $_('viewer.focusThread')}
-          data-native-action="viewer.focus" onclick={onToggleThreadFocus}
-        >
-          <Icon icon={inFocusMode && focusModeKind === 'thread' ? 'lucide:locate-fixed' : 'lucide:crosshair'} class="w-5 h-5 text-muted-foreground" />
-        </button>
-        <button
-          class="viewer-toolbar-action p-2 rounded-md hover:bg-muted transition-colors duration-150"
-          data-tooltip={$_('viewer.print')}
-          aria-label={$_('viewer.print')}
-          data-native-action="viewer.print" onclick={handlePrint}
-        >
-          <Icon icon="lucide:printer" class="w-5 h-5 text-muted-foreground" />
-        </button>
-      </div>
-    </div>
+      {/if}
+    {/snippet}
+    {#snippet toolbarTail()}
+      <LaterQueueButton onComplete={() => onActionComplete?.(false)} nativeMenu={nativeOwnsMailActions && isFocused} accountId={conversation?.messages?.[0]?.accountId || accountId || ''} conversationId={threadId || ''} />
+      {#if folderType !== 'snoozed'}<SnoozeButton nativeMenu={nativeOwnsMailActions && isFocused} accountId={conversation?.messages?.[0]?.accountId || accountId || ''} conversationId={threadId || ''} />{/if}
+    {/snippet}
 
     <!-- Floats over the thread's head, so opening it moves nothing. -->
     {#if messageFind.open && isViewerVisible}<div class="relative z-20 h-0 shrink-0"><FindBox /></div>{/if}
@@ -2424,6 +2347,7 @@
         <div class="conversation-thread-head sticky top-0 z-10 -mx-[var(--viewer-pad-x)] -mt-[var(--viewer-pad-y)] mb-4 bg-background/95 px-[var(--viewer-pad-x)] pt-[var(--viewer-pad-y)] pb-2 backdrop-blur" bind:clientHeight={threadHeadHeight}>
           <h1 class="spark-conversation-subject text-xl font-semibold text-foreground">
             {conversation.subject || $_('viewer.noSubject')}
+            {#if allStarred}<span class="ml-1 inline-block align-[-0.1em]" role="img" title={$_('viewer.starred')} aria-label={$_('viewer.starred')}><Icon icon="lucide:star" class="icon-filled h-4 w-4 text-yellow-500" /></span>{/if}
           </h1>
           {#if readerMode === 'conversation' && readerMessages.length > 0}
             <p class="mt-1 text-xs text-muted-foreground">
@@ -2489,7 +2413,7 @@
                         {#if onShowPerson && bubble?.side !== 'right'}
                           <button type="button" class="rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" title={$_('person.mailWith', { values: { name: msg.fromName || msg.fromEmail } })} aria-label={$_('person.mailWith', { values: { name: msg.fromName || msg.fromEmail } })} onclick={() => showPerson(msg.id)}>{@render circle()}</button>
                         {:else}{@render circle()}{/if}
-                        <span class="bubble-avatar-time text-center text-[10px] leading-tight text-muted-foreground">{formatShortDate(msg.date)}</span>
+                        <span class="bubble-avatar-time text-center text-xs tabular-nums leading-tight text-muted-foreground">{formatShortDate(msg.date)}</span>
                       </div>
                     </div>
                   {/if}
@@ -2516,9 +2440,13 @@
                     {#if bubble?.showSender && onShowPerson && bubble.side !== 'right'}
                       <button type="button" class="min-w-0 truncate font-medium text-foreground hover:underline" title={$_('person.mailWith', { values: { name: msg.fromName || msg.fromEmail } })} onkeydown={(event) => event.stopPropagation()} onclick={() => showPerson(msg.id)}>{msg.fromName || msg.fromEmail}</button>
                     {/if}
-                    <button type="button" class="flex min-w-0 flex-1 items-center justify-between gap-3 text-left" aria-expanded={expandedHeaders.has(msg.id)} data-native-action="viewer.details" title={$_('viewer.messageDetails')} onkeydown={(event) => event.stopPropagation()} onclick={() => toggleHeader(msg.id)}>
+                    <button type="button" class="flex min-w-0 flex-1 items-center justify-between gap-3 text-left" aria-expanded={expandedHeaders.has(msg.id)} data-native-action="viewer.details" title={`${formatDate(msg.date)} · ${$_('viewer.messageDetails')}`} onkeydown={(event) => event.stopPropagation()} onclick={() => toggleHeader(msg.id)}>
                       <span class="truncate font-medium text-foreground">{bubble?.showSender && !(onShowPerson && bubble.side !== 'right') ? (msg.fromName || msg.fromEmail) : ''}</span>
-                      <span class="whitespace-nowrap">{formatDate(msg.date)} <span aria-hidden="true">⌄</span></span>
+                      <span class="inline-flex shrink-0 items-center gap-1 whitespace-nowrap">
+                        <!-- The time rides beside the avatar; without one it is here. -->
+                        <span class={getShowViewerCircles() && !expandedHeaders.has(msg.id) ? 'sr-only' : ''}>{formatDate(msg.date)}</span>
+                        <Icon icon="lucide:chevron-down" class="h-3.5 w-3.5" />
+                      </span>
                     </button>
                     {#if msg.isDraft}
                       <button type="button" class="inline-flex shrink-0 items-center gap-1 rounded px-2 py-1 text-primary hover:bg-muted" data-native-action="viewer.editDraft" title={$_('viewer.editDraft')} aria-label={$_('viewer.editDraft')} onkeydown={(event) => event.stopPropagation()} onclick={(event) => { event.stopPropagation(); onEditDraft?.(msg.id) }}>
@@ -3027,55 +2955,6 @@
     background: var(--bubble-fill);
     border-radius: var(--radius-lg) var(--radius-lg) 0 0;
   }
-  .viewer-toolbar-action :global(svg) {
-    transition: color 150ms ease, transform 150ms ease;
-  }
-
-  .viewer-toolbar-action:hover :global(svg),
-  .viewer-toolbar-action:focus-visible :global(svg) {
-    color: var(--foreground);
-  }
-
-  /* Viewer toolbar tooltips */
-  .viewer-toolbar-action {
-    position: relative;
-  }
-
-  .viewer-toolbar-action::after {
-    content: attr(data-tooltip);
-    position: absolute;
-    left: 50%;
-    top: calc(100% + 0.5rem);
-    z-index: 100;
-    transform: translate(-50%, -3px);
-    width: max-content;
-    max-width: 14rem;
-    padding: 0.35rem 0.55rem;
-    border: 1px solid var(--border);
-    border-radius: 0.4rem;
-    background: var(--popover);
-    color: var(--popover-foreground);
-    box-shadow: 0 8px 24px rgb(0 0 0 / 0.3);
-    font-size: 0.72rem;
-    font-weight: 500;
-    line-height: 1rem;
-    white-space: nowrap;
-    opacity: 0;
-    visibility: hidden;
-    pointer-events: none;
-    transition:
-      opacity 120ms ease,
-      transform 120ms ease,
-      visibility 120ms ease;
-  }
-
-  .viewer-toolbar-action:hover::after,
-  .viewer-toolbar-action:focus-visible::after {
-    opacity: 1;
-    visibility: visible;
-    transform: translate(-50%, 0);
-  }
-
 </style>
 
 {#if showFilterDialog}

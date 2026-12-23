@@ -457,6 +457,10 @@
     "unknownFiles": "{count, plural, one {# viestiä} other {# viestiä}} ei ole ladattu, joten niiden liitteitä ei tiedetä."
   },
   "viewer": {
+    "starred": "Tähdellä merkitty",
+    "toolbar": "Viestin toiminnot",
+    "moreActions": "Lisää toimintoja",
+    "currentMode": "valittu",
     "contentDownloadFailed": "Viestin sisältöä ei voitu ladata. Viesti on yhä tallessa. Yritä hetken kuluttua uudelleen.",
     "moveToInbox": "Siirrä Saapuneet-kansioon",
     "selectConversation": "Valitse keskustelu lukeaksesi sen",

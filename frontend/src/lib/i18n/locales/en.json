@@ -457,6 +457,10 @@
     "unknownFiles": "{count, plural, one {# message has} other {# messages have}} not been downloaded, so their attachments are not known."
   },
   "viewer": {
+    "starred": "Starred",
+    "toolbar": "Message actions",
+    "moreActions": "More actions",
+    "currentMode": "current",
     "contentDownloadFailed": "Message content could not be downloaded. Your message is still available; try again shortly.",
     "moveToInbox": "Move to inbox",
     "selectConversation": "Select a conversation to read",

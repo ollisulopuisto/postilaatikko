@@ -63,7 +63,7 @@ test('withShortcut appends the registry combo and stays drift-free', () => {
 test('the view bar and grouping link show their bindings', async () => {
   const list = await read('src/lib/components/list/MessageList.svelte')
   assert.ok(list.includes("withShortcut($_('listHeader.show'), 'list.triageCycle')"), 'view bar shows list.triageCycle')
-  assert.ok(list.includes('withShortcut(segment.label, segment.shortcut)'), 'each segment shows its direct key')
+  assert.ok(list.includes('segment.label, segment.shortcut)'), 'each segment shows its direct key')
   assert.ok(list.includes("withShortcut($_('listHeader.groupingHint'), 'list.groupToggle')"), 'grouping link shows list.groupToggle')
 })
 

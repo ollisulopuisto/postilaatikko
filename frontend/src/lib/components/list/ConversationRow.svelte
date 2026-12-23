@@ -59,6 +59,7 @@
     highlightedFromName?: string    // From name with <mark> tags for search highlighting
     searchFolderName?: string       // Folder name to display in search results
     searchFolderType?: string       // Folder type for icon in search results
+    showFolder?: boolean            // The rows of this list are in different folders
     isNonLocal?: boolean            // Show cloud icon for non-local server search results
     onSelect: (e?: MouseEvent) => void
     onCheck: (checked: boolean, event?: MouseEvent) => void
@@ -95,6 +96,7 @@
     highlightedFromName = '',
     searchFolderName = '',
     searchFolderType: _searchFolderType = '',
+    showFolder = false,
     isNonLocal = false,
     onSelect,
     onCheck,
@@ -764,6 +766,11 @@
               {conversation.messageCount}
             </span>
           {/if}
+          {#if ownIsStarred}
+            <span role="img" title={$_('viewer.starred')} aria-label={$_('viewer.starred')}>
+              <Icon icon="lucide:star" class="{densityClasses.icon[density]} icon-filled text-yellow-500" />
+            </span>
+          {/if}
           {#if conversation.hasAttachments}
             <span title={$_('viewer.attachments')} aria-label={$_('viewer.attachments')}>
               <Icon icon="lucide:paperclip" class="{densityClasses.icon[density]} text-foreground/70" />
@@ -774,7 +781,7 @@
               <Icon icon="lucide:cloud" class="{densityClasses.icon[density]} text-muted-foreground" />
             </span>
           {/if}
-          {#if folderName}
+          {#if showFolder && folderName}
             <span title={$_('messageList.foundIn', { values: { folder: folderName } })} aria-label={$_('messageList.foundIn', { values: { folder: folderName } })}>
               <Icon icon="lucide:folder" class="{densityClasses.icon[density]} opacity-60" />
             </span>
