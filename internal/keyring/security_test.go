@@ -2,6 +2,7 @@ package keyring
 
 import (
 	"errors"
+	"github.com/ollisulopuisto/postilaatikko/internal/osvault"
 	"strings"
 	"testing"
 )
@@ -11,7 +12,7 @@ func TestKeyringUnavailableRedactsBackendDetails(t *testing.T) {
 	if strings.Contains(err.Error(), "internal-secret") || !strings.Contains(err.Error(), "desktop session") {
 		t.Fatal(err)
 	}
-	if serviceName != "aerion" {
+	if osvault.Service != "postilaatikko" {
 		t.Fatal("generic service")
 	}
 }

@@ -3,8 +3,7 @@ package credentials
 import (
 	"database/sql"
 	"fmt"
-
-	gokeyring "github.com/zalando/go-keyring"
+	"github.com/ollisulopuisto/postilaatikko/internal/osvault"
 )
 
 // identitySMTPKeyringKey is the keyring slot for an identity's own outgoing
@@ -21,7 +20,7 @@ func (s *Store) SetIdentitySMTPPassword(identityID, password string) error {
 		return nil
 	}
 	if s.keyringEnabled {
-		err := gokeyring.Set(serviceName, identitySMTPKeyringKey(identityID), password)
+		err := osvault.Set(identitySMTPKeyringKey(identityID), password)
 		if err == nil {
 			if _, err := s.db.Exec("UPDATE identities SET encrypted_smtp_password = NULL, smtp_password_storage = ? WHERE id = ?", credentialStorageKeyring, identityID); err != nil {
 				return fmt.Errorf("failed to mark identity SMTP password stored in keyring: %w", err)
@@ -58,11 +57,11 @@ func (s *Store) GetIdentitySMTPPassword(identityID string) (string, error) {
 		return s.decryptPassword(encrypted, "identity SMTP password")
 	}
 	if s.keyringEnabled {
-		password, err := gokeyring.Get(serviceName, identitySMTPKeyringKey(identityID))
+		password, err := osvault.Get(identitySMTPKeyringKey(identityID))
 		if err == nil && password != "" {
 			return password, nil
 		}
-		if err != nil && err != gokeyring.ErrNotFound {
+		if err != nil && err != osvault.ErrNotFound {
 			s.log.Warn().Err(err).Msg("Error reading identity SMTP password from OS keyring")
 		}
 	}
