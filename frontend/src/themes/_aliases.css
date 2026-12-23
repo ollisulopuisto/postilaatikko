@@ -12,8 +12,8 @@
     --card-foreground: var(--text);
     --popover: var(--surface-raised);
     --popover-foreground: var(--text);
-    --primary: var(--accent);
-    --primary-foreground: var(--text-on-accent);
+    --primary: var(--accent-fill);
+    --primary-foreground: var(--text-on-accent-fill);
     --secondary: var(--surface-sunken);
     --secondary-foreground: var(--text);
     --muted: var(--surface-sunken);

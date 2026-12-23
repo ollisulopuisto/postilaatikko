@@ -9,10 +9,10 @@
   let { toast }: Props = $props()
 
   const icons = {
-    success: 'mdi:check-circle',
-    error: 'mdi:alert-circle',
-    info: 'mdi:information',
-    warning: 'mdi:alert'
+    success: 'lucide:circle-check',
+    error: 'lucide:circle-alert',
+    info: 'lucide:info',
+    warning: 'lucide:triangle-alert'
   }
 
   const colors = {

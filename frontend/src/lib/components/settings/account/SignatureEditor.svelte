@@ -536,7 +536,7 @@
         class:bg-muted={activeStates.bold}
         title={withShortcut($_('shortcuts.action.bold'), 'composer.bold')}
       >
-        <Icon icon="mdi:format-bold" class="w-4 h-4" />
+        <Icon icon="lucide:bold" class="w-4 h-4" />
       </button>
       <button
         type="button"
@@ -545,7 +545,7 @@
         class:bg-muted={activeStates.italic}
         title={withShortcut($_('shortcuts.action.italic'), 'composer.italic')}
       >
-        <Icon icon="mdi:format-italic" class="w-4 h-4" />
+        <Icon icon="lucide:italic" class="w-4 h-4" />
       </button>
       <button
         type="button"
@@ -554,7 +554,7 @@
         class:bg-muted={activeStates.underline}
         title={withShortcut($_('shortcuts.action.underline'), 'composer.underline')}
       >
-        <Icon icon="mdi:format-underline" class="w-4 h-4" />
+        <Icon icon="lucide:underline" class="w-4 h-4" />
       </button>
       <button
         type="button"
@@ -563,7 +563,7 @@
         class:bg-muted={activeStates.strike}
         title={$_('editor.strikethrough')}
       >
-        <Icon icon="mdi:format-strikethrough" class="w-4 h-4" />
+        <Icon icon="lucide:strikethrough" class="w-4 h-4" />
       </button>
 
       <!-- Color Picker -->
@@ -575,7 +575,7 @@
           class:bg-muted={showColorPicker}
           title={$_('editor.textColor')}
         >
-          <Icon icon="mdi:format-color-text" class="w-4 h-4" />
+          <Icon icon="lucide:baseline" class="w-4 h-4" />
           <div
             class="w-3 h-1 rounded-sm"
             style="background-color: {currentColor || '#000000'}"
@@ -653,7 +653,7 @@
         class:bg-muted={currentAlign === 'left'}
         title={$_('editor.alignLeft')}
       >
-        <Icon icon="mdi:format-align-left" class="w-4 h-4" />
+        <Icon icon="lucide:align-left" class="w-4 h-4" />
       </button>
       <button
         type="button"
@@ -662,7 +662,7 @@
         class:bg-muted={currentAlign === 'center'}
         title={$_('editor.alignCenter')}
       >
-        <Icon icon="mdi:format-align-center" class="w-4 h-4" />
+        <Icon icon="lucide:align-center" class="w-4 h-4" />
       </button>
       <button
         type="button"
@@ -671,7 +671,7 @@
         class:bg-muted={currentAlign === 'right'}
         title={$_('editor.alignRight')}
       >
-        <Icon icon="mdi:format-align-right" class="w-4 h-4" />
+        <Icon icon="lucide:align-right" class="w-4 h-4" />
       </button>
 
       <!-- Table -->
@@ -683,7 +683,7 @@
         class="p-1.5 rounded hover:bg-muted transition-colors"
         title={$_('editor.insertTable')}
       >
-        <Icon icon="mdi:table" class="w-4 h-4" />
+        <Icon icon="lucide:table" class="w-4 h-4" />
       </button>
       {#if isInTable}
         <button
@@ -692,7 +692,7 @@
           class="p-1.5 rounded hover:bg-muted transition-colors text-destructive"
           title={$_('editor.deleteTable')}
         >
-          <Icon icon="mdi:table-remove" class="w-4 h-4" />
+          <Icon icon="lucide:table" class="w-4 h-4" />
         </button>
       {/if}
 
@@ -705,7 +705,7 @@
         class:bg-muted={activeStates.link}
         title={$_('editor.insertLink')}
       >
-        <Icon icon="mdi:link" class="w-4 h-4" />
+        <Icon icon="lucide:link" class="w-4 h-4" />
       </button>
       {#if activeStates.link}
         <button
@@ -714,7 +714,7 @@
           class="p-1.5 rounded hover:bg-muted transition-colors text-destructive"
           title={$_('editor.removeLink')}
         >
-          <Icon icon="mdi:link-off" class="w-4 h-4" />
+          <Icon icon="lucide:unlink" class="w-4 h-4" />
         </button>
       {/if}
 
@@ -726,7 +726,7 @@
         class="p-1.5 rounded hover:bg-muted transition-colors"
         title={$_('editor.insertImageUrl')}
       >
-        <Icon icon="mdi:image-outline" class="w-4 h-4" />
+        <Icon icon="lucide:image" class="w-4 h-4" />
       </button>
       <button
         type="button"
@@ -734,7 +734,7 @@
         class="p-1.5 rounded hover:bg-muted transition-colors"
         title={$_('editor.insertImageFile')}
       >
-        <Icon icon="mdi:image-plus" class="w-4 h-4" />
+        <Icon icon="lucide:image-plus" class="w-4 h-4" />
       </button>
     {/if}
 
@@ -747,7 +747,7 @@
       class:bg-muted={rawHtmlMode}
       title={rawHtmlMode ? $_('editor.visualMode') : $_('editor.htmlMode')}
     >
-      <Icon icon={rawHtmlMode ? 'mdi:eye' : 'mdi:code-tags'} class="w-4 h-4" />
+      <Icon icon={rawHtmlMode ? 'lucide:eye' : 'lucide:code'} class="w-4 h-4" />
     </button>
   </div>
 

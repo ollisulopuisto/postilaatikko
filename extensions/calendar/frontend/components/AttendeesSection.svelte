@@ -86,7 +86,7 @@
         data-native-action="calendar.findTime" onclick={() => (findATimeOpen = true)}
         disabled={disabled}
       >
-        <Icon icon="mdi:clock-outline" class="w-4 h-4 mr-1" />
+        <Icon icon="lucide:clock" class="w-4 h-4 mr-1" />
         {$_('calendar.attendees.findATime')}
       </Button>
     {/if}

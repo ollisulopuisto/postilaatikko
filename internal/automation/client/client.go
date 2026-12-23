@@ -1027,6 +1027,20 @@ func (c *Client) ReadBody(ctx context.Context, req v1.BodyReadRequest) (*v1.Mess
 	return &resp.Data, nil
 }
 
+// ReadMessageSource reads a message exactly as it was received.
+func (c *Client) ReadMessageSource(ctx context.Context, accountID, messageID string) ([]byte, error) {
+	query := url.Values{"accountId": []string{accountID}}
+	data, err := c.doRequest(ctx, http.MethodGet, "/v1/messages/"+url.PathEscape(messageID)+"/source?"+query.Encode(), nil, "")
+	if err != nil {
+		return nil, err
+	}
+	var response v1.Response[v1.MessageSource]
+	if err := json.Unmarshal(data, &response); err != nil {
+		return nil, err
+	}
+	return response.Data.RFC822, nil
+}
+
 // MutateAction executes a mutation with an Idempotency-Key.
 func (c *Client) MutateAction(ctx context.Context, req v1.ActionRequest, idempotencyKey string) (*v1.ActionResponse, error) {
 	bytes, err := c.doRequest(ctx, http.MethodPost, "/v1/actions", req, idempotencyKey)

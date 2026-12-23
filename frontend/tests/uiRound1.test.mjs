@@ -20,8 +20,8 @@ test('the list sync button syncs on click; force resync is on its context menu (
 
 test('the context-column pin shows its state (#448 item 6)', () => {
   const app = read('App.svelte')
-  assert.doesNotMatch(app, /mdi:pin-off-outline/)
-  assert.match(app, /contextPaneAutoHide \? 'mdi:pin-outline' : 'mdi:pin'/)
+  assert.doesNotMatch(app, /lucide:pin-off/)
+  assert.match(app, /icon="lucide:pin"[^>]*contextPaneAutoHide \? '' : 'icon-filled'/)
 })
 
 test('the main list header has no second folder-tree toggle (#448 item 8)', () => {

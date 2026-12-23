@@ -45,7 +45,7 @@ const literalShadow = /box-shadow:\s*(?!var\(|none\b|inherit)[^;]+/g
 const arbitrary = /\b(?:rounded|shadow)(?:-[a-z]+)?-\[[^\]]+\]/g
 
 // Today's counts. Lower them as rules move to tokens; never raise them.
-const BASELINE = { literalRadius: 68, literalShadow: 28, arbitrary: 5 }
+const BASELINE = { literalRadius: 67, literalShadow: 28, arbitrary: 5 }
 test('no new hard-coded radii or shadows', () => {
   const now = { literalRadius: count(literalRadius), literalShadow: count(literalShadow), arbitrary: count(arbitrary) }
   for (const key of Object.keys(BASELINE)) assert.ok(now[key] <= BASELINE[key], `${key}: ${now[key]} > ${BASELINE[key]}; use --radius-* / --shadow-* or a named class`)

@@ -14,7 +14,7 @@
     --surface-raised: hsl(235 19% 13%);                /* bg */
      /* fg */
     --accent: hsl(221 89% 72%);                /* blue #7AA2F7 — Tokyo Night signature accent */
-    --text-on-accent: hsl(235 19% 13%);     /* bg — dark text on bright blue */
+    --text-on-accent-fill: hsl(235 19% 13%);     /* bg — dark text on bright blue */
     --surface-sunken: hsl(228 23% 21%);              /* bg_highlight #292E42 */
    /* fg */
     --text-secondary: hsl(229 35% 75%);       /* fg_dark #A9B1D6 */

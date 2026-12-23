@@ -90,7 +90,7 @@
 
     <div class="flex flex-col gap-3 sm:flex-row sm:items-center shrink-0">
       <div class="relative flex-1">
-        <Icon icon="mdi:magnify" class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+        <Icon icon="lucide:search" class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
         <Input
           type="search"
           class="pl-9"

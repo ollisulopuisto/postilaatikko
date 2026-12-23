@@ -3,7 +3,7 @@
   import { onMount, onDestroy, tick, untrack } from 'svelte'
   import Icon from '@iconify/svelte'
   // @ts-ignore - wailsjs bindings
-  import { GetReaderIdentityEmails, GetIdentities, GetConversation, GetReadReceiptResponsePolicy, SendReadReceipt, IgnoreReadReceipt, GetMessageSource, ProcessSMIMEMessage, ProcessPGPMessage, FetchMessageBodyForAccount, PrintHTML, GetInlineAttachmentsForAccount, GetMessageAttachments } from '../../../../wailsjs/go/app/App'
+  import { GetReaderIdentityEmails, GetIdentities, GetConversation, GetReadReceiptResponsePolicy, SendReadReceipt, IgnoreReadReceipt, ProcessSMIMEMessage, ProcessPGPMessage, FetchMessageBodyForAccount, PrintHTML, GetInlineAttachmentsForAccount, GetMessageAttachments } from '../../../../wailsjs/go/app/App'
   import { archiveAndMarkReadWithUndo, archiveWithUndo, moveWithUndo } from '$lib/actions/actingFolder'
   // @ts-ignore - wailsjs bindings
   import { MoveToInboxWithUndo, GetAccounts, CopyToFolder, MarkAsRead, MarkAsUnread, Star, Unstar, RemoveFromInboxWithUndo, TrashWithUndo, MarkAsSpamWithUndo, MarkAsNotSpamWithUndo, DeletePermanently, ResolveMailActionTarget, UndoOperation } from '../../../../wailsjs/go/app/App'
@@ -11,6 +11,7 @@
   import { EventsOn } from '../../../../wailsjs/runtime/runtime'
   // @ts-ignore - wailsjs path
   import { message as messageModels, account, operations } from '../../../../wailsjs/go/models'
+  import MessageSourceDialog from './MessageSourceDialog.svelte'
   import AttachmentList from './AttachmentList.svelte'
   import ConversationMessage from './ConversationMessage.svelte'
   import FindBox from './FindBox.svelte'
@@ -57,7 +58,7 @@
   import { publishUndoOperationCompleted, publishUndoOperationCreated, rememberUnreadForUndo, setUnreadRestorer } from '../list/undoMutationEvents'
   import { runMessageMutation, runArchiveMutation } from '../list/mutationInFlight'
   import { messageAnimations } from '$lib/stores/messageAnimations.svelte'
-  import { getThreadSnapshot, setThreadSnapshot } from './threadSnapshotCache'
+  import { getThreadSnapshot, loadThread, setThreadSnapshot } from './threadSnapshotCache'
 
   setUnreadRestorer(ids => MarkAsUnread(ids))
 
@@ -379,11 +380,18 @@
   function handleReadOnLeave() {
     clearMarkAsReadTimer()
     const delay = getMarkAsReadDelay()
-    if (deferMarkAsReadUntilLeave || delay === -2) {
+    if (!handedOverToTab && (deferMarkAsReadUntilLeave || delay === -2)) {
       finalizeReadOnLeave()
     } else {
       pendingReadOnLeave.clear()
     }
+  }
+
+  /** The same thread goes on in a tab, so nobody has left it: the tab's viewer
+   * marks it read when the user leaves that. */
+  let handedOverToTab = false
+  export function handOverToTab() {
+    handedOverToTab = true
   }
 
   export function prepareForSuspend() {
@@ -602,12 +610,17 @@
   // Snapshots are shared across viewer mounts and bounded by count and size so
   // tab switches stay fast without retaining every opened thread indefinitely.
 
+  let loadedThread = ''
+
   // Load conversation when threadId changes
   $effect(() => {
     // Props have already changed by the time this effect runs, so finalizing
     // here cannot reorder the list before the next conversation is selected.
-    handleReadOnLeave()
+    // Loading the same thread again is not leaving it.
     const targetAccountId = accountId
+    const nextThread = JSON.stringify([targetAccountId, folderId, threadId])
+    if (nextThread !== loadedThread) untrack(handleReadOnLeave)
+    loadedThread = nextThread
     viewGeneration++
 
     // Check if we have a recent snapshot for instant display
@@ -662,6 +675,7 @@
       handleReadOnLeave()
       return
     }
+    handedOverToTab = false
     // A hidden embedded reader stays mounted to retain its inline draft.
     // Resume read policy when it becomes visible without reloading the thread.
     untrack(() => {
@@ -750,12 +764,14 @@
     error = null
 
     try {
-      const result = await GetConversation(tid, fid)
+      // A copy on screen is checked against the helper; without one, a load
+      // that began when the row was pointed at is joined.
+      const result = wasCached ? await GetConversation(tid, fid) : await loadThread(accountId, fid, tid, () => GetConversation(tid, fid))
 
       // Stale guard: user navigated away while we were fetching
       if (threadId !== tid || folderId !== fid || generation !== viewGeneration) return
 
-      if (result) {
+      if (wasCached && result) {
         setThreadSnapshot(accountId, fid, tid, result)
       }
 
@@ -880,9 +896,11 @@
     const generation = viewGeneration
     let refreshedConversation = false
     const displayedIds = new Set(readerMessages.map(message => message.id))
-    for (const msg of messages) {
-      if (!displayedIds.has(msg.id)) continue
-      if (generation !== viewGeneration) return
+    // Newest first, because the thread opens at its newest message, and a few at
+    // a time so one slow download does not hold up the rest.
+    const atOnce = 3
+    const queue = messages.filter(message => displayedIds.has(message.id)).reverse()
+    const fetchBody = async (msg: messageModels.Message) => {
       if ((msg as any).bodyFetched === false && !msg.bodyHtml && !msg.bodyText) {
         bodyFetchErrors = { ...bodyFetchErrors, [msg.id]: '' }
         try {
@@ -899,7 +917,7 @@
             }
           }
         } catch (err) {
-          if (!conversation?.messages?.some(m => m.id === msg.id)) continue
+          if (!conversation?.messages?.some(m => m.id === msg.id)) return
           console.error('Failed to fetch body for message:', msg.id, err)
           // Rate limits, network failures and authorization errors do not mean
           // this message was deleted. Keep its header and offer an explicit retry.
@@ -907,6 +925,9 @@
         }
       }
     }
+    await Promise.all(Array.from({ length: atOnce }, async () => {
+      for (let next = queue.shift(); next && generation === viewGeneration; next = queue.shift()) await fetchBody(next)
+    }))
     if (refreshedConversation && generation === viewGeneration && conversation && threadId && folderId) {
       setThreadSnapshot(accountId, folderId, threadId, conversation)
     }
@@ -2177,32 +2198,10 @@
   }
 
   // View source state
-  let viewingSourceMessageId = $state<string | null>(null)
-  let messageSource = $state<string | null>(null)
-  let loadingSource = $state(false)
-
-  // Toggle view source for a message
-  async function toggleViewSource(msgId: string) {
-    if (viewingSourceMessageId === msgId) {
-      // Close source view
-      viewingSourceMessageId = null
-      messageSource = null
-      return
-    }
-
-    viewingSourceMessageId = msgId
-    loadingSource = true
-    messageSource = null
-
-    try {
-      const source = await GetMessageSource(msgId)
-      messageSource = source
-    } catch {
-      toasts.error($_('viewer.failedToLoadSource'))
-      viewingSourceMessageId = null
-    } finally {
-      loadingSource = false
-    }
+  // The source of one message, in a dialog of its own (owner 2026-12-23).
+  let sourceOf = $state<messageModels.Message | null>(null)
+  export function showSource(messageId = focusedMessageId ?? getLastMessageId()) {
+    sourceOf = conversation?.messages?.find(message => message.id === messageId) || null
   }
 
 </script>
@@ -2211,18 +2210,18 @@
   {#if !threadId}
     <!-- No conversation selected -->
     <div class="flex flex-col items-center justify-center h-full text-muted-foreground">
-      <Icon icon="mdi:email-open-outline" class="w-16 h-16 mb-4" />
+      <Icon icon="lucide:mail-open" class="w-16 h-16 mb-4" />
       <p class="text-lg">{$_('viewer.selectConversation')}</p>
     </div>
   {:else if loading}
     <!-- Loading -->
     <div class="flex items-center justify-center h-full">
-      <Icon icon="mdi:loading" class="w-8 h-8 animate-spin text-muted-foreground" />
+      <Icon icon="lucide:loader-circle" class="w-8 h-8 animate-spin text-muted-foreground" />
     </div>
   {:else if error}
     <!-- Error -->
     <div class="flex flex-col items-center justify-center h-full text-center px-4">
-      <Icon icon="mdi:alert-circle-outline" class="w-12 h-12 text-destructive mb-3" />
+      <Icon icon="lucide:circle-alert" class="w-12 h-12 text-destructive mb-3" />
       <p class="text-destructive mb-2">{$_('viewer.failedToLoad')}</p>
       <p class="text-sm text-muted-foreground">{error}</p>
       <button
@@ -2330,7 +2329,7 @@
           aria-label={$_(allStarred ? 'viewer.removeStar' : 'viewer.star')}
           onclick={handleStar}
         >
-          <Icon icon="lucide:star" class="w-5 h-5 {allStarred ? 'text-yellow-500 fill-current' : 'text-muted-foreground'}" />
+          <Icon icon="lucide:star" class="w-5 h-5 {allStarred ? 'text-yellow-500 icon-filled' : 'text-muted-foreground'}" />
         </button>
         <button
           class="viewer-toolbar-action p-2 rounded-md hover:bg-muted transition-colors duration-150"
@@ -2413,7 +2412,7 @@
                 aria-label={`${$_('viewer.addToCalendar')}: ${mention.formatted}`}
                 data-native-action="viewer.addToCalendar" onclick={() => addToCalendar(mention)}
               >
-                <Icon icon="mdi:calendar-plus" class="w-4 h-4 text-muted-foreground" />
+                <Icon icon="lucide:calendar-plus" class="w-4 h-4 text-muted-foreground" />
                 {mention.formatted}
               </button>
             {/each}
@@ -2447,6 +2446,7 @@
                 isRead={msg.isRead}
                 onActionComplete={handleContextMenuActionComplete}
                 onReply={openReply}
+                onShowSource={() => showSource(msg.id)}
               >
                 <div class={readerMode === 'conversation' ? `conversation-bubble-row flex items-start gap-2.5 ${bubble?.side === 'right' ? 'justify-start flex-row-reverse' : 'justify-start'}` : ''}>
                   {#if readerMode === 'conversation' && getShowViewerCircles() && !expandedHeaders.has(msg.id)}
@@ -2491,7 +2491,7 @@
                     </button>
                     {#if msg.isDraft}
                       <button type="button" class="inline-flex shrink-0 items-center gap-1 rounded px-2 py-1 text-primary hover:bg-muted" data-native-action="viewer.editDraft" title={$_('viewer.editDraft')} aria-label={$_('viewer.editDraft')} onkeydown={(event) => event.stopPropagation()} onclick={(event) => { event.stopPropagation(); onEditDraft?.(msg.id) }}>
-                        <Icon icon="mdi:pencil" class="h-3.5 w-3.5" />{$_('viewer.editDraft')}
+                        <Icon icon="lucide:pencil" class="h-3.5 w-3.5" />{$_('viewer.editDraft')}
                       </button>
                     {/if}
                   </div>
@@ -2630,7 +2630,7 @@
                           data-native-action="viewer.editDraft" title={$_('viewer.editDraft')}
                           onclick={(e) => { e.stopPropagation(); onEditDraft?.(msg.id) }}
                         >
-                          <Icon icon="mdi:pencil" class="w-4 h-4 text-muted-foreground" />
+                          <Icon icon="lucide:pencil" class="w-4 h-4 text-muted-foreground" />
                         </button>
                       {/if}
                       <button
@@ -2638,7 +2638,7 @@
                         title={isFocusedMsg ? $_('viewer.exitFocus') : $_('viewer.focusMessage')}
                         onclick={(e) => { e.stopPropagation(); onToggleMessageFocus?.(msg.id) }}
                       >
-                        <Icon icon={isFocusedMsg ? 'mdi:target-variant' : 'mdi:target'} class="w-4 h-4 text-muted-foreground" />
+                        <Icon icon={isFocusedMsg ? 'lucide:locate-fixed' : 'lucide:crosshair'} class="w-4 h-4 text-muted-foreground" />
                       </button>
                       <button
                         class="p-1 rounded hover:bg-muted transition-colors"
@@ -2646,10 +2646,10 @@
                         aria-label={$_('viewer.printMessage')}
                         onclick={(e) => { e.stopPropagation(); void printMessages([msg]) }}
                       >
-                        <Icon icon="mdi:printer-outline" class="w-4 h-4 text-muted-foreground" />
+                        <Icon icon="lucide:printer" class="w-4 h-4 text-muted-foreground" />
                       </button>
                       <Icon
-                        icon={isExpanded ? 'mdi:chevron-up' : 'mdi:chevron-down'}
+                        icon={isExpanded ? 'lucide:chevron-up' : 'lucide:chevron-down'}
                         class="w-5 h-5 text-muted-foreground"
                       />
                     </div>
@@ -2674,7 +2674,7 @@
                       {#if shouldShowReadReceiptBanner(msg) && readReceiptPolicy === 'ask'}
                         <div class="flex items-center justify-between gap-3 px-3 py-2 mb-4 bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800 rounded-md">
                           <div class="flex items-center gap-2 text-sm text-blue-700 dark:text-blue-300">
-                            <Icon icon="mdi:email-check-outline" class="w-4 h-4 flex-shrink-0" />
+                            <Icon icon="lucide:mail-check" class="w-4 h-4 flex-shrink-0" />
                             <span>{$_('viewer.readReceiptRequested')}</span>
                           </div>
                           <div class="flex items-center gap-2">
@@ -2684,7 +2684,7 @@
                               class="px-3 py-1 text-xs font-medium text-white bg-blue-600 hover:bg-blue-700 rounded transition-colors disabled:opacity-50"
                             >
                               {#if sendingReadReceipt.has(msg.id)}
-                                <Icon icon="mdi:loading" class="w-3 h-3 animate-spin" />
+                                <Icon icon="lucide:loader-circle" class="w-3 h-3 animate-spin" />
                               {:else}
                                 {$_('viewer.sendReceipt')}
                               {/if}
@@ -2699,7 +2699,7 @@
                         </div>
                       {:else if shouldShowReadReceiptBanner(msg) && readReceiptPolicy === 'always' && sendingReadReceipt.has(msg.id)}
                         <div class="flex items-center gap-2 px-3 py-2 mb-4 bg-green-50 dark:bg-green-950/30 border border-green-200 dark:border-green-800 rounded-md text-sm text-green-700 dark:text-green-300">
-                          <Icon icon="mdi:loading" class="w-4 h-4 animate-spin" />
+                          <Icon icon="lucide:loader-circle" class="w-4 h-4 animate-spin" />
                           <span>{$_('viewer.sendingReadReceipt')}</span>
                         </div>
                       {/if}
@@ -2707,7 +2707,7 @@
                       <!-- S/MIME Loading Spinner (on-view processing) -->
                       {#if smimeLoading.has(msg.id)}
                         <div class="flex items-center gap-2 px-3 py-2 mb-4 bg-muted/50 border border-border rounded-md text-sm text-muted-foreground">
-                          <Icon icon="mdi:loading" class="w-4 h-4 animate-spin flex-shrink-0" />
+                          <Icon icon="lucide:loader-circle" class="w-4 h-4 animate-spin flex-shrink-0" />
                           <span>{$_('viewer.processingSMIME')}</span>
                         </div>
                       {/if}
@@ -2715,7 +2715,7 @@
                       <!-- S/MIME Encryption Banner -->
                       {#if smimeResults[msg.id]?.smimeEncrypted}
                         <div class="flex items-center gap-2 px-3 py-2 mb-4 bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800 rounded-md text-sm text-blue-700 dark:text-blue-300">
-                          <Icon icon="mdi:lock-check" class="w-4 h-4 flex-shrink-0" />
+                          <Icon icon="lucide:lock-keyhole" class="w-4 h-4 flex-shrink-0" />
                           <span>{$_('viewer.smimeEncryptedWith')}</span>
                         </div>
                       {/if}
@@ -2723,32 +2723,32 @@
                       <!-- S/MIME Signature Banner (on-view result for S/MIME messages, cached for non-S/MIME) -->
                       {#if (msg.hasSMIME ? smimeResults[msg.id]?.smimeStatus : msg.smimeStatus) === 'signed'}
                         <div class="flex items-center gap-2 px-3 py-2 mb-4 bg-green-50 dark:bg-green-950/30 border border-green-200 dark:border-green-800 rounded-md text-sm text-green-700 dark:text-green-300">
-                          <Icon icon="mdi:shield-check" class="w-4 h-4 flex-shrink-0" />
+                          <Icon icon="lucide:shield-check" class="w-4 h-4 flex-shrink-0" />
                           <span>{$_('viewer.smimeSignedBy', { values: { email: (msg.hasSMIME ? smimeResults[msg.id]?.smimeSignerEmail : msg.smimeSignerEmail) || (msg.hasSMIME ? smimeResults[msg.id]?.smimeSignerSubject : msg.smimeSignerSubject) || $_('viewer.unknown').toLowerCase() } })}</span>
                         </div>
                       {:else if (msg.hasSMIME ? smimeResults[msg.id]?.smimeStatus : msg.smimeStatus) === 'unknown_signer'}
                         <div class="flex items-center gap-2 px-3 py-2 mb-4 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded-md text-sm text-amber-700 dark:text-amber-300">
-                          <Icon icon="mdi:shield-alert" class="w-4 h-4 flex-shrink-0" />
+                          <Icon icon="lucide:shield-alert" class="w-4 h-4 flex-shrink-0" />
                           <span>{$_('viewer.smimeUnknownSigner', { values: { email: (msg.hasSMIME ? smimeResults[msg.id]?.smimeSignerEmail : msg.smimeSignerEmail) || (msg.hasSMIME ? smimeResults[msg.id]?.smimeSignerSubject : msg.smimeSignerSubject) || $_('viewer.unknown').toLowerCase() } })}</span>
                         </div>
                       {:else if (msg.hasSMIME ? smimeResults[msg.id]?.smimeStatus : msg.smimeStatus) === 'self_signed'}
                         <div class="flex items-center gap-2 px-3 py-2 mb-4 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded-md text-sm text-amber-700 dark:text-amber-300">
-                          <Icon icon="mdi:shield-alert" class="w-4 h-4 flex-shrink-0" />
+                          <Icon icon="lucide:shield-alert" class="w-4 h-4 flex-shrink-0" />
                           <span>{$_('viewer.smimeSelfSigned', { values: { email: (msg.hasSMIME ? smimeResults[msg.id]?.smimeSignerEmail : msg.smimeSignerEmail) || (msg.hasSMIME ? smimeResults[msg.id]?.smimeSignerSubject : msg.smimeSignerSubject) || $_('viewer.unknown').toLowerCase() } })}</span>
                         </div>
                       {:else if (msg.hasSMIME ? smimeResults[msg.id]?.smimeStatus : msg.smimeStatus) === 'expired_cert'}
                         <div class="flex items-center gap-2 px-3 py-2 mb-4 bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-800 rounded-md text-sm text-red-700 dark:text-red-300">
-                          <Icon icon="mdi:shield-off" class="w-4 h-4 flex-shrink-0" />
+                          <Icon icon="lucide:shield-off" class="w-4 h-4 flex-shrink-0" />
                           <span>{$_('viewer.smimeExpiredCert', { values: { email: (msg.hasSMIME ? smimeResults[msg.id]?.smimeSignerEmail : msg.smimeSignerEmail) || (msg.hasSMIME ? smimeResults[msg.id]?.smimeSignerSubject : msg.smimeSignerSubject) || $_('viewer.unknown').toLowerCase() } })}</span>
                         </div>
                       {:else if (msg.hasSMIME ? smimeResults[msg.id]?.smimeStatus : msg.smimeStatus) === 'invalid'}
                         <div class="flex items-center gap-2 px-3 py-2 mb-4 bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-800 rounded-md text-sm text-red-700 dark:text-red-300">
-                          <Icon icon="mdi:shield-off" class="w-4 h-4 flex-shrink-0" />
+                          <Icon icon="lucide:shield-off" class="w-4 h-4 flex-shrink-0" />
                           <span>{$_('viewer.smimeInvalid')}</span>
                         </div>
                       {:else if (msg.hasSMIME ? smimeResults[msg.id]?.smimeStatus : msg.smimeStatus) === 'decrypt_failed'}
                         <div class="flex items-center gap-2 px-3 py-2 mb-4 bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-800 rounded-md text-sm text-red-700 dark:text-red-300">
-                          <Icon icon="mdi:lock-off" class="w-4 h-4 flex-shrink-0" />
+                          <Icon icon="lucide:lock-open" class="w-4 h-4 flex-shrink-0" />
                           <span>{$_('viewer.smimeDecryptFailed')}</span>
                         </div>
                       {/if}
@@ -2756,7 +2756,7 @@
                       <!-- PGP Loading Spinner (on-view processing) -->
                       {#if pgpLoading.has(msg.id)}
                         <div class="flex items-center gap-2 px-3 py-2 mb-4 bg-muted/50 border border-border rounded-md text-sm text-muted-foreground">
-                          <Icon icon="mdi:loading" class="w-4 h-4 animate-spin flex-shrink-0" />
+                          <Icon icon="lucide:loader-circle" class="w-4 h-4 animate-spin flex-shrink-0" />
                           <span>{$_('viewer.processingPGP')}</span>
                         </div>
                       {/if}
@@ -2764,7 +2764,7 @@
                       <!-- PGP Encryption Banner -->
                       {#if pgpResults[msg.id]?.pgpEncrypted}
                         <div class="flex items-center gap-2 px-3 py-2 mb-4 bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800 rounded-md text-sm text-blue-700 dark:text-blue-300">
-                          <Icon icon="mdi:lock-check" class="w-4 h-4 flex-shrink-0" />
+                          <Icon icon="lucide:lock-keyhole" class="w-4 h-4 flex-shrink-0" />
                           <span>{$_('viewer.pgpEncryptedWith')}</span>
                         </div>
                       {/if}
@@ -2772,32 +2772,32 @@
                       <!-- PGP Signature Banner -->
                       {#if pgpResults[msg.id]?.pgpStatus === 'signed'}
                         <div class="flex items-center gap-2 px-3 py-2 mb-4 bg-green-50 dark:bg-green-950/30 border border-green-200 dark:border-green-800 rounded-md text-sm text-green-700 dark:text-green-300">
-                          <Icon icon="mdi:key-outline" class="w-4 h-4 flex-shrink-0" />
+                          <Icon icon="lucide:key-round" class="w-4 h-4 flex-shrink-0" />
                           <span>{$_('viewer.pgpSignedBy', { values: { email: pgpResults[msg.id]?.pgpSignerEmail || $_('viewer.unknown').toLowerCase() } })}</span>
                         </div>
                       {:else if pgpResults[msg.id]?.pgpStatus === 'unknown_key'}
                         <div class="flex items-center gap-2 px-3 py-2 mb-4 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded-md text-sm text-amber-700 dark:text-amber-300">
-                          <Icon icon="mdi:key-alert" class="w-4 h-4 flex-shrink-0" />
+                          <Icon icon="lucide:key-round" class="w-4 h-4 flex-shrink-0" />
                           <span>{$_('viewer.pgpUnknownKey', { values: { keyId: pgpResults[msg.id]?.pgpSignerKeyId || '' } })}</span>
                         </div>
                       {:else if pgpResults[msg.id]?.pgpStatus === 'expired_key'}
                         <div class="flex items-center gap-2 px-3 py-2 mb-4 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded-md text-sm text-amber-700 dark:text-amber-300">
-                          <Icon icon="mdi:key-alert" class="w-4 h-4 flex-shrink-0" />
+                          <Icon icon="lucide:key-round" class="w-4 h-4 flex-shrink-0" />
                           <span>{$_('viewer.pgpExpiredKey', { values: { email: pgpResults[msg.id]?.pgpSignerEmail || $_('viewer.unknown').toLowerCase() } })}</span>
                         </div>
                       {:else if pgpResults[msg.id]?.pgpStatus === 'revoked_key'}
                         <div class="flex items-center gap-2 px-3 py-2 mb-4 bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-800 rounded-md text-sm text-red-700 dark:text-red-300">
-                          <Icon icon="mdi:key-remove" class="w-4 h-4 flex-shrink-0" />
+                          <Icon icon="lucide:key-round" class="w-4 h-4 flex-shrink-0" />
                           <span>{$_('viewer.pgpRevokedKey', { values: { email: pgpResults[msg.id]?.pgpSignerEmail || $_('viewer.unknown').toLowerCase() } })}</span>
                         </div>
                       {:else if pgpResults[msg.id]?.pgpStatus === 'invalid'}
                         <div class="flex items-center gap-2 px-3 py-2 mb-4 bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-800 rounded-md text-sm text-red-700 dark:text-red-300">
-                          <Icon icon="mdi:key-remove" class="w-4 h-4 flex-shrink-0" />
+                          <Icon icon="lucide:key-round" class="w-4 h-4 flex-shrink-0" />
                           <span>{$_('viewer.pgpInvalid')}</span>
                         </div>
                       {:else if pgpResults[msg.id]?.pgpStatus === 'decrypt_failed'}
                         <div class="flex items-center gap-2 px-3 py-2 mb-4 bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-800 rounded-md text-sm text-red-700 dark:text-red-300">
-                          <Icon icon="mdi:lock-off" class="w-4 h-4 flex-shrink-0" />
+                          <Icon icon="lucide:lock-open" class="w-4 h-4 flex-shrink-0" />
                           <span>{$_('viewer.pgpDecryptFailed')}</span>
                         </div>
                       {/if}
@@ -2812,7 +2812,7 @@
                             </div>
                           {:else}
                             <div class="flex items-center gap-2 text-muted-foreground text-sm italic py-4">
-                              <Icon icon="mdi:loading" class="w-4 h-4 animate-spin" />
+                              <Icon icon="lucide:loader-circle" class="w-4 h-4 animate-spin" />
                               {$_('viewer.downloadingContent')}
                             </div>
                           {/if}
@@ -2858,7 +2858,7 @@
                       {#if msg.hasAttachments || (pgpResults[msg.id]?.attachments?.length ?? 0) > 0 || (smimeResults[msg.id]?.attachments?.length ?? 0) > 0}
                         <div class="border-t border-border pt-4 mt-4">
                           <h3 class="text-sm font-medium text-foreground mb-3 flex items-center gap-2">
-                            <Icon icon="mdi:paperclip" class="w-4 h-4" />
+                            <Icon icon="lucide:paperclip" class="w-4 h-4" />
                             {$_('viewer.attachments')}
                           </h3>
                           <AttachmentList
@@ -2870,37 +2870,11 @@
                       {/if}
 
                       {#if readerMode === 'traditional'}
-                      <!-- View Source Button -->
                       <div class="border-t border-border pt-4 mt-4">
-                        <button
-                          data-native-action="viewer.source" onclick={() => toggleViewSource(msg.id)}
-                          class="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors"
-                        >
-                          <Icon icon={viewingSourceMessageId === msg.id ? 'mdi:code-tags' : 'mdi:code-tags'} class="w-4 h-4" />
-                          {viewingSourceMessageId === msg.id ? $_('viewer.hideSource') : $_('viewer.viewSource')}
+                        <button onclick={() => showSource(msg.id)} class="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors">
+                          <Icon icon="lucide:code" class="w-4 h-4" />
+                          {$_('viewer.viewSource')}
                         </button>
-
-                        {#if viewingSourceMessageId === msg.id}
-                          <div class="mt-3">
-                            {#if loadingSource}
-                              <div class="flex items-center gap-2 text-sm text-muted-foreground">
-                                <Icon icon="mdi:loading" class="w-4 h-4 animate-spin" />
-                                {$_('viewer.loadingSource')}
-                              </div>
-                            {:else if messageSource}
-                              <div class="relative">
-                                <button
-                                  data-native-action="viewer.copySource" onclick={() => copyToClipboard(messageSource || '', $_('viewer.viewSource'))}
-                                  class="absolute top-2 right-2 p-1.5 rounded bg-muted hover:bg-muted/80 transition-colors"
-                                  title={$_('viewer.copySource')}
-                                >
-                                  <Icon icon="mdi:content-copy" class="w-4 h-4" />
-                                </button>
-                                <pre class="text-xs bg-muted/50 p-4 rounded-md overflow-x-auto max-h-96 overflow-y-auto whitespace-pre-wrap break-all font-mono">{messageSource}</pre>
-                              </div>
-                            {/if}
-                          </div>
-                        {/if}
                       </div>
                       {/if}
                     </div>
@@ -2948,6 +2922,10 @@
   onSelect={handleFolderSelected}
 />
 
+{#if sourceOf}
+  <MessageSourceDialog message={sourceOf} accountId={sourceOf.accountId || accountId || ''} onClose={() => { sourceOf = null }} />
+{/if}
+
 <!-- Permanent Delete Confirmation Dialog -->
 <ConfirmDialog
   bind:open={showDeleteConfirm}
@@ -2972,7 +2950,7 @@
     width: min(82%, 76rem);
     max-width: calc(100% - 3.125rem);
     min-width: 0;
-    border-radius: 1rem;
+    border-radius: var(--radius-lg);
     background: var(--bubble-fill) !important;
     border-color: color-mix(in srgb, var(--bubble-accent) 30%, var(--border));
   }
@@ -3016,7 +2994,7 @@
     top: var(--thread-head-height, 0px);
     z-index: 1;
     background: var(--bubble-fill);
-    border-radius: 1rem 1rem 0 0;
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
   }
   .viewer-toolbar-action :global(svg) {
     transition: color 150ms ease, transform 150ms ease;

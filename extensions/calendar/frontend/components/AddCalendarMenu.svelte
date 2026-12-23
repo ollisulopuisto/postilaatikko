@@ -75,10 +75,10 @@
     onclick={toggle}
     aria-expanded={expanded}
   >
-    <Icon icon="mdi:plus" class="w-4 h-4" />
+    <Icon icon="lucide:plus" class="w-4 h-4" />
     <span class="flex-1 text-left">{$_('calendar.addCalendar.trigger')}</span>
     <Icon
-      icon="mdi:chevron-down"
+      icon="lucide:chevron-down"
       class="w-4 h-4 transition-transform duration-200 {expanded ? 'rotate-180' : ''}"
     />
   </button>
@@ -93,7 +93,7 @@
         onclick={pickLocal}
         transition:fly={{ y: -8, duration: 180, delay: 0, easing: cubicOut }}
       >
-        <Icon icon="mdi:laptop" class="w-4 h-4 text-muted-foreground" />
+        <Icon icon="lucide:laptop" class="w-4 h-4 text-muted-foreground" />
         <span class="flex-1 text-left">{$_('calendar.addCalendar.local')}</span>
       </button>
 
@@ -105,7 +105,7 @@
         onclick={pickCalDAV}
         transition:fly={{ y: -8, duration: 180, delay: 40, easing: cubicOut }}
       >
-        <Icon icon="mdi:server-network" class="w-4 h-4 text-muted-foreground" />
+        <Icon icon="lucide:server" class="w-4 h-4 text-muted-foreground" />
         <span class="flex-1 text-left">{$_('calendar.addCalendar.caldav')}</span>
       </button>
 

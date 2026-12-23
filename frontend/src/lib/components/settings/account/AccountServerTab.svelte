@@ -359,7 +359,7 @@
   <!-- Incoming Mail (IMAP) -->
   <div class="space-y-4">
     <h3 class="text-sm font-medium flex items-center gap-2">
-      <Icon icon="mdi:email-receive-outline" class="w-4 h-4" />
+      <Icon icon="lucide:mail" class="w-4 h-4" />
       {$_('account.incomingMail')}
     </h3>
 
@@ -505,7 +505,7 @@
   <!-- Outgoing Mail (SMTP) -->
   <div class="space-y-4">
     <h3 class="text-sm font-medium flex items-center gap-2">
-      <Icon icon="mdi:email-send-outline" class="w-4 h-4" />
+      <Icon icon="lucide:send" class="w-4 h-4" />
       {$_('account.outgoingMail')}
     </h3>
 
@@ -630,7 +630,7 @@
   <!-- Check for New Mail -->
   <div class="space-y-4">
     <h3 class="text-sm font-medium flex items-center gap-2">
-      <Icon icon="mdi:refresh" class="w-4 h-4" />
+      <Icon icon="lucide:refresh-cw" class="w-4 h-4" />
       {$_('account.syncOptions')}
     </h3>
 
@@ -690,10 +690,10 @@
       onclick={handleFolderMappingToggle}
     >
       <Icon
-        icon={showFolderMapping ? 'mdi:chevron-down' : 'mdi:chevron-right'}
+        icon={showFolderMapping ? 'lucide:chevron-down' : 'lucide:chevron-right'}
         class="w-4 h-4"
       />
-      <Icon icon="mdi:folder-cog-outline" class="w-4 h-4" />
+      <Icon icon="lucide:folder-cog" class="w-4 h-4" />
       {$_('account.folderMapping')}
     </button>
 
@@ -705,7 +705,7 @@
 
         {#if loadingFolders}
           <div class="flex items-center gap-2 text-sm text-muted-foreground">
-            <Icon icon="mdi:loading" class="w-4 h-4 animate-spin" />
+            <Icon icon="lucide:loader-circle" class="w-4 h-4 animate-spin" />
             {$_('account.loadingFolders')}
           </div>
         {:else if availableFolders.length === 0}
@@ -747,10 +747,10 @@
       onclick={handleFolderSyncToggle}
     >
       <Icon
-        icon={showFolderSync ? 'mdi:chevron-down' : 'mdi:chevron-right'}
+        icon={showFolderSync ? 'lucide:chevron-down' : 'lucide:chevron-right'}
         class="w-4 h-4"
       />
-      <Icon icon="mdi:folder-sync-outline" class="w-4 h-4" />
+      <Icon icon="lucide:folder-sync" class="w-4 h-4" />
       {$_('account.folderSync')}
     </button>
 
@@ -784,7 +784,7 @@
           {#if !syncAllFolders}
             {#if loadingSyncFolders}
               <div class="flex items-center gap-2 text-sm text-muted-foreground">
-                <Icon icon="mdi:loading" class="w-4 h-4 animate-spin" />
+                <Icon icon="lucide:loader-circle" class="w-4 h-4 animate-spin" />
                 {$_('account.loadingFolders')}
               </div>
             {:else}
@@ -821,10 +821,10 @@
       onclick={handleTrustedCertsToggle}
     >
       <Icon
-        icon={showTrustedCerts ? 'mdi:chevron-down' : 'mdi:chevron-right'}
+        icon={showTrustedCerts ? 'lucide:chevron-down' : 'lucide:chevron-right'}
         class="w-4 h-4"
       />
-      <Icon icon="mdi:shield-lock-outline" class="w-4 h-4" />
+      <Icon icon="lucide:shield-ellipsis" class="w-4 h-4" />
       {$_('account.trustedCertificates')}
     </button>
 
@@ -836,7 +836,7 @@
 
         {#if loadingCerts}
           <div class="flex items-center gap-2 text-sm text-muted-foreground">
-            <Icon icon="mdi:loading" class="w-4 h-4 animate-spin" />
+            <Icon icon="lucide:loader-circle" class="w-4 h-4 animate-spin" />
             {$_('account.loadingCerts')}
           </div>
         {:else if trustedCerts.length === 0}
@@ -849,7 +849,7 @@
               <div class="flex items-start justify-between gap-3 rounded-lg border bg-muted/30 p-3">
                 <div class="space-y-1 min-w-0">
                   <div class="flex items-center gap-2">
-                    <Icon icon="mdi:shield-check-outline" class="w-4 h-4 text-muted-foreground shrink-0" />
+                    <Icon icon="lucide:shield-check" class="w-4 h-4 text-muted-foreground shrink-0" />
                     <span class="text-sm font-medium truncate">{cert.subject}</span>
                   </div>
                   <div class="text-xs text-muted-foreground space-y-0.5 pl-6">

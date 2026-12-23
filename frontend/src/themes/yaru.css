@@ -11,7 +11,7 @@
     --surface-panel: hsl(0 0% 100%);                     /* $base_color #FFFFFF */
     --surface-raised: hsl(0 0% 100%);                  /* $base_color */
     --accent: hsl(14 82% 52%);                 /* $orange #E95420 — Ubuntu brand */
-    --text-on-accent: hsl(0 0% 100%);       /* $white */
+    --text-on-accent-fill: hsl(0 0% 100%);       /* $white */
     --surface-sunken: hsl(0 0% 92%);                 /* $menu_selected_color (darken bg 6%) */
     --text-secondary: hsl(0 0% 53%);          /* $ash #878787 */
     --surface-hover: hsl(0 0% 92%);
@@ -47,7 +47,7 @@
     --surface-panel: hsl(0 0% 15%);                      /* $base_color #262626 — view, slightly darker */
     --surface-raised: hsl(0 0% 15%);                   /* $base_color */
     --accent: hsl(14 82% 52%);                 /* $orange #E95420 */
-    --text-on-accent: hsl(0 0% 100%);
+    --text-on-accent-fill: hsl(0 0% 100%);
     --surface-sunken: hsl(0 0% 24%);                 /* $inkstone #3D3D3D — elevated panels */
     --text-secondary: hsl(0 0% 53%);          /* $ash #878787 */
     --surface-hover: hsl(0 0% 24%);

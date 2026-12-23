@@ -44,7 +44,7 @@
 <Dialog.Root bind:open>
   <Dialog.Content class="rail-search-flyout fixed grid max-w-none gap-2 overflow-hidden p-4" style={`left:${anchor.left}px;top:${anchor.top}px`} >
     <form class="flex min-w-0 items-center gap-3 pr-7" onsubmit={event => { event.preventDefault(); submit() }}>
-      <Icon icon="mdi:magnify" width="24" class="shrink-0 text-primary" />
+      <Icon icon="lucide:search" width="24" class="shrink-0 text-primary" />
       <input bind:this={input} bind:value={query} aria-label={$_('searchUI.searchAll')} placeholder={$_('searchUI.searchAllPlaceholder')} type="search" class="min-w-0 flex-1 rounded border border-border bg-muted/40 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-ring" />
     </form>
     <Dialog.Header class="sr-only"><Dialog.Title>{$_('searchUI.allMail')}</Dialog.Title><Dialog.Description>{$_('searchUI.allMailDescription')}</Dialog.Description></Dialog.Header>

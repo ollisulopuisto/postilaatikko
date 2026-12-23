@@ -124,7 +124,7 @@
 
 {#if plan === null}
   <div class="text-muted-foreground text-sm italic py-4" role="status">
-    <Icon icon="mdi:loading" class="w-4 h-4 animate-spin inline-block align-text-bottom" />
+    <Icon icon="lucide:loader-circle" class="w-4 h-4 animate-spin inline-block align-text-bottom" />
     {$_('viewer.preparingMessage')}
   </div>
 {:else if plan.mode === 'original' || showFull}
@@ -148,7 +148,7 @@
     <button type="button" class="px-1 text-muted-foreground hover:text-foreground rounded"
       aria-label={$_('viewer.showFullMessage')} title={$_('viewer.showFullMessage')}
       data-original-toggle onclick={() => (showFull = true)} onkeydown={(e) => e.stopPropagation()}>
-      <Icon icon="mdi:dots-horizontal" class="w-4 h-4" />
+      <Icon icon="lucide:ellipsis" class="w-4 h-4" />
     </button>
   </div>
   <div class="space-y-2" data-reply-content="blocks">

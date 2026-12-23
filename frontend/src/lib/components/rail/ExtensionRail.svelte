@@ -33,13 +33,13 @@
   const favouriteIsCurrent = $derived(nav.quick.some(isCurrent))
   const mac = /Mac|iPhone|iPad/.test(navigator.platform)
   const systemIcons: Record<string, string> = {
-    inbox: 'mdi:inbox-outline', starred: 'mdi:pin-outline', drafts: 'mdi:file-outline',
-    sent: 'mdi:send-outline', trash: 'mdi:delete-outline', archive: 'mdi:archive-outline',
-    replyLater: 'mdi:clock-outline', spam: 'mdi:alert-octagon-outline', snoozed: 'mdi:clock-outline', all: 'mdi:email-multiple-outline',
+    inbox: 'lucide:inbox', starred: 'lucide:pin', drafts: 'lucide:file',
+    sent: 'lucide:send', trash: 'lucide:trash-2', archive: 'lucide:archive',
+    replyLater: 'lucide:clock', spam: 'lucide:octagon-alert', snoozed: 'lucide:clock', all: 'lucide:mails',
   }
   function quickIcon(entry: { kind: string; folderType?: string }): string | null {
-    if (entry.kind === 'inboxes') return 'mdi:inbox-multiple-outline'
-    if (entry.kind === 'system') return systemIcons[entry.folderType || ''] || 'mdi:folder-outline'
+    if (entry.kind === 'inboxes') return 'lucide:layers'
+    if (entry.kind === 'system') return systemIcons[entry.folderType || ''] || 'lucide:folder'
     return null
   }
   function favoriteInitial(name: string): string {
@@ -75,9 +75,9 @@
 </script>
 <svelte:window onkeydown={keydown} />
 <nav class="flex flex-col items-stretch w-12 pt-2 flex-shrink-0 bg-muted/30 border-r border-border" aria-label={$_('navigation.quickAccess')} onmouseenter={onRevealContext} onmouseleave={onHideContext}>
-  <div data-search-anchor><RailButton icon="mdi:magnify" label={$_('searchUI.searchAll')} active={false} onclick={onSearch} /></div>
-  <RailButton icon="mdi:email" label={$_('rail.mail')} active={getActiveExtension() === 'mail' && !favouriteIsCurrent} onclick={() => setActiveExtension('mail')} />
-  <RailButton icon="mdi:folder-multiple-outline" label={withShortcut($_('shortcuts.action.folders'), 'app.folders')} active={foldersOpen} onclick={() => void executeCommand('app.folders')} />
+  <div data-search-anchor><RailButton icon="lucide:search" label={$_('searchUI.searchAll')} active={false} onclick={onSearch} /></div>
+  <RailButton icon="lucide:mail" label={$_('rail.mail')} active={getActiveExtension() === 'mail' && !favouriteIsCurrent} onclick={() => setActiveExtension('mail')} />
+  <RailButton icon="lucide:folders" label={withShortcut($_('shortcuts.action.folders'), 'app.folders')} active={foldersOpen} onclick={() => void executeCommand('app.folders')} />
   {#each nav.quick as entry, index (entry.id)}
     {@const gone = missing(entry)}
     <ContextMenu.Root>
@@ -116,10 +116,10 @@
   {/each}
   {#if nav.state.showApps}
     {#each getRailTabs() as tab (tab.extensionId)}
-      <RailButton icon={tab.icon || 'mdi:puzzle'} label={tab.label} active={getActiveExtension() === tab.extensionId} onclick={() => setActiveExtension(tab.extensionId)} />
+      <RailButton icon={tab.icon || 'lucide:puzzle'} label={tab.label} active={getActiveExtension() === tab.extensionId} onclick={() => setActiveExtension(tab.extensionId)} />
     {/each}
   {/if}
-  <div class="mt-auto border-t border-border pt-2"><RailButton icon="mdi:plus" label={$_('sidebar.newVirtualFolder')} active={false} onclick={onAddVirtualFolder} /></div>
+  <div class="mt-auto border-t border-border pt-2"><RailButton icon="lucide:plus" label={$_('sidebar.newVirtualFolder')} active={false} onclick={onAddVirtualFolder} /></div>
 </nav>
 <ConfirmDialog
   open={missingToRemove !== null}

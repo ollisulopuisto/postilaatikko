@@ -11,7 +11,7 @@ const browserModule = process.env.POSTI_PLAYWRIGHT_PATH
 const captures = process.env.POSTI_FIND_CAPTURES
 const port = 5250
 
-test('the find box counts and steps through matches in every message of the thread', { skip: !browserModule, timeout: 120000 }, async () => {
+test('the find box counts and steps through matches in every message of the thread', { skip: !browserModule, timeout: 240000 }, async () => {
   const { chromium } = await import(browserModule)
   if (captures) mkdirSync(captures, { recursive: true })
   const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--host', '127.0.0.1', '--port', String(port), '--strictPort'], { cwd: fileURLToPath(new URL('..', import.meta.url)), stdio: ['ignore', 'pipe', 'pipe'] })

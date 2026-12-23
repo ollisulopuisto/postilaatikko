@@ -481,7 +481,7 @@
       <Tabs.Root value={sourceType} onValueChange={handleTabChange} class="mt-4">
         <Tabs.List class="grid w-full grid-cols-3">
           <Tabs.Trigger value="carddav" class="flex items-center gap-1.5">
-            <Icon icon="mdi:card-account-details" class="w-4 h-4" />
+            <Icon icon="lucide:id-card" class="w-4 h-4" />
             CardDAV
           </Tabs.Trigger>
           <Tabs.Trigger value="google" class="flex items-center gap-1.5">
@@ -523,7 +523,7 @@
                 class="flex-1"
                 onclick={() => setCardDavAuth('password')}
               >
-                <Icon icon="mdi:key" class="w-4 h-4 mr-2" />
+                <Icon icon="lucide:key-round" class="w-4 h-4 mr-2" />
                 {$_('contactSource.authPassword')}
               </Button>
               <Button
@@ -533,7 +533,7 @@
                 class="flex-1"
                 onclick={() => setCardDavAuth('oauth')}
               >
-                <Icon icon="mdi:shield-key-outline" class="w-4 h-4 mr-2" />
+                <Icon icon="lucide:shield-ellipsis" class="w-4 h-4 mr-2" />
                 {$_('contactSource.authOAuth')}
               </Button>
             </div>
@@ -559,7 +559,7 @@
             <Label>{$_('contactSource.oauthAccount')}</Label>
             {#if loadingCustomAccounts}
               <div class="flex items-center justify-center py-3">
-                <Icon icon="mdi:loading" class="w-5 h-5 animate-spin text-muted-foreground" />
+                <Icon icon="lucide:loader-circle" class="w-5 h-5 animate-spin text-muted-foreground" />
               </div>
             {:else if customOAuthAccounts.length === 0}
               <p class="text-xs text-muted-foreground">{$_('contactSource.noCustomAccounts')}</p>
@@ -577,7 +577,7 @@
                   >
                     <div class="w-4 h-4 border border-border rounded flex items-center justify-center {selectedCustomAccountId === acc.accountId ? 'bg-primary border-primary' : ''}">
                       {#if selectedCustomAccountId === acc.accountId}
-                        <Icon icon="mdi:check" class="w-3 h-3 text-primary-foreground" />
+                        <Icon icon="lucide:check" class="w-3 h-3 text-primary-foreground" />
                       {/if}
                     </div>
                     <div class="flex-1 min-w-0">
@@ -618,10 +618,10 @@
           disabled={discovering || !url || (cardDavIsOAuth ? !selectedCustomAccountId : (!username || !password))}
         >
           {#if discovering}
-            <Icon icon="mdi:loading" class="w-4 h-4 mr-2 animate-spin" />
+            <Icon icon="lucide:loader-circle" class="w-4 h-4 mr-2 animate-spin" />
             {$_('contactSource.discovering')}
           {:else}
-            <Icon icon="mdi:connection" class="w-4 h-4 mr-2" />
+            <Icon icon="lucide:cable" class="w-4 h-4 mr-2" />
             {hasDiscovered ? $_('contactSource.reDiscover') : $_('contactSource.connectDiscover')}
           {/if}
         </Button>
@@ -644,7 +644,7 @@
                 >
                   <div class="w-4 h-4 border border-border rounded flex items-center justify-center {selectedAddressbooks.has(ab.path) ? 'bg-primary border-primary' : ''}">
                     {#if selectedAddressbooks.has(ab.path)}
-                      <Icon icon="mdi:check" class="w-3 h-3 text-primary-foreground" />
+                      <Icon icon="lucide:check" class="w-3 h-3 text-primary-foreground" />
                     {/if}
                   </div>
                   <div class="flex-1 min-w-0">
@@ -718,7 +718,7 @@
           <!-- New OAuth source -->
           {#if loadingAccounts}
             <div class="flex items-center justify-center py-8">
-              <Icon icon="mdi:loading" class="w-6 h-6 animate-spin text-muted-foreground" />
+              <Icon icon="lucide:loader-circle" class="w-6 h-6 animate-spin text-muted-foreground" />
             </div>
           {:else}
             <!-- Link existing account section -->
@@ -741,7 +741,7 @@
                     >
                       <div class="w-4 h-4 border border-border rounded flex items-center justify-center {selectedAccountId === account.accountId ? 'bg-primary border-primary' : ''}">
                         {#if selectedAccountId === account.accountId}
-                          <Icon icon="mdi:check" class="w-3 h-3 text-primary-foreground" />
+                          <Icon icon="lucide:check" class="w-3 h-3 text-primary-foreground" />
                         {/if}
                       </div>
                       <div class="flex-1 min-w-0">
@@ -771,7 +771,7 @@
 
               {#if oauthInProgress}
                 <div class="p-4 border border-border rounded-lg text-center space-y-2">
-                  <Icon icon="mdi:loading" class="w-8 h-8 animate-spin text-primary mx-auto" />
+                  <Icon icon="lucide:loader-circle" class="w-8 h-8 animate-spin text-primary mx-auto" />
                   <p class="text-sm text-muted-foreground">
                     {$_('contactSource.waitingForSignIn')}
                   </p>
@@ -782,7 +782,7 @@
                       onclick={handleCopyOAuthLink}
                     >
                       {oauthLinkCopied ? $_('account.linkCopied') : $_('viewer.copyLink')}
-                      <Icon icon={oauthLinkCopied ? 'mdi:check' : 'mdi:content-copy'} class="w-3.5 h-3.5" />
+                      <Icon icon={oauthLinkCopied ? 'lucide:check' : 'lucide:copy'} class="w-3.5 h-3.5" />
                     </button>
                   {/if}
                   <Button variant="ghost" size="sm" onclick={() => {
@@ -795,7 +795,7 @@
                 </div>
               {:else if oauthEmail}
                 <div class="p-3 border border-green-500/30 bg-green-500/10 rounded-lg flex items-center gap-3">
-                  <Icon icon="mdi:check-circle" class="w-5 h-5 text-green-500" />
+                  <Icon icon="lucide:circle-check" class="w-5 h-5 text-green-500" />
                   <div class="flex-1">
                     <div class="text-sm font-medium">{$_('contactSource.signedInAs')}</div>
                     <div class="text-sm text-muted-foreground">{oauthEmail}</div>
@@ -863,7 +863,7 @@
         disabled={saving || !canSave()}
       >
         {#if saving}
-          <Icon icon="mdi:loading" class="w-4 h-4 mr-2 animate-spin" />
+          <Icon icon="lucide:loader-circle" class="w-4 h-4 mr-2 animate-spin" />
         {/if}
         {editSource ? $_('contactSource.update') : $_('common.add')}
       </Button>

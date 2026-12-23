@@ -474,7 +474,7 @@
     <Dialog.Footer>
       <Button variant="outline" onclick={() => { open = false }}>{$_('common.cancel')}</Button>
       <Button disabled={!canSave} onclick={() => void handleSave()}>
-        {#if saving}<Icon icon="mdi:loading" class="mr-2 h-4 w-4 animate-spin" />{/if}
+        {#if saving}<Icon icon="lucide:loader-circle" class="mr-2 h-4 w-4 animate-spin" />{/if}
         {editMode ? $_('filters.save') : $_('filters.create')}
       </Button>
     </Dialog.Footer>

@@ -43,7 +43,7 @@
           aria-label={`${$_('sidebarLayout.moveUp')}: ${label}`}
           title={$_('sidebarLayout.moveUp')}
         >
-          <Icon icon="mdi:chevron-up" class="h-4 w-4" />
+          <Icon icon="lucide:chevron-up" class="h-4 w-4" />
         </button>
         <button
           type="button"
@@ -53,7 +53,7 @@
           aria-label={`${$_('sidebarLayout.moveDown')}: ${label}`}
           title={$_('sidebarLayout.moveDown')}
         >
-          <Icon icon="mdi:chevron-down" class="h-4 w-4" />
+          <Icon icon="lucide:chevron-down" class="h-4 w-4" />
         </button>
       </li>
     {/each}

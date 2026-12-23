@@ -382,18 +382,18 @@
   {#if !readerTab}
   <header class="flex items-center gap-2 border-b border-border p-2">
     {#if embedded}
-      <button type="button" class="rounded p-2 hover:bg-muted" aria-label={$_('mailWindow.folder')} aria-expanded={folderBrowserOpen} title={$_('mailWindow.folder')} onclick={() => folderBrowserOpen = !folderBrowserOpen}><Icon icon="mdi:folder-open-outline" width="20" /></button>
+      <button type="button" class="rounded p-2 hover:bg-muted" aria-label={$_('mailWindow.folder')} aria-expanded={folderBrowserOpen} title={$_('mailWindow.folder')} onclick={() => folderBrowserOpen = !folderBrowserOpen}><Icon icon="lucide:folder-open" width="20" /></button>
     {/if}
     <select class="min-w-0 flex-1 rounded border border-border bg-background p-2 text-sm" aria-label={$_('mailWindow.folder')} value={currentKey} onchange={event => navigate(event.currentTarget.value)} disabled={loading}>
       {#if !scopes.some(scope => scopeKey(scope) === currentKey)}<option value={currentKey}>{label(windowState.scope)}</option>{/if}
       {#each scopes as scope (scopeKey(scope))}<option value={scopeKey(scope)}>{label(scope)}</option>{/each}
     </select>
     <!-- Shelved 2026-12-07 (blank mail window):
-    <button class="rounded p-2 hover:bg-muted" title={$_('mailWindow.newWindow')} aria-label={$_('mailWindow.newWindow')} onclick={newWindow}><Icon icon="mdi:open-in-new" width="20" /></button>
+    <button class="rounded p-2 hover:bg-muted" title={$_('mailWindow.newWindow')} aria-label={$_('mailWindow.newWindow')} onclick={newWindow}><Icon icon="lucide:external-link" width="20" /></button>
     -->
-    <button class="rounded p-2 hover:bg-muted" title={$_('shortcuts.action.compose')} aria-label={$_('shortcuts.action.compose')} onclick={compose}><Icon icon="mdi:pencil" width="20" /></button>
+    <button class="rounded p-2 hover:bg-muted" title={$_('shortcuts.action.compose')} aria-label={$_('shortcuts.action.compose')} onclick={compose}><Icon icon="lucide:pencil" width="20" /></button>
     <label class="width-control text-xs">{$_('mailWindow.listWidth')}<input type="range" min="280" max="600" step="10" bind:value={listWidth} /></label>
-    {#if windowState.thread}<button class="rounded p-2 hover:bg-muted" onclick={() => readerOnly = !readerOnly} aria-pressed={readerOnly} title={$_('mailWindow.focus')} aria-label={$_('mailWindow.focus')}><Icon icon="mdi:arrow-expand" width="20" /></button>{/if}
+    {#if windowState.thread}<button class="rounded p-2 hover:bg-muted" onclick={() => readerOnly = !readerOnly} aria-pressed={readerOnly} title={$_('mailWindow.focus')} aria-label={$_('mailWindow.focus')}><Icon icon="lucide:maximize-2" width="20" /></button>{/if}
   </header>
   {/if}
   {#if navigationError}<div role="alert" class="p-2 text-sm">{navigationError}<button class="underline ml-2" onclick={loadNavigation}>{$_('common.retry')}</button></div>{/if}

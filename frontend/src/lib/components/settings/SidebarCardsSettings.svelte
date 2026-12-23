@@ -59,7 +59,7 @@
           aria-label={`${$_('sidebarLayout.moveUp')}: ${label}`}
           title={$_('sidebarLayout.moveUp')}
         >
-          <Icon icon="mdi:chevron-up" class="h-4 w-4" />
+          <Icon icon="lucide:chevron-up" class="h-4 w-4" />
         </button>
         <button
           type="button"
@@ -69,7 +69,7 @@
           aria-label={`${$_('sidebarLayout.moveDown')}: ${label}`}
           title={$_('sidebarLayout.moveDown')}
         >
-          <Icon icon="mdi:chevron-down" class="h-4 w-4" />
+          <Icon icon="lucide:chevron-down" class="h-4 w-4" />
         </button>
         <button
           type="button"
@@ -78,7 +78,7 @@
           onclick={() => nav.patchCard(card.id, { collapsed: !card.collapsed })}
           title={card.collapsed ? $_('sidebar.expand') : $_('sidebar.collapse')}
         >
-          <Icon icon={card.collapsed ? 'mdi:chevron-right' : 'mdi:chevron-down'} class="h-4 w-4" />
+          <Icon icon={card.collapsed ? 'lucide:chevron-right' : 'lucide:chevron-down'} class="h-4 w-4" />
         </button>
       </li>
     {/each}
@@ -93,7 +93,7 @@
       maxlength="100"
     />
     <button type="submit" class="p-2" aria-label={$_('navigation.addGroup')} disabled={!newName.trim()}>
-      <Icon icon="mdi:plus" />
+      <Icon icon="lucide:plus" />
     </button>
   </form>
 

@@ -76,7 +76,7 @@
     aria-label={$_('messageList.selectedActions')}
     tabindex={primaryActions.length === activeIndex ? 0 : -1}
   >
-    <Icon icon="mdi:dots-horizontal" class="h-4 w-4" />
+    <Icon icon="lucide:ellipsis" class="h-4 w-4" />
   </DropdownMenu.Trigger>
   <DropdownMenu.Portal>
     <DropdownMenu.Content align="end" side="bottom" sideOffset={4} class="z-50 min-w-[200px] rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-md">
@@ -97,7 +97,7 @@
           onSelect={onMore}
           class="flex cursor-default select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none focus:bg-accent focus:text-accent-foreground"
         >
-          <Icon icon="mdi:console-line" class="mr-2 h-4 w-4" />
+          <Icon icon="lucide:terminal" class="mr-2 h-4 w-4" />
           {$_('shortcuts.action.commandPalette')}
         </DropdownMenu.Item>
       {/if}
@@ -112,6 +112,6 @@
     tabindex={primaryActions.length + 1 === activeIndex ? 0 : -1}
     onclick={onClear}
   >
-    <Icon icon="mdi:close" class="h-4 w-4" />
+    <Icon icon="lucide:x" class="h-4 w-4" />
   </button>
 </div>

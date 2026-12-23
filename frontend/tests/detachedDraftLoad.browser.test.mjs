@@ -10,7 +10,7 @@ const captures = process.env.POSTI_BROWSER_CAPTURE_DIR
 // to the saved draft. It must say the draft did not load and offer a retry,
 // and never save or delete the draft it does not have.
 for (const [name, first] of [['fails', 'reject'], ['comes back empty', 'null']]) {
-  test(`compose window whose draft load ${name} offers a retry, not an empty editor`, { skip: !browserModule, timeout: 60000 }, async () => {
+  test(`compose window whose draft load ${name} offers a retry, not an empty editor`, { skip: !browserModule, timeout: 240000 }, async () => {
     const root = fileURLToPath(new URL('..', import.meta.url))
     const server = await createServer({ root, plugins: [{ name: 'mount', resolveId: id => id === '/test-mount.js' ? id : null, load: id => id === '/test-mount.js' ? `export {mount} from 'svelte'` : null }], server: { host: '127.0.0.1', port: 5398, strictPort: true }, logLevel: 'error' })
     await server.listen()

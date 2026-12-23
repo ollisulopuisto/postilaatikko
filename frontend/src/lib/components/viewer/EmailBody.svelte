@@ -1,7 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte'
   import { viewportPopup } from '../../utils/viewportPopup'
-  import { adaptEmailDarkMode, compositeSurface } from '../../utils/emailDarkMode'
+  import { adaptEmailDarkMode, compositeSurface, mainBlockColour } from '../../utils/emailDarkMode'
   import { isSimpleEmailHtml } from '../../utils/simpleEmailHtml'
   import { messageFind, reportFindMatches, forgetFindBody, findIndexIn } from './messageFind.svelte'
   import { highlightMessageText, selectMessageMatch, revealFindMatch } from './messageFindDom'
@@ -321,11 +321,22 @@
       });
 
       window.addEventListener('load', function() {
-        ${applyDarken ? `try { (${adaptEmailDarkMode.toString()})(document, ${JSON.stringify(surface)}); } catch (error) { console.warn("Email dark mode adaptation failed", error); }` : ''}
+        var adapted = '';
+        ${applyDarken ? `try { adapted = (${adaptEmailDarkMode.toString()})(document, ${JSON.stringify(surface)}); } catch (error) { console.warn("Email dark mode adaptation failed", error); }` : ''}
         decorateTextLinks();
         attachImageHandlers();
         sendHeight();
-        window.parent.postMessage({ type: 'iframe-background', color: edgeBackground() }, '*');
+        // A darkened mail lost its own page colour: its main block decides the
+        // bubble's colour, and the parts that were light follow it. Without such
+        // a block the bubble keeps its tint, whatever touches the edge.
+        var colour = '';
+        if (adapted === 'adapted') {
+          colour = (${mainBlockColour.toString()})(document, getComputedStyle(document.body).backgroundColor) || '';
+          if (colour) document.documentElement.style.setProperty('--reader-page', colour);
+        } else {
+          colour = edgeBackground();
+        }
+        window.parent.postMessage({ type: 'iframe-background', color: colour }, '*');
         window.parent.postMessage({ type: 'iframe-ready' }, '*');
       });
       
@@ -980,7 +991,7 @@ ${processedHtml}
   {#if bodyHtml}
     {#if hasRemoteImages && imagesBlocked}
       <div class="flex items-center gap-2 px-3 py-2 mb-3 rounded-md bg-yellow-500/10 border border-yellow-500/30 text-sm">
-        <Icon icon="mdi:image-off" class="w-4 h-4 text-yellow-600 flex-shrink-0" />
+        <Icon icon="lucide:image-off" class="w-4 h-4 text-yellow-600 flex-shrink-0" />
         <span class="text-yellow-700 dark:text-yellow-400">{$_('viewer.remoteImagesBlocked')}</span>
 
         <div class="ml-auto flex items-center gap-1">
@@ -1000,20 +1011,20 @@ ${processedHtml}
               title={withShortcut($_('viewer.alwaysLoad'), 'viewer.alwaysLoadImages')}
             >
               {$_('viewer.alwaysLoad')}
-              <Icon icon="mdi:chevron-down" class="w-3 h-3" />
+              <Icon icon="lucide:chevron-down" class="w-3 h-3" />
             </DropdownMenu.Trigger>
             <DropdownMenu.Content align="end">
               <DropdownMenu.Item onSelect={handleAlwaysLoadAll}>
-                <Icon icon="mdi:earth" class="w-4 h-4 mr-2" />
+                <Icon icon="lucide:globe" class="w-4 h-4 mr-2" />
                 {$_('viewer.forAll')}
               </DropdownMenu.Item>
               {#if fromEmail}
                 <DropdownMenu.Item onSelect={handleAlwaysLoadDomain}>
-                  <Icon icon="mdi:domain" class="w-4 h-4 mr-2" />
+                  <Icon icon="lucide:building-2" class="w-4 h-4 mr-2" />
                   {$_('viewer.forDomain', { values: { domain: extractDomain(fromEmail) || 'this domain' } })}
                 </DropdownMenu.Item>
                 <DropdownMenu.Item onSelect={handleAlwaysLoadSender}>
-                  <Icon icon="mdi:account" class="w-4 h-4 mr-2" />
+                  <Icon icon="lucide:user" class="w-4 h-4 mr-2" />
                   {$_('viewer.forSender', { values: { email: fromEmail } })}
                 </DropdownMenu.Item>
               {/if}
@@ -1094,7 +1105,7 @@ ${processedHtml}
           class="w-full px-3 py-2 text-left text-sm hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
           onclick={copyTextToClipboard}
         >
-          <Icon icon="mdi:content-copy" class="w-4 h-4" />
+          <Icon icon="lucide:copy" class="w-4 h-4" />
           {$_('viewer.copy')}
         </button>
       {/if}
@@ -1103,14 +1114,14 @@ ${processedHtml}
           class="w-full px-3 py-2 text-left text-sm hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
           onclick={openLink}
         >
-          <Icon icon="mdi:open-in-new" class="w-4 h-4" />
+          <Icon icon="lucide:external-link" class="w-4 h-4" />
           {$_('viewer.openLink')}
         </button>
         <button
           class="w-full px-3 py-2 text-left text-sm hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
           onclick={copyLinkToClipboard}
         >
-          <Icon icon="mdi:link-variant" class="w-4 h-4" />
+          <Icon icon="lucide:link" class="w-4 h-4" />
           {$_('viewer.copyLink')}
         </button>
         {#if ctxUrlStripped}
@@ -1118,14 +1129,14 @@ ${processedHtml}
             class="w-full px-3 py-2 text-left text-sm hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
             onclick={openOriginalLink}
           >
-            <Icon icon="mdi:link-off" class="w-4 h-4" />
+            <Icon icon="lucide:unlink" class="w-4 h-4" />
             {$_('viewer.openOriginalLink')}
           </button>
           <button
             class="w-full px-3 py-2 text-left text-sm hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
             onclick={copyOriginalLinkToClipboard}
           >
-            <Icon icon="mdi:link-variant-off" class="w-4 h-4" />
+            <Icon icon="lucide:unlink" class="w-4 h-4" />
             {$_('viewer.copyOriginalLink')}
           </button>
         {/if}
@@ -1134,7 +1145,7 @@ ${processedHtml}
             class="w-full px-3 py-2 text-left text-sm hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
             onclick={() => openViaCloudflareDNS()}
           >
-            <Icon icon="mdi:dns" class="w-4 h-4" />
+            <Icon icon="lucide:server" class="w-4 h-4" />
             {$_('viewer.openViaCloudflareDNS')}
           </button>
           {#if ctxUrlStripped}
@@ -1142,7 +1153,7 @@ ${processedHtml}
               class="w-full px-3 py-2 text-left text-sm hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
               onclick={() => openViaCloudflareDNS(true)}
             >
-              <Icon icon="mdi:dns" class="w-4 h-4" />
+              <Icon icon="lucide:server" class="w-4 h-4" />
               {$_('viewer.resolveOriginalViaCloudflareDNS')}
             </button>
           {/if}
@@ -1152,7 +1163,7 @@ ${processedHtml}
         class="w-full px-3 py-2 text-left text-sm hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
         onclick={selectAllInIframe}
       >
-        <Icon icon="mdi:select-all" class="w-4 h-4" />
+        <Icon icon="lucide:text-select" class="w-4 h-4" />
         {$_('viewer.selectAll')}
       </button>
     </div>

@@ -363,6 +363,8 @@ func (a *App) readerMethods() map[string]any {
 		"GetMessageListDensity":                a.GetMessageListDensity,
 		"GetMessageListSortOrder":              a.GetMessageListSortOrder,
 		"GetMessageSource":                     a.GetMessageSource,
+		"GetMessageSourceForAccount":           a.GetMessageSourceForAccount,
+		"SaveMessageSource":                    a.SaveMessageSource,
 		"GetNativeTitleBar":                    a.GetNativeTitleBar,
 		"GetOpenReaderInTabPreference":         a.GetOpenReaderInTabPreference,
 		"GetReadReceiptResponsePolicy":         a.GetReadReceiptResponsePolicy,

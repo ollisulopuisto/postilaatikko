@@ -434,22 +434,22 @@
       <Tabs.Root bind:value={activeTab} class="flex-1 min-h-0 flex flex-col overflow-hidden">
         <Tabs.List class="grid w-full grid-cols-5">
           <Tabs.Trigger value="general" class="flex items-center gap-2">
-            <Icon icon="mdi:cog" class="w-4 h-4" />
+            <Icon icon="lucide:settings" class="w-4 h-4" />
             {$_('account.general')}
           </Tabs.Trigger>
           <Tabs.Trigger value="identity" class="flex items-center gap-2">
-            <Icon icon="mdi:account-multiple" class="w-4 h-4" />
+            <Icon icon="lucide:users" class="w-4 h-4" />
             {$_('account.identity')}
           </Tabs.Trigger>
           <Tabs.Trigger value="server" class="flex items-center gap-2">
-            <Icon icon="mdi:server" class="w-4 h-4" />
+            <Icon icon="lucide:server" class="w-4 h-4" />
             {$_('account.server')}
           </Tabs.Trigger>
           <Tabs.Trigger value="security" class="flex items-center gap-2">
-            <Icon icon="mdi:shield-lock-outline" class="w-4 h-4" />
+            <Icon icon="lucide:shield-ellipsis" class="w-4 h-4" />
             {$_('account.security')}
           </Tabs.Trigger>
-        <Tabs.Trigger value="folders" class="flex items-center gap-2"><Icon icon="mdi:folder-outline" class="w-4 h-4" />{$_('folderVisibility.tab')}</Tabs.Trigger>
+        <Tabs.Trigger value="folders" class="flex items-center gap-2"><Icon icon="lucide:folder" class="w-4 h-4" />{$_('folderVisibility.tab')}</Tabs.Trigger>
         </Tabs.List>
 
         <div class="flex-1 min-h-0 overflow-y-auto mt-4 pl-1 pr-3">
@@ -562,7 +562,7 @@
             </Button>
             <Button onclick={handleSaveEdit} disabled={saving}>
               {#if saving}
-                <Icon icon="mdi:loading" class="w-4 h-4 mr-2 animate-spin" />
+                <Icon icon="lucide:loader-circle" class="w-4 h-4 mr-2 animate-spin" />
               {/if}
               {$_('common.saveChanges')}
             </Button>

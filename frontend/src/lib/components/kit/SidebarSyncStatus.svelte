@@ -29,13 +29,13 @@
 
 {#snippet content()}
   {#if syncing}
-    <Icon icon="mdi:sync" class="w-4 h-4 shrink-0 animate-spin" />
+    <Icon icon="lucide:refresh-cw" class="w-4 h-4 shrink-0 animate-spin" />
     <span class="truncate">{syncingLabel}</span>
   {:else if errorLabel}
-    <Icon icon="mdi:alert-circle" class="w-4 h-4 shrink-0 text-destructive" />
+    <Icon icon="lucide:circle-alert" class="w-4 h-4 shrink-0 text-destructive" />
     <span class="truncate text-destructive">{errorLabel}</span>
   {:else}
-    <Icon icon="mdi:sync" class="w-4 h-4 shrink-0" />
+    <Icon icon="lucide:refresh-cw" class="w-4 h-4 shrink-0" />
     <span class="truncate">{idleLabel}</span>
   {/if}
 {/snippet}

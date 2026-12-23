@@ -39,7 +39,7 @@
     header,
     body,
     emptyState,
-    emptyIcon = 'mdi:tray-arrow-down',
+    emptyIcon = 'lucide:download',
     emptyText = 'Nothing selected.',
   }: Props = $props()
 
@@ -70,7 +70,7 @@
           onclick={hideViewer}
           aria-label={$_('common.back')}
         >
-          <Icon icon="mdi:arrow-left" class="w-5 h-5 text-muted-foreground" />
+          <Icon icon="lucide:arrow-left" class="w-5 h-5 text-muted-foreground" />
         </button>
       {/if}
       {#if !empty && header}

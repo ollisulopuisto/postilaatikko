@@ -302,6 +302,7 @@
   }
 
   function openListThreadInTab(accountId: string, folderId: string, threadId: string, folderType: string, subject: string) {
+    if (selectedThreadId === threadId) viewerRef?.handOverToTab()
     const scope = currentMailScope()
     openReaderScope({ ...scope, folderType, threadId, threadAccountId: accountId, threadFolderId: folderId, threadSubject: subject })
   }
@@ -1334,6 +1335,7 @@
     add('nav.toggleCheck',()=>messageListRef?.toggleCheck(),mail)
     add('nav.checkAll',()=>messageListRef?.selectAll(),mail)
     add('nav.escape',()=>KEY_HANDLERS['list.escape'](),()=>mail()&&!!selectedThreadId)
+    add('viewer.source',()=>viewerRef?.showSource(),()=>mail()&&!!selectedThreadId)
     add('viewer.scrollUp',()=>viewerRef?.scrollUp(),()=>mail()&&!!selectedThreadId)
     add('viewer.scrollDown',()=>viewerRef?.scrollDown(),()=>mail()&&!!selectedThreadId)
 
@@ -1843,6 +1845,7 @@
     'viewer.selectText': () => viewerRef?.selectAllText(),
     'viewer.threadFocus': () => { if (selectedThreadId !== null) toggleThreadFocus() },
     'viewer.print': () => viewerRef?.print(),
+    'viewer.source': () => viewerRef?.showSource(),
     'viewer.loadImages': () => viewerRef?.loadImages(),
     'viewer.alwaysLoadImages': () => viewerRef?.openAlwaysLoadDropdown(),
     // Pane focus follows: without it Enter would still act on the old pane
@@ -1871,6 +1874,9 @@
     return true
   }
 
+  // Escape closes a dialog before the window sees the key, so the guard is
+  // already off here; without this the same press also closed the conversation.
+  let dialogAtKeyDown = false
   function handleGlobalKeyDown(e: KeyboardEvent) {
     // Handle history before the secondary-reader-tab early return, but never
     // steal macOS line-start/end from search, recipient fields or an editor.
@@ -1943,7 +1949,7 @@
 
     // Don't intercept while a modal dialog has the guard active — keystrokes
     // (especially Ctrl+A) should target dialog inputs, not the background.
-    if (isDialogGuardActive()) return
+    if (dialogAtKeyDown || isDialogGuardActive()) return
 
     // Undo-send countdown takes priority: Esc / Cmd-Z cancels the pending
     // send, Cmd-Shift-Enter dispatches it immediately (user-approved).
@@ -2742,7 +2748,7 @@
   }
 </script>
 
-<svelte:window onmousemove={handleMouseMove} onmouseup={handleMouseUp} onkeydown={handleGlobalKeyDown} onkeyup={handleGlobalKeyUp} />
+<svelte:window onmousemove={handleMouseMove} onmouseup={handleMouseUp} onkeydowncapture={() => { dialogAtKeyDown = isDialogGuardActive() }} onkeydown={handleGlobalKeyDown} onkeyup={handleGlobalKeyUp} />
 
 <div data-native-view={getActiveExtension()} data-native-mail-primary={getActiveExtension()==='mail' && activeMailWorkspace==='primary'} data-native-context={JSON.stringify([getActiveExtension(),activeMailWorkspace,selectedAccountId,selectedFolderId,selectedThreadId,getFocusedPane(),showComposer])} class="flex flex-col h-full w-full overflow-hidden bg-background">
   <!-- Title strip (#448): window buttons and window-level navigation in one
@@ -2764,21 +2770,21 @@
             <div class="flex shrink-0 items-center rounded {activeMailWorkspace === tab.id ? 'bg-muted' : 'hover:bg-muted/60'}">
               <button type="button" role="tab" aria-selected={activeMailWorkspace === tab.id} class="max-w-48 truncate rounded-sm px-3 py-1.5 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset {activeMailWorkspace === tab.id ? 'font-medium' : 'text-muted-foreground'}" title={workspaceLabel(tab.scope, true)} onclick={() => switchMailWorkspace(tab.id)}>{workspaceLabel(tab.scope, true)}</button>
               {#if activeMailWorkspace === tab.id}
-                <button type="button" class="rounded p-1 text-muted-foreground hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" title={$_('mailWindow.detachTab')} aria-label={$_('mailWindow.detachTab')} onclick={() => void detachWorkspaceTab(tab.id)}><Icon icon="mdi:open-in-new" width="16" /></button>
+                <button type="button" class="rounded p-1 text-muted-foreground hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" title={$_('mailWindow.detachTab')} aria-label={$_('mailWindow.detachTab')} onclick={() => void detachWorkspaceTab(tab.id)}><Icon icon="lucide:external-link" width="16" /></button>
               {/if}
-              <button type="button" class="rounded p-1 text-muted-foreground hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" title={$_('shortcuts.action.closeTab')} aria-label={$_('shortcuts.action.closeTab')} onclick={() => closeWorkspaceTab(tab.id)}><Icon icon="mdi:close" width="16" /></button>
+              <button type="button" class="rounded p-1 text-muted-foreground hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" title={$_('shortcuts.action.closeTab')} aria-label={$_('shortcuts.action.closeTab')} onclick={() => closeWorkspaceTab(tab.id)}><Icon icon="lucide:x" width="16" /></button>
             </div>
           {/each}
         </div>
         <!-- Shelved 2026-12-07 (blank mail window); see 'window.new' above.
         <button class="flex shrink-0 items-center gap-1 rounded px-2 py-1 text-xs text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" title={$_('mailWindow.newWindow')} aria-label={$_('mailWindow.newWindow')} onclick={() => OpenMailWindow(selectedAccountId || '', selectedFolderId || '', selectedFolderName, selectedFolderType || 'inbox', selectedThreadId || '', selectedConversationAccountId || '', selectedConversationFolderId || '', messageListRef?.getSearchQuery() || '').catch(error => toasts.error(String(error)))}>
-            <Icon icon="mdi:open-in-new" width="16" />{$_('mailWindow.newWindow')}
+            <Icon icon="lucide:external-link" width="16" />{$_('mailWindow.newWindow')}
         </button>
         -->
       </div>
     {/if}
     {#if getActiveExtension() === 'mail'}
-      <div style="--wails-draggable: no-drag"><button type="button" class="flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-pressed={contextPaneAutoHide} title={contextPaneAutoHide ? $_('triage.keepContextVisible') : $_('triage.autoHideContext')} aria-label={contextPaneAutoHide ? $_('triage.keepContextVisible') : $_('triage.autoHideContext')} onclick={toggleContextPaneAutoHide}><Icon icon={contextPaneAutoHide ? 'mdi:pin-outline' : 'mdi:pin'} width="16" /></button></div>
+      <div style="--wails-draggable: no-drag"><button type="button" class="flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-pressed={contextPaneAutoHide} title={contextPaneAutoHide ? $_('triage.keepContextVisible') : $_('triage.autoHideContext')} aria-label={contextPaneAutoHide ? $_('triage.keepContextVisible') : $_('triage.autoHideContext')} onclick={toggleContextPaneAutoHide}><Icon icon="lucide:pin" width="16" class={contextPaneAutoHide ? '' : 'icon-filled'} /></button></div>
     {/if}
   </div>
   <!-- Main Content -->
@@ -2821,7 +2827,7 @@
     >
       {#if sharedColumn && contextPaneMode !== 'folders'}
         <button type="button" class="pane-fold-button" title={withShortcut($_('shortcuts.action.folders'), 'app.folders')} aria-label={$_('shortcuts.action.folders')} aria-expanded="false" onclick={(e) => { e.stopPropagation(); toggleFolderBrowser() }}>
-          <Icon icon="mdi:folder-multiple-outline" width="18" />
+          <Icon icon="lucide:folders" width="18" />
           <span>{$_('responsive.folders')}</span>
         </button>
       {/if}
@@ -2884,7 +2890,7 @@
     >
       {#if sharedColumn && contextPaneMode === 'folders'}
         <button type="button" class="pane-fold-button" title={$_('responsive.messages')} aria-label={$_('responsive.messages')} aria-expanded="false" onclick={(e) => { e.stopPropagation(); toggleFolderBrowser() }}>
-          <Icon icon="mdi:email-outline" width="18" />
+          <Icon icon="lucide:mail" width="18" />
           <span>{$_('responsive.messages')}</span>
         </button>
       {/if}

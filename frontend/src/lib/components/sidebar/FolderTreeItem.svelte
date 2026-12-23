@@ -40,14 +40,14 @@
 
   // Folder type to icon mapping
   const folderIcons: Record<string, string> = {
-    inbox: 'mdi:inbox',
-    sent: 'mdi:send',
-    drafts: 'mdi:file-document-edit-outline',
-    trash: 'mdi:delete-outline',
-    archive: 'mdi:archive-outline',
-    spam: 'mdi:alert-octagon-outline',
-    all: 'mdi:email-multiple-outline',
-    folder: 'mdi:folder-outline',
+    inbox: 'lucide:inbox',
+    sent: 'lucide:send',
+    drafts: 'lucide:file-pen',
+    trash: 'lucide:trash-2',
+    archive: 'lucide:archive',
+    spam: 'lucide:octagon-alert',
+    all: 'lucide:mails',
+    folder: 'lucide:folder',
   }
 
   function getFolderIcon(type: string): string {
@@ -197,7 +197,7 @@
           }}
         >
           <Icon
-            icon={isCollapsed ? 'mdi:chevron-right' : 'mdi:chevron-down'}
+            icon={isCollapsed ? 'lucide:chevron-right' : 'lucide:chevron-down'}
             class="w-4 h-4"
           />
         </button>
@@ -245,7 +245,7 @@
           if (tree.folder) toggleFolderFavorite(accountId, { id: tree.folder.id, path: tree.folder.path, name: tree.folder.name })
         }}
       >
-        <Icon icon={starred ? 'mdi:star' : 'mdi:star-outline'} class="w-4 h-4" />
+        <Icon icon="lucide:star" class="w-4 h-4 {starred ? 'icon-filled' : ''}" />
       </button>
     </div>
   </FolderContextMenu>
