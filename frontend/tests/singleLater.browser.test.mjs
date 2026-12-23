@@ -7,12 +7,12 @@ const browserModule=process.env.POSTI_PLAYWRIGHT_PATH
 
 test('single Later pile preserves old marks and explicit removal in real App', {skip:!browserModule,timeout:60000},async()=>{
   const {chromium}=await import(browserModule)
-  const server=spawn(process.execPath,['node_modules/vite/bin/vite.js','--host','127.0.0.1','--port','5189','--strictPort'],{cwd:fileURLToPath(new URL('..',import.meta.url)),stdio:['ignore','pipe','pipe']})
+  const server=spawn(process.execPath,['node_modules/vite/bin/vite.js','--host','127.0.0.1','--port','5512','--strictPort'],{cwd:fileURLToPath(new URL('..',import.meta.url)),stdio:['ignore','pipe','pipe']})
   let browser,log=''
   server.stdout.on('data',d=>{log+=d});server.stderr.on('data',d=>{log+=d})
   try{
-    for(let i=0;i<100;i++){try{if((await fetch('http://127.0.0.1:5189')).ok)break}catch{ /* Vite is still starting. */ }if(i===99)throw Error(log);await delay(100)}
-    browser=await chromium.launch({executablePath:'/usr/bin/google-chrome-stable',headless:true,args:['--no-sandbox']})
+    for(let i=0;i<100;i++){try{if((await fetch('http://127.0.0.1:5512')).ok)break}catch{ /* Vite is still starting. */ }if(i===99)throw Error(log);await delay(100)}
+    browser=await chromium.launch({executablePath:process.env.POSTI_CHROMIUM_BUNDLED?undefined:'/usr/bin/google-chrome-stable',headless:true,args:['--no-sandbox']})
     const page=await browser.newPage({viewport:{width:1200,height:800}})
     const errors=[];page.on('pageerror',e=>errors.push(e.message))
     await page.addInitScript(()=>{
@@ -36,23 +36,24 @@ test('single Later pile preserves old marks and explicit removal in real App', {
         return Promise.resolve(key in data?data[key]:key.startsWith('Get')||key.startsWith('List')?[]:null)
       }})}}
     })
-    await page.goto('http://127.0.0.1:5189',{waitUntil:'domcontentloaded'})
+    await page.goto('http://127.0.0.1:5512',{waitUntil:'domcontentloaded'})
     await page.locator('[data-mail-row-key]').first().click()
     await page.getByText('Sopisiko ensi viikon tiistai projektin aloitukselle?',{exact:true}).waitFor()
-    const button=page.locator('main[data-pane="viewer"] button[aria-label="Poista myöhemmistä"]').first()
+    const viewer=page.locator('main[data-pane="viewer"]')
+    const button=viewer.getByRole('toolbar').getByRole('button',{name:/^(Poista Myöhemmin-listalta|Merkitse myöhemmäksi)$/})
     await button.waitFor()
-    await page.waitForFunction(() => { const b = document.querySelector('main[data-pane="viewer"] button[aria-label="Poista myöhemmistä"]'); return b && !b.disabled })
+    await page.waitForFunction(b=>!b.disabled,await button.elementHandle())
     await page.mouse.move(1150,700)
     await page.waitForTimeout(1000)
     assert.equal(await button.getAttribute('aria-pressed'),'true')
+    assert.equal(await button.getAttribute('aria-label'),'Poista Myöhemmin-listalta')
     assert.equal((await page.evaluate(()=>window.fixture.read.length+window.fixture.reply.length)),2,'reading did not remove either legacy mark')
-    assert.equal(await page.getByRole('button',{name:'Lue myöhemmin',exact:true}).count(),0)
-    assert.equal(await page.getByRole('button',{name:'Vastaa myöhemmin',exact:true}).count(),0)
-    await page.screenshot({path:'/downloads/posti-later-implemented.png',fullPage:true})
+    // One Later command, not one each for reading and replying.
+    assert.equal(await viewer.getByRole('toolbar').getByRole('button',{name:/myöhem/i}).count(),1)
     await button.click()
     await page.waitForFunction(()=>window.fixture.read.length===0&&window.fixture.reply.length===0)
+    await viewer.getByRole('toolbar').getByRole('button',{name:'Merkitse myöhemmäksi',pressed:false}).waitFor({timeout:5000})
     assert.equal((await page.evaluate(()=>window.fixture.calls.filter(x=>x[0].startsWith('Change')&&x[0].includes('Later')).length)),1)
-    await page.screenshot({path:'/downloads/posti-later-removed.png',fullPage:true})
     assert.deepEqual(errors,[])
     await page.close()
   }finally{if(browser)await browser.close();server.kill('SIGTERM')}

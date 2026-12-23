@@ -1,137 +1,76 @@
-// Bolt optimization regression: remote image detection & blocking in EmailBody.svelte.
-//
-// OLD: `new RegExp(CSS_REMOTE_URL_PATTERN, 'i')` and `new RegExp(CSS_REMOTE_URL_PATTERN, 'gi')`
-// were re-compiled on every email render and derived-state calculation.
-//
-// NEW: pre-compiled regex instances at module scope with scheme pre-filtering.
-//
-// This test verifies:
-// 1. old and new implementations agree across all test cases (correctness)
-// 2. new is materially faster than old (performance regression guard)
-
+// Remote content in a mail tells its sender that the mail was read, so nothing
+// remote may load before the user allows it. This tests the app's own code.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import ts from 'typescript'
 
-const CSS_QUOTE = `(?:['"]|&#(?:39|x27|34|x22);|&(?:apos|quot);)?`
-const CSS_REMOTE_URL_PATTERN = `url\\(\\s*${CSS_QUOTE}\\s*https?://[^)]*?${CSS_QUOTE}\\s*\\)`
-
-// ---- OLD implementation ----
-function checkForRemoteImagesOld(html) {
-  if (!html) return false
-  if (/<img[^>]+src=["'](https?:\/\/[^"']+)["']/i.test(html)) return true
-  if (new RegExp(CSS_REMOTE_URL_PATTERN, 'i').test(html)) return true
-  if (/\bbackground\s*=\s*["'](https?:\/\/[^"']+)["']/i.test(html)) return true
-  return false
+const load = async (path) => {
+  const source = await readFile(new URL(path, import.meta.url), 'utf8')
+  const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } })
+  return import(`data:text/javascript;base64,${Buffer.from(outputText).toString('base64')}`)
 }
+const { blockRemoteImages, hasRemoteImages, placeholdCidImages, BLOCKED_IMAGE_PLACEHOLDER } = await load('../src/lib/utils/remoteImages.ts')
 
-function processHtmlOld(html, blockImages) {
-  if (!html) return ''
-  let processed = html
-  if (blockImages) {
-    processed = processed.replace(
-      /(<img[^>]+)src=["'](https?:\/\/[^"']+)["']([^>]*>)/gi,
-      (match, before, src, after) => `${before}src="placeholder" data-blocked-src="${encodeURIComponent(src)}"${after}`
-    )
-    processed = processed.replace(new RegExp(CSS_REMOTE_URL_PATTERN, 'gi'), 'url()')
-    processed = processed.replace(/\bbackground\s*=\s*["'](https?:\/\/[^"']+)["']/gi, 'background=""')
-  }
-  return processed
+const remote = {
+  'an image': '<img src="https://t.example/p.gif" alt="x" />',
+  'an image over http': '<img src="http://t.example/p.gif">',
+  'single quotes and other attributes first': '<img class="b" src=\'https://t.example/p.webp\' width="100">',
+  'capital letters': '<img SRC="HTTPS://T.EXAMPLE/P.JPG">',
+  'a CSS background': '<div style="background-image: url(https://t.example/p.png);">Text</div>',
+  'a quoted CSS background': '<div style="background-image: url(\'https://t.example/p.png\');">Text</div>',
+  'a CSS background with a named entity': '<div style="background-image: url(&quot;https://t.example/p.png&quot;);">Text</div>',
+  'a CSS background with a numbered entity': '<div style="background-image: url(&#39;https://t.example/p.png&#39;);">Text</div>',
+  'a background attribute': '<table background=\'http://t.example/p.png\'><tr><td>Text</td></tr></table>',
 }
-
-// ---- NEW implementation ----
-const REMOTE_IMG_RE = /<img[^>]+src=["'](https?:\/\/[^"']+)["']/i
-const CSS_REMOTE_URL_RE = new RegExp(CSS_REMOTE_URL_PATTERN, 'i')
-const CSS_REMOTE_URL_GLOBAL_RE = new RegExp(CSS_REMOTE_URL_PATTERN, 'gi')
-const BG_ATTR_RE = /\bbackground\s*=\s*["'](https?:\/\/[^"']+)["']/i
-const BLOCK_IMG_RE = /(<img[^>]+)src=["'](https?:\/\/[^"']+)["']([^>]*>)/gi
-const BG_ATTR_GLOBAL_RE = /\bbackground\s*=\s*["'](https?:\/\/[^"']+)["']/gi
-
-function checkForRemoteImagesNew(html) {
-  if (!html) return false
-  if (REMOTE_IMG_RE.test(html)) return true
-  if (CSS_REMOTE_URL_RE.test(html)) return true
-  if (BG_ATTR_RE.test(html)) return true
-  return false
-}
-
-function processHtmlNew(html, blockImages) {
-  if (!html) return ''
-  let processed = html
-  if (blockImages) {
-    BLOCK_IMG_RE.lastIndex = 0
-    processed = processed.replace(
-      BLOCK_IMG_RE,
-      (match, before, src, after) => `${before}src="placeholder" data-blocked-src="${encodeURIComponent(src)}"${after}`
-    )
-    CSS_REMOTE_URL_GLOBAL_RE.lastIndex = 0
-    processed = processed.replace(CSS_REMOTE_URL_GLOBAL_RE, 'url()')
-    BG_ATTR_GLOBAL_RE.lastIndex = 0
-    processed = processed.replace(BG_ATTR_GLOBAL_RE, 'background=""')
-  }
-  return processed
-}
-
-const testCases = [
-  '',
-  '   ',
-  '<p>Hello world! No images here.</p>',
-  '<div>Just some text with an url http://example.com in plain text</div>',
-  '<img src="cid:logo@123" alt="CID logo" />',
-  '<img src="data:image/png;base64,iVBORw0KGgoAAAANS..." alt="Data URI" />',
-  '<img src="https://example.com/photo.jpg" alt="Remote photo" />',
-  '<img src="http://example.com/banner.png" />',
-  '<img class="banner" src=\'https://cdn.example.org/img.webp\' width="100">',
-  '<div style="background-image: url(https://example.com/bg.png);">Content</div>',
-  '<div style="background-image: url(\'https://example.com/bg.png\');">Single quote</div>',
-  '<div style="background-image: url(&quot;https://example.com/bg.png&quot;);">HTML entity quote</div>',
-  '<div style="background-image: url(&#39;https://example.com/bg.png&#39;);">Numeric hex entity quote</div>',
-  '<body background="https://example.com/wallpaper.jpg">Hello</body>',
-  '<table background=\'http://example.com/tile.png\'><tr><td>Tile</td></tr></table>',
-  '<div style="color: red; font-size: 14px;">Inline style without URL</div>',
-  '<div style="background: linear-gradient(to right, red, yellow);">Gradient background</div>',
-  '<img SRC="HTTPS://EXAMPLE.COM/UPPERCASE.JPG">',
-]
-
-// ---- Correctness tests ----
-for (const [idx, html] of testCases.entries()) {
-  test(`checkForRemoteImages old == new for case #${idx}`, () => {
-    assert.equal(checkForRemoteImagesNew(html), checkForRemoteImagesOld(html))
-  })
-
-  test(`processHtml(true) old == new for case #${idx}`, () => {
-    assert.equal(processHtmlNew(html, true), processHtmlOld(html, true))
+for (const [what, html] of Object.entries(remote)) {
+  test(`${what} is found and blocked`, () => {
+    assert.equal(hasRemoteImages(html), true)
+    const blocked = blockRemoteImages(html)
+    assert.equal(hasRemoteImages(blocked), false)
+    // The address may stay only encoded, for loading the image later.
+    assert.doesNotMatch(blocked, /https?:\/\/t\.example/i)
+    if (html.includes('Text')) assert.match(blocked, />Text</, 'the text stays')
   })
 }
 
-// ---- Benchmark & regression guard ----
-function bench(fn, iterations) {
-  for (let i = 0; i < 200; i++) fn() // warmup
-  const start = process.hrtime.bigint()
-  for (let i = 0; i < iterations; i++) fn()
-  const end = process.hrtime.bigint()
-  return Number(end - start) / 1_000_000 // ms
+test('every remote image in a mail is blocked, and again on the next mail', () => {
+  const html = remote['an image'] + remote['a CSS background'] + remote['an image over http'] + remote['a background attribute']
+  for (let i = 0; i < 3; i++) assert.doesNotMatch(blockRemoteImages(html), /https?:\/\/t\.example/i)
+})
+
+test('a blocked image shows the placeholder and remembers its address', () => {
+  const blocked = blockRemoteImages('<img src="https://t.example/p.gif?a=1&amp;b=2" alt="x">')
+  assert.ok(blocked.includes(`src="${BLOCKED_IMAGE_PLACEHOLDER}"`))
+  assert.equal(decodeURIComponent(blocked.match(/data-blocked-src="([^"]+)"/)[1]), 'https://t.example/p.gif?a=1&amp;b=2')
+})
+
+for (const [what, html] of Object.entries({
+  'nothing': '',
+  'plain text': '<p>Hello world</p>',
+  'an address in the text': '<p>See https://t.example/p.gif</p>',
+  'a link': '<a href="https://t.example/">Link</a>',
+  'an attached image': '<img src="cid:logo@123" alt="Logo">',
+  'an image inside the mail': '<img src="data:image/png;base64,AA">',
+  'a CSS gradient': '<div style="background: linear-gradient(red, blue)">Text</div>',
+})) {
+  test(`${what} is not remote and is left as it is`, () => {
+    assert.equal(hasRemoteImages(html), false)
+    assert.equal(blockRemoteImages(html), html)
+  })
 }
 
-const ITER = 5000
-function runOld() {
-  for (const html of testCases) {
-    checkForRemoteImagesOld(html)
-    processHtmlOld(html, true)
+test('an attached image gets the loading placeholder and keeps its id', () => {
+  for (let i = 0; i < 2; i++) {
+    assert.equal(placeholdCidImages('<p>Photo</p><img src="cid:img_1" alt="a"><img src=\'cid:img_2\'>', 'PLACE'),
+      '<p>Photo</p><img src="PLACE" data-cid="img_1" alt="a"><img src="PLACE" data-cid="img_2">')
   }
-}
+  assert.equal(placeholdCidImages('<img src="https://t.example/p.gif">', 'PLACE'), '<img src="https://t.example/p.gif">')
+})
 
-function runNew() {
-  for (const html of testCases) {
-    checkForRemoteImagesNew(html)
-    processHtmlNew(html, true)
-  }
-}
-
-test('pre-compiled remote image detection/blocking is faster than old implementation', () => {
-  const oldMs = bench(runOld, ITER)
-  const newMs = bench(runNew, ITER)
-  console.log(`EmailBody remote images old=${oldMs.toFixed(2)} ms, new=${newMs.toFixed(2)} ms over ${ITER} iterations (${(oldMs / newMs).toFixed(2)}x faster)`)
-  assert.ok(newMs < oldMs, `expected new (${newMs.toFixed(2)} ms) < old (${oldMs.toFixed(2)} ms)`)
-  // Generous threshold to avoid flaky failures on virtualized CI runners while guarding against regression
-  assert.ok(oldMs / newMs > 1.5, `expected >1.5x speedup, got ${(oldMs / newMs).toFixed(2)}x`)
+test('the reader uses this code', async () => {
+  const reader = await readFile(new URL('../src/lib/components/viewer/EmailBody.svelte', import.meta.url), 'utf8')
+  assert.match(reader, /blockRemoteImages\(processed\)/)
+  assert.match(reader, /placeholdCidImages\(html, loadingPlaceholder\)/)
+  assert.match(reader, /mailHasRemoteImages\(bodyHtml\)/)
 })

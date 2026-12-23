@@ -1,3 +1,4 @@
+import { indexFolders } from './folderIndex'
 import { clearCache } from './inlineAttachmentCache'
 import { contactPhotos } from './contactPhotos.svelte'
 import {
@@ -580,21 +581,7 @@ class AccountStore {
    * Built from all accounts and their folder trees whenever account data updates.
    */
   get folderIndex(): Record<string, folder.Folder> {
-    const index: Record<string, folder.Folder> = {}
-    const walk = (trees: folder.FolderTree[]) => {
-      for (const tree of trees) {
-        if (tree.folder) {
-          index[tree.folder.id] = tree.folder
-        }
-        if (tree.children && tree.children.length > 0) {
-          walk(tree.children)
-        }
-      }
-    }
-    for (const acc of this.accounts) {
-      if (acc.folders) walk(acc.folders)
-    }
-    return index
+    return indexFolders(this.accounts)
   }
 
   /**

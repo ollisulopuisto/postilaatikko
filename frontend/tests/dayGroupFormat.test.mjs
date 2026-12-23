@@ -76,51 +76,14 @@ test('month headings follow a system time-zone change on a month-boundary date',
   }
 })
 
-// ---- Performance regression guard ----
-function dayGroupForUncached(dateValue, lang) {
-  const date = dateValue ? new Date(dateValue) : new Date(0)
-  const month = new Intl.DateTimeFormat(lang || 'en', { month: 'long' }).format(date)
-  const monthLabel = `${month.charAt(0).toUpperCase()}${month.slice(1)}`
-  return { id: `month-${date.getFullYear()}-${date.getMonth()}`, label: monthLabel }
-}
-
-function bench(fn, iterations) {
-  for (let i = 0; i < 50; i++) fn() // warmup
-  const start = process.hrtime.bigint()
-  for (let i = 0; i < iterations; i++) fn()
-  const end = process.hrtime.bigint()
-  return Number(end - start) / 1_000_000 // ms
-}
-
-const ITERATIONS = 200
-const olderDates = [
-  '2026-03-15T12:00:00Z',
-  '2025-11-20T08:30:00Z',
-  '2024-02-29T14:15:00Z',
-  '2023-01-01T00:00:00Z',
-]
-
-test('dayGroupFor cached formatter is materially faster than uncached (>5x speedup)', () => {
-  const runOld = () => {
-    for (const d of olderDates) {
-      for (const l of ['fi', 'en']) {
-        dayGroupForUncached(d, l)
-      }
-    }
-  }
-  const runNew = () => {
-    for (const d of olderDates) {
-      for (const l of ['fi', 'en']) {
-        dayGroupFor(d, l, labels)
-      }
-    }
-  }
-
-  const oldMs = bench(runOld, ITERATIONS)
-  const newMs = bench(runNew, ITERATIONS)
-
-  console.log(`dayGroupFor uncached=${oldMs.toFixed(2)}ms cached=${newMs.toFixed(2)}ms over ${ITERATIONS} iterations`)
-  assert.ok(newMs < oldMs, `expected cached (${newMs}ms) < uncached (${oldMs}ms)`)
-  const speedup = oldMs / newMs
-  assert.ok(speedup > 5, `expected >5x speedup, got ${speedup.toFixed(2)}x`)
+// Building a formatter is the slow part. Counting them says the same as a
+// stopwatch did, on a busy computer too.
+test('one formatter per language serves the whole list', () => {
+  const Real = Intl.DateTimeFormat
+  let built = 0
+  Intl.DateTimeFormat = new Proxy(Real, { construct(target, args) { if (args[1]?.month) built++; return new target(...args) } })
+  try {
+    for (let i = 0; i < 100; i++) for (const lang of ['sv', 'da']) dayGroupFor(`2023-0${1 + (i % 9)}-15T12:00:00Z`, lang, labels)
+  } finally { Intl.DateTimeFormat = Real }
+  assert.equal(built, 2)
 })

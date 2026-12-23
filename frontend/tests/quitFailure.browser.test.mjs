@@ -12,7 +12,7 @@ test('quit failure recovery text stays readable in English and Finnish at narrow
   const server = await createServer({cacheDir:fileURLToPath(new URL(`../node_modules/.vite-test/${process.pid}/quitFailure`,import.meta.url)),
     root,
     plugins: [{ name: 'quit-toast-fixture', resolveId(id) { if (id === '/quit-mount.js') return id }, load(id) { if (id === '/quit-mount.js') return `export {mount} from 'svelte'; export {get} from 'svelte/store'` } }],
-    server: { host: '127.0.0.1', port: 5195, strictPort: true, fs: { allow: [root, realpathSync(join(root, 'node_modules'))] } },
+    server: { host: '127.0.0.1', port: 5507, strictPort: true, fs: { allow: [root, realpathSync(join(root, 'node_modules'))] } },
     logLevel: 'error',
   })
   await server.listen()
@@ -24,7 +24,7 @@ test('quit failure recovery text stays readable in English and Finnish at narrow
       const errors = []
       page.on('pageerror', e => errors.push(e.message))
       await page.route('**/quit-fixture', r => r.fulfill({ contentType: 'text/html', body: '<html data-theme="dark"><body style="background:#18191d"><div id="fixture"></div></body></html>' }))
-      await page.goto('http://127.0.0.1:5195/quit-fixture')
+      await page.goto('http://127.0.0.1:5507/quit-fixture')
       await page.evaluate(async lang => {
         await import('/src/app.css'); await import('/src/lib/iconify-offline.ts')
         const i18n = await import('/src/lib/i18n/index.ts')

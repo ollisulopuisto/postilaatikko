@@ -23,7 +23,7 @@ test('draft settings disclose attachment reads and upgrade legacy reply authoriz
       if (server.exitCode !== null || i === 99) throw new Error(log)
       await delay(100)
     }
-    browser = await chromium.launch({ ...(process.env.POSTI_CHROMIUM_BUNDLED ? {} : { executablePath: process.env.CHROME_BIN || '/usr/bin/google-chrome-stable' }), headless: true, args: ['--no-sandbox'] })
+    browser = await chromium.launch({ executablePath: process.env.POSTI_CHROMIUM_BUNDLED ? undefined : '/usr/bin/google-chrome-stable', headless: true, args: ['--no-sandbox'] })
     const page = await browser.newPage({ viewport: { width: 1050, height: 1100 } })
     const errors = []
     page.on('pageerror', error => errors.push(error.message))

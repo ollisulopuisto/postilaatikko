@@ -1,12 +1,14 @@
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 
 class IdentityUninstallTests(unittest.TestCase):
+    @unittest.skipUnless(sys.platform.startswith('linux'), 'the script refuses other systems; CI runs it')
     def test_shell_uninstall_removes_own_dangling_alias(self):
         with tempfile.TemporaryDirectory() as directory:
             home = Path(directory)
