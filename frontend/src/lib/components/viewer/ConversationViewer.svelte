@@ -379,7 +379,7 @@
   function handleReadOnLeave() {
     clearMarkAsReadTimer()
     const delay = getMarkAsReadDelay()
-    if (deferMarkAsReadUntilLeave || delay === -2) {
+    if (!handedOverToTab && (deferMarkAsReadUntilLeave || delay === -2)) {
       finalizeReadOnLeave()
     } else {
       pendingReadOnLeave.clear()
@@ -388,9 +388,9 @@
 
   /** The same thread goes on in a tab, so nobody has left it: the tab's viewer
    * marks it read when the user leaves that. */
+  let handedOverToTab = false
   export function handOverToTab() {
-    clearMarkAsReadTimer()
-    pendingReadOnLeave.clear()
+    handedOverToTab = true
   }
 
   export function prepareForSuspend() {
@@ -609,12 +609,17 @@
   // Snapshots are shared across viewer mounts and bounded by count and size so
   // tab switches stay fast without retaining every opened thread indefinitely.
 
+  let loadedThread = ''
+
   // Load conversation when threadId changes
   $effect(() => {
     // Props have already changed by the time this effect runs, so finalizing
     // here cannot reorder the list before the next conversation is selected.
-    handleReadOnLeave()
+    // Loading the same thread again is not leaving it.
     const targetAccountId = accountId
+    const nextThread = JSON.stringify([targetAccountId, folderId, threadId])
+    if (nextThread !== loadedThread) untrack(handleReadOnLeave)
+    loadedThread = nextThread
     viewGeneration++
 
     // Check if we have a recent snapshot for instant display
@@ -669,6 +674,7 @@
       handleReadOnLeave()
       return
     }
+    handedOverToTab = false
     // A hidden embedded reader stays mounted to retain its inline draft.
     // Resume read policy when it becomes visible without reloading the thread.
     untrack(() => {
