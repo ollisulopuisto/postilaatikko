@@ -40,7 +40,7 @@ func TestApplyLabelsRenamesActionsAndSubmenus(t *testing.T) {
 }
 
 // Every catalog entry can be named in another language: actions have an id
-// and every submenu (except the system Window menu) has a label key.
+// and every submenu (except Window, named through Labels.System) has a label key.
 func TestEverySubmenuHasALabelKey(t *testing.T) {
 	var walk func([]Item)
 	walk = func(items []Item) {
@@ -64,5 +64,26 @@ func TestContextMenuTitleKeepsTranslationAcrossViews(t *testing.T) {
 		if c.taskMenu.Label != want {
 			t.Fatalf("view %s: menu title %q, want %q", view, c.taskMenu.Label, want)
 		}
+	}
+}
+
+// Wails writes the Window and app menus in English (owner 2026-12-23). Their
+// app-language names travel by action, reach AppKit with the shortcut hints,
+// and stay when a later message leaves them out.
+func TestApplyLabelsKeepsNamesForTheSystemMenus(t *testing.T) {
+	c := New()
+	names := map[string]string{"window": "Ikkuna", "performMiniaturize:": "Pienennä", "performZoom:": " "}
+	if !c.ApplyLabels(Labels{System: names}) {
+		t.Fatal("system names were not applied")
+	}
+	if c.ApplyLabels(Labels{System: names}) {
+		t.Fatal("re-applying the same names must report no change")
+	}
+	got := c.decoration().System
+	if got["window"] != "Ikkuna" || got["performMiniaturize:"] != "Pienennä" {
+		t.Fatalf("names for AppKit: %v", got)
+	}
+	if _, ok := got["performZoom:"]; ok {
+		t.Fatal("an empty name must leave the English one")
 	}
 }

@@ -85,15 +85,37 @@ static void decorateMenu(NSMenu *menu, NSArray *definitions) {
     objc_setAssociatedObject(menu, &shortcutHintsKey, hints, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 
+// Wails writes its app and Window menus in English on every rebuild. Rename
+// them by action, which no catalog item shares; anything unnamed stays as is.
+static void nameSystemMenus(NSMenu *root, NSDictionary *names) {
+    if (![names isKindOfClass:[NSDictionary class]]) return;
+    for (NSMenuItem *top in root.itemArray) {
+        for (NSMenuItem *item in top.submenu.itemArray) {
+            if (!item.action) continue;
+            NSString *name = names[NSStringFromSelector(item.action)];
+            if (name.length) item.title = name;
+            if (item.action != @selector(performMiniaturize:)) continue;
+            NSString *window = names[@"window"];
+            if (window.length) { top.title = window; top.submenu.title = window; }
+        }
+    }
+}
+
 // Wails queues whole-menu replacement on the main queue. Follow it on that same
 // queue and capture the current tree, including contextual Event/Contact menus.
 void postilaatikkoDecorateMenu(const char *json) {
     @autoreleasepool {
     NSData *data = [[NSString stringWithUTF8String:json] dataUsingEncoding:NSUTF8StringEncoding];
-    NSArray *definitions = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
+    NSDictionary *decoration = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
+    if (![decoration isKindOfClass:[NSDictionary class]]) return;
+    NSArray *definitions = decoration[@"hints"];
+    NSDictionary *names = decoration[@"system"];
     if (![definitions isKindOfClass:[NSArray class]]) return;
     dispatch_async(dispatch_get_main_queue(), ^{
-        @autoreleasepool { decorateMenu(NSApp.mainMenu, definitions); }
+        @autoreleasepool {
+            decorateMenu(NSApp.mainMenu, definitions);
+            nameSystemMenus(NSApp.mainMenu, names);
+        }
     });
     }
 }

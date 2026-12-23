@@ -16,7 +16,7 @@ import (
 
 func (c *Controller) refreshNativeHints() {
 	c.mu.Lock()
-	data, err := json.Marshal(c.hintTree(c.menu.Items))
+	data, err := json.Marshal(c.decoration())
 	c.mu.Unlock()
 	if err != nil {
 		return
