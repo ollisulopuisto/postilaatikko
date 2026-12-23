@@ -451,6 +451,8 @@ export function GetMessageListSortOrder():Promise<string>;
 
 export function GetMessageSource(arg1:string):Promise<string>;
 
+export function GetMessageSourceForAccount(arg1:string,arg2:string):Promise<string>;
+
 export function GetMessages(arg1:string,arg2:string,arg3:number,arg4:number):Promise<Array<message.MessageHeader>>;
 
 export function GetMicrosoftSharedMailboxes(arg1:string):Promise<Array<account.Account>>;
@@ -864,6 +866,8 @@ export function SaveEncryptedAttachmentAs(arg1:string,arg2:string):Promise<strin
 export function SavePendingOAuthTokens(arg1:string):Promise<void>;
 
 export function SaveQuickReply(arg1:settings.QuickReply):Promise<settings.QuickReply>;
+
+export function SaveMessageSource(arg1:string,arg2:string,arg3:string):Promise<string>;
 
 export function SaveSendLaterConfig(arg1:scheduledsend.ClientConfig):Promise<void>;
 

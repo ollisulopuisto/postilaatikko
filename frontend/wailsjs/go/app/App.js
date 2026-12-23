@@ -838,6 +838,10 @@ export function GetMessageSource(arg1) {
   return window['go']['app']['App']['GetMessageSource'](arg1);
 }
 
+export function GetMessageSourceForAccount(arg1, arg2) {
+  return window['go']['app']['App']['GetMessageSourceForAccount'](arg1, arg2);
+}
+
 export function GetMessages(arg1, arg2, arg3, arg4) {
   return window['go']['app']['App']['GetMessages'](arg1, arg2, arg3, arg4);
 }
@@ -1664,6 +1668,10 @@ export function SavePendingOAuthTokens(arg1) {
 
 export function SaveQuickReply(arg1) {
   return window['go']['app']['App']['SaveQuickReply'](arg1);
+}
+
+export function SaveMessageSource(arg1, arg2, arg3) {
+  return window['go']['app']['App']['SaveMessageSource'](arg1, arg2, arg3);
 }
 
 export function SaveSendLaterConfig(arg1) {
