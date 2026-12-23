@@ -2892,10 +2892,6 @@
                       <!-- Attachments -->
                       {#if msg.hasAttachments || (pgpResults[msg.id]?.attachments?.length ?? 0) > 0 || (smimeResults[msg.id]?.attachments?.length ?? 0) > 0}
                         <div class="border-t border-border pt-4 mt-4">
-                          <h3 class="text-sm font-medium text-foreground mb-3 flex items-center gap-2">
-                            <Icon icon="lucide:paperclip" class="w-4 h-4" />
-                            {$_('viewer.attachments')}
-                          </h3>
                           <AttachmentList
                             accountId={msg.accountId || accountId || ''}
                             messageId={msg.cachedBodySourceId || msg.id}
