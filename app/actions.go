@@ -220,7 +220,7 @@ func (a *App) setReadStatus(messageIDs []string, isRead bool) error {
 	})
 
 	// Update folder unread counts in background to avoid blocking other DB operations
-	go func() {
+	a.background.Go(func() {
 		defer recoverPanic("app.actions", "update folder counts")
 		folderCounts := make(map[string]int)
 		changedFolders := map[string]struct{}{}
@@ -253,11 +253,11 @@ func (a *App) setReadStatus(messageIDs []string, isRead bool) error {
 		if len(folderCounts) > 0 {
 			a.emitRuntimeEvent("folders:countsChanged", folderCounts)
 		}
-	}()
+	})
 
 	// Sync to IMAP in background with retry
 	if !serviceHandled {
-		go func() {
+		a.background.Go(func() {
 			defer recoverPanic("app.actions", "sync flags to IMAP")
 			for folderID, msgs := range byFolder {
 				var err error
@@ -273,7 +273,7 @@ func (a *App) setReadStatus(messageIDs []string, isRead bool) error {
 					log.Error().Err(err).Str("folderID", folderID).Msg("Failed to sync read flags to IMAP after 3 attempts")
 				}
 			}
-		}()
+		})
 	}
 
 	// Read-flag changes are intentionally NOT pushed onto the undo stack.

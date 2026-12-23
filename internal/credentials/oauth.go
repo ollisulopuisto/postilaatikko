@@ -5,11 +5,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/ollisulopuisto/postilaatikko/internal/osvault"
 	"slices"
 	"time"
 
 	"github.com/ollisulopuisto/postilaatikko/internal/oauth2"
-	gokeyring "github.com/zalando/go-keyring"
 )
 
 // OAuthTokens represents OAuth2 tokens and metadata for an account
@@ -309,7 +309,7 @@ func (s *Store) setOAuthAccessToken(accountID, token string) error {
 
 	// Try OS keyring first
 	if s.keyringEnabled {
-		err := gokeyring.Set(serviceName, accountID+":access_token", token)
+		err := osvault.Set(accountID+":access_token", token)
 		if err == nil {
 			// Clear fallback storage
 			s.execCleanup("UPDATE accounts SET encrypted_access_token = NULL WHERE id = ?", accountID)
@@ -335,11 +335,11 @@ func (s *Store) setOAuthAccessToken(accountID, token string) error {
 func (s *Store) getOAuthAccessToken(accountID string) (string, error) {
 	// Try OS keyring first
 	if s.keyringEnabled {
-		token, err := gokeyring.Get(serviceName, accountID+":access_token")
+		token, err := osvault.Get(accountID + ":access_token")
 		if err == nil {
 			return token, nil
 		}
-		if err != gokeyring.ErrNotFound {
+		if err != osvault.ErrNotFound {
 			s.log.Warn().Err(err).Msg("Error reading access token from keyring, trying fallback")
 		}
 	}
@@ -369,7 +369,7 @@ func (s *Store) setOAuthRefreshToken(accountID, token string) error {
 
 	// Try OS keyring first
 	if s.keyringEnabled {
-		err := gokeyring.Set(serviceName, accountID+":refresh_token", token)
+		err := osvault.Set(accountID+":refresh_token", token)
 		if err == nil {
 			// Clear fallback storage
 			s.execCleanup("UPDATE accounts SET encrypted_refresh_token = NULL WHERE id = ?", accountID)
@@ -395,11 +395,11 @@ func (s *Store) setOAuthRefreshToken(accountID, token string) error {
 func (s *Store) getOAuthRefreshToken(accountID string) (string, error) {
 	// Try OS keyring first
 	if s.keyringEnabled {
-		token, err := gokeyring.Get(serviceName, accountID+":refresh_token")
+		token, err := osvault.Get(accountID + ":refresh_token")
 		if err == nil {
 			return token, nil
 		}
-		if err != gokeyring.ErrNotFound {
+		if err != osvault.ErrNotFound {
 			s.log.Warn().Err(err).Msg("Error reading refresh token from keyring, trying fallback")
 		}
 	}
@@ -612,7 +612,7 @@ func (s *Store) setContactSourceAccessToken(sourceID, token string) error {
 
 	// Try OS keyring first
 	if s.keyringEnabled {
-		err := gokeyring.Set(serviceName, "contact_source:"+sourceID+":access_token", token)
+		err := osvault.Set("contact_source:"+sourceID+":access_token", token)
 		if err == nil {
 			// Clear fallback storage
 			s.execCleanup("UPDATE contact_sources SET encrypted_access_token = NULL WHERE id = ?", sourceID)
@@ -638,11 +638,11 @@ func (s *Store) setContactSourceAccessToken(sourceID, token string) error {
 func (s *Store) getContactSourceAccessToken(sourceID string) (string, error) {
 	// Try OS keyring first
 	if s.keyringEnabled {
-		token, err := gokeyring.Get(serviceName, "contact_source:"+sourceID+":access_token")
+		token, err := osvault.Get("contact_source:" + sourceID + ":access_token")
 		if err == nil {
 			return token, nil
 		}
-		if err != gokeyring.ErrNotFound {
+		if err != osvault.ErrNotFound {
 			s.log.Warn().Err(err).Msg("Error reading contact source access token from keyring, trying fallback")
 		}
 	}
@@ -672,7 +672,7 @@ func (s *Store) setContactSourceRefreshToken(sourceID, token string) error {
 
 	// Try OS keyring first
 	if s.keyringEnabled {
-		err := gokeyring.Set(serviceName, "contact_source:"+sourceID+":refresh_token", token)
+		err := osvault.Set("contact_source:"+sourceID+":refresh_token", token)
 		if err == nil {
 			// Clear fallback storage
 			s.execCleanup("UPDATE contact_sources SET encrypted_refresh_token = NULL WHERE id = ?", sourceID)
@@ -698,11 +698,11 @@ func (s *Store) setContactSourceRefreshToken(sourceID, token string) error {
 func (s *Store) getContactSourceRefreshToken(sourceID string) (string, error) {
 	// Try OS keyring first
 	if s.keyringEnabled {
-		token, err := gokeyring.Get(serviceName, "contact_source:"+sourceID+":refresh_token")
+		token, err := osvault.Get("contact_source:" + sourceID + ":refresh_token")
 		if err == nil {
 			return token, nil
 		}
-		if err != gokeyring.ErrNotFound {
+		if err != osvault.ErrNotFound {
 			s.log.Warn().Err(err).Msg("Error reading contact source refresh token from keyring, trying fallback")
 		}
 	}

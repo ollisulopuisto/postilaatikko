@@ -1752,6 +1752,10 @@
     }
   },
   "sendLater": {
+    "cancelledKept": "Not sent. The message is in Drafts.",
+    "textAtRisk": "The message is still scheduled: it could not be saved as a draft first. If you cancel anyway, its text is lost.",
+    "cancelAnyway": "Cancel anyway",
+    "keepScheduled": "Keep scheduled",
     "inThread": {
       "label": "Will be sent {when}",
       "changeTime": "Change time",

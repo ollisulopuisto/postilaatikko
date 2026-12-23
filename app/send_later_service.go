@@ -306,6 +306,8 @@ func (a *App) updateServiceScheduledMessage(ctx context.Context, id, action stri
 	}
 	switch action {
 	case "cancel":
+		return a.cancelKeepingText(ctx, api, id)
+	case "cancel_discard":
 		result.Job, err = sendlaterservice.Cancel(ctx, api, id)
 	case "refresh":
 		result.Job, err = sendlaterservice.Refresh(ctx, api, id)

@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"github.com/ollisulopuisto/postilaatikko/internal/osvault"
 	"os"
 	"path/filepath"
 	"sync"
@@ -12,10 +13,7 @@ import (
 	"github.com/ollisulopuisto/postilaatikko/internal/crypto"
 	"github.com/ollisulopuisto/postilaatikko/internal/logging"
 	"github.com/rs/zerolog"
-	gokeyring "github.com/zalando/go-keyring"
 )
-
-const serviceName = "aerion"
 
 const (
 	credentialStorageKeyring  = "keyring"
@@ -101,17 +99,17 @@ func NewStore(db *sql.DB, dataDir string) (*Store, error) {
 
 // testKeyring checks if the OS keyring is available and functional
 func testKeyring() bool {
-	testKey := "aerion-test-keyring-check"
+	testKey := "postilaatikko-keyring-check"
 	testValue := "test"
 
 	// Try to set a test value
-	err := gokeyring.Set(serviceName, testKey, testValue)
+	err := osvault.Set(testKey, testValue)
 	if err != nil {
 		return false
 	}
 
 	// Clean up test value
-	if err := gokeyring.Delete(serviceName, testKey); err != nil {
+	if err := osvault.Delete(testKey); err != nil {
 		log := logging.WithComponent("credentials")
 		log.Warn().Msg("Failed to remove keyring probe")
 	}
@@ -127,7 +125,7 @@ func (s *Store) SetPassword(accountID, password string) error {
 
 	// Try OS keyring first if available
 	if s.keyringEnabled {
-		err := gokeyring.Set(serviceName, accountID, password)
+		err := osvault.Set(accountID, password)
 		if err == nil {
 			s.log.Debug().Str("account_id", accountID).Msg("Password stored in OS keyring")
 			if _, err := s.db.Exec("UPDATE accounts SET encrypted_password = NULL, password_storage = ? WHERE id = ?", credentialStorageKeyring, accountID); err != nil {
@@ -175,14 +173,14 @@ func (s *Store) GetPassword(accountID string) (string, error) {
 	}
 
 	if s.keyringEnabled {
-		password, err := gokeyring.Get(serviceName, accountID)
+		password, err := osvault.Get(accountID)
 		if err == nil {
 			if password == "" {
 				return "", ErrCredentialNotFound
 			}
 			return password, nil
 		}
-		if err != gokeyring.ErrNotFound {
+		if err != osvault.ErrNotFound {
 			s.log.Warn().Err(err).Msg("Error reading from OS keyring, trying fallback")
 		}
 	}
@@ -242,7 +240,7 @@ func (s *Store) SetSMTPPassword(accountID, password string) error {
 	}
 
 	if s.keyringEnabled {
-		err := gokeyring.Set(serviceName, smtpPasswordKeyringKey(accountID), password)
+		err := osvault.Set(smtpPasswordKeyringKey(accountID), password)
 		if err == nil {
 			s.log.Debug().Str("account_id", accountID).Msg("SMTP password stored in OS keyring")
 			if _, err := s.db.Exec("UPDATE accounts SET encrypted_smtp_password = NULL, smtp_password_storage = ? WHERE id = ?", credentialStorageKeyring, accountID); err != nil {
@@ -289,14 +287,14 @@ func (s *Store) GetSMTPPassword(accountID string) (string, error) {
 	}
 
 	if s.keyringEnabled {
-		password, err := gokeyring.Get(serviceName, smtpPasswordKeyringKey(accountID))
+		password, err := osvault.Get(smtpPasswordKeyringKey(accountID))
 		if err == nil {
 			if password == "" {
 				return "", ErrCredentialNotFound
 			}
 			return password, nil
 		}
-		if err != gokeyring.ErrNotFound {
+		if err != osvault.ErrNotFound {
 			s.log.Warn().Err(err).Msg("Error reading SMTP password from OS keyring, trying fallback")
 		}
 	}
@@ -330,13 +328,13 @@ func (s *Store) captureAccountCredential(accountID string, smtp bool) (Credentia
 		return snapshot, nil
 	}
 	snapshot.keyringKnown = true
-	value, err := gokeyring.Get(serviceName, key)
+	value, err := osvault.Get(key)
 	if err == nil {
 		snapshot.keyringPresent = true
 		snapshot.keyringValue = value
 		return snapshot, nil
 	}
-	if errors.Is(err, gokeyring.ErrNotFound) {
+	if errors.Is(err, osvault.ErrNotFound) {
 		return snapshot, nil
 	}
 	return CredentialSnapshot{}, fmt.Errorf("capture keyring credential: %w", err)
@@ -412,12 +410,12 @@ func (s *Store) restoreSnapshotKeyring(key string, snapshot CredentialSnapshot) 
 		return nil
 	}
 	if snapshot.keyringPresent {
-		if err := gokeyring.Set(serviceName, key, snapshot.keyringValue); err != nil {
+		if err := osvault.Set(key, snapshot.keyringValue); err != nil {
 			return fmt.Errorf("restore keyring credential: %w", err)
 		}
 		return nil
 	}
-	if err := gokeyring.Delete(serviceName, key); err != nil && !errors.Is(err, gokeyring.ErrNotFound) {
+	if err := osvault.Delete(key); err != nil && !errors.Is(err, osvault.ErrNotFound) {
 		return fmt.Errorf("remove keyring credential: %w", err)
 	}
 	return nil
@@ -462,7 +460,7 @@ func (s *Store) SetSMIMEPrivateKey(certID string, privateKeyPEM []byte) error {
 
 	// Try OS keyring first if available
 	if s.keyringEnabled {
-		err := gokeyring.Set(serviceName, keyringKey, string(privateKeyPEM))
+		err := osvault.Set(keyringKey, string(privateKeyPEM))
 		if err == nil {
 			s.log.Debug().Str("cert_id", certID).Msg("S/MIME private key stored in OS keyring")
 			s.clearSMIMEDBPrivateKey(certID)
@@ -495,11 +493,11 @@ func (s *Store) GetSMIMEPrivateKey(certID string) ([]byte, error) {
 
 	// Try OS keyring first if available
 	if s.keyringEnabled {
-		key, err := gokeyring.Get(serviceName, keyringKey)
+		key, err := osvault.Get(keyringKey)
 		if err == nil {
 			return []byte(key), nil
 		}
-		if err != gokeyring.ErrNotFound {
+		if err != osvault.ErrNotFound {
 			s.log.Warn().Err(err).Msg("Error reading S/MIME key from OS keyring, trying fallback")
 		}
 	}
@@ -557,7 +555,7 @@ func (s *Store) SetPGPPrivateKey(keyID string, armoredKey []byte) error {
 
 	// Try OS keyring first if available
 	if s.keyringEnabled {
-		err := gokeyring.Set(serviceName, keyringKey, string(armoredKey))
+		err := osvault.Set(keyringKey, string(armoredKey))
 		if err == nil {
 			s.log.Debug().Str("key_id", keyID).Msg("PGP private key stored in OS keyring")
 			s.clearPGPDBPrivateKey(keyID)
@@ -590,11 +588,11 @@ func (s *Store) GetPGPPrivateKey(keyID string) ([]byte, error) {
 
 	// Try OS keyring first if available
 	if s.keyringEnabled {
-		key, err := gokeyring.Get(serviceName, keyringKey)
+		key, err := osvault.Get(keyringKey)
 		if err == nil {
 			return []byte(key), nil
 		}
-		if err != gokeyring.ErrNotFound {
+		if err != osvault.ErrNotFound {
 			s.log.Warn().Err(err).Msg("Error reading PGP key from OS keyring, trying fallback")
 		}
 	}
@@ -669,7 +667,7 @@ func (s *Store) trySetExtensionSecretInKeyring(extension, key, value string) boo
 		return false
 	}
 	keyringKey := "ext:" + extension + ":" + key
-	if err := gokeyring.Set(serviceName, keyringKey, value); err != nil {
+	if err := osvault.Set(keyringKey, value); err != nil {
 		s.log.Warn().Err(err).Str("extension", extension).Str("key", key).
 			Msg("Failed to store extension secret in OS keyring, falling back to encrypted DB")
 		return false
@@ -754,11 +752,11 @@ func (s *Store) GetExtensionSecret(extension, key string) (string, error) {
 		// missing; the caller will prompt the user to re-enter.
 		return "", nil
 	}
-	value, kerr := gokeyring.Get(serviceName, "ext:"+extension+":"+key)
+	value, kerr := osvault.Get("ext:" + extension + ":" + key)
 	if kerr == nil {
 		return value, nil
 	}
-	if kerr == gokeyring.ErrNotFound {
+	if kerr == osvault.ErrNotFound {
 		return "", nil
 	}
 	return "", fmt.Errorf("read extension secret from keyring: %w", kerr)
@@ -772,8 +770,8 @@ func (s *Store) DeleteExtensionSecret(extension, key string) error {
 		return fmt.Errorf("credentials: extension and key required")
 	}
 	if s.keyringEnabled {
-		err := gokeyring.Delete(serviceName, "ext:"+extension+":"+key)
-		if err != nil && err != gokeyring.ErrNotFound {
+		err := osvault.Delete("ext:" + extension + ":" + key)
+		if err != nil && err != osvault.ErrNotFound {
 			s.log.Warn().Err(err).Str("extension", extension).Str("key", key).
 				Msg("Failed to delete extension secret from keyring")
 		}
@@ -818,8 +816,8 @@ func (s *Store) DeleteAllExtensionSecrets(extension string) error {
 
 	if s.keyringEnabled {
 		for _, k := range keys {
-			derr := gokeyring.Delete(serviceName, "ext:"+extension+":"+k)
-			if derr != nil && derr != gokeyring.ErrNotFound {
+			derr := osvault.Delete("ext:" + extension + ":" + k)
+			if derr != nil && derr != osvault.ErrNotFound {
 				s.log.Warn().Err(derr).Str("extension", extension).Str("key", k).
 					Msg("Failed to delete extension secret from keyring")
 			}
@@ -840,7 +838,7 @@ func (s *Store) SetCardDAVPassword(sourceID, password string) error {
 
 	// Try OS keyring first if available
 	if s.keyringEnabled {
-		err := gokeyring.Set(serviceName, "carddav:"+sourceID, password)
+		err := osvault.Set("carddav:"+sourceID, password)
 		if err == nil {
 			s.log.Debug().Str("source_id", sourceID).Msg("CardDAV password stored in OS keyring")
 			// Clear any fallback storage
@@ -889,11 +887,11 @@ func (s *Store) GetCardDAVPassword(sourceID string) (string, error) {
 	}
 
 	if s.keyringEnabled {
-		password, err := gokeyring.Get(serviceName, "carddav:"+sourceID)
+		password, err := osvault.Get("carddav:" + sourceID)
 		if err == nil {
 			return password, nil
 		}
-		if err != gokeyring.ErrNotFound {
+		if err != osvault.ErrNotFound {
 			s.log.Warn().Err(err).Msg("Error reading CardDAV password from OS keyring, trying fallback")
 		}
 	}
@@ -924,13 +922,13 @@ func (s *Store) execCleanup(query string, args ...any) {
 	}
 }
 func (s *Store) deleteKeyringEntry(key string) {
-	if err := gokeyring.Delete(serviceName, key); err != nil && !errors.Is(err, gokeyring.ErrNotFound) {
+	if err := osvault.Delete(key); err != nil && !errors.Is(err, osvault.ErrNotFound) {
 		s.log.Warn().Msg("Failed to delete credential from OS keyring")
 	}
 }
 
 func (s *Store) deleteKeyringEntryStrict(key string) error {
-	if err := gokeyring.Delete(serviceName, key); err != nil && !errors.Is(err, gokeyring.ErrNotFound) {
+	if err := osvault.Delete(key); err != nil && !errors.Is(err, osvault.ErrNotFound) {
 		return err
 	}
 	return nil

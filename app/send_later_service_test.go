@@ -411,7 +411,7 @@ func (f *fakeScheduledManager) CancelScheduledSend(_ context.Context, id string)
 	return &v1.ScheduledSendStatus{ID: id, State: "cancelled"}, f.err
 }
 func (*fakeScheduledManager) GetScheduledSendContent(context.Context, string) (*v1.ScheduledSendContent, error) {
-	return nil, errors.New("not used")
+	return nil, &automationclient.APIError{StatusCode: http.StatusNotFound, Fault: v1.NewFault(v1.CodeNotFound, "not pending", false, nil)}
 }
 
 func (f *fakeScheduledManager) RescheduleScheduledSend(_ context.Context, id string, _ time.Time) (*v1.ScheduledSendStatus, error) {
