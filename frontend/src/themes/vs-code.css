@@ -12,7 +12,7 @@
     --surface-panel: hsl(0 0% 100%);                 /* editor.background #FFFFFF */
     --surface-raised: hsl(0 0% 100%);              /* editor.background */
     --accent: hsl(209 100% 36%);           /* button.background #005FB8 — VS Code blue */
-    --text-on-accent: hsl(0 0% 100%);
+    --text-on-accent-fill: hsl(0 0% 100%);
     --surface-sunken: hsl(0 0% 90%);             /* button.secondaryBackground #E5E5E5 */
     --text-secondary: hsl(0 0% 38%);      /* activityBar.inactiveForeground #616161 */
     --surface-hover: hsl(0 0% 90%);
@@ -47,7 +47,7 @@
     --surface-panel: hsl(0 0% 12%);                  /* editor.background — flat */
     --surface-raised: hsl(0 0% 13%);               /* editorWidget.background #202020 */
     --accent: hsl(208 100% 42%);           /* button.background #0078D4 — VS Code blue */
-    --text-on-accent: hsl(0 0% 100%);
+    --text-on-accent-fill: hsl(0 0% 100%);
     --surface-sunken: hsl(0 0% 19%);             /* dropdown.background #313131 */
     --text-secondary: hsl(0 0% 53%);      /* activityBar.inactiveForeground #868686 */
     --surface-hover: hsl(0 0% 19%);

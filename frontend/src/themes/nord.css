@@ -14,7 +14,7 @@
     --surface-panel: hsl(219 28% 95%);                   /* nord6 */
     --surface-raised: hsl(219 28% 95%);                /* nord6 */
     --accent: hsl(213 32% 52%);                /* nord10 #5E81AC — Frost dark blue */
-    --text-on-accent: hsl(219 28% 95%);     /* nord6 */
+    --text-on-accent-fill: hsl(219 28% 95%);     /* nord6 */
     --surface-sunken: hsl(219 27% 92%);              /* nord5 #E5E9F0 */
     --text-secondary: hsl(220 17% 36%);       /* nord3 #4C566A */
     --surface-hover: hsl(219 27% 92%);                 /* nord5 */
@@ -51,7 +51,7 @@
     --surface-panel: hsl(220 16% 22%);                   /* nord0 */
     --surface-raised: hsl(220 16% 22%);                /* nord0 */
     --accent: hsl(193 43% 67%);                /* nord8 #88C0D0 — Frost light blue */
-    --text-on-accent: hsl(220 16% 22%);     /* nord0 — dark text on light Frost */
+    --text-on-accent-fill: hsl(220 16% 22%);     /* nord0 — dark text on light Frost */
     --surface-sunken: hsl(222 16% 28%);              /* nord1 #3B4252 */
     --text-secondary: hsl(219 28% 88%);       /* nord4 #D8DEE9 — dimmer than fg (nord6) */
     --surface-hover: hsl(222 16% 28%);                 /* nord1 */

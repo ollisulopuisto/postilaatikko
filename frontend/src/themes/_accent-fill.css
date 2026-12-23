@@ -1,0 +1,14 @@
+/* Selkeä, owner 2026-12-13 (option C): a filled button is the accent itself,
+   and the text on it is black or white, whichever has more contrast. Lab's
+   lightness is a function of luminance alone, and black wins from 49.4 up.
+   Unlayered and imported last, so it covers every theme family. */
+[data-theme]:not([data-theme="light"]):not([data-theme="dark"]) {
+  --accent-fill: var(--accent);
+  --accent-fill-hover: color-mix(in oklab, var(--accent) 88%, var(--text));
+}
+@supports (color: lab(from red l a b)) {
+  :root,
+  [data-theme] {
+    --text-on-accent-fill: lab(from var(--accent-fill) calc((49.4 - l) * 1000) 0 0);
+  }
+}

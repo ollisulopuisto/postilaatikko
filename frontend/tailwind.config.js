@@ -20,7 +20,8 @@ export default {
         ring: token('--focus-ring'),
         background: token('--surface-app'),
         foreground: token('--text'),
-        primary: { DEFAULT: token('--accent'), foreground: token('--text-on-accent') },
+        // Text and outlines in the accent; fills are set in backgroundColor below.
+        primary: { DEFAULT: token('--accent'), foreground: token('--text-on-accent-fill') },
         secondary: { DEFAULT: token('--surface-sunken'), foreground: token('--text') },
         destructive: { DEFAULT: token('--danger'), foreground: token('--text-on-danger') },
         muted: { DEFAULT: token('--surface-sunken'), foreground: token('--text-secondary') },
@@ -32,6 +33,7 @@ export default {
         starred: '#eab308',
         archived: '#6b7280',
       },
+      backgroundColor: { primary: { DEFAULT: token('--accent-fill'), foreground: token('--text-on-accent-fill') } },
       // Selkeä scales (step 2): corners and shadows are tokens from
       // src/themes/selkea-tokens-vars.css. sm/md keep today's sizes; lg grows
       // 8 -> 10 px, xl/2xl settle on lg. shadow-sm and shadow stay Tailwind's
@@ -52,29 +54,8 @@ export default {
         xl: 'var(--shadow-raised)',
         '2xl': 'var(--shadow-dialog)',
       },
-      fontFamily: {
-        sans: [
-          'Inter',
-          'system-ui',
-          '-apple-system',
-          'BlinkMacSystemFont',
-          'Segoe UI',
-          'Roboto',
-          'Helvetica Neue',
-          'Arial',
-          'sans-serif',
-        ],
-        mono: [
-          'ui-monospace',
-          'SFMono-Regular',
-          'Menlo',
-          'Monaco',
-          'Consolas',
-          'Liberation Mono',
-          'Courier New',
-          'monospace',
-        ],
-      },
+      // The system font only (Selkeä, owner 2026-12-12).
+      fontFamily: { sans: 'var(--font-ui)', mono: 'var(--font-mono)' },
       fontSize: {
         '2xs': ['0.625rem', { lineHeight: '0.75rem' }],
       },

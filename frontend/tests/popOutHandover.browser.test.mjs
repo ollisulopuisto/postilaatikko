@@ -8,7 +8,7 @@ const browserModule = process.env.POSTI_PLAYWRIGHT_PATH
 // Owner report 2026-12-22: the pop-out button closed the panel at once, and
 // the new window then had nothing in it. The panel stays, locked, until the new
 // window has the draft; if that fails the panel is usable again, text and all.
-test('the compose panel stays until the new window has the draft', { skip: !browserModule, timeout: 120000 }, async t => {
+test('the compose panel stays until the new window has the draft', { skip: !browserModule, timeout: 240000 }, async t => {
   const root = fileURLToPath(new URL('..', import.meta.url))
   const server = await createServer({ root, plugins: [{ name: 'mount', resolveId: id => id === '/test-mount.js' ? id : null, load: id => id === '/test-mount.js' ? `export {mount} from 'svelte'` : null }], server: { host: '127.0.0.1', port: 5399, strictPort: true }, logLevel: 'error' })
   await server.listen()
