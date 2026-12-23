@@ -5,6 +5,7 @@
 - **Undo instead of a question.** Deleting a virtual folder or a filter rule happens at once, with Undo beside it. Undo puts it back in the same place with the same settings.
 - **F6 moves to the next pane,** Shift+F6 to the previous one: folders, list, message. It works from a search field and from inside a message too. On a laptop, press fn+F6 unless your F keys are set as standard function keys. Alt with the arrow keys works as before.
 - Under the hood: every automatic test of the app's windows now runs before a change is accepted (half of them did not), and tests that checked a copy of the code now check the app. Nothing looks or works differently.
+- Under the hood: a tool that measures how long opening and archiving a mail take.
 
 ## Postilaatikko 2026.12.23.5
 
