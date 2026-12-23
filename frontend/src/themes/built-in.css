@@ -17,7 +17,7 @@
     --surface-panel: hsl(0 0% 100%);
     --surface-raised: hsl(0 0% 100%);
     --accent: hsl(217 91% 60%);
-    --text-on-accent: hsl(210 20% 98%);
+    --text-on-accent-fill: hsl(210 20% 98%);
     --surface-sunken: hsl(220 14.3% 95.9%);
     --text-secondary: hsl(220 8.9% 46.1%);
     --surface-hover: hsl(220 14.3% 95.9%);
@@ -37,7 +37,7 @@
     --surface-panel: hsl(0 0% 100%);
     --surface-raised: hsl(0 0% 100%);
     --accent: hsl(25 95% 53%);
-    --text-on-accent: hsl(210 20% 98%);
+    --text-on-accent-fill: hsl(210 20% 98%);
     --surface-sunken: hsl(220 14.3% 95.9%);
     --text-secondary: hsl(220 8.9% 46.1%);
     --surface-hover: hsl(220 14.3% 95.9%);
@@ -57,7 +57,7 @@
     --surface-panel: hsl(210 6% 93%);
     --surface-raised: hsl(210 6% 93%);
     --accent: hsl(215 10% 45%);
-    --text-on-accent: hsl(210 20% 98%);
+    --text-on-accent-fill: hsl(210 20% 98%);
     --surface-sunken: hsl(210 8% 82%);
     --text-secondary: hsl(220 8.9% 40%);
     --surface-hover: hsl(210 8% 82%);
@@ -83,7 +83,7 @@
     --surface-panel: hsl(222 13% 9%);
     --surface-raised: hsl(222 13% 9%);
     --accent: hsl(215 10% 50%);
-    --text-on-accent: hsl(210 20% 98%);
+    --text-on-accent-fill: hsl(210 20% 98%);
     --surface-sunken: hsl(215 15% 16%);
     --text-secondary: hsl(217 8% 65%);
     --surface-hover: hsl(215 15% 16%);
@@ -103,7 +103,7 @@
     --surface-panel: hsl(210 11% 14%);
     --surface-raised: hsl(210 11% 14%);
     --accent: hsl(215 10% 50%);
-    --text-on-accent: hsl(210 20% 98%);
+    --text-on-accent-fill: hsl(210 20% 98%);
     --surface-sunken: hsl(210 10% 20%);
     --text-secondary: hsl(217 8% 65%);
     --surface-hover: hsl(210 10% 20%);

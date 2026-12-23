@@ -11,7 +11,7 @@
     --surface-panel: hsl(0 0% 100%);                     /* View BackgroundNormal #FFFFFF */
     --surface-raised: hsl(0 0% 100%);                  /* View BackgroundNormal */
     --accent: hsl(200 80% 58%);                /* Selection BackgroundNormal #3DAEE9 — Breeze blue */
-    --text-on-accent: hsl(0 0% 100%);       /* Selection ForegroundNormal */
+    --text-on-accent-fill: hsl(0 0% 100%);       /* Selection ForegroundNormal */
     --surface-sunken: hsl(210 8% 90%);               /* Window BackgroundAlternate #E3E5E7 */
     --text-secondary: hsl(210 11% 49%);       /* Window ForegroundInactive #707D8A */
     --surface-hover: hsl(210 8% 90%);
@@ -46,7 +46,7 @@
     --surface-panel: hsl(210 9% 9%);                     /* View BackgroundNormal #141618 (darker — Breeze convention) */
     --surface-raised: hsl(215 9% 17%);                 /* Window BackgroundAlternate #292C30 */
     --accent: hsl(200 80% 58%);                /* Selection BackgroundNormal #3DAEE9 — Breeze blue */
-    --text-on-accent: hsl(0 0% 99%);
+    --text-on-accent-fill: hsl(0 0% 99%);
     --surface-sunken: hsl(215 9% 17%);               /* Window BackgroundAlternate */
     --text-secondary: hsl(210 9% 66%);        /* Window ForegroundInactive #A1A9B1 */
     --surface-hover: hsl(215 9% 17%);

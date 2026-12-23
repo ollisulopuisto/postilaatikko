@@ -182,7 +182,7 @@
     list-style: decimal;
   }
   .rte-editor :global(a) {
-    color: var(--primary);
+    color: var(--accent);
     text-decoration: underline;
   }
   .rte-editor :global(.is-editor-empty:first-child::before) {

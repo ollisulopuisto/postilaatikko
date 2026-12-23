@@ -12,7 +12,7 @@
     --surface-raised: hsl(0 0% 100%);                  /* headerbar_bg #FFFFFF */
       /* headerbar_fg */
     --accent: hsl(213 76% 55%);                /* accent_bg #3584E4 — Adwaita blue */
-    --text-on-accent: hsl(0 0% 100%);       /* accent_fg */
+    --text-on-accent-fill: hsl(0 0% 100%);       /* accent_fg */
     --surface-sunken: hsl(240 5% 92%);               /* sidebar_bg #EBEBED */
     /* foreground */
     --text-secondary: hsl(240 5% 40%);        /* derived: dim foreground */
@@ -51,7 +51,7 @@
     --surface-raised: hsl(240 4% 19%);                 /* headerbar_bg #2E2E32 */
        /* headerbar_fg */
     --accent: hsl(213 76% 55%);                /* accent_bg #3584E4 — Adwaita blue */
-    --text-on-accent: hsl(0 0% 100%);       /* accent_fg */
+    --text-on-accent-fill: hsl(0 0% 100%);       /* accent_fg */
     --surface-sunken: hsl(240 4% 19%);               /* headerbar/sidebar */
      /* foreground */
     --text-secondary: hsl(240 2% 75%);        /* rgba(255,255,255,0.7) over window_bg */
