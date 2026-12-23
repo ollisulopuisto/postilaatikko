@@ -1,5 +1,6 @@
 import { defineConfig } from 'vite'
 import { svelte } from '@sveltejs/vite-plugin-svelte'
+import { rmSync } from 'fs'
 import path from 'path'
 
 // Extensions live outside frontend/ at the repo root (../extensions/<name>/frontend/...).
@@ -30,8 +31,19 @@ const EXTENSIONS_DIR = path.resolve(__dirname, '../extensions')
 const WAILSJS_DIR = path.resolve(__dirname, './wailsjs')
 const NODE_MODULES_DIR = path.resolve(__dirname, './node_modules')
 
+// Browser tests run several servers at once. They share one cache folder by
+// default, and Vite empties it when a server with other plugins starts, under
+// the pages of the first. Under `node --test` each process gets its own.
+function testCacheDir(): string | undefined {
+  if (!process.env.NODE_TEST_CONTEXT) return undefined
+  const dir = path.resolve(NODE_MODULES_DIR, '.vite-test', String(process.pid))
+  process.once('exit', () => rmSync(dir, { recursive: true, force: true }))
+  return dir
+}
+
 // https://vitejs.dev/config/
 export default defineConfig({
+  cacheDir: testCacheDir(),
   plugins: [svelte()],
   resolve: {
     alias: {
