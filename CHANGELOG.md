@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 - The update window shows only what is new since your version, instead of the whole GitHub page. The first update to show it is the one after this change.
+- Checking for updates no longer fails while a new release is being built; the new version is offered when all its files are ready.
 - Attachments in a message have one header instead of two.
 - Done is now archive and mark as read, with one button and the key E, both in the reader and on a message row. Archiving without marking as read is in the ⋯ menu.
 - A starred message has a star in the list and beside its subject.
