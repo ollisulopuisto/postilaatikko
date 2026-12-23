@@ -52,16 +52,16 @@
 
 <article class="scheduled-bubble rounded-2xl border border-dashed" class:beside data-scheduled-id={item.job.id} aria-label={$_('sendLater.inThread.label', { values: { when } })}>
   <header class="flex flex-wrap items-center gap-2 px-4 pt-3 text-xs text-muted-foreground">
-    <Icon icon="mdi:clock-outline" class="h-4 w-4 text-primary" />
+    <Icon icon="lucide:clock" class="h-4 w-4 text-primary" />
     <span class="font-medium text-foreground">{$_('sendLater.inThread.label', { values: { when } })}</span>
     {#if item.job.state !== 'queued'}<span>{$_(`sendLater.status.${item.job.state}`)}</span>{/if}
-    {#if repeat}<span class="flex items-center gap-1"><Icon icon="mdi:repeat" class="h-3.5 w-3.5" />{$_(`sendLater.repeatSummary.${repeat.unit}`, { values: { count: repeat.every } })}</span>{/if}
+    {#if repeat}<span class="flex items-center gap-1"><Icon icon="lucide:repeat" class="h-3.5 w-3.5" />{$_(`sendLater.repeatSummary.${repeat.unit}`, { values: { count: repeat.every } })}</span>{/if}
     {#if waiting}
       <div class="ml-auto flex gap-1">
         <button type="button" class="rounded px-2 py-1 text-primary hover:bg-muted disabled:opacity-50" disabled={busy} onclick={startTimeChange}>{$_('sendLater.inThread.changeTime')}</button>
         {#if !repeat && item.contentAvailable}
           <button type="button" class="inline-flex items-center gap-1 rounded px-2 py-1 text-primary hover:bg-muted disabled:opacity-50" disabled={busy} title={$_('sendLater.inThread.editHint')} onclick={() => run(() => onEdit(item))}>
-            <Icon icon={busy ? 'mdi:loading' : 'mdi:pencil'} class="h-3.5 w-3.5 {busy ? 'animate-spin' : ''}" />{$_('sendLater.inThread.edit')}
+            <Icon icon={busy ? 'lucide:loader-circle' : 'lucide:pencil'} class="h-3.5 w-3.5 {busy ? 'animate-spin' : ''}" />{$_('sendLater.inThread.edit')}
           </button>
         {/if}
       </div>
@@ -77,7 +77,7 @@
   {#if error}<p class="px-4 pt-2 text-xs text-destructive" role="alert">{error}</p>{/if}
   <div class="whitespace-pre-wrap break-words px-4 pb-4 pt-3 text-sm text-foreground">{item.contentAvailable ? text.trim() : $_('sendLater.inThread.textUnavailable')}</div>
   {#if item.attachmentCount > 0}
-    <p class="flex items-center gap-1 px-4 pb-3 text-xs text-muted-foreground"><Icon icon="mdi:paperclip" class="h-3.5 w-3.5" />{$_('sendLater.inThread.attachments', { values: { count: item.attachmentCount } })}</p>
+    <p class="flex items-center gap-1 px-4 pb-3 text-xs text-muted-foreground"><Icon icon="lucide:paperclip" class="h-3.5 w-3.5" />{$_('sendLater.inThread.attachments', { values: { count: item.attachmentCount } })}</p>
   {/if}
 </article>
 

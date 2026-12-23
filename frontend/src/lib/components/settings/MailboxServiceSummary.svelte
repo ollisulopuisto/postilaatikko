@@ -17,7 +17,7 @@
 
 {#if summary}
   <div data-mailbox-service-summary class="flex items-center gap-3 rounded-lg border p-3 {summary.where === 'remote' ? 'border-primary/40 bg-primary/10' : 'border-border bg-muted/40'}" role="status">
-    <Icon icon={summary.where === 'remote' ? 'mdi:server-network' : 'mdi:laptop'} class="h-6 w-6 shrink-0 {summary.where === 'remote' ? 'text-primary' : 'text-muted-foreground'}" />
+    <Icon icon={summary.where === 'remote' ? 'lucide:server' : 'lucide:laptop'} class="h-6 w-6 shrink-0 {summary.where === 'remote' ? 'text-primary' : 'text-muted-foreground'}" />
     <div class="min-w-0 flex-1">
       <p class="text-sm font-medium">
         {summary.where === 'remote' ? $_('mailboxServiceSummary.remote', { values: { host: summary.host } }) : $_('mailboxServiceSummary.local')}

@@ -105,7 +105,7 @@
         class="flex w-full items-center justify-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
         onclick={() => onReturnToMail?.()}
       >
-        <Icon icon="mdi:email-outline" class="h-4 w-4" />
+        <Icon icon="lucide:mail" class="h-4 w-4" />
         {$_('sidebar.returnToMail')}
       </button>
     </div>
@@ -184,7 +184,7 @@
           aria-keyshortcuts={ariaKeyshortcuts('app.shortcuts')}
           aria-haspopup="dialog"
         >
-          <Icon icon="mdi:keyboard-outline" class="w-4 h-4" />
+          <Icon icon="lucide:keyboard" class="w-4 h-4" />
         </button>
         <button
           class="p-1 rounded hover:bg-muted/40"
@@ -193,7 +193,7 @@
           type="button"
           aria-label={$_('calendar.sidebar.settings')}
         >
-          <Icon icon="mdi:cog-outline" class="w-4 h-4" />
+          <Icon icon="lucide:settings" class="w-4 h-4" />
         </button>
       {/snippet}
     </SidebarFooter>

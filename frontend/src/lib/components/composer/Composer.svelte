@@ -544,16 +544,16 @@
 
   // Computed draft status indicator
   let draftStatusIcon = $derived.by(() => {
-    if (saveStatus === 'saving') return 'mdi:loading'
-    if (saveStatus === 'error') return 'mdi:alert-circle'
+    if (saveStatus === 'saving') return 'lucide:loader-circle'
+    if (saveStatus === 'error') return 'lucide:circle-alert'
     if (saveStatus !== 'saved' || !lastSavedAt) return ''
     if (encryptMessage || pgpEncryptMessage) {
-      return syncStatus === 'synced' ? 'mdi:lock-check' : 'mdi:lock'
+      return syncStatus === 'synced' ? 'lucide:lock-keyhole' : 'lucide:lock'
     }
     switch (syncStatus) {
-      case 'synced': return 'mdi:cloud-check'
-      case 'pending': return 'mdi:cloud-upload'
-      case 'failed': return 'mdi:cloud-off-outline'
+      case 'synced': return 'lucide:cloud-check'
+      case 'pending': return 'lucide:cloud-upload'
+      case 'failed': return 'lucide:cloud-off'
       default: return ''
     }
   })
@@ -2639,7 +2639,7 @@
         title={withShortcut($_('composer.undo'), 'composer.undo')}
         aria-label={$_('composer.undo')}
       >
-        <Icon icon="mdi:undo" class="w-4 h-4" />
+        <Icon icon="lucide:undo-2" class="w-4 h-4" />
       </button>
       <button
         data-native-action="composer.redo" onclick={() => void historyRedo()}
@@ -2648,7 +2648,7 @@
         title={withShortcut($_('shortcuts.action.redo'), 'composer.redo')}
         aria-label={$_('shortcuts.action.redo')}
       >
-        <Icon icon="mdi:redo" class="w-4 h-4" />
+        <Icon icon="lucide:redo-2" class="w-4 h-4" />
       </button>
       <button
         data-native-action="composer.history" onclick={() => void historyTogglePanel()}
@@ -2657,7 +2657,7 @@
         aria-label={$_('composer.history')}
         aria-expanded={historyPanelOpen}
       >
-        <Icon icon="mdi:history" class="w-4 h-4" />
+        <Icon icon="lucide:history" class="w-4 h-4" />
       </button>
       {/if}
       {#if isCompact && onCollapsedChange}
@@ -2669,7 +2669,7 @@
           aria-label={$_(isCollapsed ? 'composer.expand' : 'composer.collapse')}
           aria-expanded={!isCollapsed}
         >
-          <Icon icon={isCollapsed ? 'mdi:chevron-up' : 'mdi:chevron-down'} class="w-4 h-4" />
+          <Icon icon={isCollapsed ? 'lucide:chevron-up' : 'lucide:chevron-down'} class="w-4 h-4" />
         </button>
       {/if}
       <!-- Pop-out button (only shown in main window, not detached) -->
@@ -2683,9 +2683,9 @@
           aria-label={$_('composer.openInNewWindow')}
         >
           {#if poppingOut}
-            <Icon icon="mdi:loading" class="w-4 h-4 animate-spin" />
+            <Icon icon="lucide:loader-circle" class="w-4 h-4 animate-spin" />
           {:else}
-            <Icon icon="mdi:open-in-new" class="w-4 h-4" />
+            <Icon icon="lucide:external-link" class="w-4 h-4" />
           {/if}
         </button>
       {/if}
@@ -2697,7 +2697,7 @@
         aria-label={$_('composer.close')}
       >
         {#if isCompact}
-          <Icon icon="mdi:close" class="w-4 h-4" />
+          <Icon icon="lucide:x" class="w-4 h-4" />
         {:else}
           {$_('composer.close')}
         {/if}
@@ -2716,13 +2716,13 @@
         class="px-4 py-1.5 text-sm font-medium text-primary-foreground bg-primary hover:bg-primary/90 rounded-md transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
       >
         {#if sending}
-          <Icon icon="mdi:loading" class="w-4 h-4 animate-spin" />
+          <Icon icon="lucide:loader-circle" class="w-4 h-4 animate-spin" />
           {$_('composer.sending')}
         {:else if poppingOut}
-          <Icon icon="mdi:loading" class="w-4 h-4 animate-spin" />
+          <Icon icon="lucide:loader-circle" class="w-4 h-4 animate-spin" />
           {$_('composer.opening')}
         {:else}
-          <Icon icon="mdi:send" class="w-4 h-4" />
+          <Icon icon="lucide:send" class="w-4 h-4" />
           {$_('shortcuts.action.send')}
         {/if}
         </button>
@@ -2863,7 +2863,7 @@
     {#if showPGPSignOption || showPGPEncryptOption}
       <div class="flex items-center px-4 py-3.5 border-b border-border text-xs {securityMode === 'pgp' ? 'bg-muted/50' : ''}">
         <div class="flex items-center gap-1.5">
-          <Icon icon="mdi:lock-outline" class="w-3.5 h-3.5 text-muted-foreground flex-shrink-0" />
+          <Icon icon="lucide:lock" class="w-3.5 h-3.5 text-muted-foreground flex-shrink-0" />
           <span class="text-muted-foreground font-medium">PGP</span>
           {#if pgpKeyId}
             <span class="text-muted-foreground">|</span>
@@ -2892,7 +2892,7 @@
     {#if showSignOption || showEncryptOption}
       <div class="flex items-center px-4 py-3.5 border-b border-border text-xs {securityMode === 'smime' ? 'bg-muted/50' : ''}">
         <div class="flex items-center gap-1.5">
-          <Icon icon="mdi:shield-outline" class="w-3.5 h-3.5 text-muted-foreground flex-shrink-0" />
+          <Icon icon="lucide:shield" class="w-3.5 h-3.5 text-muted-foreground flex-shrink-0" />
           <span class="text-muted-foreground font-medium">S/MIME</span>
           {#if smimeCertFingerprint}
             <span class="text-muted-foreground">|</span>
@@ -2938,7 +2938,7 @@
     <!-- Remote images blocked bar -->
     {#if composerImagesBlocked}
       <div class="flex items-center gap-2 px-3 py-2 mx-2 mt-2 rounded-md bg-yellow-500/10 border border-yellow-500/30 text-sm">
-        <Icon icon="mdi:image-off" class="w-4 h-4 text-yellow-600 flex-shrink-0" />
+        <Icon icon="lucide:image-off" class="w-4 h-4 text-yellow-600 flex-shrink-0" />
         <span class="text-yellow-700 dark:text-yellow-400">{$_('viewer.remoteImagesBlocked')}</span>
         <button
           class="ml-auto px-2 py-1 text-xs font-medium rounded bg-yellow-600 text-white hover:bg-yellow-700 transition-colors"
@@ -2986,7 +2986,7 @@
     <!-- Missing S/MIME cert warning -->
     {#if encryptMessage && missingCertRecipients.length > 0}
       <div class="flex items-center gap-2 text-xs px-3 py-1.5 bg-amber-50 dark:bg-amber-950/30 border-t border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-300">
-        <Icon icon="mdi:alert" class="w-3.5 h-3.5 flex-shrink-0" />
+        <Icon icon="lucide:triangle-alert" class="w-3.5 h-3.5 flex-shrink-0" />
         <span class="flex-1">{$_('composer.noCertFor', { values: { emails: missingCertRecipients.join(', ') } })}</span>
         <button onclick={handleImportRecipientCert} class="px-2 py-0.5 rounded bg-amber-200 dark:bg-amber-800 hover:bg-amber-300 dark:hover:bg-amber-700 font-medium transition-colors">{$_('composer.import')}</button>
         <button onclick={() => encryptMessage = false} class="px-2 py-0.5 rounded hover:bg-amber-200 dark:hover:bg-amber-800 font-medium transition-colors">{$_('common.cancel')}</button>
@@ -2996,7 +2996,7 @@
     <!-- Missing PGP key warning -->
     {#if pgpEncryptMessage && missingPGPKeyRecipients.length > 0}
       <div class="flex items-center gap-2 text-xs px-3 py-1.5 bg-amber-50 dark:bg-amber-950/30 border-t border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-300">
-        <Icon icon="mdi:alert" class="w-3.5 h-3.5 flex-shrink-0" />
+        <Icon icon="lucide:triangle-alert" class="w-3.5 h-3.5 flex-shrink-0" />
         <span class="flex-1">{$_('composer.noPGPKeyFor', { values: { emails: missingPGPKeyRecipients.join(', ') } })}</span>
         <button onclick={handleImportRecipientPGPKey} class="px-2 py-0.5 rounded bg-amber-200 dark:bg-amber-800 hover:bg-amber-300 dark:hover:bg-amber-700 font-medium transition-colors">{$_('composer.import')}</button>
         <button onclick={() => pgpEncryptMessage = false} class="px-2 py-0.5 rounded hover:bg-amber-200 dark:hover:bg-amber-800 font-medium transition-colors">{$_('common.cancel')}</button>
@@ -3026,7 +3026,7 @@
         aria-keyshortcuts={ariaKeyshortcuts('composer.attach')}
         aria-label={$_('composer.attachFiles')}
       >
-        <Icon icon="mdi:attachment" class="w-4 h-4" />
+        <Icon icon="lucide:paperclip" class="w-4 h-4" />
         {#if !isCompact}{$_('composer.attachFiles')}{/if}
       </button>
       <QuickReplies onInsert={insertQuickReply} compact={isCompact} />
@@ -3039,7 +3039,7 @@
           aria-label={$_('aria.textFormatting')}
           title={$_('aria.textFormatting')}
         >
-          <Icon icon="mdi:format-text" class="w-4 h-4" />
+          <Icon icon="lucide:type" class="w-4 h-4" />
         </button>
       {/if}
       {#if attachments.length > 0 && !isCompact}
@@ -3100,7 +3100,7 @@
         <button type="button" data-native-action="composer.sendLater" onclick={() => showSendLaterDialog = true} disabled={sending || poppingOut}
           class="w-9 h-9 shrink-0 inline-flex items-center justify-center rounded-full hover:bg-muted disabled:opacity-50"
           title={$_('sendLater.title')} aria-label={$_('sendLater.title')}>
-          <Icon icon="mdi:clock-outline" class="w-4 h-4" />
+          <Icon icon="lucide:clock" class="w-4 h-4" />
         </button>
         <button
           data-native-action="composer.send" onclick={handleSend}
@@ -3109,7 +3109,7 @@
           title={withShortcut($_('shortcuts.action.send'), 'composer.send')}
           aria-label={$_('shortcuts.action.send')}
         >
-          <Icon icon={sending || poppingOut ? 'mdi:loading' : 'mdi:send'} class="w-4 h-4 {sending || poppingOut ? 'animate-spin' : ''}" />
+          <Icon icon={sending || poppingOut ? 'lucide:loader-circle' : 'lucide:send'} class="w-4 h-4 {sending || poppingOut ? 'animate-spin' : ''}" />
         </button>
       {/if}
     </div>
@@ -3119,7 +3119,7 @@
   {#if isDraggingOver}
     <div class="absolute inset-0 bg-primary/10 flex items-center justify-center pointer-events-none z-10">
       <div class="bg-background border-2 border-dashed border-primary rounded-lg px-8 py-6 text-center">
-        <Icon icon="mdi:attachment" class="w-12 h-12 text-primary mx-auto mb-2" />
+        <Icon icon="lucide:paperclip" class="w-12 h-12 text-primary mx-auto mb-2" />
         <p class="text-lg font-medium">{$_('composer.dropToAttach')}</p>
       </div>
     </div>

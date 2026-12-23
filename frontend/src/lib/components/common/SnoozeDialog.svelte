@@ -99,7 +99,7 @@
           class="flex items-center justify-between gap-3 rounded-md px-3 py-2 text-left text-sm hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
           disabled={busy}
           onclick={() => void snoozeUntil(preset.wakeAt)}>
-          <span class="flex items-center gap-2"><Icon icon="mdi:clock-time-four-outline" class="size-4 text-muted-foreground" />{$_(`snooze.preset.${preset.id}`)}</span>
+          <span class="flex items-center gap-2"><Icon icon="lucide:clock" class="size-4 text-muted-foreground" />{$_(`snooze.preset.${preset.id}`)}</span>
           <span class="text-xs text-muted-foreground">{describe(preset.wakeAt)}</span>
         </button>
       {/each}

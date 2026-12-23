@@ -28,21 +28,21 @@
     aria-label={`${$_('triageScope.title')}: ${label}`}
   >
     <span class="truncate">{label}</span>
-    <Icon icon="mdi:chevron-down" class="h-3.5 w-3.5 shrink-0" />
+    <Icon icon="lucide:chevron-down" class="h-3.5 w-3.5 shrink-0" />
   </DropdownMenu.Trigger>
   <DropdownMenu.Portal>
     <DropdownMenu.Content side="bottom" align="start" sideOffset={4} class="z-50 min-w-[220px] rounded-md border bg-popover p-1 text-popover-foreground shadow-md">
       <DropdownMenu.Item class={itemClass} onSelect={() => onChange({ ...scope, accountId: '' })}>
-        <Icon icon="mdi:check" class="mr-2 h-4 w-4 {scope.accountId ? 'invisible' : ''}" />{$_('triageScope.allAccounts')}
+        <Icon icon="lucide:check" class="mr-2 h-4 w-4 {scope.accountId ? 'invisible' : ''}" />{$_('triageScope.allAccounts')}
       </DropdownMenu.Item>
       {#each accountStore.accounts.filter(item => item.account.enabled !== false) as item (item.account.id)}
         <DropdownMenu.Item class={itemClass} onSelect={() => onChange({ ...scope, accountId: item.account.id })}>
-          <Icon icon="mdi:check" class="mr-2 h-4 w-4 {scope.accountId === item.account.id ? '' : 'invisible'}" />{item.account.name || item.account.email}
+          <Icon icon="lucide:check" class="mr-2 h-4 w-4 {scope.accountId === item.account.id ? '' : 'invisible'}" />{item.account.name || item.account.email}
         </DropdownMenu.Item>
       {/each}
       <DropdownMenu.Separator class="-mx-1 my-1 h-px bg-border" />
       <DropdownMenu.CheckboxItem class={itemClass} checked={scope.quiet} onCheckedChange={(checked) => onChange({ ...scope, quiet: checked === true })}>
-        <Icon icon="mdi:check" class="mr-2 h-4 w-4 {scope.quiet ? '' : 'invisible'}" />{$_('triageScope.quiet')}
+        <Icon icon="lucide:check" class="mr-2 h-4 w-4 {scope.quiet ? '' : 'invisible'}" />{$_('triageScope.quiet')}
       </DropdownMenu.CheckboxItem>
       <DropdownMenu.Item class="{itemClass} pl-8 text-xs text-primary" onSelect={() => (pickerOpen = true)}>
         {$_('triageScope.chooseFolders')}

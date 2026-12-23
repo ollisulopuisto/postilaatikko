@@ -7,6 +7,7 @@
 - Reading: "View Source" shows a message as it was received, with buttons to copy it or save it as an .eml file. It is in the message's menu, the Message menu and the command palette (⌘⌥U), in both reading modes, and now also works when the mailbox is on another computer (the helper there must be updated too).
 - Esc in a dialog closes only the dialog, not the conversation behind it as well, and the close cross of every dialog is in the dialog's own corner instead of the window's.
 - Reading, dark mode: when one dark block fills most of a mail, the bubble and the parts of the mail that were white take its colour. Before, the mail sat in a frame of another colour. A small coloured banner no longer colours the whole bubble.
+- Appearance: every icon now comes from one outline set (Lucide, as Selkeä asks); company logos stay. Starred, pinned and unread are the same icon filled in, and the star in the reading toolbar is now really filled when a conversation is starred.
 - Look: up to date with the Selkeä design system. Text on buttons in the accent colour is black or white, whichever is easier to read (black on the Mac's blue). Accent-coloured text and outlines are lighter in dark mode and darker in light mode. The app uses the system font instead of Inter.
 
 - Look: message bubbles and list rows have tighter corners, the same as in the Selkeä design system (bubbles 10 px, every list row 6 px).

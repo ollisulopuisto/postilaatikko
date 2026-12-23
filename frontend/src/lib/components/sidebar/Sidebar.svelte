@@ -438,15 +438,15 @@
   }
 
   const primaryFolders = [
-    { type: 'starred', label: 'sidebar.starred', icon: 'mdi:pin-outline' },
-    { type: 'drafts', label: 'sidebar.drafts', icon: 'mdi:file-outline' },
-    { type: 'sent', label: 'sidebar.sent', icon: 'mdi:send-outline' },
-    { type: 'trash', label: 'sidebar.trash', icon: 'mdi:delete-outline' },
+    { type: 'starred', label: 'sidebar.starred', icon: 'lucide:pin' },
+    { type: 'drafts', label: 'sidebar.drafts', icon: 'lucide:file' },
+    { type: 'sent', label: 'sidebar.sent', icon: 'lucide:send' },
+    { type: 'trash', label: 'sidebar.trash', icon: 'lucide:trash-2' },
   ]
 
   const secondaryFolders = [
-    { type: 'archive', label: 'sidebar.archived', icon: 'mdi:check' },
-    { type: 'spam', label: 'sidebar.blocked', icon: 'mdi:thumb-down-outline' },
+    { type: 'archive', label: 'sidebar.archived', icon: 'lucide:check' },
+    { type: 'spam', label: 'sidebar.blocked', icon: 'lucide:thumbs-down' },
   ]
 
   // Open add account dialog
@@ -731,12 +731,12 @@
 <div class="spark-sidebar spark-sidebar-rebuilt {sidebarDensity} {collapsed ? 'spark-sidebar-collapsed' : ''} relative flex flex-col h-full {isFlashing ? 'pane-focus-flash' : ''}">
   <div class="sidebar-rebuilt-toolbar">
     <button type="button" class="sidebar-compose-button" onclick={onCompose} title={withShortcut($_('shortcuts.action.compose'), 'app.compose')} aria-label={$_('shortcuts.action.compose')} aria-keyshortcuts={ariaKeyshortcuts('app.compose')}>
-      <Icon icon="mdi:pencil-plus-outline" class="h-5 w-5" />
+      <Icon icon="lucide:square-pen" class="h-5 w-5" />
       <span data-sidebar-label>{$_('shortcuts.action.compose')}</span>
     </button>
     {#if showBackButton}
       <button type="button" class="sidebar-toolbar-button" title={$_('responsive.back')} aria-label={$_('aria.closeSidebar')} onclick={onBack}>
-        <Icon icon="mdi:close" class="h-5 w-5" />
+        <Icon icon="lucide:x" class="h-5 w-5" />
       </button>
     {/if}
   </div>
@@ -744,39 +744,39 @@
   <div class="sidebar-content sidebar-rebuilt-content flex-1 overflow-y-auto scrollbar-thin" bind:this={scrollContainer}>
     {#if accountStore.loading}
       <div class="flex items-center justify-center py-8">
-        <Icon icon="mdi:loading" class="w-6 h-6 animate-spin text-muted-foreground" />
+        <Icon icon="lucide:loader-circle" class="w-6 h-6 animate-spin text-muted-foreground" />
       </div>
     {:else if accountStore.accounts.length === 0}
       <!-- Empty State -->
       <div class="flex flex-col items-center justify-center py-8 px-4 text-center">
-        <Icon icon="mdi:email-plus-outline" class="w-12 h-12 text-muted-foreground mb-3" />
+        <Icon icon="lucide:mail-plus" class="w-12 h-12 text-muted-foreground mb-3" />
         <h3 class="text-sm font-medium mb-1">{$_('sidebar.noAccountsYet')}</h3>
         <p class="text-xs text-muted-foreground mb-4">
           {$_('sidebar.addFirstAccount')}
         </p>
         <Button size="sm" onclick={openAddAccount}>
-          <Icon icon="mdi:plus" class="w-4 h-4 mr-1" />
+          <Icon icon="lucide:plus" class="w-4 h-4 mr-1" />
           {$_('sidebar.addAccount')}
         </Button>
       </div>
     {:else}
       <nav class="sidebar-primary-navigation" aria-label={$_('sidebar.navigation')}>
         <div style:order="1" class:hidden={collapsed}>
-          <button type="button" class="sidebar-primary-link" onclick={onGlobalSearch}><Icon icon="mdi:magnify" class="h-5 w-5" />{$_('search.global')}</button>
+          <button type="button" class="sidebar-primary-link" onclick={onGlobalSearch}><Icon icon="lucide:search" class="h-5 w-5" />{$_('search.global')}</button>
           <NavigationCards {selectedFolderId} onSelect={selectNavigationEntry}
             onEdit={(entry) => { const item = virtualFoldersStore.folders.find(f => f.id === entry.folderId); if (item) openVirtualFolderDialog(item) }}
             onDelete={(entry) => { const item = virtualFoldersStore.folders.find(f => f.id === entry.folderId); if (item) requestDeleteVirtualFolder(item) }} />
-          <button type="button" class="sr-only" data-native-action="folder.addVirtual" onclick={() => openVirtualFolderDialog()}><Icon icon="mdi:plus" class="h-5 w-5" />{$_('navigation.addVirtual')}</button>
+          <button type="button" class="sr-only" data-native-action="folder.addVirtual" onclick={() => openVirtualFolderDialog()}><Icon icon="lucide:plus" class="h-5 w-5" />{$_('navigation.addVirtual')}</button>
 
         </div>
 
         <button type="button" class="sidebar-more-button" style:order="100" onclick={openAllFolders} aria-expanded={showAllFolders}>
-          <Icon icon="mdi:folder-multiple-outline" class="h-6 w-6" />
+          <Icon icon="lucide:folders" class="h-6 w-6" />
           <span data-sidebar-label>{$_('sidebar.allFolders')}</span>
         </button>
         {#if showCollapseControl}
           <button type="button" class="sidebar-collapse-nav-button" style:order="100" onclick={onToggleCollapsed} title={collapsed ? $_('sidebar.expand') : $_('sidebar.collapse')} aria-label={collapsed ? $_('sidebar.expand') : $_('sidebar.collapse')}>
-            <Icon icon={collapsed ? 'mdi:chevron-double-right' : 'mdi:chevron-double-left'} class="h-5 w-5" />
+            <Icon icon={collapsed ? 'lucide:chevrons-right' : 'lucide:chevrons-left'} class="h-5 w-5" />
             <span data-sidebar-label>{collapsed ? $_('sidebar.expand') : $_('sidebar.collapse')}</span>
           </button>
         {/if}
@@ -787,15 +787,15 @@
   <div class="sidebar-bottom-actions">
     <div class="sidebar-bottom-row" role="toolbar" aria-label={$_('sidebar.bottomActions')}>
       <button type="button" class="sidebar-bottom-button" onclick={toggleSync} title={withShortcut(accountStore.isAnySyncing ? $_('sidebar.clickToCancel') : syncAllTitle, 'app.syncAll')} aria-label={accountStore.isAnySyncing ? $_('sidebar.clickToCancel') : $_('shortcuts.action.syncAll')}>
-        <Icon icon={accountStore.isAnySyncing ? 'mdi:sync' : 'mdi:refresh'} class="h-5 w-5 {accountStore.isAnySyncing ? 'animate-spin' : ''}" />
+        <Icon icon="lucide:refresh-cw" class="h-5 w-5 {accountStore.isAnySyncing ? 'animate-spin' : ''}" />
       </button>
 
       <button type="button" class="sidebar-bottom-button" data-sidebar-command-palette onclick={openCommandPalette} title={withShortcut($_('shortcuts.action.commandPalette'), 'app.commandPalette')} aria-label={$_('shortcuts.action.commandPalette')} aria-keyshortcuts={ariaKeyshortcuts('app.commandPalette')} aria-haspopup="dialog">
-        <Icon icon="mdi:console-line" class="h-5 w-5" />
+        <Icon icon="lucide:terminal" class="h-5 w-5" />
       </button>
 
       <button type="button" class="sidebar-bottom-button" data-sidebar-shortcuts onclick={openShortcutsOverlay} title={withShortcut($_('shortcuts.open'), 'app.shortcuts')} aria-label={$_('shortcuts.open')} aria-keyshortcuts={ariaKeyshortcuts('app.shortcuts')} aria-haspopup="dialog">
-        <Icon icon="mdi:keyboard-outline" class="h-5 w-5" />
+        <Icon icon="lucide:keyboard" class="h-5 w-5" />
       </button>
 
       <span class="flex-1"></span>
@@ -804,7 +804,7 @@
         {#if settingsAccount}
           <Avatar email={settingsAccount.email} name={settingsAccount.name} size={24} photoData={settingsPhoto?.data} photoMediaType={settingsPhoto?.mediaType} />
         {:else}
-          <Icon icon="mdi:cog-outline" class="h-5 w-5" />
+          <Icon icon="lucide:settings" class="h-5 w-5" />
         {/if}
         {#if contactSourcesStore.hasErrors}<span class="sidebar-settings-error"></span>{/if}
       </button>
@@ -824,7 +824,7 @@
       <header class="sidebar-all-folders-header">
         <h2>{$_('sidebar.allFolders')}</h2>
         <button type="button" class="sidebar-toolbar-button" onclick={() => { showAllFolders = false; if (treeMode) onCloseTree?.() }} aria-label={$_('aria.dismiss')}>
-          <Icon icon="mdi:close" class="h-5 w-5" />
+          <Icon icon="lucide:x" class="h-5 w-5" />
         </button>
       </header>
       <div class="px-4 pb-3 relative">
@@ -843,7 +843,7 @@
                 <div class="group flex items-center rounded-md hover:bg-muted {selectedFolderId === view.id ? 'bg-muted' : ''}" data-virtual-folder-row>
                   <button type="button" class="flex min-w-0 flex-1 items-center gap-3 px-4 py-2 text-left rounded-md"
                     onclick={() => { selectVirtualFolder(view); showAllFolders = false; if (treeMode) onCloseTree?.() }}>
-                    <Icon icon="mdi:filter-variant" class="h-4 w-4 shrink-0 text-muted-foreground" />
+                    <Icon icon="lucide:list-filter" class="h-4 w-4 shrink-0 text-muted-foreground" />
                     <span class="min-w-0 flex-1 truncate text-sm text-foreground">{view.name}</span>
                     {#if unread > 0}<span class="rounded-full bg-primary px-2 text-xs text-primary-foreground">{unread}</span>{/if}
                   </button>
@@ -852,17 +852,17 @@
                     title={$_('navigation.favorite')} aria-label={$_('navigation.favorite')} aria-pressed={isQuick}
                     disabled={!isQuick && navigationCards.state.quick.length >= 10}
                     onclick={() => navigationCards.toggleQuick(quickId)}>
-                    <Icon icon={isQuick ? 'mdi:star' : 'mdi:star-outline'} class="h-4 w-4" />
+                    <Icon icon="lucide:star" class="h-4 w-4 {isQuick ? 'icon-filled' : ''}" />
                   </button>
                   <button type="button" class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded text-muted-foreground opacity-0 group-hover:opacity-100 hover:bg-background focus-visible:opacity-100"
                     title={$_('sidebar.editVirtualFolder')} aria-label={$_('sidebar.editVirtualFolder')}
                     onclick={() => openVirtualFolderDialog(view)}>
-                    <Icon icon="mdi:pencil-outline" class="h-4 w-4" />
+                    <Icon icon="lucide:pencil" class="h-4 w-4" />
                   </button>
                   <button type="button" class="mr-2 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded text-muted-foreground opacity-0 group-hover:opacity-100 hover:bg-background focus-visible:opacity-100"
                     title={$_('common.delete')} aria-label={$_('common.delete')}
                     onclick={() => requestDeleteVirtualFolder(view)}>
-                    <Icon icon="mdi:delete-outline" class="h-4 w-4" />
+                    <Icon icon="lucide:trash-2" class="h-4 w-4" />
                   </button>
                 </div>
               {/each}
@@ -882,7 +882,7 @@
                 aria-pressed={isFolderFavorite(item.accountId, item.id)}
                 disabled={!isFolderFavorite(item.accountId, item.id) && favoritesFull()}
                 onclick={() => toggleFolderFavorite(item.accountId, { id: item.id, path: item.path, name: item.name })}>
-                <Icon icon={isFolderFavorite(item.accountId, item.id) ? 'mdi:star' : 'mdi:star-outline'} class="h-4 w-4" />
+                <Icon icon="lucide:star" class="h-4 w-4 {isFolderFavorite(item.accountId, item.id) ? 'icon-filled' : ''}" />
               </button>
             </div>
           {:else}
@@ -920,7 +920,7 @@
         {/each}
         {/if}
         <button type="button" class="sidebar-all-folders-add" onclick={openAddAccount}>
-          <Icon icon="mdi:plus" class="h-5 w-5" /> {$_('sidebar.addAccount')}
+          <Icon icon="lucide:plus" class="h-5 w-5" /> {$_('sidebar.addAccount')}
         </button>
       </div>
     </aside>

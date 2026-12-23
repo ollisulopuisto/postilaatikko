@@ -494,7 +494,7 @@
   <ContextMenuContent>
     {#if onOpenInTab}
       <ContextMenuItem onSelect={() => onOpenInTab?.()}>
-        <Icon icon="mdi:tab-plus" class="mr-2 h-4 w-4" />
+        <Icon icon="lucide:square-plus" class="mr-2 h-4 w-4" />
         {$_('mailWindow.newTab')}
       </ContextMenuItem>
       <ContextMenuSeparator />
@@ -502,17 +502,17 @@
     <!-- Reply actions (single message only) -->
     {#if canReply}
       <ContextMenuItem onSelect={handleReply}>
-        <Icon icon="mdi:reply" class="mr-2 h-4 w-4" />
+        <Icon icon="lucide:reply" class="mr-2 h-4 w-4" />
         {$_('shortcuts.action.reply')}
         <ShortcutHint id="mail.reply" />
       </ContextMenuItem>
       <ContextMenuItem onSelect={handleReplyAll}>
-        <Icon icon="mdi:reply-all" class="mr-2 h-4 w-4" />
+        <Icon icon="lucide:reply-all" class="mr-2 h-4 w-4" />
         {$_('shortcuts.action.replyAll')}
         <ShortcutHint id="mail.replyAll" />
       </ContextMenuItem>
       <ContextMenuItem onSelect={handleForward}>
-        <Icon icon="mdi:share" class="mr-2 h-4 w-4" />
+        <Icon icon="lucide:forward" class="mr-2 h-4 w-4" />
         {$_('shortcuts.action.forward')}
         <ShortcutHint id="mail.forward" />
       </ContextMenuItem>
@@ -521,7 +521,7 @@
 
     {#if queueTargets.length > 0}
       <ContextMenuItem onSelect={() => void toggleLater('readLater')} disabled={!laterActionsEnabled || laterBusy || !readLaterQueue.ready}>
-        <Icon icon="mdi:book-clock-outline" class="mr-2 h-4 w-4" />
+        <Icon icon="lucide:bookmark" class="mr-2 h-4 w-4" />
         {$_(allReadLater ? 'readLater.remove' : 'shortcuts.action.readLater')}
         <ShortcutHint id="mail.readLater" />
       </ContextMenuItem>
@@ -530,12 +530,12 @@
     {#if conversationId}
       {#if folderType === 'snoozed'}
         <ContextMenuItem onSelect={handleUnsnooze}>
-          <Icon icon="mdi:clock-check-outline" class="mr-2 h-4 w-4" />
+          <Icon icon="lucide:alarm-clock-check" class="mr-2 h-4 w-4" />
           {$_('snooze.unsnooze')}
         </ContextMenuItem>
       {:else}
         <ContextMenuItem onSelect={() => { showSnoozeDialog = true }}>
-          <Icon icon="mdi:clock-time-four-outline" class="mr-2 h-4 w-4" />
+          <Icon icon="lucide:clock" class="mr-2 h-4 w-4" />
           {$_('snooze.action')}
         </ContextMenuItem>
       {/if}
@@ -545,26 +545,26 @@
     <!-- Move/Delete actions -->
     {#if isTrashFolder}
       <ContextMenuItem onSelect={handleMoveToInbox}>
-        <Icon icon="mdi:inbox-arrow-down-outline" class="mr-2 h-4 w-4" />
+        <Icon icon="lucide:inbox" class="mr-2 h-4 w-4" />
         {$_('viewer.moveToInbox')}
       </ContextMenuItem>
     {/if}
     <ContextMenuItem onSelect={handleArchive}>
-      <Icon icon="mdi:archive-outline" class="mr-2 h-4 w-4" />
+      <Icon icon="lucide:archive" class="mr-2 h-4 w-4" />
       {$_('contextMenu.archive')}
     </ContextMenuItem>
     <ContextMenuItem onSelect={handleArchiveAndMarkRead}>
-      <Icon icon="mdi:archive-check-outline" class="mr-2 h-4 w-4" />
+      <Icon icon="lucide:package-check" class="mr-2 h-4 w-4" />
       {$_('contextMenu.archive')} + {$_('shortcuts.action.markRead')}
       <ShortcutHint id="mail.archiveAndMarkRead" />
     </ContextMenuItem>
     <ContextMenuItem onSelect={handleDelete}>
-      <Icon icon={isTrashFolder ? 'mdi:delete-forever' : 'mdi:delete-outline'} class="mr-2 h-4 w-4" />
+      <Icon icon={isTrashFolder ? 'lucide:trash' : 'lucide:trash-2'} class="mr-2 h-4 w-4" />
       {$_(isTrashFolder ? 'shortcuts.action.deletePermanently' : 'contextMenu.delete')}
       <ShortcutHint id={isTrashFolder ? 'mail.deletePermanently' : 'mail.trash'} />
     </ContextMenuItem>
     <ContextMenuItem onSelect={handleSpam}>
-      <Icon icon={isSpamFolder ? 'mdi:email-check-outline' : 'mdi:alert-octagon-outline'} class="mr-2 h-4 w-4" />
+      <Icon icon={isSpamFolder ? 'lucide:mail-check' : 'lucide:octagon-alert'} class="mr-2 h-4 w-4" />
       {$_(isSpamFolder ? 'contextMenu.markAsNotSpam' : 'shortcuts.action.spam')}
       {#if !isSpamFolder}<ShortcutHint id="mail.spam" />{/if}
     </ContextMenuItem>
@@ -573,21 +573,21 @@
 
     <!-- Move to folder picker -->
     <ContextMenuItem onSelect={openMoveTo}>
-      <Icon icon="mdi:folder-move-outline" class="mr-2 h-4 w-4" />
+      <Icon icon="lucide:folder-input" class="mr-2 h-4 w-4" />
       {$_('shortcuts.action.moveTo')}
       <ShortcutHint id="mail.moveTo" />
     </ContextMenuItem>
 
     <!-- Copy to folder picker -->
     <ContextMenuItem onSelect={openCopyTo}>
-      <Icon icon="mdi:content-copy" class="mr-2 h-4 w-4" />
+      <Icon icon="lucide:copy" class="mr-2 h-4 w-4" />
       {$_('shortcuts.action.copyTo')}
       <ShortcutHint id="mail.copyTo" />
     </ContextMenuItem>
 
     <!-- Filter creation derives from the single message/reply target. -->
     <ContextMenuItem disabled={!replyTargetMessageId} onSelect={() => { showFilterDialog = true }}>
-      <Icon icon="mdi:filter-outline" class="mr-2 h-4 w-4" />
+      <Icon icon="lucide:funnel" class="mr-2 h-4 w-4" />
       {$_('filters.createMenu')}
     </ContextMenuItem>
 
@@ -596,15 +596,14 @@
     <!-- Flag actions -->
     <ContextMenuItem onSelect={handleToggleStar}>
       <Icon
-        icon={isStarred ? 'mdi:star' : 'mdi:star-outline'}
-        class="mr-2 h-4 w-4 {isStarred ? 'text-yellow-500' : ''}"
+        icon="lucide:star" class="mr-2 h-4 w-4 {isStarred ? 'text-yellow-500 icon-filled' : ''}"
       />
       {$_(isStarred ? 'contextMenu.removeStar' : 'contextMenu.star')}
       <ShortcutHint id="mail.star" />
     </ContextMenuItem>
     <ContextMenuItem onSelect={handleToggleRead}>
       <Icon
-        icon={isRead ? 'mdi:email-outline' : 'mdi:email-open-outline'}
+        icon={isRead ? 'lucide:mail' : 'lucide:mail-open'}
         class="mr-2 h-4 w-4"
       />
       {$_(isRead ? 'shortcuts.action.markUnread' : 'shortcuts.action.markRead')}
@@ -613,7 +612,7 @@
     {#if onShowSource}
       <ContextMenuSeparator />
       <ContextMenuItem onSelect={() => onShowSource?.()}>
-        <Icon icon="mdi:code-tags" class="mr-2 h-4 w-4" />
+        <Icon icon="lucide:code" class="mr-2 h-4 w-4" />
         {$_('viewer.viewSource')}
         <ShortcutHint id="viewer.source" />
       </ContextMenuItem>

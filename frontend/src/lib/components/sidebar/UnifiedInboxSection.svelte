@@ -83,7 +83,7 @@
       data-sidebar-nav-item="unified"
       onclick={handleUnifiedClick}
     >
-      <Icon icon="mdi:inbox-multiple" class="w-4 h-4" />
+      <Icon icon="lucide:layers" class="w-4 h-4" />
     </button>
   {:else}
     <!-- Unified Inbox Header -->
@@ -100,7 +100,7 @@
         aria-label={expanded ? $_('sidebar.collapse') : $_('sidebar.expand')}
       >
         <Icon
-          icon={expanded ? 'mdi:chevron-down' : 'mdi:chevron-right'}
+          icon={expanded ? 'lucide:chevron-down' : 'lucide:chevron-right'}
           class="w-4 h-4 text-muted-foreground"
         />
       </button>
@@ -110,7 +110,7 @@
         class="flex-1 flex items-center gap-2"
         onclick={handleUnifiedClick}
       >
-        <Icon icon="mdi:inbox-multiple" class="w-4 h-4 flex-shrink-0" />
+        <Icon icon="lucide:layers" class="w-4 h-4 flex-shrink-0" />
         <span data-sidebar-label class="flex-1 text-left text-sm font-medium truncate">{$_('sidebar.inbox')}</span>
       </button>
     </div>

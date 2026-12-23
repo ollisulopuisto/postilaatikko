@@ -23,10 +23,10 @@
   type CardDefinition = { id: InboxCardID; label: string; description: string; icon: string }
 
   const cards = $derived<CardDefinition[]>([
-    { id: 'people', label: $_('inbox.people'), description: $_('inbox.peopleDescription'), icon: 'mdi:account-outline' },
-    { id: 'notifications', label: $_('inbox.notifications'), description: $_('inbox.notificationsDescription'), icon: 'mdi:bell-outline' },
-    { id: 'news', label: $_('inbox.news'), description: $_('inbox.newsDescription'), icon: 'mdi:newspaper-variant-outline' },
-    { id: 'read', label: $_('inbox.read'), description: $_('inbox.readDescription'), icon: 'mdi:eye-outline' },
+    { id: 'people', label: $_('inbox.people'), description: $_('inbox.peopleDescription'), icon: 'lucide:user' },
+    { id: 'notifications', label: $_('inbox.notifications'), description: $_('inbox.notificationsDescription'), icon: 'lucide:bell' },
+    { id: 'news', label: $_('inbox.news'), description: $_('inbox.newsDescription'), icon: 'lucide:newspaper' },
+    { id: 'read', label: $_('inbox.read'), description: $_('inbox.readDescription'), icon: 'lucide:eye' },
   ])
 
   let selectedCard = $state<InboxCardID | null>(null)
@@ -80,7 +80,7 @@
 <div class="mx-auto max-w-2xl px-1 pb-5">
   {#if !selectedCard}
     <header class="flex items-start gap-3 border-b border-border pb-5">
-      <span class="inbox-settings-hero-icon"><Icon icon="mdi:inbox-outline" class="h-5 w-5" /></span>
+      <span class="inbox-settings-hero-icon"><Icon icon="lucide:inbox" class="h-5 w-5" /></span>
       <div>
         <h2 class="text-lg font-semibold text-foreground">{$_('sidebar.inbox')}</h2>
         <p class="mt-1 text-sm text-muted-foreground">{$_('inbox.settingsDescription')}</p>
@@ -89,13 +89,13 @@
 
     <section class="mt-5" aria-labelledby="inbox-view-title">
       <div class="mb-3 flex items-center gap-2">
-        <Icon icon="mdi:view-dashboard-outline" class="h-4 w-4 text-primary" />
+        <Icon icon="lucide:layout-dashboard" class="h-4 w-4 text-primary" />
         <h3 id="inbox-view-title" class="text-sm font-semibold text-foreground">{$_('inbox.displayTitle')}</h3>
       </div>
       <div class="grid grid-cols-2 gap-2">
         {#each [
-          { id: 'chronological', label: $_('listHeader.byDay'), icon: 'mdi:calendar-blank-outline' },
-          { id: 'categories', label: $_('listHeader.bySender'), icon: 'mdi:account-group-outline' },
+          { id: 'chronological', label: $_('listHeader.byDay'), icon: 'lucide:calendar' },
+          { id: 'categories', label: $_('listHeader.bySender'), icon: 'lucide:users-round' },
         ] as option (option.id)}
           <button type="button" class="inbox-view-option" class:inbox-view-option-active={displayMode === option.id} onclick={() => updateDisplayMode(option.id as InboxDisplayMode)}>
             <Icon icon={option.icon} class="h-5 w-5" />
@@ -117,7 +117,7 @@
               <span class="block text-sm font-semibold text-foreground">{card.label}</span>
               <span class="mt-0.5 block truncate text-xs text-muted-foreground">{card.description}</span>
             </span>
-            <Icon icon="mdi:chevron-right" class="h-5 w-5 text-primary" />
+            <Icon icon="lucide:chevron-right" class="h-5 w-5 text-primary" />
           </button>
         {/each}
       </div>
@@ -125,7 +125,7 @@
   {:else if currentCard}
     <header class="flex items-center gap-3 border-b border-border pb-5">
       <button type="button" class="inbox-settings-back" onclick={() => (selectedCard = null)} aria-label={$_('inbox.backToCardSettings')}>
-        <Icon icon="mdi:arrow-left" class="h-5 w-5" />
+        <Icon icon="lucide:arrow-left" class="h-5 w-5" />
       </button>
       <span class="inbox-settings-icon"><Icon icon={currentCard.icon} class="h-5 w-5" /></span>
       <div>
@@ -163,7 +163,7 @@
       {#if accountStore.accounts.length > 0}
         <div class="mt-6 border-t border-border pt-5">
           <div class="mb-3 flex items-center gap-2">
-            <Icon icon="mdi:account-multiple-outline" class="h-4 w-4 text-primary" />
+            <Icon icon="lucide:users" class="h-4 w-4 text-primary" />
             <h3 class="text-sm font-semibold text-foreground">{$_('inbox.showAccounts')}</h3>
           </div>
           <div class="space-y-1">

@@ -213,7 +213,7 @@
   <!-- Read Receipts Section -->
   <div class="space-y-4">
     <h3 class="text-sm font-medium flex items-center gap-2">
-      <Icon icon="mdi:email-check-outline" class="w-4 h-4" />
+      <Icon icon="lucide:mail-check" class="w-4 h-4" />
       {$_('settingsGeneral.readReceipts')}
     </h3>
 
@@ -243,7 +243,7 @@
   <!-- Spellcheck Section -->
   <div class="space-y-4">
     <h3 class="text-sm font-medium flex items-center gap-2">
-      <Icon icon="mdi:spellcheck" class="w-4 h-4" />
+      <Icon icon="lucide:spell-check" class="w-4 h-4" />
       {$_('spellcheck.title')}
     </h3>
 

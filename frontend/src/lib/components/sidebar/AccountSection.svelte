@@ -100,17 +100,17 @@
       onclick={toggleExpanded}
     >
       <Icon
-        icon={isExpanded ? 'mdi:chevron-down' : 'mdi:chevron-right'}
+        icon={isExpanded ? 'lucide:chevron-down' : 'lucide:chevron-right'}
         class="w-4 h-4 text-muted-foreground"
       />
-      <Icon icon="mdi:email-outline" class="w-4 h-4" />
+      <Icon icon="lucide:mail" class="w-4 h-4" />
       <span data-sidebar-label class="truncate flex-1 text-left">{acc.name}</span>
 
       {#if syncing}
-        <Icon icon="mdi:sync" class="w-4 h-4 animate-spin text-muted-foreground" />
+        <Icon icon="lucide:refresh-cw" class="w-4 h-4 animate-spin text-muted-foreground" />
       {:else if error}
         <span title={error}>
-          <Icon icon="mdi:alert-circle" class="w-4 h-4 text-destructive" />
+          <Icon icon="lucide:circle-alert" class="w-4 h-4 text-destructive" />
         </span>
       {/if}
     </button>
@@ -125,7 +125,7 @@
       aria-haspopup="menu"
       aria-expanded={showMenu}
     >
-      <Icon icon="mdi:dots-vertical" class="w-4 h-4 text-muted-foreground" />
+      <Icon icon="lucide:ellipsis-vertical" class="w-4 h-4 text-muted-foreground" />
     </button>
 
     <!-- Dropdown Menu -->
@@ -141,14 +141,14 @@
           class="w-full flex items-center gap-2 px-3 py-2 text-sm hover:bg-muted transition-colors"
           onclick={handleSync}
         >
-          <Icon icon="mdi:sync" class="w-4 h-4" />
+          <Icon icon="lucide:refresh-cw" class="w-4 h-4" />
           <span>{$_('sidebar.syncNow')}</span>
         </button>
         <button
           class="w-full flex items-center gap-2 px-3 py-2 text-sm hover:bg-muted transition-colors"
           onclick={handleEdit}
         >
-          <Icon icon="mdi:pencil-outline" class="w-4 h-4" />
+          <Icon icon="lucide:pencil" class="w-4 h-4" />
           <span>{$_('sidebar.editAccount')}</span>
         </button>
         <div class="my-1 border-t border-border"></div>
@@ -156,7 +156,7 @@
           class="w-full flex items-center gap-2 px-3 py-2 text-sm text-destructive hover:bg-destructive/10 transition-colors"
           onclick={handleDelete}
         >
-          <Icon icon="mdi:delete-outline" class="w-4 h-4" />
+          <Icon icon="lucide:trash-2" class="w-4 h-4" />
           <span>{$_('sidebar.deleteAccount')}</span>
         </button>
       </div>
@@ -167,7 +167,7 @@
   {#if syncError}
     <div class="px-3 py-1.5">
       <div class="flex items-center gap-2 text-destructive">
-        <Icon icon="mdi:alert-circle" class="w-4 h-4 flex-shrink-0" />
+        <Icon icon="lucide:circle-alert" class="w-4 h-4 flex-shrink-0" />
         <p class="text-xs">{$_('sidebar.syncError')}</p>
       </div>
     </div>
@@ -178,7 +178,7 @@
     <div class="ml-4">
       {#if loading}
         <div class="flex items-center gap-2 px-3 py-2 text-sm text-muted-foreground">
-          <Icon icon="mdi:loading" class="w-4 h-4 animate-spin" />
+          <Icon icon="lucide:loader-circle" class="w-4 h-4 animate-spin" />
           <span>{$_('sidebar.loadingFolders')}</span>
         </div>
       {:else if folders.length === 0}

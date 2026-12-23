@@ -107,7 +107,7 @@
 
 <div class="flex flex-col items-center justify-center space-y-6 py-6">
   {#if loading}
-    <Icon icon="mdi:loading" class="h-8 w-8 animate-spin text-muted-foreground" />
+    <Icon icon="lucide:loader-circle" class="h-8 w-8 animate-spin text-muted-foreground" />
   {:else if appInfo}
     <div class="flex flex-col items-center space-y-2">
       <img src={logo} alt="{appInfo.name} Logo" class="h-24 w-24" />
@@ -131,7 +131,7 @@
     <section class="w-full max-w-md rounded-2xl border border-border bg-card/60 p-4">
       <div class="flex items-start gap-3">
         <span class="flex h-9 w-9 flex-none items-center justify-center rounded-xl bg-primary/10 text-primary">
-          <Icon icon="mdi:update" class="h-5 w-5" />
+          <Icon icon="lucide:history" class="h-5 w-5" />
         </span>
         <div class="min-w-0 flex-1">
           <h3 class="text-sm font-semibold text-foreground">{$_('updates.sectionTitle')}</h3>
@@ -182,10 +182,10 @@
 
         <Button variant="outline" size="sm" disabled={checkingUpdates} onclick={checkNow}>
           {#if checkingUpdates}
-            <Icon icon="mdi:loading" class="mr-1.5 h-4 w-4 animate-spin" />
+            <Icon icon="lucide:loader-circle" class="mr-1.5 h-4 w-4 animate-spin" />
             {$_('updates.checking')}
           {:else}
-            <Icon icon="mdi:refresh" class="mr-1.5 h-4 w-4" />
+            <Icon icon="lucide:refresh-cw" class="mr-1.5 h-4 w-4" />
             {$_('updates.checkNow')}
           {/if}
         </Button>
@@ -218,14 +218,14 @@
         onclick={openPrivacyPolicy}
         class="flex items-center gap-2 text-sm text-primary transition-colors hover:underline"
       >
-        <Icon icon="mdi:shield-account" class="h-5 w-5" />
+        <Icon icon="lucide:shield-user" class="h-5 w-5" />
         <span>{$_('settingsAbout.privacyPolicy')}</span>
       </button>
       <button
         onclick={openTermsOfService}
         class="flex items-center gap-2 text-sm text-primary transition-colors hover:underline"
       >
-        <Icon icon="mdi:file-document" class="h-5 w-5" />
+        <Icon icon="lucide:file-text" class="h-5 w-5" />
         <span>{$_('settingsAbout.termsOfUse')}</span>
       </button>
     </div>

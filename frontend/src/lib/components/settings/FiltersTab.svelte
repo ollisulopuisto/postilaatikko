@@ -121,7 +121,7 @@
   <div class="flex items-start justify-between gap-2">
     <p class="text-sm text-muted-foreground">{$_('filters.listDescription')}</p>
     <Button size="sm" variant="outline" onclick={openCreate}>
-      <Icon icon="mdi:plus" class="mr-1 h-4 w-4" />
+      <Icon icon="lucide:plus" class="mr-1 h-4 w-4" />
       {$_('filters.newFilter')}
     </Button>
   </div>
@@ -130,7 +130,7 @@
 
   {#if loading}
     <div class="flex items-center justify-center py-6">
-      <Icon icon="mdi:loading" class="h-5 w-5 animate-spin text-muted-foreground" />
+      <Icon icon="lucide:loader-circle" class="h-5 w-5 animate-spin text-muted-foreground" />
     </div>
   {:else if rules.length === 0}
     <p class="py-4 text-sm text-muted-foreground">{$_('filters.empty')}</p>
@@ -150,17 +150,17 @@
               </Button>
             {/if}
             <Button variant="ghost" size="icon" class="h-7 w-7" disabled={busy || index === 0} title={$_('filters.moveUp')} onclick={() => void move(index, -1)}>
-              <Icon icon="mdi:arrow-up" class="h-4 w-4" />
+              <Icon icon="lucide:arrow-up" class="h-4 w-4" />
             </Button>
             <Button variant="ghost" size="icon" class="h-7 w-7" disabled={busy || index === rules.length - 1} title={$_('filters.moveDown')} onclick={() => void move(index, 1)}>
-              <Icon icon="mdi:arrow-down" class="h-4 w-4" />
+              <Icon icon="lucide:arrow-down" class="h-4 w-4" />
             </Button>
             <Switch disabled={busy} checked={rule.enabled} onCheckedChange={(value) => void toggleEnabled(rule, value)} />
             <Button variant="ghost" size="icon" class="h-7 w-7" disabled={busy} title={$_('filters.edit')} onclick={() => openEdit(rule)}>
-              <Icon icon="mdi:pencil-outline" class="h-4 w-4" />
+              <Icon icon="lucide:pencil" class="h-4 w-4" />
             </Button>
             <Button variant="ghost" size="icon" class="h-7 w-7 text-destructive" disabled={busy} title={$_('filters.delete')} onclick={() => { deleteTarget = rule }}>
-              <Icon icon="mdi:delete-outline" class="h-4 w-4" />
+              <Icon icon="lucide:trash-2" class="h-4 w-4" />
             </Button>
           </div>
         </div>

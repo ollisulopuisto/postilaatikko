@@ -2770,21 +2770,21 @@
             <div class="flex shrink-0 items-center rounded {activeMailWorkspace === tab.id ? 'bg-muted' : 'hover:bg-muted/60'}">
               <button type="button" role="tab" aria-selected={activeMailWorkspace === tab.id} class="max-w-48 truncate rounded-sm px-3 py-1.5 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset {activeMailWorkspace === tab.id ? 'font-medium' : 'text-muted-foreground'}" title={workspaceLabel(tab.scope, true)} onclick={() => switchMailWorkspace(tab.id)}>{workspaceLabel(tab.scope, true)}</button>
               {#if activeMailWorkspace === tab.id}
-                <button type="button" class="rounded p-1 text-muted-foreground hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" title={$_('mailWindow.detachTab')} aria-label={$_('mailWindow.detachTab')} onclick={() => void detachWorkspaceTab(tab.id)}><Icon icon="mdi:open-in-new" width="16" /></button>
+                <button type="button" class="rounded p-1 text-muted-foreground hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" title={$_('mailWindow.detachTab')} aria-label={$_('mailWindow.detachTab')} onclick={() => void detachWorkspaceTab(tab.id)}><Icon icon="lucide:external-link" width="16" /></button>
               {/if}
-              <button type="button" class="rounded p-1 text-muted-foreground hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" title={$_('shortcuts.action.closeTab')} aria-label={$_('shortcuts.action.closeTab')} onclick={() => closeWorkspaceTab(tab.id)}><Icon icon="mdi:close" width="16" /></button>
+              <button type="button" class="rounded p-1 text-muted-foreground hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" title={$_('shortcuts.action.closeTab')} aria-label={$_('shortcuts.action.closeTab')} onclick={() => closeWorkspaceTab(tab.id)}><Icon icon="lucide:x" width="16" /></button>
             </div>
           {/each}
         </div>
         <!-- Shelved 2026-12-07 (blank mail window); see 'window.new' above.
         <button class="flex shrink-0 items-center gap-1 rounded px-2 py-1 text-xs text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" title={$_('mailWindow.newWindow')} aria-label={$_('mailWindow.newWindow')} onclick={() => OpenMailWindow(selectedAccountId || '', selectedFolderId || '', selectedFolderName, selectedFolderType || 'inbox', selectedThreadId || '', selectedConversationAccountId || '', selectedConversationFolderId || '', messageListRef?.getSearchQuery() || '').catch(error => toasts.error(String(error)))}>
-            <Icon icon="mdi:open-in-new" width="16" />{$_('mailWindow.newWindow')}
+            <Icon icon="lucide:external-link" width="16" />{$_('mailWindow.newWindow')}
         </button>
         -->
       </div>
     {/if}
     {#if getActiveExtension() === 'mail'}
-      <div style="--wails-draggable: no-drag"><button type="button" class="flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-pressed={contextPaneAutoHide} title={contextPaneAutoHide ? $_('triage.keepContextVisible') : $_('triage.autoHideContext')} aria-label={contextPaneAutoHide ? $_('triage.keepContextVisible') : $_('triage.autoHideContext')} onclick={toggleContextPaneAutoHide}><Icon icon={contextPaneAutoHide ? 'mdi:pin-outline' : 'mdi:pin'} width="16" /></button></div>
+      <div style="--wails-draggable: no-drag"><button type="button" class="flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-pressed={contextPaneAutoHide} title={contextPaneAutoHide ? $_('triage.keepContextVisible') : $_('triage.autoHideContext')} aria-label={contextPaneAutoHide ? $_('triage.keepContextVisible') : $_('triage.autoHideContext')} onclick={toggleContextPaneAutoHide}><Icon icon="lucide:pin" width="16" class={contextPaneAutoHide ? '' : 'icon-filled'} /></button></div>
     {/if}
   </div>
   <!-- Main Content -->
@@ -2827,7 +2827,7 @@
     >
       {#if sharedColumn && contextPaneMode !== 'folders'}
         <button type="button" class="pane-fold-button" title={withShortcut($_('shortcuts.action.folders'), 'app.folders')} aria-label={$_('shortcuts.action.folders')} aria-expanded="false" onclick={(e) => { e.stopPropagation(); toggleFolderBrowser() }}>
-          <Icon icon="mdi:folder-multiple-outline" width="18" />
+          <Icon icon="lucide:folders" width="18" />
           <span>{$_('responsive.folders')}</span>
         </button>
       {/if}
@@ -2890,7 +2890,7 @@
     >
       {#if sharedColumn && contextPaneMode === 'folders'}
         <button type="button" class="pane-fold-button" title={$_('responsive.messages')} aria-label={$_('responsive.messages')} aria-expanded="false" onclick={(e) => { e.stopPropagation(); toggleFolderBrowser() }}>
-          <Icon icon="mdi:email-outline" width="18" />
+          <Icon icon="lucide:mail" width="18" />
           <span>{$_('responsive.messages')}</span>
         </button>
       {/if}

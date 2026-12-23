@@ -37,7 +37,7 @@
             data-native-action="attachment.remove" title={$_('attachment.removeAttachment')}
             aria-label={$_('attachment.removeAttachment')}
           >
-            <Icon icon="mdi:close" class="w-3.5 h-3.5" />
+            <Icon icon="lucide:x" class="w-3.5 h-3.5" />
           </button>
         </div>
       {/each}

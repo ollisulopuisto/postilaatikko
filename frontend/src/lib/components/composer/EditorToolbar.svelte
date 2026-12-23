@@ -258,7 +258,7 @@
       tabindex="-1"
       data-native-action="format.bold" title={withShortcut($_('shortcuts.action.bold'), 'composer.bold')}
     >
-      <Icon icon="mdi:format-bold" class="w-5 h-5" />
+      <Icon icon="lucide:bold" class="w-5 h-5" />
     </button>
     {#if hintMode && !isPlainTextMode}
       <span class="absolute -top-1 -left-1 bg-primary text-primary-foreground text-[10px] font-bold w-4 h-4 flex items-center justify-center rounded z-20">1</span>
@@ -274,7 +274,7 @@
       tabindex="-1"
       data-native-action="format.italic" title={withShortcut($_('shortcuts.action.italic'), 'composer.italic')}
     >
-      <Icon icon="mdi:format-italic" class="w-5 h-5" />
+      <Icon icon="lucide:italic" class="w-5 h-5" />
     </button>
     {#if hintMode && !isPlainTextMode}
       <span class="absolute -top-1 -left-1 bg-primary text-primary-foreground text-[10px] font-bold w-4 h-4 flex items-center justify-center rounded z-20">2</span>
@@ -290,7 +290,7 @@
       tabindex="-1"
       data-native-action="format.underline" title={withShortcut($_('shortcuts.action.underline'), 'composer.underline')}
     >
-      <Icon icon="mdi:format-underline" class="w-5 h-5" />
+      <Icon icon="lucide:underline" class="w-5 h-5" />
     </button>
     {#if hintMode && !isPlainTextMode}
       <span class="absolute -top-1 -left-1 bg-primary text-primary-foreground text-[10px] font-bold w-4 h-4 flex items-center justify-center rounded z-20">3</span>
@@ -306,7 +306,7 @@
       tabindex="-1"
       data-native-action="format.strike" title={$_('editor.strikethrough')}
     >
-      <Icon icon="mdi:format-strikethrough" class="w-5 h-5" />
+      <Icon icon="lucide:strikethrough" class="w-5 h-5" />
     </button>
     {#if hintMode && !isPlainTextMode}
       <span class="absolute -top-1 -left-1 bg-primary text-primary-foreground text-[10px] font-bold w-4 h-4 flex items-center justify-center rounded z-20">4</span>
@@ -326,7 +326,7 @@
       tabindex="-1"
       data-native-action="format.color" title={$_('editor.textColor')}
     >
-      <Icon icon="mdi:format-color-text" class="w-5 h-5" />
+      <Icon icon="lucide:baseline" class="w-5 h-5" />
       <div
         class="w-4 h-1 rounded-sm"
         style="background-color: {currentColor || '#000000'}"
@@ -412,7 +412,7 @@
       tabindex="-1"
       data-native-action="format.left" title={$_('editor.alignLeft')}
     >
-      <Icon icon="mdi:format-align-left" class="w-5 h-5" />
+      <Icon icon="lucide:align-left" class="w-5 h-5" />
     </button>
     {#if hintMode && !isPlainTextMode}
       <span class="absolute -top-1 -left-1 bg-primary text-primary-foreground text-[10px] font-bold w-4 h-4 flex items-center justify-center rounded z-20">7</span>
@@ -428,7 +428,7 @@
       tabindex="-1"
       data-native-action="format.center" title={$_('editor.alignCenter')}
     >
-      <Icon icon="mdi:format-align-center" class="w-5 h-5" />
+      <Icon icon="lucide:align-center" class="w-5 h-5" />
     </button>
     {#if hintMode && !isPlainTextMode}
       <span class="absolute -top-1 -left-1 bg-primary text-primary-foreground text-[10px] font-bold w-4 h-4 flex items-center justify-center rounded z-20">8</span>
@@ -444,7 +444,7 @@
       tabindex="-1"
       data-native-action="format.right" title={$_('editor.alignRight')}
     >
-      <Icon icon="mdi:format-align-right" class="w-5 h-5" />
+      <Icon icon="lucide:align-right" class="w-5 h-5" />
     </button>
     {#if hintMode && !isPlainTextMode}
       <span class="absolute -top-1 -left-1 bg-primary text-primary-foreground text-[10px] font-bold w-4 h-4 flex items-center justify-center rounded z-20">9</span>
@@ -463,7 +463,7 @@
       tabindex="-1"
       data-native-action="format.bullets" title={$_('editor.bulletList')}
     >
-      <Icon icon="mdi:format-list-bulleted" class="w-5 h-5" />
+      <Icon icon="lucide:list" class="w-5 h-5" />
     </button>
     {#if hintMode && !isPlainTextMode}
       <span class="absolute -top-1 -left-1 bg-primary text-primary-foreground text-[10px] font-bold w-4 h-4 flex items-center justify-center rounded z-20">a</span>
@@ -479,7 +479,7 @@
       tabindex="-1"
       data-native-action="format.numbers" title={$_('editor.numberedList')}
     >
-      <Icon icon="mdi:format-list-numbered" class="w-5 h-5" />
+      <Icon icon="lucide:list-ordered" class="w-5 h-5" />
     </button>
     {#if hintMode && !isPlainTextMode}
       <span class="absolute -top-1 -left-1 bg-primary text-primary-foreground text-[10px] font-bold w-4 h-4 flex items-center justify-center rounded z-20">b</span>
@@ -496,7 +496,7 @@
       tabindex="-1"
       data-native-action="format.quote" title={$_('editor.quote')}
     >
-      <Icon icon="mdi:format-quote-close" class="w-5 h-5" />
+      <Icon icon="lucide:quote" class="w-5 h-5" />
     </button>
     {#if hintMode && !isPlainTextMode}
       <span class="absolute -top-1 -left-1 bg-primary text-primary-foreground text-[10px] font-bold w-4 h-4 flex items-center justify-center rounded z-20">c</span>
@@ -512,7 +512,7 @@
       class:opacity-50={isPlainTextMode}
       tabindex="-1"
     >
-      <Icon icon="mdi:link" class="w-5 h-5" />
+      <Icon icon="lucide:link" class="w-5 h-5" />
     </button>
     {#if hintMode && !isPlainTextMode}
       <span class="absolute -top-1 -left-1 bg-primary text-primary-foreground text-[10px] font-bold w-4 h-4 flex items-center justify-center rounded z-20">d</span>
@@ -527,7 +527,7 @@
       class:opacity-50={isPlainTextMode}
       tabindex="-1"
     >
-      <Icon icon="mdi:image" class="w-5 h-5" />
+      <Icon icon="lucide:image" class="w-5 h-5" />
     </button>
     {#if hintMode && !isPlainTextMode}
       <span class="absolute -top-1 -left-1 bg-primary text-primary-foreground text-[10px] font-bold w-4 h-4 flex items-center justify-center rounded z-20">e</span>
@@ -549,7 +549,7 @@
       title={$_('editor.markdownSource')}
       aria-label={$_('editor.markdownSource')}
     >
-      <Icon icon="mdi:code-tags" class="w-5 h-5" />
+      <Icon icon="lucide:code" class="w-5 h-5" />
       <span class="hidden sm:inline">{$_('editor.markdownSource')}</span>
     </button>
   {/if}

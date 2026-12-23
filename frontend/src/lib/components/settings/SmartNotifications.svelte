@@ -72,7 +72,7 @@
 
 <section class="mt-7 border-t border-border pt-5" aria-labelledby="smart-notifications-title">
   <div class="mb-4 flex items-start gap-3">
-    <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary"><Icon icon="mdi:bell-outline" class="h-5 w-5" /></span>
+    <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary"><Icon icon="lucide:bell" class="h-5 w-5" /></span>
     <div class="min-w-0 flex-1">
       <h3 id="smart-notifications-title" class="text-sm font-semibold text-foreground">{$_('settingsGeneral.smartNotifications')}</h3>
       <p class="mt-1 text-xs text-muted-foreground">{$_('settingsGeneral.smartNotificationsHelp')}</p>
@@ -92,7 +92,7 @@
           <span class="text-xs text-muted-foreground">{rule.scope === 'sender' ? $_('settingsGeneral.notificationSender') : $_('settingsGeneral.notificationDomain')}</span>
           <span class="min-w-0 flex-1 truncate text-sm" title={rule.match}>{rule.match}</span>
           <button type="button" class="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground" onclick={() => removeRule(rule.id)} disabled={saving} aria-label={$_('settingsGeneral.notificationRemoveRule')}>
-            <Icon icon="mdi:close" class="h-4 w-4" />
+            <Icon icon="lucide:x" class="h-4 w-4" />
           </button>
         </div>
       {/each}
@@ -109,7 +109,7 @@
       </select>
       <input class="min-w-40 flex-1 rounded-md border border-input bg-background px-3 py-1.5 text-sm" bind:value={match} aria-label={$_('settingsGeneral.notificationMatchValue')} placeholder={scope === 'sender' ? $_('settingsGeneral.notificationEmailPlaceholder') : $_('settingsGeneral.notificationDomainPlaceholder')} disabled={!loaded || saving} />
       <button type="submit" class="inline-flex items-center gap-1 rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground disabled:opacity-50" disabled={!loaded || saving || !match.trim()}>
-        <Icon icon="mdi:plus" class="h-4 w-4" />{$_('settingsGeneral.notificationAddRule')}
+        <Icon icon="lucide:plus" class="h-4 w-4" />{$_('settingsGeneral.notificationAddRule')}
       </button>
     </form>
     <p class="mt-2 text-xs text-muted-foreground">{$_('settingsGeneral.notificationRuleHelp')}</p>

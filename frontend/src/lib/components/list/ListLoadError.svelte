@@ -20,7 +20,7 @@
 
   let { kind, context = 'list', compact = false, retryInSeconds = null, retrying = false, onRetry }: Props = $props()
 
-  const icon = $derived(kind === 'timeout' ? 'mdi:timer-sand' : kind === 'unreachable' ? 'mdi:cloud-off-outline' : 'mdi:email-sync-outline')
+  const icon = $derived(kind === 'timeout' ? 'lucide:hourglass' : kind === 'unreachable' ? 'lucide:cloud-off' : 'lucide:refresh-cw')
   const title = $derived(
     context === 'search'
       ? kind === 'timeout' ? $_('viewer.searchTimedOut') : kind === 'unreachable' ? $_('viewer.searchHelperUnreachable') : $_('messageList.loadErrorOtherTitle')
@@ -54,7 +54,7 @@
       {#if body}<p class="text-xs leading-relaxed text-muted-foreground">{body}</p>{/if}
     </div>
     <Button variant="outline" size="sm" onclick={onRetry} disabled={retrying}>
-      {#if retrying}<Icon icon="mdi:loading" class="mr-1 h-4 w-4 animate-spin" aria-hidden="true" />{/if}
+      {#if retrying}<Icon icon="lucide:loader-circle" class="mr-1 h-4 w-4 animate-spin" aria-hidden="true" />{/if}
       {$_('messageList.tryAgain')}
     </Button>
     {#if retryInSeconds}

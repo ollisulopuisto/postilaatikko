@@ -221,7 +221,7 @@
         class="h-9 min-w-0 flex-1 rounded-md border border-input bg-background px-3 text-sm"
       />
       <Button variant="outline" size="icon" disabled={refreshing} onclick={refreshFolders} title={$_('sidebar.virtualFolderRefreshFolders')} aria-label={$_('sidebar.virtualFolderRefreshFolders')}>
-        <Icon icon={refreshing ? 'mdi:loading' : 'mdi:refresh'} class={refreshing ? 'h-4 w-4 animate-spin' : 'h-4 w-4'} />
+        <Icon icon={refreshing ? 'lucide:loader-circle' : 'lucide:refresh-cw'} class={refreshing ? 'h-4 w-4 animate-spin' : 'h-4 w-4'} />
       </Button>
     </div>
     <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -262,7 +262,7 @@
     <Dialog.Footer>
       <Button variant="outline" onclick={() => (open = false)}>{$_('common.cancel')}</Button>
       <Button disabled={saving || (!compactSave && selectableFolders.length === 0)} onclick={submit}>
-        {#if saving}<Icon icon="mdi:loading" class="mr-1 h-4 w-4 animate-spin" />{/if}
+        {#if saving}<Icon icon="lucide:loader-circle" class="mr-1 h-4 w-4 animate-spin" />{/if}
         {$_('common.save')}
       </Button>
     </Dialog.Footer>

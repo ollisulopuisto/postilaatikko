@@ -34,5 +34,5 @@
   disabled={busy || !replyLaterQueue.ready || !accountId || !conversationId}
   onclick={toggle} onkeydown={event => event.stopPropagation()}
 >
-  <Icon icon={busy ? 'mdi:loading' : 'mdi:clock-outline'} class="h-4 w-4 {busy ? 'animate-spin' : ''}" />
+  <Icon icon={busy ? 'lucide:loader-circle' : 'lucide:clock'} class="h-4 w-4 {busy ? 'animate-spin' : ''}" />
 </button>

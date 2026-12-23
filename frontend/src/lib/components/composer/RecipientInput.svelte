@@ -288,7 +288,7 @@
           class="text-muted-foreground hover:text-foreground"
           type="button"
         >
-          <Icon icon="mdi:close" class="w-3.5 h-3.5" />
+          <Icon icon="lucide:x" class="w-3.5 h-3.5" />
         </button>
       </div>
     {/each}

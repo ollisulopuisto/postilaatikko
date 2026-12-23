@@ -1,6 +1,6 @@
 <script lang="ts">
   // ResponsiveSidebarToggle — drop-in hamburger button for kit-based 3-column
-  // extension panes. Renders nothing when not narrow; renders an mdi:dock-left
+  // extension panes. Renders nothing when not narrow; renders an lucide:panel-left
   // icon button when narrow that fires showSidebar() on click.
   //
   // Mirrors mail's pattern at App.svelte:1452-1453 (showFolderToggle +
@@ -25,6 +25,6 @@
     aria-label={$_('aria.toggleSidebar')}
     onclick={showSidebar}
   >
-    <Icon icon="mdi:dock-left" class="w-5 h-5 text-muted-foreground" />
+    <Icon icon="lucide:panel-left" class="w-5 h-5 text-muted-foreground" />
   </button>
 {/if}
