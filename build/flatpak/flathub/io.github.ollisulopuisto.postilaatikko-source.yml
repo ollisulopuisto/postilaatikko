@@ -46,7 +46,7 @@ modules:
       - |
         export PATH=$PATH:/run/build/postilaatikko/go/bin
         export GOPATH=/run/build/postilaatikko/go
-        go install github.com/wailsapp/wails/v2/cmd/wails@v2.16.0
+        go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.4
 
       # Install frontend dependencies
       - |

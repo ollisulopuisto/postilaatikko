@@ -93,10 +93,10 @@
   type: archive
   url: https://proxy.golang.org/github.com/teamwork/tnef/@v/v0.0.0-20200108124832-7deabccfdb32.zip
 - dest: vendor/github.com/wailsapp/wails/v2
-  sha256: 6c000d9ddba86b99903fa450edc6bfc56995c427ebd37037aaa1c0cb3a6c8fd2
+  sha256: 9a694eb1ae5025d778bc115c0f5a18b34eaaac0145f3f8e144bad852f2d19182
   strip-components: 4
   type: archive
-  url: https://proxy.golang.org/github.com/wailsapp/wails/v2/@v/v2.16.0.zip
+  url: https://proxy.golang.org/github.com/wailsapp/wails/v2/@v/v2.17.4.zip
 - dest: vendor/github.com/web-ridge/email-reply-parser
   sha256: a87c78675c38add29e25807d83a8bdcb8a58fcff6be538441639b95ced58b208
   strip-components: 3
@@ -222,6 +222,11 @@
   strip-components: 3
   type: archive
   url: https://proxy.golang.org/github.com/felixge/httpsnoop/@v/v1.1.0.zip
+- dest: vendor/github.com/gabriel-vasile/mimetype
+  sha256: 8b5a6b5e60c462072f9214676dc9a773f8c38844fa16eebeb37a2901abf26d3e
+  strip-components: 3
+  type: archive
+  url: https://proxy.golang.org/github.com/gabriel-vasile/mimetype/@v/v1.4.16.zip
 - dest: vendor/github.com/go-logr/logr
   sha256: 3ab107c1d280ce798eaa744efd595982fa709d4023f3f38d24189827483c1710
   strip-components: 3
@@ -367,11 +372,6 @@
   strip-components: 3
   type: archive
   url: https://proxy.golang.org/github.com/wailsapp/go-webview2/@v/v1.0.22.zip
-- dest: vendor/github.com/wailsapp/mimetype
-  sha256: 8576e6dd4be29c4e6182907b3c81dc2e706893de0a00d79e158b954e0226efae
-  strip-components: 3
-  type: archive
-  url: https://proxy.golang.org/github.com/wailsapp/mimetype/@v/v1.4.1.zip
 - dest: vendor/go.opencensus.io
   sha256: 203a767d7f8e7c1ebe5588220ad168d1e15b14ae70a636de7ca9a4a88a7e0d0c
   strip-components: 1

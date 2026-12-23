@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- App framework: Wails 2.17.4. On Linux, content embedded in a mail can no longer reach the app's internal commands (GHSA-r5j2-ghh9-2jqw).
+
 ## Postilaatikko 2026.12.23.1
 
 - Reading: messages open faster. A click no longer waits for a possible second click, a thread you point at is read in advance from what is already downloaded, and missing texts are downloaded newest first, three at a time. The last 30 threads open instantly.
