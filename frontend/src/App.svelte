@@ -88,7 +88,7 @@
   import ContactsPane from '$extensions/contacts/frontend/components/ContactsPane.svelte'
   import CalendarPane from '$extensions/calendar/frontend/components/CalendarPane.svelte'
   import { refreshExtensionRegistry, getRailTabs } from '$lib/stores/extensionRegistry.svelte'
-  import { KEY } from '$lib/keyboard/shortcuts'
+  import { KEY, PANE_KEY } from '$lib/keyboard/shortcuts'
   import * as AlertDialog from '$lib/components/ui/alert-dialog'
   import { accountStore } from '$lib/stores/accounts.svelte'
   import { loadTriageScope, saveTriageScope, effectiveTriageScopeId, type TriageScope } from '$lib/list/triageScope'
@@ -2046,6 +2046,17 @@
       return
     }
 
+    // F6 / Shift+F6 leaves a text field or a message's frame as well, so what
+    // is typed next goes to the pane and not to the field.
+    if (PANE_KEY(e)) {
+      e.preventDefault()
+      if (focusMode !== 'off') return
+      movePane(e.shiftKey ? -1 : 1)
+      if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+      messageListContainerRef?.focus()
+      return
+    }
+
     // Handle Ctrl/Cmd shortcuts.
     //
     // Layout: GLOBAL cases first (fire regardless of which rail pane is active),
@@ -2172,41 +2183,9 @@
       // Pane navigation is meaningless in focus mode (other panes hidden)
       if (focusMode !== 'off') return
 
-      // Pane focus cycling (shared predicate — kit's pane components react to
-      // the same focusedPane store, so cycling works uniformly across mail
-      // and extensions).
-      if (KEY.PANE_FOCUS_PREV(e)) {
+      if (KEY.PANE_FOCUS_PREV(e) || KEY.PANE_FOCUS_NEXT(e)) {
         e.preventDefault()
-        if (getLayoutMode() === 'narrow') {
-          const view = getResponsiveView()
-          const mode = getLayoutMode()
-          if (view === 'viewer') {
-            hideViewer()
-            return
-          }
-          if (mode === 'narrow' && view === 'default') {
-            showSidebar()
-            return
-          }
-        }
-        focusPreviousPane()
-        return
-      }
-      if (KEY.PANE_FOCUS_NEXT(e)) {
-        e.preventDefault()
-        if (getLayoutMode() === 'narrow') {
-          const view = getResponsiveView()
-          const mode = getLayoutMode()
-          if (mode === 'narrow' && view === 'sidebar') {
-            hideSidebar()
-            return
-          }
-          if (view === 'default' && selectedThreadId) {
-            showViewer()
-            return
-          }
-        }
-        focusNextPane()
+        movePane(KEY.PANE_FOCUS_PREV(e) ? -1 : 1)
         return
       }
 
@@ -2446,6 +2425,21 @@
   // Get the last message ID from the current conversation (for reply/forward)
   function getLastMessageId(): string | null {
     return viewerRef?.getLastMessageId() ?? null
+  }
+
+  // Move to the next or previous pane. The panes follow the shared focusedPane
+  // store, so this works across mail and extensions; in a narrow window, where
+  // one pane shows at a time, it changes the pane on screen.
+  function movePane(step: 1 | -1) {
+    if (getLayoutMode() === 'narrow') {
+      const view = getResponsiveView()
+      if (step < 0 && view === 'viewer') { hideViewer(); return }
+      if (step < 0 && view === 'default') { showSidebar(); return }
+      if (step > 0 && view === 'sidebar') { hideSidebar(); return }
+      if (step > 0 && view === 'default' && selectedThreadId) { showViewer(); return }
+    }
+    if (step < 0) focusPreviousPane()
+    else focusNextPane()
   }
 
   // Handle click on pane to set focus

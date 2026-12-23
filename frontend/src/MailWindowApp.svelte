@@ -15,7 +15,7 @@
   import { virtualFoldersStore } from './lib/stores/virtualFolders.svelte'
   import { getFocusedPane, setFocusedPane, isInputElement } from './lib/stores/keyboard.svelte'
   import { isDialogGuardActive } from './lib/stores/dialogGuard'
-  import { KEY } from './lib/keyboard/shortcuts'
+  import { KEY, PANE_KEY } from './lib/keyboard/shortcuts'
   import { createMailWindowState, navigateMailWindow, selectMailWindowConversation, type MailScope } from './lib/windows/mailWindow'
   import { toasts } from './lib/stores/toast'
   import { laterQueue as readLaterQueue, undoLaterChange } from './lib/stores/later.svelte'
@@ -280,6 +280,14 @@
       event.preventDefault()
       if (event.shiftKey) openAllMail(messageFind.open ? messageFind.query : '')
       else findInMessage()
+      return
+    }
+    // A mail tab has two panes, so F6 and Shift+F6 both go to the other one.
+    if (PANE_KEY(event)) {
+      event.preventDefault()
+      if (readerTab) return
+      if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+      setFocusedPane(getFocusedPane() === 'viewer' ? 'messageList' : 'viewer', true)
       return
     }
     if (isInputElement(event.target)) return

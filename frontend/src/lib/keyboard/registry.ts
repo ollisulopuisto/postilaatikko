@@ -214,8 +214,8 @@ export const CORE_SHORTCUTS: ShortcutDef[] = [
   { id: 'nav.historyForward', icon: 'lucide:arrow-right', label: 'messageHistory.forward', group: 'navigation', combos: ['Meta+ArrowRight'], panes: MAIL, macOnly: true, predicates: [KEY.HISTORY_FORWARD] },
 
   // Pane and folder navigation (Alt chords work from any pane)
-  { id: 'nav.paneNext', label: 'shortcuts.action.paneNext', group: 'navigation', combos: ['Alt+ArrowRight', 'Alt+l'], predicates: [KEY.PANE_FOCUS_NEXT] },
-  { id: 'nav.panePrev', label: 'shortcuts.action.panePrev', group: 'navigation', combos: ['Alt+ArrowLeft', 'Alt+h'], predicates: [KEY.PANE_FOCUS_PREV] },
+  { id: 'nav.paneNext', label: 'shortcuts.action.paneNext', group: 'navigation', combos: ['Alt+ArrowRight', 'Alt+l', 'F6'], predicates: [KEY.PANE_FOCUS_NEXT] },
+  { id: 'nav.panePrev', label: 'shortcuts.action.panePrev', group: 'navigation', combos: ['Alt+ArrowLeft', 'Alt+h', 'Shift+F6'], predicates: [KEY.PANE_FOCUS_PREV] },
   { id: 'nav.folderNext', label: 'shortcuts.action.folderNext', group: 'navigation', combos: ['Alt+ArrowDown', 'Alt+j'], predicates: [KEY.SIDEBAR_NEXT] },
   { id: 'nav.folderPrev', label: 'shortcuts.action.folderPrev', group: 'navigation', combos: ['Alt+ArrowUp', 'Alt+k'], predicates: [KEY.SIDEBAR_PREV] },
   { id: 'nav.folderFirst', label: 'shortcuts.action.folderFirst', group: 'navigation', combos: ['Alt+g'], predicates: [KEY.SIDEBAR_FIRST] },
