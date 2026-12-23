@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## Postilaatikko 2026.12.23.3
+
 - Archiving, deleting, moving and marking as spam no longer wait for the server: the row leaves and the next message opens at once, and you can go on to the next one straight away. With the mailbox on another computer this used to take 0.6 to 2 seconds. If the action fails, the message comes back to its place.
 - Message list: after an archive only the archived row leaves; the rest stay where they are and are not drawn again. The list no longer claims new mail after an archive or after reading a message. The bar above the list now counts new mail only; when something else has changed, it says so without a number.
 - Undo puts the message back in its place in the list.
