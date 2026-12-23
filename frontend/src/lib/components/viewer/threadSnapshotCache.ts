@@ -1,7 +1,7 @@
 import type { message as messageModels } from '../../../../wailsjs/go/models'
 
-const MAX_CACHED_THREADS = 6
-const MAX_CACHED_BYTES = 4 * 1024 * 1024
+const MAX_CACHED_THREADS = 30
+const MAX_CACHED_BYTES = 12 * 1024 * 1024
 
 type CacheEntry = {
   conversation: messageModels.Conversation
@@ -97,4 +97,20 @@ export function setThreadSnapshot(accountId: string | null, folderId: string | n
 export function clearThreadSnapshots(): void {
   cache.clear()
   cachedBytes = 0
+}
+
+const loading = new Map<string, Promise<messageModels.Conversation | null>>()
+
+/** Loads a thread, sharing a load that is already running for it: pointing at
+ * a row starts one, and opening the row then only waits for the rest of it. */
+export function loadThread(accountId: string | null, folderId: string, threadId: string, fetcher: () => Promise<messageModels.Conversation | null>): Promise<messageModels.Conversation | null> {
+  const key = snapshotKey(accountId, folderId, threadId)
+  const running = loading.get(key)
+  if (running) return running
+  const request = fetcher().then(conversation => {
+    if (conversation) setThreadSnapshot(accountId, folderId, threadId, conversation)
+    return conversation
+  }).finally(() => loading.delete(key))
+  loading.set(key, request)
+  return request
 }

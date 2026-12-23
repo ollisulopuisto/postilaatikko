@@ -26,13 +26,13 @@ function conversation(id, bodyLength = 0) {
 
 test('thread snapshots are shared by account, folder, and thread and evict least-recently-used', () => {
   clearThreadSnapshots()
-  for (let index = 1; index <= 6; index += 1) setThreadSnapshot('account', 'folder', `thread-${index}`, conversation(`thread-${index}`))
+  for (let index = 1; index <= 30; index += 1) setThreadSnapshot('account', 'folder', `thread-${index}`, conversation(`thread-${index}`))
   assert.equal(getThreadSnapshot('account', 'folder', 'thread-1')?.subject, 'thread-1')
-  setThreadSnapshot('account', 'folder', 'thread-7', conversation('thread-7'))
+  setThreadSnapshot('account', 'folder', 'thread-31', conversation('thread-31'))
 
   assert.equal(getThreadSnapshot('account', 'folder', 'thread-2'), null)
   assert.equal(getThreadSnapshot('account', 'folder', 'thread-1')?.subject, 'thread-1')
-  assert.equal(getThreadSnapshot('account', 'folder', 'thread-7')?.subject, 'thread-7')
+  assert.equal(getThreadSnapshot('account', 'folder', 'thread-31')?.subject, 'thread-31')
 })
 
 test('thread snapshots do not cross account or folder boundaries', () => {
@@ -46,8 +46,8 @@ test('thread snapshots do not cross account or folder boundaries', () => {
 
 test('thread snapshots are bounded by estimated content size', () => {
   clearThreadSnapshots()
-  setThreadSnapshot('account', 'folder', 'large-1', conversation('large-1', 1_200_000))
-  setThreadSnapshot('account', 'folder', 'large-2', conversation('large-2', 1_200_000))
+  setThreadSnapshot('account', 'folder', 'large-1', conversation('large-1', 3_600_000))
+  setThreadSnapshot('account', 'folder', 'large-2', conversation('large-2', 3_600_000))
 
   assert.equal(getThreadSnapshot('account', 'folder', 'large-1'), null)
   assert.equal(getThreadSnapshot('account', 'folder', 'large-2')?.subject, 'large-2')
@@ -55,8 +55,8 @@ test('thread snapshots are bounded by estimated content size', () => {
 
 test('thread snapshot estimate includes reference headers and message ids', () => {
   clearThreadSnapshots()
-  const referenceHeavy = conversation('reference-heavy', 1_200_000)
-  referenceHeavy.messages[0].references = 'r'.repeat(1_000_000)
+  const referenceHeavy = conversation('reference-heavy', 3_600_000)
+  referenceHeavy.messages[0].references = 'r'.repeat(3_000_000)
   referenceHeavy.messageIds = Array.from({ length: 100 }, (_, index) => `message-id-${index}-` + 'm'.repeat(100))
   setThreadSnapshot('account', 'folder', 'reference-heavy', referenceHeavy)
 
@@ -65,7 +65,7 @@ test('thread snapshot estimate includes reference headers and message ids', () =
 
 test('oversized threads are not retained', () => {
   clearThreadSnapshots()
-  setThreadSnapshot('account', 'folder', 'huge', conversation('huge', 3_000_000))
+  setThreadSnapshot('account', 'folder', 'huge', conversation('huge', 7_000_000))
   setThreadSnapshot('account', 'folder', 'small', conversation('small'))
 
   assert.equal(getThreadSnapshot('account', 'folder', 'huge'), null)

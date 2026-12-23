@@ -7,20 +7,10 @@
   // ignored until the list has been vertically quiet for a beat, so scroll
   // residue can't accumulate into a swipe.
   let lastVerticalWheelAt = 0
-  let pendingSingleClickTimer: ReturnType<typeof setTimeout> | null = null
-  let pendingSingleClickOwner: symbol | null = null
-
-  function cancelPendingSingleClick(owner?: symbol) {
-    if (owner && pendingSingleClickOwner !== owner) return
-    if (pendingSingleClickTimer) clearTimeout(pendingSingleClickTimer)
-    pendingSingleClickTimer = null
-    pendingSingleClickOwner = null
-  }
 </script>
 
 <script lang="ts">
   import { getFocusedPane } from '$lib/stores/keyboard.svelte'
-  import { onDestroy } from 'svelte'
   import Icon from '@iconify/svelte'
   import { formatRelativeDate } from '$lib/utils/date'
   import { decodeHtmlEntities } from '$lib/utils/decodeHtmlEntities'
@@ -430,7 +420,6 @@
   let touchAxis: 'none' | 'h' | 'v' = 'none'
   let touchFired = false
   let swipeConsumedClick = false
-  const singleClickOwner = Symbol('conversation-row')
   let wheelAccum = 0
   let wheelStreak = 0
   let wheelResetTimer: ReturnType<typeof setTimeout> | null = null
@@ -541,21 +530,12 @@
       swipeConsumedClick = false
       return
     }
-    cancelPendingSingleClick()
-    // A double click opens a reader-only tab. Delay the single-click load just
-    // long enough to avoid starting a duplicate conversation fetch first.
+    // Open at once (owner 2026-12-23): waiting for a possible second click cost
+    // every click 220 ms. A double click then also opens the message in a tab.
     if (e.detail > 1) return
-    pendingSingleClickOwner = singleClickOwner
-    pendingSingleClickTimer = setTimeout(() => {
-      pendingSingleClickTimer = null
-      pendingSingleClickOwner = null
-      onSelect(e)
-    }, 220)
+    onSelect(e)
   }
 
-  onDestroy(() => {
-    cancelPendingSingleClick(singleClickOwner)
-  })
 </script>
 
 <MessageContextMenu
@@ -594,7 +574,6 @@
     ondblclick={async (event) => {
       if (!isRowOpenTarget(event.target, event.currentTarget)) return
       event.preventDefault()
-      cancelPendingSingleClick()
       if (!backendConversationId) { onSelect(); return }
       if (onOpenInTab) {
         onOpenInTab(accountId, folderId, backendConversationId, folderType, conversation.subject || '')

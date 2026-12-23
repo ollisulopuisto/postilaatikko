@@ -203,6 +203,10 @@ Owner: "scheduled messages should show up in threads!" A pending reply from the 
 
 #427: scheduling, listing, moving, cancelling, live updates and the notice for old pairings all go through the paired connection. The older Studio channel stays for setups without a paired helper; removing it is a separate decision. #448: all items built; the owner confirmed that "Myöhemmin" holds only what is saved for later, not unread mail.
 
+### Opening a message faster (#645, 2026-12-23)
+
+Measured from click to text in a browser test with a helper that answers in 60 ms: 479 ms before, about 105 ms after, and about 45 ms for a row that was pointed at. Not measured in the Mac app or against the real helper. A double click now also opens the message in the reading pane.
+
 ### Compose panel: collapse and move (2026-12-22)
 
 Owner wanted to see the message being answered. The panel collapses to a bar and moves within the window; its place is not remembered for the next message. While a draft is collapsed, the mail behind works with the mouse and Cmd-F, but the other mail shortcuts stay off. Not verified in the Mac app.
