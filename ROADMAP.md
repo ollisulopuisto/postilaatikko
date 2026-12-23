@@ -154,6 +154,8 @@ Key (owner 2026-12-18: a new key for Postilaatikko, kuulas convention): the priv
 
 Rollout: the first release with Sparkle has to be installed by hand; only builds with the same public key update each other. The first real test needs two published releases with the key. Verified 2026-12-18 in the 2026.12.18.2 test build: notarization and stapling with Sparkle inside, `SUPublicEDKey` in Info.plist. Fixed after it: a manual check pressed while startup was still asking about Sparkle ran the GitHub check, and the About text still named GitHub Releases. 2026.12.20.1 (published 2026-12-20) is the first release with appcasts for arm64 and amd64. Not verified: an update between two published releases.
 
+Update window (owner report 2026-12-23): the feed linked to the GitHub release page, so the window showed all of it. The notes now come from CHANGELOG.md inside the feed, and Sparkle hides the installed version and older ones. Rendered in Chromium, not yet seen in Sparkle. Open: `releases/latest` moves to a new release before its feeds are uploaded, so update checks fail (404) while a release is building; fixing it needs a change to `release-macos.yml`.
+
 ### Compose as a bubble (2026-11-09)
 
 The composer becomes a bubble docked at the bottom of the conversation view. Owner decisions across three sketch rounds; the consolidated build spec is [docs/plans/2026-11-09-compose-bubble-build-spec.md](docs/plans/2026-11-09-compose-bubble-build-spec.md).
