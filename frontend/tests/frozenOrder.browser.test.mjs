@@ -62,7 +62,7 @@ test('frozen App index survives reading/selection and arrivals, explicit pill re
       if (!plain) assert.equal((await groupForOne()).includes('Frozen fixture three'), groupBefore.includes('Frozen fixture three'), 'read row stays in original card after another selection')
       await page.evaluate(() => window.__arrive()); await page.waitForTimeout(650)
       assert.deepEqual(await identities(), original, 'new mail/reordered backend stays outside list')
-      const pill = page.getByRole('button', { name: /new or changed, tap to re-sort/ }); await pill.waitFor({ timeout: 5000 })
+      const pill = page.getByRole('button', { name: /new, show|The list has changed, re-sort/ }); await pill.waitFor({ timeout: 5000 })
       if (process.env.POSTI_FROZEN_SCREENSHOT_DIR) {
         await page.screenshot({ path: `${process.env.POSTI_FROZEN_SCREENSHOT_DIR}/frozen-${mode}-dark.png` })
         await page.emulateMedia({ forcedColors: 'active' })
@@ -88,13 +88,17 @@ test('frozen App index survives reading/selection and arrivals, explicit pill re
           window.__rows = [...window.__rows, ...Array.from({ length: 150 }, (_, i) => ({ ...template, threadId: `page-${i}`, subject: `Pagination ${i}`, messageIds: [`page-msg-${i}`] }))]
           window.__emit('folder:synced', { accountId: 'demo', folderId: 'inbox' })
         })
-        await pill.waitFor(); await pill.click(); await page.waitForTimeout(450)
+        // Older mail fills the page by itself; there is nothing to announce.
+        await page.waitForFunction(() => document.querySelectorAll('[data-mail-row-key]').length === 50)
+        assert.equal(await pill.count(), 0)
+        await page.waitForTimeout(450)
         assert.equal((await identities()).length, 50)
         await rows.first().click()
         await page.getByRole('button', { name: 'Reply', exact: true }).first().click()
+        const settled = await identities()
         await page.evaluate(() => { window.__rows.splice(5, 1); window.__emit('folder:synced', { accountId: 'demo', folderId: 'inbox' }) })
         await page.waitForTimeout(650)
-        assert.equal((await identities()).length, 50, 'reply does not grant the next passive query replacement permission')
+        assert.deepEqual((await identities()).slice(0, 50), settled, 'reply does not grant the next passive query replacement permission')
         const scroll = page.locator('.message-list-scroll')
         await scroll.evaluate(node => { node.scrollTop = node.scrollHeight; node.dispatchEvent(new Event('scroll')) })
         await page.waitForTimeout(500)

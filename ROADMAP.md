@@ -112,9 +112,9 @@ Execution order, one PR each (TASKS.md rows PERF-LIST-*):
 4. **Full-text search keeps the computed path** (no summary needed).
 5. **Concurrent Gmail fetches** (PERF-SYNC-PARALLEL-001): batch metadata requests and a parse worker pool; writes still through the single writer.
 6. **Delta list updates and ETag/304** (PERF-DELTA-001), built on summary row changes.
-7. **Optimistic UI** (OPTIMISTIC-UI-001), parked until the triggers below.
+7. **Optimistic UI** (OPTIMISTIC-UI-001): removals done 2026-12-23, the rest open; see below.
 
-**Parked: optimistic UI for actions** (archive, read/unread, move, Later). Show the result at click time and reconcile with the helper's receipt, rolling back like Undo does. Parked 2026-12-02 because the measured lag came from lock contention, which #415 removed; actions should now return in milliseconds. Come back to it when any of these holds: the owner still feels click lag after #415 ships; helper timing logs show `/v1/actions` p95 above ~300 ms; or the desktop is used over a high-latency link (mobile tether, travel). Task: OPTIMISTIC-UI-001 in TASKS.md.
+**Optimistic UI for actions.** Parked 2026-12-02 until the owner felt lag again or `/v1/actions` p95 passed 300 ms. Both held on 2026-12-23: p50 638 ms and p95 1963 ms over two days on the owner's helper. Done for archive, bin, move and spam in folders and All inboxes (fix/archive-redraw): the row leaves and the next message opens at once, results that still hold it are ignored until the action is confirmed, and a failure puts it back. Virtual folders and search results keep their older way. Still waiting for the server: read/unread, star and Later. Tested in Chromium with a slow synthetic helper, not yet in the Mac app. Other slow helper routes seen in the same log: contact search (p50 1.3 s, max 9 s) and missing message bodies (p95 0.7 s).
 
 ### Message list: active row vs open message (2026-12-13)
 

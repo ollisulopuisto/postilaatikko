@@ -20,7 +20,7 @@
   import { ARCHIVE_DISPLAY_EVENT, type ArchiveDisplayDetail } from './mutationInFlight'
   import { refreshVirtualView, isExpectedSearchCancellation } from './virtualFolderRefresh'
   import ListLoadError from './ListLoadError.svelte'
-  import { freezeOrder, updateFrozenOrder, frozenRows, appendFrozenRows, dropFrozenRow, type FrozenOrder } from './frozenOrder'
+  import { freezeOrder, updateFrozenOrder, frozenRows, appendFrozenRows, dropFrozenRows, restoreFrozenRows, type FrozenOrder, type FrozenRules } from './frozenOrder'
   import { focusedRowKey, findFocusedRow } from './focusedRow'
   import { selectionAfterFolderSwitch, selectionSurvivesRefresh } from './selectionReconcile'
   import { mailRowKey, captureScrollAnchor, anchoredScrollTop, newRowsBeforeAnchor, extendAnchorWindow } from './scrollAnchor'
@@ -73,7 +73,7 @@
   import { publishUndoOperationCompleted, publishUndoOperationCreated, UNDO_OPERATION_COMPLETED_EVENT, UNDO_OPERATION_CREATED_EVENT, type UndoOperationCreatedDetail } from './undoMutationEvents'
   import { runMessageMutation } from './mutationInFlight'
   import { openCommandPalette } from '$lib/stores/commandPalette.svelte'
-  import { messageAnimations, MESSAGE_EXIT_ANIM_DURATION_MS } from '$lib/stores/messageAnimations.svelte'
+  import { messageAnimations, MESSAGE_EXIT_ANIM_DURATION_MS, type RemovalPhase } from '$lib/stores/messageAnimations.svelte'
 
   interface Props {
     accountId?: string | null
@@ -311,11 +311,18 @@
     ...row, messages: undefined, messageIds: [...(row.messageIds ?? [])],
     participants: (row.participants ?? []).map(person => ({ ...person })),
   })
-  const headerSignature = (row: message.Conversation) => JSON.stringify([row.subject, row.snippet, row.latestDate, row.unreadCount, row.isStarred, row.messageIds, row.folderId])
+  const frozenRules: FrozenRules<message.Conversation> = {
+    // Cards by sender keep read mail apart, so there reading does move a row.
+    place: row => JSON.stringify([row.latestDate, inboxDisplayMode === 'categories' && (row.unreadCount || 0) > 0]),
+    newer: (row, before) => Date.parse(String(row.latestDate)) > Date.parse(String(before.latestDate)),
+    expected: row => (filterMode === 'unread' || filterMode === 'needsMe') && (row.unreadCount || 0) === 0,
+    clone: cloneHeader,
+  }
   type LoadMode = 'passive' | 'replace' | 'append'
   let deferredLoad: { limit?: number; mode: LoadMode } | null = null
   const frozenGroupBasis = $derived(new Map((frozen?.baseline ?? []).map(row => [rowKey(row), row])))
-  const pendingIndexCount = $derived(frozen?.changed.length ?? 0)
+  const newMailCount = $derived(frozen?.fresh.length ?? 0)
+  const orderChanged = $derived((frozen?.changed.length ?? 0) > 0)
 
   // A deliberate mutation/context action releases the whole view, never merely
   // the selected thread. Reading and j/k navigation do not call this.
@@ -325,19 +332,99 @@
     newAboveKeys = new Set()
   }
 
-  function reconcilePassiveRows(next: message.Conversation[], mode: LoadMode): message.Conversation[] {
+  // Rows the user removed (archive, bin, move, spam) leave at once; the server's
+  // answer takes up to seconds. Until it is in, results that still hold them are
+  // out of date. A failure, or a view the message stays in, brings them back.
+  interface Removal { ids: Set<string>; view: string; rows: { row: message.Conversation; index: number }[]; keys: Set<string>; settled: boolean; timer: ReturnType<typeof setTimeout> | null }
+  let removals: Removal[] = []
+  let settledRemovals: Removal[] = [] // those the running load can already know about
+  const removedBy = (row: message.Conversation, ids: ReadonlySet<string>) => !!row.messageIds?.length && row.messageIds.every(id => ids.has(id))
+
+  function handleRemoval(phase: RemovalPhase, ids: string[]) {
+    if (phase === 'start') { beginRemoval(new Set(ids)); return }
+    for (const removal of removals.filter(item => ids.some(id => item.ids.has(id)))) {
+      if (phase === 'settled') { removal.settled = true; scheduleReload(); continue }
+      if (removal.timer) clearTimeout(removal.timer)
+      removals = removals.filter(item => item !== removal)
+      if (frozen && removal.rows.length && removal.view === currentListView()) {
+        frozen = restoreFrozenRows(frozen, removal.rows, rowKey, cloneHeader)
+        conversations = frozenRows(frozen, rowKey)
+        totalCount += removal.rows.length
+      }
+      scheduleReload()
+    }
+  }
+
+  function beginRemoval(ids: Set<string>) {
+    // Search results and virtual folders have their own bookkeeping.
+    if (isSearchMode || isVirtualFolderView || !frozen) return
+    const rows = conversations.filter(row => removedBy(row, ids) && !removals.some(item => item.keys.has(rowKey(row))))
+    if (!rows.length) return
+    const selection = captureAutoSelectNext(activeList, selectedThreadId, checkedThreadIds)
+    const removal: Removal = { ids, view: currentListView(), rows: [], keys: new Set(rows.map(rowKey)), settled: false, timer: null }
+    removal.timer = setTimeout(() => { removal.timer = null; dropRemovedRows(removal, selection) }, MESSAGE_EXIT_ANIM_DURATION_MS)
+    removals = [...removals, removal]
+  }
+
+  function dropRemovedRows(removal: Removal, selection: ReturnType<typeof captureAutoSelectNext>) {
+    if (!frozen || removal.view !== currentListView()) return
+    const openRow = activeList.find(row => isOpenRow(row))
+    const openGone = !!openRow && removal.keys.has(rowKey(openRow))
+    const activeGone = activeList.some(row => removal.keys.has(rowKey(row)) && focusedRowIdentity === focusedRowKey(row, accountId || '', folderId || ''))
+    const shown = new Map(conversations.map(row => [rowKey(row), row]))
+    removal.rows = frozen.baseline.flatMap((row, index) => removal.keys.has(rowKey(row)) ? [{ row: shown.get(rowKey(row)) ?? row, index }] : [])
+    frozen = dropFrozenRows(frozen, removal.keys, rowKey)
+    conversations = frozenRows(frozen, rowKey)
+    totalCount = Math.max(conversations.length, totalCount - removal.rows.length)
+    const gone = new Set(removal.rows.map(item => item.row.threadId))
+    if ([...checkedThreadIds].some(id => gone.has(id))) checkedThreadIds = new Set([...checkedThreadIds].filter(id => !gone.has(id)))
+    if (!openGone) {
+      if (activeGone) activateAutoSelectedConversation(selection)
+      return
+    }
+    const isNarrow = getLayoutMode() === 'narrow'
+    const next = findAutoSelectNext(activeList, selection)
+    focusConversation(undefined)
+    if (!next || isNarrow) onRowActionComplete?.(true, true)
+    if (isNarrow) hideViewer()
+    if (next) selectAutoSelectedConversation(next, activeIndexOf(next as message.Conversation), isNarrow)
+  }
+
+  /** True when the rows of a finished action were already taken off the list. */
+  function removalInProgress(affectedThreadIds?: readonly string[]): boolean {
+    return !isSearchMode && removals.some(item => !item.settled && (!affectedThreadIds?.length || [...item.keys].some(key => affectedThreadIds.includes(JSON.parse(key)[1]))))
+  }
+
+  function reconcilePassiveRows(received: message.Conversation[], mode: LoadMode): message.Conversation[] {
+    // An unchanged row keeps its object, so it is not drawn again.
+    const shown = new Map(conversations.map(row => [rowKey(row), row]))
+    const next = received
+      .filter(row => !removals.some(item => !settledRemovals.includes(item) && removedBy(row, item.ids)))
+      .map(row => {
+        const same = shown.get(rowKey(row))
+        return same && JSON.stringify(same) === JSON.stringify(row) ? same : row
+      })
+    const answered = settledRemovals
+    settledRemovals = []
+    removals = removals.filter(item => !answered.includes(item))
+    if (frozen && mode !== 'replace') {
+      // Still here after the action, as archived mail is in All Mail.
+      const keys = new Set(next.map(rowKey))
+      const staying = answered.filter(item => item.view === currentListView()).flatMap(item => item.rows.filter(({ row }) => keys.has(rowKey(row))))
+      if (staying.length) frozen = restoreFrozenRows(frozen, staying, rowKey, cloneHeader)
+    }
     if (!frozen || mode === 'replace') {
       frozen = freezeOrder(next, cloneHeader)
       return frozenRows(frozen, rowKey)
     }
     frozen = mode === 'append'
       ? appendFrozenRows(frozen, next, rowKey, cloneHeader)
-      : updateFrozenOrder(frozen, next, rowKey, headerSignature)
+      : updateFrozenOrder(frozen, next, rowKey, frozenRules)
     return frozenRows(frozen, rowKey)
   }
 
   function flagChangesPending() {
-    if (frozen) frozen = updateFrozenOrder(frozen, frozen.latest, rowKey, headerSignature)
+    if (frozen) frozen = updateFrozenOrder(frozen, frozen.latest, rowKey, frozenRules)
   }
 
   const inboxDisplayOptions = $derived<Array<{ id: InboxDisplayMode; label: string; description: string; icon: string }>>([
@@ -743,8 +830,10 @@
   onMount(() => {
     window.addEventListener(ARCHIVE_DISPLAY_EVENT, handleArchiveDisplay as (e: Event) => void)
     const archiveExpiryTimer = setInterval(updateArchiveDisplay, 1000)
+    const stopRemovalListener = messageAnimations.onRemoval(handleRemoval)
     onDestroy(() => {
       clearInterval(archiveExpiryTimer)
+      stopRemovalListener()
       window.removeEventListener(ARCHIVE_DISPLAY_EVENT, handleArchiveDisplay as (e: Event) => void)
     })
     void virtualFoldersStore.load()
@@ -1288,6 +1377,7 @@
 
     loading = true
     listError = null
+    settledRemovals = removals.filter(item => item.settled && !item.timer)
 
     // Capture offset and generation at start — both may change during async operations
     const currentOffset = offset
@@ -2059,7 +2149,7 @@
           // deleted elsewhere): drop it now rather than asking for a re-sort
           // on every click (owner 2026-12-15).
           if (view === currentListView() && frozen) {
-            frozen = dropFrozenRow(frozen, rowKey(conversation), rowKey)
+            frozen = dropFrozenRows(frozen, new Set([rowKey(conversation)]), rowKey)
             conversations = frozenRows(frozen, rowKey)
           }
           toasts.info($_('messageList.retainedGone'))
@@ -2253,6 +2343,9 @@
 
   export function handleActionComplete(autoSelectNext: boolean = false, affectedThreadIds?: readonly string[], affectedMessageIds?: readonly string[]) {
     if (person) personReload = true // the list behind it changed too
+    // The list and the reader moved on when the action started; the answer only
+    // needs a quiet comparison, which `settled` starts.
+    if (autoSelectNext && removalInProgress(affectedThreadIds)) return
     if (messageAnimations.isAnyAnimating()) {
       // Allow the exit animation to visibly conclude before the backend reload
       // removes the elements from the DOM.
@@ -2693,6 +2786,10 @@
   let loadMoreButtonRef = $state<HTMLButtonElement | null>(null)
 
   // Get current selected index
+  function activeIndexOf(row: message.Conversation): number {
+    return activeList.findIndex(item => rowKey(item as message.Conversation) === rowKey(row))
+  }
+
   function getSelectedIndex(): number {
     if (!selectedThreadId) return -1
     const row = findFocusedRow(activeList, focusedRowIdentity, selectedThreadId, accountId || '', folderId || '')
@@ -3190,6 +3287,8 @@
     archiveTombstones.undo(event.detail)
     updateArchiveDisplay()
     restoreSearchSnapshot(event.detail)
+    // The undone rows come back to their places, not as new mail to fetch.
+    if (!isSearchMode && !isVirtualFolderView) { offset = 0; void loadConversations(Math.max(conversations.length, PAGE_SIZE), 'replace') }
   }
 
   function restoreSearchSnapshot(operationID: string) {
@@ -3724,10 +3823,10 @@
   {/if}
   {#if isVirtualFolderView && virtualCursor && !loading && !isSearchMode && !virtualIssues}<button type="button" class="px-3 py-2 text-sm text-primary" onclick={loadNextPage}>{$_('search.loadMore')}</button>{/if}
   <div class="relative flex flex-col flex-1 min-h-0">
-  {#if pendingIndexCount > 0 && !isSearchMode}
+  {#if orderChanged && !isSearchMode}
     <div class="shrink-0 px-2 py-1.5" role="status">
-      <button type="button" class="w-full rounded-full border border-primary bg-primary px-3 py-1.5 text-xs font-medium leading-snug text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2" onclick={showNewestMail}>
-        {$_('messageList.pendingIndexChanges', { values: { count: pendingIndexCount } })}
+      <button type="button" class="w-full rounded-full border px-3 py-1.5 text-xs font-medium leading-snug {newMailCount ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-background text-foreground hover:bg-muted'} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2" onclick={showNewestMail}>
+        {newMailCount ? $_('messageList.newMail', { values: { count: newMailCount } }) : $_('messageList.orderChanged')}
       </button>
     </div>
   {/if}
@@ -4063,7 +4162,6 @@
               {#each visibleInboxConversations(group) as conv (conv.threadId + '-' + ((conv as any).accountId || accountId || ''))}
                 {@const convAccountId = (conv as any).accountId || accountId}
                 {@const convFolderId = (conv as any).folderId || folderId}
-                {@const conversationIndex = activeList.findIndex(item => item.threadId === conv.threadId && ((item as any).accountId || accountId) === convAccountId)}
                 <ConversationRow
                   bind:this={rowRefs[conv.threadId]}
                   conversation={conv}
@@ -4083,8 +4181,8 @@
                   {selectedQueueReady}
                   selectedIsStarred={!selectedHasUnstarred}
                   selectedIsRead={!selectedHasUnread}
-                  onSelect={(e) => selectConversation(conv.threadId, conversationIndex, e)}
-                  onCheck={(checked, e) => handleCheck(conv.threadId, checked, conversationIndex, e)}
+                  onSelect={(e) => selectConversation(conv.threadId, activeIndexOf(conv), e)}
+                  onCheck={(checked, e) => handleCheck(conv.threadId, checked, activeIndexOf(conv), e)}
                   onClearSelection={clearSelection}
                   onActionComplete={handleActionComplete}
                   {onReply}

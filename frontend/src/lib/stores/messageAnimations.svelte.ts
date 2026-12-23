@@ -3,7 +3,24 @@ export type MessageAnimationKind = 'archive' | 'trash' | 'move' | 'spam'
 // Animation duration in milliseconds before DOM removal
 export const MESSAGE_EXIT_ANIM_DURATION_MS = 220
 
+/** `settled` ends every removal; `failed` follows it when the action did not go through. */
+export type RemovalPhase = 'start' | 'settled' | 'failed'
+export type RemovalListener = (phase: RemovalPhase, messageIds: string[]) => void
+
 class MessageAnimationsStore {
+  private listeners = new Set<RemovalListener>()
+
+  /** Lets a list drop rows at once instead of after the server's answer. */
+  onRemoval(listener: RemovalListener) {
+    this.listeners.add(listener)
+    return () => { this.listeners.delete(listener) }
+  }
+
+  private notify(phase: RemovalPhase, messageIds: Iterable<string>) {
+    const ids = [...messageIds].filter(Boolean)
+    for (const listener of this.listeners) listener(phase, ids)
+  }
+
   // Svelte 5 reactive map tracking active animations by message ID
   private animating = $state<Map<string, MessageAnimationKind>>(new Map())
 
@@ -36,17 +53,18 @@ class MessageAnimationsStore {
         const remaining = Math.max(0, (this.holds.get(generation) || 1) - 1)
         if (remaining) this.holds.set(generation, remaining)
         if (!remaining) this.holds.delete(generation)
-        if (!remaining && this.generations.get(id) === generation) this.finishRemoval([id])
+        if (!remaining && this.generations.get(id) === generation) this.end([id])
       }
     }
   }
 
   settleRemoval(messageIds: Iterable<string>) {
+    this.notify('settled', messageIds)
     const captured = [...messageIds].map(id => [id, this.generations.get(id)] as const)
     setTimeout(() => {
       for (const [id, generation] of captured) {
         if ((generation === undefined || !this.holds.get(generation)) && this.generations.get(id) === generation) {
-          this.finishRemoval([id])
+          this.end([id])
         }
       }
     }, MESSAGE_EXIT_ANIM_DURATION_MS)
@@ -61,9 +79,16 @@ class MessageAnimationsStore {
       }
     }
     this.animating = next
+    this.notify('start', messageIds)
   }
 
+  /** The action failed or was called off: the rows come back. */
   finishRemoval(messageIds: Iterable<string>) {
+    this.end(messageIds)
+    this.notify('failed', messageIds)
+  }
+
+  private end(messageIds: Iterable<string>) {
     const next = new Map(this.animating)
     let changed = false
     for (const id of messageIds) {

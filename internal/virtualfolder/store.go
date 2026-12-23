@@ -382,22 +382,23 @@ func (s *Store) QueryFolderIDs(vf *VirtualFolder) ([]string, error) {
 	return folderIDs, nil
 }
 
-// UnreadCounts returns unread conversation counts for every virtual folder in one query.
-func (s *Store) UnreadCounts() (map[string]int, error) {
-	cutoff7d := time.Now().UTC().Add(-7 * 24 * time.Hour).Unix()
-	cutoff30d := time.Now().UTC().Add(-30 * 24 * time.Hour).Unix()
-	cutoff90d := time.Now().UTC().Add(-90 * 24 * time.Hour).Unix()
-	cutoff1y := time.Now().UTC().AddDate(-1, 0, 0).Unix()
-
-	rows, err := s.db.Query(fmt.Sprintf(`
-		WITH scoped_messages AS (
+// unreadCountsSQL starts from the conversations that hold an unread message.
+// The rest cannot count, and there are far more of them: walking every message
+// of the folders took 2 to 4 s on a mailbox of 600,000, asked for after every
+// change. CROSS JOIN and INDEXED BY keep SQLite from going
+// back to that order, whatever its statistics say.
+var unreadCountsSQL = fmt.Sprintf(`
+		WITH unread AS MATERIALIZED (
+			SELECT DISTINCT account_id, COALESCE(thread_id, id) AS conversation_id FROM messages INDEXED BY idx_messages_unread WHERE is_read = 0
+		), scoped_messages AS (
 			SELECT v.id AS virtual_folder_id, v.read_status, v.reply_status, v.star_status, v.date_window,
 				m.account_id, COALESCE(m.thread_id, m.id) AS conversation_id,
 				m.is_read, m.is_answered, m.is_starred, %s AS date_epoch
-			FROM virtual_folders v
-			CROSS JOIN folders f
+			FROM unread u
+			CROSS JOIN messages m ON m.account_id = u.account_id AND COALESCE(m.thread_id, m.id) = u.conversation_id
+			INNER JOIN folders f ON f.id = m.folder_id
 			INNER JOIN accounts a ON a.id = f.account_id AND a.enabled = 1
-			INNER JOIN messages m ON m.folder_id = f.id
+			CROSS JOIN virtual_folders v
 			WHERE (v.folder_mode = 'include' AND EXISTS (
 				SELECT 1 FROM virtual_folder_members selected
 				WHERE selected.virtual_folder_id = v.id AND selected.folder_id = f.id
@@ -432,7 +433,16 @@ func (s *Store) UnreadCounts() (map[string]int, error) {
 		FROM virtual_folders v
 		LEFT JOIN virtual_folder_conversations c ON c.virtual_folder_id = v.id
 		GROUP BY v.id
-	`, database.UnixEpochSQL("m.date")), cutoff7d, cutoff30d, cutoff90d, cutoff1y)
+	`, database.UnixEpochSQL("m.date"))
+
+// UnreadCounts returns unread conversation counts for every virtual folder in one query.
+func (s *Store) UnreadCounts() (map[string]int, error) {
+	cutoff7d := time.Now().UTC().Add(-7 * 24 * time.Hour).Unix()
+	cutoff30d := time.Now().UTC().Add(-30 * 24 * time.Hour).Unix()
+	cutoff90d := time.Now().UTC().Add(-90 * 24 * time.Hour).Unix()
+	cutoff1y := time.Now().UTC().AddDate(-1, 0, 0).Unix()
+
+	rows, err := s.db.Query(unreadCountsSQL, cutoff7d, cutoff30d, cutoff90d, cutoff1y)
 	if err != nil {
 		return nil, fmt.Errorf("failed to query virtual folder unread counts: %w", err)
 	}

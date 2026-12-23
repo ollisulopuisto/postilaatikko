@@ -136,7 +136,7 @@ async function loadArchiveAndMarkReadHandler(dependencies) {
   const { outputText } = ts.transpileModule(handler.getText(parsed), {
     compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
   })
-  return new Function(...Object.keys(dependencies), 'let moveMutationInFlight = false;\n' + outputText + '\nreturn handleArchiveAndMarkRead')(...Object.values(dependencies))
+  return new Function(...Object.keys(dependencies), 'let movingThreadId = null; const threadId = "t";\n' + outputText + '\nreturn handleArchiveAndMarkRead')(...Object.values(dependencies))
 }
 
 test('archive-and-read animates and mutates only resolved matched targets', async () => {
@@ -177,4 +177,20 @@ test('archive-and-read animates and mutates only resolved matched targets', asyn
   await new Promise(resolve => setTimeout(resolve, 250))
   assert.equal(messageAnimations.isAnyAnimating(), false)
   assert.equal(messageAnimations.isAnimating('unmatched'), undefined)
+})
+
+test('a list hears when a removal starts, ends and fails, each once', async () => {
+  const { messageAnimations } = await loadAnimationsStore()
+  const heard = []
+  const stop = messageAnimations.onRemoval((phase, ids) => heard.push([phase, ...ids]))
+  messageAnimations.startRemoval(['a', 'b'], 'archive')
+  const release = messageAnimations.holdActive()
+  messageAnimations.settleRemoval(['a', 'b'])
+  release()
+  assert.deepEqual(heard, [['start', 'a', 'b'], ['settled', 'a', 'b']], 'the end of an animation is not a failure')
+  messageAnimations.startRemoval(['c'], 'trash')
+  messageAnimations.finishRemoval(['c'])
+  stop()
+  messageAnimations.startRemoval(['d'], 'trash')
+  assert.deepEqual(heard.slice(2), [['start', 'c'], ['failed', 'c']])
 })
