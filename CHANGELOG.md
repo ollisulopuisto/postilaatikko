@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Reading, dark mode: when one dark block fills most of a mail, the bubble and the parts of the mail that were white take its colour. Before, the mail sat in a frame of another colour. A small coloured banner no longer colours the whole bubble.
 - Look: up to date with the Selkeä design system. Text on buttons in the accent colour is black or white, whichever is easier to read (black on the Mac's blue). Accent-coloured text and outlines are lighter in dark mode and darker in light mode. The app uses the system font instead of Inter.
 
 - Look: message bubbles and list rows have tighter corners, the same as in the Selkeä design system (bubbles 10 px, every list row 6 px).

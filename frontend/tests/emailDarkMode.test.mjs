@@ -82,7 +82,7 @@ test('repainted light surfaces and the page take the given surface colour', () =
   const doc = { querySelectorAll: s => s === 'style' ? [] : [card], defaultView: { getComputedStyle: n => n.computed }, documentElement: { style: root('HTML') }, body: { style: root('BODY') } }
   adaptEmailDarkMode(doc, 'rgb(46, 30, 36)')
   for (const tag of ['TD', 'HTML', 'BODY']) {
-    assert.ok(writes.some(r => r[0] === tag && r[1] === 'background-color' && r[2] === 'rgb(46, 30, 36)'), `${tag} uses the bubble colour`)
+    assert.ok(writes.some(r => r[0] === tag && r[1] === 'background-color' && r[2] === 'var(--reader-page, rgb(46, 30, 36))'), `${tag} uses the bubble colour`)
   }
   assert.ok(!writes.some(r => r[2] === '#20242b'), 'no fixed grey left')
 })
