@@ -56,7 +56,7 @@
      thumb read as a hole). The icon keeps the accent colour. */
   .reader-mode-toggle .reader-mode-option.reader-mode-active,
   .reader-mode-toggle .reader-mode-option.reader-mode-active:hover {
-    background: color-mix(in srgb, var(--foreground) 16%, var(--muted)); color: var(--primary);
+    background: color-mix(in srgb, var(--foreground) 16%, var(--muted)); color: var(--accent);
     box-shadow: 0 1px 2px rgb(0 0 0 / 0.3);
   }
   .reader-mode-toggle .reader-mode-option :global(svg) { width: 1.125rem; height: 1.125rem; }
