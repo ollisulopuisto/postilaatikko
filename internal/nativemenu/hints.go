@@ -65,6 +65,18 @@ func shortcutHint(shortcut string) (string, uint) {
 	return strings.Map(unicode.ToLower, shortcut), modifiers
 }
 
+// decoration is what AppKit applies after Wails has built the menus: shortcut
+// hints, and app-language names for the menus Wails writes in English.
+type decoration struct {
+	Hints  []menuHint        `json:"hints"`
+	System map[string]string `json:"system,omitempty"`
+}
+
+// decoration needs c.mu held when the controller is shared.
+func (c *Controller) decoration() decoration {
+	return decoration{Hints: c.hintTree(c.menu.Items), System: c.system}
+}
+
 func (c *Controller) hintTree(items []*menu.MenuItem) []menuHint {
 	result := make([]menuHint, 0, len(items))
 	for _, item := range items {

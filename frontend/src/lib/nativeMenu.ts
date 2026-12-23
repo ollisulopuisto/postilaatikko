@@ -17,10 +17,24 @@ let nextIdentity = 0
 function identity(value: object) { let id = identities.get(value); if (!id) { id = ++nextIdentity; identities.set(value, id) }; return id }
 let invalidate = () => {}
 
+/** The app and Window menus, which Wails writes in English: AppKit action
+ * (or the Window menu itself) to locale key. */
+const SYSTEM_MENU: Record<string, string> = {
+  About: 'menu.system_about',
+  'hide:': 'menu.system_hide',
+  'hideOtherApplications:': 'menu.system_hideOthers',
+  'unhideAllApplications:': 'menu.system_showAll',
+  Quit: 'menu.system_quit',
+  window: 'menu.system_window',
+  'performMiniaturize:': 'menu.system_minimize',
+  'performZoom:': 'menu.system_zoom',
+  'enterFullScreenMode:': 'menu.system_fullScreen',
+}
+
 /** The menu bar's names in the app language: a command is named by its
  * registry label (the same name as everywhere else in the UI), any other
  * entry by its locale key. Untranslatable entries keep the catalog text. */
-export function menuLabels(translate: (key: string) => string): { actions: Record<string, string>; titles: Record<string, string> } {
+export function menuLabels(translate: (key: string) => string): { actions: Record<string, string>; titles: Record<string, string>; system: Record<string, string> } {
   const actions: Record<string, string> = {}
   const titles: Record<string, string> = {}
   const name = (key: string | undefined) => {
@@ -40,7 +54,12 @@ export function menuLabels(translate: (key: string) => string): { actions: Recor
     }
   }
   walk(catalog as Definition[])
-  return { actions, titles }
+  const system: Record<string, string> = {}
+  for (const [action, key] of Object.entries(SYSTEM_MENU)) {
+    const text = name(key)
+    if (text) system[action] = text
+  }
+  return { actions, titles, system }
 }
 
 /** Register a view-local action; remove it when its owner unmounts. */

@@ -53,6 +53,7 @@ type Controller struct {
 	titles    map[string][]*menu.MenuItem // submenus by label key
 	meta      map[*menu.MenuItem]itemMeta
 	taskNames map[string]string // contextual menu title per view, in the app language
+	system    map[string]string // names for the menus Wails builds, by action
 }
 
 type itemMeta struct {
@@ -62,10 +63,12 @@ type itemMeta struct {
 }
 
 // Labels are the app-language names the frontend sends for the menu bar:
-// actions by id, submenus by label key.
+// actions by id, submenus by label key. System names the app and Window menus,
+// which Wails writes in English, by AppKit action; "window" is the menu itself.
 type Labels struct {
 	Actions map[string]string `json:"actions"`
 	Titles  map[string]string `json:"titles"`
+	System  map[string]string `json:"system"`
 }
 
 // New creates disabled native menus until a frontend publishes valid state.
@@ -290,6 +293,17 @@ func (c *Controller) ApplyLabels(labels Labels) bool {
 				changed = true
 			}
 		}
+	}
+	for action, text := range labels.System {
+		text = strings.TrimSpace(text)
+		if text == "" || c.system[action] == text {
+			continue
+		}
+		if c.system == nil {
+			c.system = map[string]string{}
+		}
+		c.system[action] = text
+		changed = true
 	}
 	return changed
 }

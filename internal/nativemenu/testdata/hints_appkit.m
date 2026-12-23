@@ -112,6 +112,31 @@ int main(void) {
         [window orderOut:nil];
         while (message.numberOfItems > 4) [message removeItemAtIndex:message.numberOfItems-1];
         decorateMenu(root,definitions);
+        // Wails writes the app and Window menus in English. They are renamed by
+        // action, with target, shortcut and other items left alone.
+        NSMenu *appMenu = [[[NSMenu alloc] initWithTitle:@"Postilaatikko"] autorelease];
+        NSMenuItem *appTop = [root addItemWithTitle:@"Postilaatikko" action:nil keyEquivalent:@""];
+        appTop.submenu = appMenu;
+        NSMenuItem *quit = [appMenu addItemWithTitle:@"Quit Postilaatikko" action:NSSelectorFromString(@"Quit") keyEquivalent:@"q"];
+        quit.target = target;
+        NSMenu *windowMenu = [[[NSMenu alloc] initWithTitle:@"Window"] autorelease];
+        NSMenuItem *windowTop = [root addItemWithTitle:@"Window" action:nil keyEquivalent:@""];
+        windowTop.submenu = windowMenu;
+        NSMenuItem *minimize = [windowMenu addItemWithTitle:@"Minimize" action:@selector(performMiniaturize:) keyEquivalent:@"m"];
+        NSMenuItem *zoom = [windowMenu addItemWithTitle:@"Zoom" action:@selector(performZoom:) keyEquivalent:@""];
+        NSDictionary *names = @{@"window":@"Ikkuna",@"performMiniaturize:":@"Pienennä",@"Quit":@"Lopeta Postilaatikko"};
+        for (int pass = 0; pass < 2; pass++) { // Repeated on every menu rebuild.
+            nameSystemMenus(root, names);
+            assert([windowTop.title isEqualToString:@"Ikkuna"] && [windowMenu.title isEqualToString:@"Ikkuna"]);
+            assert([minimize.title isEqualToString:@"Pienennä"] && [minimize.keyEquivalent isEqualToString:@"m"]);
+            assert([zoom.title isEqualToString:@"Zoom"]);
+            assert([quit.title isEqualToString:@"Lopeta Postilaatikko"] && quit.target == target);
+            assert([appTop.title isEqualToString:@"Postilaatikko"] && [top.title isEqualToString:@"Message"]);
+            assert([reply.title isEqualToString:@"Reply All"]);
+        }
+        nameSystemMenus(root, nil);
+        assert([windowTop.title isEqualToString:@"Ikkuna"]);
+        [root removeItem:windowTop]; [root removeItem:appTop];
         // Disabled native actions remain disabled.
         copy.enabled = NO;
         // AppKit can return YES for a disabled match (consumed, not invoked).

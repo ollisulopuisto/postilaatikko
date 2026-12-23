@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- **Menu bar in the app's language.** On the Mac, the Window menu and the menu with About, Hide and Quit now follow the language chosen in the app; they were always in English. In Finnish, the second menu called "Postilaatikko" is now "Kansio".
 - Mac: the update window and the system's own dialogs are in the Mac's language, Finnish included, instead of always in English.
 - The update window shows only what is new since your version, instead of the whole GitHub page. The first update to show it is the one after this change.
 - Checking for updates no longer fails while a new release is being built; the new version is offered when all its files are ready.
