@@ -71,6 +71,8 @@
     onReplyStart?: () => void
     onReply?: (mode: 'reply' | 'reply-all' | 'forward', messageId: string, imagesLoaded?: boolean) => void
     onComposeToAddress?: (toAddress: string) => void
+    /** Shows the mail with a person in the list; absent where there is no list. */
+    onShowPerson?: (person: { email: string; name: string }) => void
     onEditDraft?: (draftId: string) => void
     onActionComplete?: (autoSelectNext?: boolean) => void
     isFocused?: boolean
@@ -103,6 +105,7 @@
     onReply,
     onReplyStart,
     onComposeToAddress,
+    onShowPerson,
     onEditDraft,
     onActionComplete,
     isFocused = false,
@@ -813,11 +816,8 @@
           if (restoreScrollTop !== undefined) {
             contentContainerRef.scrollTop = restoreScrollTop
           } else {
-            openTimelineAtTarget(
-              contentContainerRef,
-              readerMessages,
-              () => generation === viewGeneration && threadId === tid && folderId === fid,
-            )
+            const isCurrent = () => generation === viewGeneration && threadId === tid && folderId === fid
+            if (!applyReveal(isCurrent)) openTimelineAtTarget(contentContainerRef, readerMessages, isCurrent)
           }
         }
         // Capture only after the conversation is actually rendered and still
@@ -2200,6 +2200,33 @@
   // View source state
   // The source of one message, in a dialog of its own (owner 2026-12-23).
   let sourceOf = $state<messageModels.Message | null>(null)
+  // The other person of a message: its sender, or whom you wrote it to.
+  function personOf(msg: messageModels.Message): { email: string; name: string } | null {
+    const own = isConfiguredAccountEmail(msg.fromEmail) || ownEmails.has(msg.fromEmail)
+    const other = own ? parseRecipients(msg.toList).find(item => !isConfiguredAccountEmail(item.email) && !ownEmails.has(item.email)) : { email: msg.fromEmail, name: msg.fromName }
+    return other?.email ? { email: other.email, name: other.name || '' } : null
+  }
+  export function showPerson(messageId = focusedMessageId ?? getLastMessageId()) {
+    const message = conversation?.messages?.find(item => item.id === messageId)
+    const person = message && personOf(message)
+    if (person) onShowPerson?.(person)
+  }
+
+  // Opens the thread at one message, now or when it has loaded.
+  let revealId: string | null = null
+  export function revealMessage(messageId: string) {
+    revealId = messageId
+    if (!loading) applyReveal(() => true)
+  }
+  function applyReveal(isCurrent: () => boolean): boolean {
+    const id = revealId
+    if (!id || !contentContainerRef || !readerMessages.some(message => message.id === id)) return false
+    revealId = null
+    if (!expandedMessages.has(id)) expandedMessages = new Set([...expandedMessages, id])
+    openTimelineAtTarget(contentContainerRef, [{ id, isRead: false }], isCurrent)
+    return true
+  }
+
   export function showSource(messageId = focusedMessageId ?? getLastMessageId()) {
     sourceOf = conversation?.messages?.find(message => message.id === messageId) || null
   }
@@ -2447,6 +2474,7 @@
                 onActionComplete={handleContextMenuActionComplete}
                 onReply={openReply}
                 onShowSource={() => showSource(msg.id)}
+                onShowPerson={onShowPerson && personOf(msg) ? () => showPerson(msg.id) : undefined}
               >
                 <div class={readerMode === 'conversation' ? `conversation-bubble-row flex items-start gap-2.5 ${bubble?.side === 'right' ? 'justify-start flex-row-reverse' : 'justify-start'}` : ''}>
                   {#if readerMode === 'conversation' && getShowViewerCircles() && !expandedHeaders.has(msg.id)}
@@ -2454,13 +2482,10 @@
                     <!-- Option C (owner 2026-12-12): avatar and time ride the edge of a scrolling message. -->
                     <div class="conversation-bubble-avatar shrink-0 mt-1 self-stretch">
                       <div class="bubble-avatar-rail flex flex-col items-center gap-1">
-                        <Avatar
-                          email={msg.fromEmail}
-                          name={msg.fromName}
-                          size={40}
-                          photoData={avatarPhoto?.data}
-                          photoMediaType={avatarPhoto?.mediaType}
-                        />
+                        {#snippet circle()}<Avatar email={msg.fromEmail} name={msg.fromName} size={40} photoData={avatarPhoto?.data} photoMediaType={avatarPhoto?.mediaType} />{/snippet}
+                        {#if onShowPerson && bubble?.side !== 'right'}
+                          <button type="button" class="rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" title={$_('person.mailWith', { values: { name: msg.fromName || msg.fromEmail } })} aria-label={$_('person.mailWith', { values: { name: msg.fromName || msg.fromEmail } })} onclick={() => showPerson(msg.id)}>{@render circle()}</button>
+                        {:else}{@render circle()}{/if}
                         <span class="bubble-avatar-time text-center text-[10px] leading-tight text-muted-foreground">{formatShortDate(msg.date)}</span>
                       </div>
                     </div>
@@ -2485,8 +2510,11 @@
                 {#if readerMode === 'conversation'}
                   <div class="bubble-heading flex items-center gap-2 px-4 pt-2 pb-1 text-xs text-muted-foreground">
                     <LaterQueueButton onComplete={() => onActionComplete?.(false)} nativeMenu={nativeOwnsMailActions && isFocused} accountId={msg.accountId || accountId || ''} conversationId={msg.threadId || threadId || ''} variant="row" />
+                    {#if bubble?.showSender && onShowPerson && bubble.side !== 'right'}
+                      <button type="button" class="min-w-0 truncate font-medium text-foreground hover:underline" title={$_('person.mailWith', { values: { name: msg.fromName || msg.fromEmail } })} onkeydown={(event) => event.stopPropagation()} onclick={() => showPerson(msg.id)}>{msg.fromName || msg.fromEmail}</button>
+                    {/if}
                     <button type="button" class="flex min-w-0 flex-1 items-center justify-between gap-3 text-left" aria-expanded={expandedHeaders.has(msg.id)} data-native-action="viewer.details" title={$_('viewer.messageDetails')} onkeydown={(event) => event.stopPropagation()} onclick={() => toggleHeader(msg.id)}>
-                      <span class="truncate font-medium text-foreground">{bubble?.showSender ? (msg.fromName || msg.fromEmail) : ''}</span>
+                      <span class="truncate font-medium text-foreground">{bubble?.showSender && !(onShowPerson && bubble.side !== 'right') ? (msg.fromName || msg.fromEmail) : ''}</span>
                       <span class="whitespace-nowrap">{formatDate(msg.date)} <span aria-hidden="true">⌄</span></span>
                     </button>
                     {#if msg.isDraft}
@@ -2522,7 +2550,11 @@
                   <!-- Header Info -->
                   <div class="flex-1 min-w-0">
                     <div class="flex items-center gap-2 flex-wrap">
-                      <span class="font-medium text-foreground">{msg.fromName || $_('viewer.unknown')}</span>
+                      {#if onShowPerson && personOf(msg)?.email === msg.fromEmail}
+                        <button type="button" class="font-medium text-foreground hover:underline" title={$_('person.mailWith', { values: { name: msg.fromName || msg.fromEmail } })} onkeydown={(event) => event.stopPropagation()} onclick={(event) => { event.stopPropagation(); showPerson(msg.id) }}>{msg.fromName || $_('viewer.unknown')}</button>
+                      {:else}
+                        <span class="font-medium text-foreground">{msg.fromName || $_('viewer.unknown')}</span>
+                      {/if}
                       <span
                         role="button"
                         tabindex="0"

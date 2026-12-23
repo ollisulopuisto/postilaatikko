@@ -272,6 +272,7 @@ export const CORE_SHORTCUTS: ShortcutDef[] = [
   { id: 'viewer.messageFocus', label: 'shortcuts.action.messageFocus', group: 'viewer', combos: ['Shift+f'], panes: MAIL, external: 'toggleThreadFocus (same key as viewer.threadFocus)' },
   { id: 'viewer.selectText', icon: 'lucide:text-select', label: 'shortcuts.action.selectText', group: 'viewer', combos: ['Mod+a'], panes: MAIL, dispatch: true },
   { id: 'viewer.print', icon: 'lucide:printer', label: 'viewer.print', group: 'viewer', combos: ['Mod+p'], panes: MAIL, dispatch: true, anyFocus: true, menu: 'File' },
+  { id: 'viewer.person', icon: 'lucide:user-round-search', label: 'person.showMail', group: 'viewer', combos: ['Mod+Alt+p'], panes: MAIL, dispatch: true, anyFocus: true, menu: 'Message' },
   { id: 'viewer.source', icon: 'lucide:code', label: 'viewer.viewSource', group: 'viewer', combos: ['Mod+Alt+u'], panes: MAIL, dispatch: true, anyFocus: true, menu: 'Message' },
   { id: 'viewer.loadImages', icon: 'lucide:image', label: 'shortcuts.action.loadImages', group: 'viewer', combos: ['Mod+Alt+l'], panes: MAIL, dispatch: true, anyFocus: true },
   { id: 'viewer.alwaysLoadImages', icon: 'lucide:images', label: 'shortcuts.action.alwaysLoadImages', group: 'viewer', combos: ['Mod+Shift+Alt+l'], panes: MAIL, dispatch: true, anyFocus: true },

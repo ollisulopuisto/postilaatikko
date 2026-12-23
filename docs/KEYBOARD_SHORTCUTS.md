@@ -112,6 +112,7 @@ On macOS, `⌘` works wherever `Ctrl` is listed below, unless macOS reserves the
 | `Shift+F` (macOS `⇧F`) | Focus mode for message |
 | `Ctrl+A` (macOS `⌘A`) | Select all message text |
 | `Ctrl+P` (macOS `⌘P`) | Print |
+| `Ctrl+Alt+P` (macOS `⌘⌥P`) | Show mail with this person |
 | `Ctrl+Alt+U` (macOS `⌘⌥U`) | View Source |
 | `Ctrl+Alt+L` (macOS `⌘⌥L`) | Load remote images |
 | `Ctrl+Shift+Alt+L` (macOS `⌘⇧⌥L`) | Always load images from… |

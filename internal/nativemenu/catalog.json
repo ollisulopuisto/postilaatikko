@@ -472,6 +472,13 @@
         "labelKey": "viewer.messageDetails"
       },
       {
+        "label": "Show Mail with This Person",
+        "id": "viewer.person",
+        "key": "⌘⌥P",
+        "shortcutId": "viewer.person",
+        "labelKey": "person.showMail"
+      },
+      {
         "label": "View Source",
         "id": "viewer.source",
         "key": "⌘⌥U",

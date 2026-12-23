@@ -172,6 +172,9 @@ var classifiedRoutes = []routeClassification{
 	// coalesces.
 	get("GET /v1/events", false),
 	post("/v1/search", true),
+	// Reads by correspondent; the attachment list may ask the provider.
+	post("POST /v1/people/threads", false),
+	post("POST /v1/people/attachments", false),
 	// Thread and body reads: thread rendering is read-only (see the comment
 	// on coalescibleRead); body fetches can hit providers and cache bodies,
 	// so they stay uncoalesced.

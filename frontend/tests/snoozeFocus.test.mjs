@@ -68,7 +68,7 @@ const actions = ['getSelectedThreadId', 'getSelectedMessageIds', 'getSelectedMes
 const methods = parsed.statements.filter(n => ts.isFunctionDeclaration(n) && actions.includes(n.name?.text)).map(n => n.getText(parsed).replace(/^export /, '')).join('\n')
 const actionCode = ts.transpileModule(source.replaceAll('export ', '') + setter + methods, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText
 const makeActionList = new Function('activeList', `
-  const accountId='unified',folderId='inbox',isUnifiedView=true,isSearchMode=false,activeCount=activeList.length;
+  const accountId='unified',folderId='inbox',isUnifiedView=true,isSearchMode=false,filesShown=false,activeCount=activeList.length;
   const document={activeElement:null},scrollToIndex=()=>{}; let loadMoreButtonRef=null;
   const refsForConversation=c=>c.messageIds.map(messageId=>({accountId:c.accountId,messageId}));
   let selectedThreadId=null,focusedRowIdentity=null;

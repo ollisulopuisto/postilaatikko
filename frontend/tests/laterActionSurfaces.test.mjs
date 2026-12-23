@@ -188,7 +188,7 @@ test('keyboard opening preserves checked rows and resolves server rows through s
   const code=ts.transpileModule(shared+keyboard,{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText
   const factory=new Function('activeList','onConversationSelect','resolveLocalServerConversation','fetchAndSelectServerResult',`
     const pinInboxGroupForConversation=id=>{}; let serverResultFetchGeneration=0, selectedThreadId='A', checkedThreadIds=new Set(['A','B']);
-    const isUnifiedView=false,isVirtualFolderView=false,isSearchMode=true,folderId='inbox',accountId='one',searchSource='server';
+    const isUnifiedView=false,isVirtualFolderView=false,isSearchMode=true,filesShown=false,folderId='inbox',accountId='one',searchSource='server';
     const getSelectedIndex=()=>0;
     ${code}
     return {open:openSelected,checks:()=>[...checkedThreadIds],generation:()=>serverResultFetchGeneration};`)

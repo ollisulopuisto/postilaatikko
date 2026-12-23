@@ -1027,6 +1027,28 @@ func (c *Client) ReadBody(ctx context.Context, req v1.BodyReadRequest) (*v1.Mess
 	return &resp.Data, nil
 }
 
+// PersonThreads lists one page of the conversations with an address.
+func (c *Client) PersonThreads(ctx context.Context, req v1.PersonThreadsRequest) (*message.PersonThreads, error) {
+	return postData[message.PersonThreads](ctx, c, "/v1/people/threads", req)
+}
+
+// PersonAttachments lists the attachments of the mail with an address.
+func (c *Client) PersonAttachments(ctx context.Context, req v1.PersonAttachmentsRequest) (*message.PersonAttachments, error) {
+	return postData[message.PersonAttachments](ctx, c, "/v1/people/attachments", req)
+}
+
+func postData[T any](ctx context.Context, c *Client, path string, body any) (*T, error) {
+	data, err := c.doRequest(ctx, http.MethodPost, path, body, "")
+	if err != nil {
+		return nil, err
+	}
+	var response v1.Response[T]
+	if err := json.Unmarshal(data, &response); err != nil {
+		return nil, err
+	}
+	return &response.Data, nil
+}
+
 // ReadMessageSource reads a message exactly as it was received.
 func (c *Client) ReadMessageSource(ctx context.Context, accountID, messageID string) ([]byte, error) {
 	query := url.Values{"accountId": []string{accountID}}

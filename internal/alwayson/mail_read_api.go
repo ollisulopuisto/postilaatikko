@@ -401,6 +401,18 @@ func (o *mailboxReadOperations) FetchMessageBody(ctx context.Context, accountID,
 	return o.runtime.mailService.FetchMessageBody(ctx, accountID, messageID)
 }
 
+// PersonThreads lists the conversations with an address.
+func (o *mailboxReadOperations) PersonThreads(ctx context.Context, email string, offset, limit int) (*message.PersonThreads, error) {
+	return o.runtime.mailService.PersonThreads(ctx, email, offset, limit)
+}
+
+// PersonAttachments lists the attachments of the mail with an address.
+func (o *mailboxReadOperations) PersonAttachments(ctx context.Context, email, cursor string, provider bool) (*message.PersonAttachments, error) {
+	return o.runtime.mailService.PersonAttachments(ctx, email, cursor, provider)
+}
+
+var _ v1.PeopleOperations = (*mailboxReadOperations)(nil)
+
 // ReadMessageSource fetches a message from its provider as it was received.
 func (o *mailboxReadOperations) ReadMessageSource(ctx context.Context, accountID, messageID string) ([]byte, error) {
 	msg, err := o.runtime.messages.Get(messageID)

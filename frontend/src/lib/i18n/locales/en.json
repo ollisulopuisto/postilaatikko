@@ -437,6 +437,24 @@
     "lastChecked": "Last checked: {time}",
     "neverChecked": "Not checked yet"
   },
+  "person": {
+    "showMail": "Show mail with this person",
+    "mailWith": "Mail with {name}",
+    "sentTo": "You → {name}",
+    "close": "Back to the list",
+    "show": "Show",
+    "threads": "Threads",
+    "files": "Attachments",
+    "threadCount": "{count, plural, one {# thread} other {# threads}}",
+    "noThreads": "There is no mail between you.",
+    "noFiles": "No attachments.",
+    "findingFiles": "Looking for attachments…",
+    "filesFailed": "Could not list the attachments.",
+    "moreFiles": "Show older",
+    "accountFailed": "{account}: the server did not answer, so some attachments may be missing.",
+    "accountNeedsSignIn": "{account}: sign in again to find all attachments.",
+    "unknownFiles": "{count, plural, one {# message has} other {# messages have}} not been downloaded, so their attachments are not known."
+  },
   "viewer": {
     "contentDownloadFailed": "Message content could not be downloaded. Your message is still available; try again shortly.",
     "moveToInbox": "Move to inbox",

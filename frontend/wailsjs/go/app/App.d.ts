@@ -485,6 +485,10 @@ export function GetPGPSignPolicy(arg1:string):Promise<string>;
 
 export function GetPendingMailto():Promise<app.MailtoData>;
 
+export function GetPersonAttachments(arg1:string,arg2:string,arg3:boolean):Promise<message.PersonAttachments>;
+
+export function GetPersonThreads(arg1:string,arg2:number,arg3:number):Promise<message.PersonThreads>;
+
 export function GetProofreaderStatus():Promise<app.ProofreaderStatus>;
 
 export function GetQueueFolderCounts():Promise<app.QueueFolderCounts>;
