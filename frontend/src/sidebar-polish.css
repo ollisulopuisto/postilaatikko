@@ -49,8 +49,7 @@
 }
 
 /* Selection follows the theme's accent (the system accent in light/dark). */
-[data-theme="dark"] .message-list-scroll [data-conversation-row].bg-primary\/20,
-:root.dark .message-list-scroll [data-conversation-row].bg-primary\/20 {
+:root .message-list-scroll [data-conversation-row].bg-primary\/20 {
   background: color-mix(in srgb, var(--accent) 22%, transparent) !important;
   border-color: color-mix(in srgb, var(--accent) 55%, transparent) !important;
   box-shadow: none !important;
@@ -59,9 +58,7 @@
 /* Category cards keep their border but do not need an extra composited shadow
    while the parent scroll container is moving. */
 [data-theme="dark"] .inbox-display-category,
-:root.dark .inbox-display-category,
-[data-theme="dark"] .message-list-card,
-:root.dark .message-list-card {
+:root.dark .inbox-display-category {
   box-shadow: none !important;
 }
 

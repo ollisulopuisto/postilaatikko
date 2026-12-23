@@ -61,7 +61,8 @@ test('real App: open mail, leave index, focus, resize and return on desktop and 
         assert.ok(geometry.listWidth > 200 && geometry.readerWidth > 300, JSON.stringify(geometry))
         assert.ok(geometry.listRight <= geometry.readerLeft + 1, JSON.stringify(geometry))
         // Explicit focus is still allowed to cover the index, then Escape restores it.
-        await page.getByRole('button', { name: 'Focus thread', exact: true }).click()
+        await page.getByRole('button', { name: 'More actions', exact: true }).click()
+        await page.getByRole('menuitem', { name: 'Focus thread' }).click()
         await page.waitForTimeout(300)
         assert.equal(await reader.evaluate(el => el.classList.contains('responsive-viewer-visible')), true)
         await page.keyboard.press('Escape')
