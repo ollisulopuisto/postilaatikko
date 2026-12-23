@@ -1,5 +1,14 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import ts from 'typescript'
+
+const load = async (path) => {
+  const source = await readFile(new URL(path, import.meta.url), 'utf8')
+  const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } })
+  return import(`data:text/javascript;base64,${Buffer.from(outputText).toString('base64')}`)
+}
+const { indexFolders } = await load('../src/lib/stores/folderIndex.ts')
 
 test('folder index builds an O(1) map of all folders across accounts and trees', () => {
   const accounts = [
@@ -32,25 +41,17 @@ test('folder index builds an O(1) map of all folders across accounts and trees',
     },
   ]
 
-  // Verify the exact indexing algorithm used in accountStore.folderIndex
-  const index = {}
-  const walk = (trees) => {
-    for (const tree of trees) {
-      if (tree.folder) {
-        index[tree.folder.id] = tree.folder
-      }
-      if (tree.children && tree.children.length > 0) {
-        walk(tree.children)
-      }
-    }
-  }
-  for (const acc of accounts) {
-    if (acc.folders) walk(acc.folders)
-  }
+  accounts.push({ account: { id: 'new' }, folders: null }) // not synced yet
+  const index = indexFolders(accounts)
 
   assert.equal(index['f-inbox']?.name, 'Inbox')
   assert.equal(index['f-sub']?.name, 'Subfolder')
   assert.equal(index['f-sent']?.name, 'Sent')
   assert.equal(index['f-work']?.name, 'Work')
   assert.equal(index['f-nonexistent'], undefined)
+})
+
+test('the account store uses this index', async () => {
+  const store = await readFile(new URL('../src/lib/stores/accounts.svelte.ts', import.meta.url), 'utf8')
+  assert.match(store, /return indexFolders\(this\.accounts\)/)
 })

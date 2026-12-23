@@ -9,15 +9,15 @@ mkdirSync(captures, { recursive: true })
 
 test('account folder controls preserve selections and references, confirm descendants and report failed catch-up', { skip: !browserModule, timeout: 90000 }, async () => {
   const root = fileURLToPath(new URL('..', import.meta.url))
-  const server = await createServer({cacheDir:fileURLToPath(new URL(`../node_modules/.vite-test/${process.pid}/folderVisibility`,import.meta.url)),root, plugins:[{name:'hide-fixture',resolveId(id){if(id==='/hide-mount.js')return id},load(id){if(id==='/hide-mount.js')return `export {mount,unmount} from 'svelte'`}}],server:{host:'127.0.0.1',port:5198,strictPort:true,fs:{allow:[root,realpathSync(`${root}/node_modules`)]}},logLevel:'error'})
+  const server = await createServer({cacheDir:fileURLToPath(new URL(`../node_modules/.vite-test/${process.pid}/folderVisibility`,import.meta.url)),root, plugins:[{name:'hide-fixture',resolveId(id){if(id==='/hide-mount.js')return id},load(id){if(id==='/hide-mount.js')return `export {mount,unmount} from 'svelte'`}}],server:{host:'127.0.0.1',port:5501,strictPort:true,fs:{allow:[root,realpathSync(`${root}/node_modules`)]}},logLevel:'error'})
   await server.listen()
   const {chromium} = await import(browserModule)
-  const browser=await chromium.launch({executablePath:'/usr/bin/google-chrome-stable',headless:true,args:['--no-sandbox']})
+  const browser=await chromium.launch({executablePath:process.env.POSTI_CHROMIUM_BUNDLED?undefined:'/usr/bin/google-chrome-stable',headless:true,args:['--no-sandbox']})
   try {
     const page=await browser.newPage({viewport:{width:880,height:800}})
     const errors=[];page.on('pageerror',err=>errors.push(err.message))
     await page.route('**/hide-fixture',route=>route.fulfill({contentType:'text/html',body:'<html class="dark" data-theme="dark"><body style="background:#18191d;color:white;padding:30px"><div id="fixture"></div></body></html>'}))
-    await page.goto('http://127.0.0.1:5198/hide-fixture')
+    await page.goto('http://127.0.0.1:5501/hide-fixture')
     await page.evaluate(async()=>{
       await import('/src/app.css')
       window.calls=[]

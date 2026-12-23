@@ -19,7 +19,7 @@ test('message list survives a conversation with an invalid latestDate', { skip: 
     root,
     cacheDir: join(root, 'node_modules/.vite-test', String(process.pid), 'invalidDateList'),
     plugins: [{ name: 'fixture-mount', resolveId(id) { if (id === '/fixture-mount.js') return id }, load(id) { if (id === '/fixture-mount.js') return `export {mount} from 'svelte'` } }],
-    server: { host: '127.0.0.1', port: 5292, strictPort: true, fs: { allow: [root, realpathSync(join(root, 'node_modules'))] } },
+    server: { host: '127.0.0.1', port: 5502, strictPort: true, fs: { allow: [root, realpathSync(join(root, 'node_modules'))] } },
     logLevel: 'error',
   })
   await server.listen()
@@ -30,7 +30,7 @@ test('message list survives a conversation with an invalid latestDate', { skip: 
     const errors = []
     page.on('pageerror', e => errors.push(e.message))
     await page.route('**/invalid-date-fixture', r => r.fulfill({ contentType: 'text/html', body: '<html class="dark" data-theme="dark"><body style="margin:0"><div id="fixture"></div></body></html>' }))
-    await page.goto('http://127.0.0.1:5292/invalid-date-fixture')
+    await page.goto('http://127.0.0.1:5502/invalid-date-fixture')
     await page.evaluate(async () => {
       await import('/src/app.css'); await import('/src/lib/iconify-offline.ts')
       localStorage.setItem('eterno-mail:inbox-display', 'chronological')

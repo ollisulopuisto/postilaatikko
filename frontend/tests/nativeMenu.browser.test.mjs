@@ -12,14 +12,14 @@ const captureDir=process.env.POSTI_BROWSER_CAPTURE_DIR||join(tmpdir(),'posti-men
 mkdirSync(captureDir,{recursive:true})
 
 test('native menu dispatch: stale selections, busy controls, modal isolation, focused rows and edit focus', {skip:!browserModule,timeout:60000},async()=>{
-  const server=await createServer({cacheDir:join(captureDir,'vite-cache-native-menu'),root:fileURLToPath(new URL('..',import.meta.url)),server:{host:'127.0.0.1',port:5188,strictPort:true,fs:{allow:[fileURLToPath(new URL('../..',import.meta.url)),fileURLToPath(new URL('../node_modules',import.meta.url)),realpathSync(fileURLToPath(new URL('../node_modules',import.meta.url)))]}},logLevel:'error'})
+  const server=await createServer({cacheDir:join(captureDir,'vite-cache-native-menu'),root:fileURLToPath(new URL('..',import.meta.url)),server:{host:'127.0.0.1',port:5505,strictPort:true,fs:{allow:[fileURLToPath(new URL('../..',import.meta.url)),fileURLToPath(new URL('../node_modules',import.meta.url)),realpathSync(fileURLToPath(new URL('../node_modules',import.meta.url)))]}},logLevel:'error'})
   await server.listen()
   const {chromium}=await import(browserModule)
   const browser=await chromium.launch({executablePath:process.env.POSTI_CHROMIUM_BUNDLED?undefined:process.env.CHROME_BIN||'/usr/bin/google-chrome-stable',headless:true,args:['--no-sandbox']})
   try {
     const page=await browser.newPage()
     await page.route('**/native-menu-test',route=>route.fulfill({contentType:'text/html',body:'<html><body><div id="fixture"></div></body></html>'}))
-    await page.goto('http://127.0.0.1:5188/native-menu-test')
+    await page.goto('http://127.0.0.1:5505/native-menu-test')
     await page.evaluate(async()=>{
       window.listeners=new Map();window.states=[];window.calls=[]
       window.runtime={EventsOnMultiple:(name,callback)=>{window.listeners.set(name,callback);return()=>window.listeners.delete(name)},EventsEmit:(name,state)=>{if(name==='native-menu:state')window.states.push(state)},ClipboardGetText:async()=> 'PASTED'}
@@ -75,7 +75,7 @@ test('native menu dispatch: stale selections, busy controls, modal isolation, fo
 })
 
 test('real App native menus reuse navigation and isolate Calendar, Contacts and composer', {skip:!browserModule,timeout:90000},async()=>{
-  const server=await createServer({cacheDir:join(captureDir,'vite-cache-native-menu'),root:fileURLToPath(new URL('..',import.meta.url)),server:{host:'127.0.0.1',port:5189,strictPort:true,fs:{allow:[fileURLToPath(new URL('../..',import.meta.url)),fileURLToPath(new URL('../node_modules',import.meta.url)),realpathSync(fileURLToPath(new URL('../node_modules',import.meta.url)))]}},logLevel:'error'})
+  const server=await createServer({cacheDir:join(captureDir,'vite-cache-native-menu'),root:fileURLToPath(new URL('..',import.meta.url)),server:{host:'127.0.0.1',port:5506,strictPort:true,fs:{allow:[fileURLToPath(new URL('../..',import.meta.url)),fileURLToPath(new URL('../node_modules',import.meta.url)),realpathSync(fileURLToPath(new URL('../node_modules',import.meta.url)))]}},logLevel:'error'})
   await server.listen()
   const {chromium}=await import(browserModule)
   const browser=await chromium.launch({executablePath:process.env.POSTI_CHROMIUM_BUNDLED?undefined:process.env.CHROME_BIN||'/usr/bin/google-chrome-stable',headless:true,args:['--no-sandbox']})
@@ -90,7 +90,7 @@ test('real App native menus reuse navigation and isolate Calendar, Contacts and 
       const backend=new Proxy({}, {get:(_,key)=>(...args)=>{window.backendCalls.push([key,args]);return Promise.resolve(key==='ResolveMailActionTarget'?args[0].messages.map(message=>message.messageId):key in data?data[key]:key.startsWith('Get')||key.startsWith('List')?[]:null)}})
       window.go={app:{App:backend,ComposerApp:backend,ReaderApp:{GetConfig:async()=>({accountId:'demo',folderId:'inbox',folderName:'Inbox',folderType:'inbox',threadId:'thread1',threadAccountId:'demo',threadFolderId:'inbox'}),Call:(operation,args)=>backend[operation](...args)}}}
     })
-    await page.goto('http://127.0.0.1:5189',{waitUntil:'domcontentloaded'})
+    await page.goto('http://127.0.0.1:5506',{waitUntil:'domcontentloaded'})
     // Cold Vite module transforms on hosted runners can outlast five seconds.
     // Wait for the actual row, retaining a bounded startup deadline and errors.
     await page.locator('[data-mail-row-key]').waitFor({state:'attached',timeout:30000}).catch(async error=>{
@@ -210,7 +210,7 @@ test('real App native menus reuse navigation and isolate Calendar, Contacts and 
     assert.equal(await page.evaluate(()=>window.backendCalls.filter(([name])=>/^(SendMessage|SendComposed|SendMail)$/.test(name)).length),0)
     assert.deepEqual(errors,[])
     await page.addInitScript(()=>{window.addEventListener('DOMContentLoaded',()=>{window.data.GetConversation.messages.push({...window.data.GetConversation.messages[0],id:'msg2',isRead:false})})})
-    await page.goto('http://127.0.0.1:5189/reader.html',{waitUntil:'domcontentloaded'})
+    await page.goto('http://127.0.0.1:5506/reader.html',{waitUntil:'domcontentloaded'})
     await page.waitForFunction(()=>window.states.at(-1)?.enabled.includes('mail.reply'))
     assert.equal(await enabled('app.compose'),false,'reader has no background primary mail command owner')
     // Mixed read/unread conversations must support both explicit states.
@@ -221,10 +221,10 @@ test('real App native menus reuse navigation and isolate Calendar, Contacts and 
     await invoke('mail.deletePermanently')
     await page.getByRole('alertdialog').waitFor()
     assert.equal(await page.evaluate(()=>window.backendCalls.filter(([name])=>name==='DeletePermanently').length),0)
-    await page.goto('http://127.0.0.1:5189/mail-window.html',{waitUntil:'domcontentloaded'})
+    await page.goto('http://127.0.0.1:5506/mail-window.html',{waitUntil:'domcontentloaded'})
     await page.waitForFunction(()=>window.states.at(-1)?.enabled.includes('nav.next'))
     // window.new was shelved on 2026-12-07 (tests/mailWindowHidden.test.mjs).
-    await page.goto('http://127.0.0.1:5189/composer.html',{waitUntil:'domcontentloaded'})
+    await page.goto('http://127.0.0.1:5506/composer.html',{waitUntil:'domcontentloaded'})
     await page.locator('[data-composer-root]').waitFor()
     await page.waitForFunction(()=>window.states.at(-1)?.enabled.includes('composer.attach'))
     assert.equal(await enabled('mail.trash'),false)
@@ -235,7 +235,7 @@ test('real App native menus reuse navigation and isolate Calendar, Contacts and 
     await page.waitForFunction(()=>window.states.at(-1)?.enabled.includes('format.mode'))
     await page.screenshot({path:join(captureDir,'postilaatikko-native-menus-detached-composer.png')})
     // Extension leave must finalize deferred reads without destroying the viewer.
-    await page.goto('http://127.0.0.1:5189',{waitUntil:'domcontentloaded'})
+    await page.goto('http://127.0.0.1:5506',{waitUntil:'domcontentloaded'})
     await page.locator('[data-mail-row-key]').waitFor()
     await page.evaluate(async()=>{
       (await import('/src/lib/stores/settings.svelte.ts')).updateMarkAsReadDelayStore(-2)
@@ -249,7 +249,7 @@ test('real App native menus reuse navigation and isolate Calendar, Contacts and 
     await page.evaluate(async()=>{(await import('/src/lib/stores/uiState.svelte.ts')).setActiveExtension('calendar')})
     await page.waitForFunction(()=>window.backendCalls.some(([name,args])=>name==='MarkAsRead'&&args[0].includes('msg1')))
     assert.equal(await page.locator('.mail-window [data-message-id="msg1"]').count(),1,'leave processing preserves mounted reader')
-    await page.goto('http://127.0.0.1:5189',{waitUntil:'domcontentloaded'})
+    await page.goto('http://127.0.0.1:5506',{waitUntil:'domcontentloaded'})
     await page.locator('[data-mail-row-key]').waitFor()
     await page.evaluate(async()=>{
       (await import('/src/lib/stores/settings.svelte.ts')).updateMarkAsReadDelayStore(1000)

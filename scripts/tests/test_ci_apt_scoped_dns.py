@@ -1,6 +1,7 @@
 import contextlib
 import importlib.util
 import pathlib
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -26,6 +27,7 @@ class AptFallbackTests(unittest.TestCase):
                 self.assertEqual(source.read_text(), original)
             self.assertFalse(path.exists())
 
+    @unittest.skipUnless(shutil.which('apt-get'), 'needs apt-get; CI runs it')
     def test_apt_effective_sources_use_temporary_file(self):
         with module.official_sources(pathlib.Path('/')) as path:
             result = subprocess.run(['apt-get', '--print-uris', '-o',

@@ -37,6 +37,7 @@
   import SearchOperators from '../common/SearchOperators.svelte'
   import { ContextMenu, DropdownMenu } from 'bits-ui'
   import TriageScopeMenu from './TriageScopeMenu.svelte'
+  import { domainHas } from './domainHas'
   import { isTriageScopeId, type TriageScope } from '$lib/list/triageScope'
   import { nextGroupingMode } from '$lib/list/grouping'
   import { cn } from '$lib/utils'
@@ -584,13 +585,6 @@
     expandedInboxGroups = new Set([...expandedInboxGroups, groupID])
   }
 
-  // Compiled domain-suffix regexes, cached by suffix name. `categoryForConversation`
-  // tests the same ~66 sender-domain suffixes against every conversation on every
-  // MessageList render (default inbox mode is `categories`); compiling them once
-  // removes thousands of regex allocations per list paint instead of once per
-  // conversation per render.
-  const domainSuffixRegexCache = new Map<string, RegExp>()
-
   function categoryForConversation(conversation: message.Conversation): { id: string; label: string; icon: string } {
     // Newly synced messages carry a classification inferred from their real
     // RFC/IMAP headers. Keep the old sender heuristic only as a fallback for
@@ -607,14 +601,6 @@
     // doNotReply, do-not-reply and do_not_reply all mean the same thing.
     const mailbox = (senderEmail.split('@')[0] ?? '').replace(/[^a-z0-9]/g, '')
     const domain = senderEmail.split('@')[1] ?? ''
-    const domainHas = (names: string[]) => names.some((name) => {
-      let re = domainSuffixRegexCache.get(name)
-      if (!re) {
-        re = new RegExp(`(^|[.-])${name}([.-]|$)`)
-        domainSuffixRegexCache.set(name, re)
-      }
-      return re.test(domain)
-    })
     const automatedMailboxNames = [
       // Replies, system mail and mail transport.
       'noreply', 'donotreply', 'notreply', 'autoreply', 'automaticreply',
@@ -653,7 +639,7 @@
 
     // These are messages that usually require attention or report a state
     // change: security, sign-in, payment, support ticket and similar events.
-    if (domainHas(['alert', 'alerts', 'notify', 'notification', 'notifications', 'security', 'secure', 'account', 'accounts', 'auth', 'login', 'status', 'support']) ||
+    if (domainHas(domain, ['alert', 'alerts', 'notify', 'notification', 'notifications', 'security', 'secure', 'account', 'accounts', 'auth', 'login', 'status', 'support']) ||
         /(google search console|discord|support|mercado pago|google)/.test(sender) ||
         /(alert|security|notification|notifica|confirm|approved|aprovad|cancel|payment|pagamento|pix|login|sign-in|access code|c[oó]digo|ticket|verification|verifica[cç][aã]o)/.test(subject)) {
       return { id: 'notifications', label: $_('inbox.notifications'), icon: 'lucide:bell' }
@@ -663,13 +649,13 @@
     // from actual people, even when its subject is neither a promotion nor an
     // alert. The remaining fallback is intentionally reserved for people.
     if (isAutomatedMailbox ||
-        domainHas(['bank', 'banco', 'finance', 'financial', 'financas', 'pay', 'payment', 'payments', 'billing', 'invoice', 'cobranca', 'insurance', 'seguro', 'health', 'saude', 'travel', 'viagens', 'hotel', 'delivery', 'entrega', 'food', 'market', 'marketplace', 'commerce', 'ecommerce', 'business', 'empresa', 'corp', 'corporate', 'service', 'services']) ||
+        domainHas(domain, ['bank', 'banco', 'finance', 'financial', 'financas', 'pay', 'payment', 'payments', 'billing', 'invoice', 'cobranca', 'insurance', 'seguro', 'health', 'saude', 'travel', 'viagens', 'hotel', 'delivery', 'entrega', 'food', 'market', 'marketplace', 'commerce', 'ecommerce', 'business', 'empresa', 'corp', 'corporate', 'service', 'services']) ||
         /(deals|empresa|empresas|tower|comunica[cç][aã]o|academy|academia|platform|shop|store|business|bank|banco|giga|pandap[eé]|livelo|caixa|tns money|smiles|gopro|vivo)/.test(sender)) {
       return { id: 'commercial', label: $_('inbox.commercial'), icon: 'lucide:store' }
     }
     // Common consumer-mail domains are a strong signal that the sender is a
     // person. Unknown domains retain the conservative Pessoas fallback below.
-    if (domainHas(['gmail', 'googlemail', 'outlook', 'hotmail', 'live', 'yahoo', 'icloud', 'me', 'mac', 'protonmail', 'proton', 'zoho', 'uol', 'bol', 'terra'])) {
+    if (domainHas(domain, ['gmail', 'googlemail', 'outlook', 'hotmail', 'live', 'yahoo', 'icloud', 'me', 'mac', 'protonmail', 'proton', 'zoho', 'uol', 'bol', 'terra'])) {
       return { id: 'people', label: $_('inbox.people'), icon: 'lucide:user' }
     }
     return { id: 'people', label: $_('inbox.people'), icon: 'lucide:user' }

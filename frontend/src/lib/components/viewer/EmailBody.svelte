@@ -11,7 +11,7 @@
   import { GetInlineAttachmentsForAccount, AddImageAllowlist, OpenURL, SetAlwaysLoadImages, ResolveLinkViaCloudflareDNS } from '../../../../wailsjs/go/app/App'
   import { linkifyText, isAllowedEmailURL } from '../../utils/emailLinks'
   import { hasBlockedRemoteImages, restoreBlockedImages } from '../../utils/blockedImages'
-  import { blockRemoteImages, CSS_REMOTE_URL_PATTERN } from '../../utils/remoteImages'
+  import { blockRemoteImages, hasRemoteImages as mailHasRemoteImages, placeholdCidImages } from '../../utils/remoteImages'
   import { getCached, setCache, getCacheGeneration } from '../../stores/inlineAttachmentCache'
   import { isImageAllowedSync, refreshImageAllowlist } from '$lib/stores/imageAllowlist.svelte'
   import { setFocusedPane, focusPreviousPane, focusNextPane } from '$lib/stores/keyboard.svelte'
@@ -69,7 +69,7 @@
   let ctxUrlStripped = $derived(getStripTrackingParams() && stripTrackingParams(ctxMenuUrl).stripped)
 
   // Derived state
-  let hasRemoteImages = $derived(checkForRemoteImages(bodyHtml) || hasBlockedRemoteImages(bodyHtml))
+  let hasRemoteImages = $derived(mailHasRemoteImages(bodyHtml) || hasBlockedRemoteImages(bodyHtml))
 
   $effect(() => {
     const query = messageFind.open ? messageFind.query : ''
@@ -113,39 +113,10 @@
   // to constantly re-render and consume excessive (>100%) CPU cycles.
   const loadingPlaceholder = `data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='80' viewBox='0 0 120 80'%3E%3Crect fill='%23f3f4f6' width='120' height='80' rx='4'/%3E%3Cg transform='translate(60,35)'%3E%3Ccircle cx='0' cy='0' r='10' fill='none' stroke='%239ca3af' stroke-width='2' stroke-dasharray='16 8'/%3E%3C/g%3E%3Ctext x='60' y='62' text-anchor='middle' fill='%239ca3af' font-size='9' font-family='sans-serif'%3ELoading...%3C/text%3E%3C/svg%3E`
 
-  // Bolt optimization: Pre-compile regular expressions once instead of recompiling
-  // `new RegExp(CSS_REMOTE_URL_PATTERN)` on every email render or derived state calculation.
-  // Pre-compiled regexes eliminate repeated regex compilation overhead in the reader hot path.
-  const REMOTE_IMG_RE = /<img[^>]+src=["'](https?:\/\/[^"']+)["']/i
-  const CSS_REMOTE_URL_RE = new RegExp(CSS_REMOTE_URL_PATTERN, 'i')
-  const BG_ATTR_RE = /\bbackground\s*=\s*["'](https?:\/\/[^"']+)["']/i
-  const CID_IMG_RE = /src=["']cid:([^"']+)["']/gi
-
-  function checkForRemoteImages(html: string): boolean {
-    if (!html) return false
-    // Check <img> tags with remote src
-    if (REMOTE_IMG_RE.test(html)) return true
-    // Check CSS url() references with remote URLs (background-image, background, etc.)
-    if (CSS_REMOTE_URL_RE.test(html)) return true
-    // Check HTML background attribute with remote URLs
-    if (BG_ATTR_RE.test(html)) return true
-    return false
-  }
-
-  function processCidReferences(html: string): string {
-    if (!html) return html
-    // Reset lastIndex on global regex before replace
-    CID_IMG_RE.lastIndex = 0
-    return html.replace(
-      CID_IMG_RE,
-      (match, contentId) => `src="${loadingPlaceholder}" data-cid="${contentId}"`
-    )
-  }
-
   function processHtml(html: string, blockImages: boolean): string {
     if (!html) return ''
     // Backend uses bluemonday in sync fetch and ParseDecryptedBody.
-    let processed = processCidReferences(html)
+    let processed = placeholdCidImages(html, loadingPlaceholder)
     if (blockImages) {
       // Same blocking as the printout (lib/utils/remoteImages).
       processed = blockRemoteImages(processed)

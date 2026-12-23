@@ -32,6 +32,15 @@ CI quirks:
 
 - CI is change-scoped by `scripts/ci_scope.py`: documentation-only PRs skip the frontend/backend jobs, but the workflow still runs so required checks conclude.
 - UI browser regressions run under Playwright with a Chromium installed into `$RUNNER_TEMP`; they do not use a system browser.
+- Every `frontend/tests/*.browser.test.mjs` runs in CI by pattern; `browserTestsRun.test.mjs` fails if one is left out, skips itself, shares a port or needs one computer's browser.
+
+Tests (owner's rule, 2026-12-23: all tests pass, stay passing, and test the right thing):
+
+- Test the app's own code, never a copy of it pasted into the test. If the code cannot be imported, move it to a module that both use.
+- Write down the expected result. "Old equals new" and "faster than before" prove nothing; count the work instead of timing it.
+- A check that something is gone needs a name that exists today, or it can never fail.
+- See the test fail on an assertion before trusting it. A timeout is not a red run.
+- When a redesign breaks a test, move the test to the new design in the same PR.
 
 Known flaky tests: `TestFlagMutationFallsBackOnlyWhenMailboxServiceIsUnavailable/unavailable_helper_uses_local_fallback` (app) failed once on a version-only PR (#463, 2026-12-04) and passed on rerun. If a test fails on an unrelated diff, check whether main passes it before changing code.
 

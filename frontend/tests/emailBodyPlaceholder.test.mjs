@@ -36,29 +36,6 @@ test('EmailBody.svelte does not contain continuous animateTransform SMIL animati
   )
 })
 
-test('processCidReferences replaces cid references with placeholder and retains data-cid', () => {
-  const content = fs.readFileSync(emailBodyPath, 'utf-8')
-  const match = content.match(/const loadingPlaceholder =\s*`([^`]+)`/)
-  assert.ok(match)
-  const loadingPlaceholder = match[1]
-
-  const CID_IMG_RE = /src=["']cid:([^"']+)["']/gi
-  function processCidReferences(html) {
-    if (!html) return html
-    CID_IMG_RE.lastIndex = 0
-    return html.replace(
-      CID_IMG_RE,
-      (match, contentId) => `src="${loadingPlaceholder}" data-cid="${contentId}"`
-    )
-  }
-
-  const input = '<p>Photo:</p><img src="cid:img_12345" alt="test" />'
-  const output = processCidReferences(input)
-  assert.ok(output.includes(`src="${loadingPlaceholder}"`))
-  assert.ok(output.includes('data-cid="img_12345"'))
-  assert.equal(output.includes('src="cid:img_12345"'), false)
-})
-
 test('sendHeight in iframeScript guards against redundant height updates', () => {
   const content = fs.readFileSync(emailBodyPath, 'utf-8')
 

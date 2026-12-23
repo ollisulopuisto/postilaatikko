@@ -1,5 +1,5 @@
 // Full App, real browser; only the Wails backend is a deterministic fixture.
-// Opt in: POSTI_PLAYWRIGHT_PATH=/absolute/path/to/playwright/index.mjs node --test tests/messageIndex.browser.test.mjs
+// Opt in: POSTI_PLAYWRIGHT_PATH=/absolute/path/to/playwright/index.mjs POSTI_CHROMIUM_BUNDLED=1 node --test tests/messageIndex.browser.test.mjs
 // No live mailbox or native app is used. The regular suite still covers layout policy.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -9,21 +9,21 @@ import { fileURLToPath } from 'node:url'
 
 const browserModule = process.env.POSTI_PLAYWRIGHT_PATH
 
-test('real App: open mail, leave index, focus, resize and return on desktop and phone', { skip: !browserModule, timeout: 60000 }, async () => {
+test('real App: open mail, leave index, focus, resize and return on desktop and phone', { skip: !browserModule, timeout: 120000 }, async () => {
   const { chromium } = await import(browserModule)
-  const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--host', '127.0.0.1', '--port', '5187', '--strictPort'], { cwd: fileURLToPath(new URL('..', import.meta.url)), stdio: ['ignore', 'pipe', 'pipe'] })
+  const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--host', '127.0.0.1', '--port', '5504', '--strictPort'], { cwd: fileURLToPath(new URL('..', import.meta.url)), stdio: ['ignore', 'pipe', 'pipe'] })
   let serverLog = ''
   server.stdout.on('data', data => { serverLog += data })
   server.stderr.on('data', data => { serverLog += data })
   let browser
   try {
     for (let i = 0; i < 100; i++) {
-      try { if ((await fetch('http://127.0.0.1:5187')).ok) break } catch { /* Vite starting */ }
+      try { if ((await fetch('http://127.0.0.1:5504')).ok) break } catch { /* Vite starting */ }
       if (server.exitCode !== null || i === 99) throw new Error(`Vite did not start: ${serverLog}`)
       await delay(100)
     }
-    browser = await chromium.launch({ executablePath: process.env.CHROME_BIN || '/usr/bin/google-chrome-stable', headless: true, args: ['--no-sandbox'] })
-    for (const width of [767, 768, 1000, 1024, 1280]) {
+    browser = await chromium.launch({ executablePath: process.env.POSTI_CHROMIUM_BUNDLED ? undefined : '/usr/bin/google-chrome-stable', headless: true, args: ['--no-sandbox'] })
+    const check = async (width) => {
       const page = await browser.newPage({ viewport: { width, height: 800 } })
       const errors = []
       page.on('pageerror', err => errors.push(err.message))
@@ -39,7 +39,7 @@ test('real App: open mail, leave index, focus, resize and return on desktop and 
         }
         window.go = { app: { App: new Proxy({}, { get: (_, key) => () => Promise.resolve(key in data ? data[key] : key.startsWith('Get') || key.startsWith('List') ? [] : null) }) } }
       })
-      await page.goto('http://127.0.0.1:5187', { waitUntil: 'domcontentloaded' })
+      await page.goto('http://127.0.0.1:5504', { waitUntil: 'domcontentloaded' })
       const row = page.locator('[data-mail-row-key]')
       await row.waitFor({ state: 'attached' })
       await page.mouse.move(25, 300) // reveal the auto-hidden context pane
@@ -117,6 +117,9 @@ test('real App: open mail, leave index, focus, resize and return on desktop and 
       if (process.env.POSTI_INDEX_SCREENSHOT && width === 1000) await page.screenshot({ path: process.env.POSTI_INDEX_SCREENSHOT.replace('.png', '-contacts.png') })
       await page.close()
     }
+    // Two at a time: a slow machine must not run into the time limit.
+    const widths = [767, 768, 1000, 1024, 1280]
+    await Promise.all([0, 1].map(async () => { for (let width; (width = widths.shift());) await check(width) }))
   } finally {
     if (browser) await browser.close()
     server.kill()

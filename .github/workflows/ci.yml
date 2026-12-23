@@ -111,15 +111,10 @@ jobs:
           npm install --prefix "$RUNNER_TEMP/posti-browser" --no-package-lock --no-save playwright@1.65.1
           "$RUNNER_TEMP/posti-browser/node_modules/.bin/playwright" install --with-deps chromium
           cd frontend
-          # Limit each batch to two concurrent Chromium+Vite fixtures. Four still
-          # starved nativeMenu startup on the hosted runner; keep assertions intact.
-          # Every batch runs even when an earlier one fails (bash -e would skip the
-          # rest and hide their results); the step still fails if any did.
-          status=0
-          POSTI_PLAYWRIGHT_PATH="$RUNNER_TEMP/posti-browser/node_modules/playwright/index.mjs" POSTI_CHROMIUM_BUNDLED=1 POSTI_FROZEN_SCREENSHOT_DIR="$RUNNER_TEMP" node --test --test-concurrency=2 --test-shard=${{ matrix.shard }}/3 tests/nativeMenu.browser.test.mjs tests/attachmentLayout.browser.test.mjs tests/searchWorkspace.browser.test.mjs tests/searchFailure.browser.test.mjs || status=1
-          POSTI_PLAYWRIGHT_PATH="$RUNNER_TEMP/posti-browser/node_modules/playwright/index.mjs" POSTI_CHROMIUM_BUNDLED=1 POSTI_FROZEN_SCREENSHOT_DIR="$RUNNER_TEMP" node --test --test-concurrency=2 --test-shard=${{ matrix.shard }}/3 tests/listLoadError.browser.test.mjs tests/frozenOrder.browser.test.mjs tests/smartNotifications.browser.test.mjs tests/emailTemplates.browser.test.mjs tests/aboutBuild.browser.test.mjs tests/filterChip.browser.test.mjs tests/needsMe.browser.test.mjs tests/extensionsFailure.browser.test.mjs tests/imagesFailure.browser.test.mjs tests/contactSourcesFailure.browser.test.mjs tests/nativeGmailFilter.browser.test.mjs tests/repairSnapshot.browser.test.mjs tests/mailboxDraftAccess.browser.test.mjs tests/mailboxPairing.browser.test.mjs tests/o6SelectionActions.browser.test.mjs tests/emailBodyMenu.browser.test.mjs tests/mailtoComposer.browser.test.mjs tests/sendLaterService.browser.test.mjs || status=1
-          POSTI_PLAYWRIGHT_PATH="$RUNNER_TEMP/posti-browser/node_modules/playwright/index.mjs" POSTI_CHROMIUM_BUNDLED=1 POSTI_FROZEN_SCREENSHOT_DIR="$RUNNER_TEMP" node --test --test-force-exit --test-concurrency=2 --test-shard=${{ matrix.shard }}/3 tests/popOutHandover.browser.test.mjs tests/detachedDraftLoad.browser.test.mjs tests/composerDock.browser.test.mjs tests/recipientDrag.browser.test.mjs tests/dropAttachment.browser.test.mjs tests/findBox.browser.test.mjs tests/scheduledInThread.browser.test.mjs tests/scheduledCancel.browser.test.mjs tests/personMail.browser.test.mjs tests/archiveQuiet.browser.test.mjs tests/paneKeys.browser.test.mjs tests/undoDelete.browser.test.mjs || status=1
-          exit $status
+          # Every browser test runs here, so a new one needs no edit to this
+          # file (guarded by tests/browserTestsRun.test.mjs). Two at a time:
+          # four starved nativeMenu startup on the hosted runner.
+          POSTI_PLAYWRIGHT_PATH="$RUNNER_TEMP/posti-browser/node_modules/playwright/index.mjs" POSTI_CHROMIUM_BUNDLED=1 POSTI_FROZEN_SCREENSHOT_DIR="$RUNNER_TEMP" node --test --test-force-exit --test-concurrency=2 --test-shard=${{ matrix.shard }}/3 tests/*.browser.test.mjs
       - name: Preserve frozen-index browser evidence
         if: always()
         uses: actions/upload-artifact@v6

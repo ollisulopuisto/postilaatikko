@@ -22,7 +22,7 @@ test('real App: hidden startup selection rejected and hiding active folder leave
       if (server.exitCode !== null || i === 99) throw new Error(`Vite did not start: ${serverLog}`)
       await delay(100)
     }
-    browser = await chromium.launch({ executablePath: process.env.CHROME_BIN || '/usr/bin/google-chrome-stable', headless: true, args: ['--no-sandbox'] })
+    browser = await chromium.launch({ executablePath: process.env.POSTI_CHROMIUM_BUNDLED ? undefined : '/usr/bin/google-chrome-stable', headless: true, args: ['--no-sandbox'] })
     for (const width of [1280]) {
       const page = await browser.newPage({ viewport: { width, height: 800 } })
       const errors = []

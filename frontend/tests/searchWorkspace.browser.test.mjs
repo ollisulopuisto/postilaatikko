@@ -8,7 +8,7 @@ const captureDir=process.env.POSTI_BROWSER_CAPTURE_DIR||'/tmp/posti-search-captu
 mkdirSync(captureDir,{recursive:true})
 test('real search workspace: debounce, supersession, all-account row routing, scope, close and explicit save',{skip:!browserModule,timeout:90000},async()=>{
   const root=fileURLToPath(new URL('..',import.meta.url))
-  const server=await createServer({cacheDir:fileURLToPath(new URL(`../node_modules/.vite-test/${process.pid}/searchWorkspace`,import.meta.url)),root,plugins:[{name:'search-fixture',resolveId(id){if(id==='/search-mount.js')return id},load(id){if(id==='/search-mount.js')return `export {mount} from 'svelte'`}}],server:{host:'127.0.0.1',port:5193,strictPort:true},logLevel:'error'})
+  const server=await createServer({cacheDir:fileURLToPath(new URL(`../node_modules/.vite-test/${process.pid}/searchWorkspace`,import.meta.url)),root,plugins:[{name:'search-fixture',resolveId(id){if(id==='/search-mount.js')return id},load(id){if(id==='/search-mount.js')return `export {mount} from 'svelte'`}}],server:{host:'127.0.0.1',port:5510,strictPort:true},logLevel:'error'})
   await server.listen()
   const {chromium}=await import(browserModule)
   const browser=await chromium.launch({executablePath:process.env.POSTI_CHROMIUM_BUNDLED?undefined:'/usr/bin/google-chrome-stable',headless:true,args:['--no-sandbox']})
@@ -18,7 +18,7 @@ test('real search workspace: debounce, supersession, all-account row routing, sc
     page.on('console',message=>{if(message.text().startsWith('[search timing]'))timing.push(message.text())})
     const errors=[];page.on('pageerror',e=>errors.push(e.message))
     await page.route('**/search-fixture',r=>r.fulfill({contentType:'text/html',body:'<html class="dark" data-theme="dark"><body style="margin:0"><div id="fixture"></div></body></html>'}))
-    await page.goto('http://127.0.0.1:5193/search-fixture')
+    await page.goto('http://127.0.0.1:5510/search-fixture')
     await page.evaluate(async()=>{
       await import('/src/app.css')
       window.calls=[]
@@ -102,7 +102,7 @@ test('real search workspace: debounce, supersession, all-account row routing, sc
     assert.equal(saved[0].folderMode,'exclude')
     assert.deepEqual(saved[0].folderIds,[])
     await page.getByRole('button',{name:'Close search',exact:true}).click()
-    assert.equal(await page.getByText('Temporary search',{exact:true}).count(),0)
+    assert.equal(await page.getByRole('button',{name:'Scope: All mail',exact:true}).count(),0,'closing search removes its scope')
     const calls=await page.evaluate(()=>window.calls.filter(c=>c.name==='SearchMail'))
     console.log('Synthetic SearchMail calls:',JSON.stringify(calls.map(c=>({query:c.args[0].query,at:c.at}))))
     await page.addInitScript(() => {
@@ -121,7 +121,7 @@ test('real search workspace: debounce, supersession, all-account row routing, sc
       }
       window.go={app:{App:new Proxy({},{get:(_,key)=>()=>Promise.resolve(key in data?data[key]:key.startsWith('Get')||key.startsWith('List')?[]:null)})}}
     })
-    await page.goto('http://127.0.0.1:5193',{waitUntil:'domcontentloaded'})
+    await page.goto('http://127.0.0.1:5510',{waitUntil:'domcontentloaded'})
     await page.locator('[data-mail-row-key]').click()
     await page.getByText('Find this literal meeting in the reader.',{exact:true}).waitFor()
     await page.frameLocator('iframe').locator('body').click()
@@ -150,7 +150,7 @@ test('real search workspace: debounce, supersession, all-account row routing, sc
     assert.equal(await mainSearch.inputValue(),'narrow')
     await page.waitForFunction(async()=> (await import('/src/lib/stores/layout.svelte.ts')).getResponsiveView()==='default')
     await page.setViewportSize({width:1280,height:900})
-    await page.goto('http://127.0.0.1:5193/search-fixture')
+    await page.goto('http://127.0.0.1:5510/search-fixture')
     await page.evaluate(async()=>{
       await import('/src/app.css')
       await (await import('/src/lib/i18n/index.ts')).initI18n('en')

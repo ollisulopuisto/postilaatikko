@@ -17,7 +17,7 @@ test('manual sync-all toasts wait for the real end of sync and report failures',
     cacheDir: fileURLToPath(new URL(`../node_modules/.vite-test/${process.pid}/syncFeedback`, import.meta.url)),
     root,
     plugins: [{ name: 'sync-fixture', resolveId(id) { if (id === '/sync-mount.js') return id }, load(id) { if (id === '/sync-mount.js') return `export {mount} from 'svelte'` } }],
-    server: { host: '127.0.0.1', port: 5197, strictPort: true },
+    server: { host: '127.0.0.1', port: 5514, strictPort: true },
     logLevel: 'error',
   })
   await server.listen()
@@ -27,7 +27,7 @@ test('manual sync-all toasts wait for the real end of sync and report failures',
     const page = await browser.newPage({ viewport: { width: 900, height: 700 } })
     const errors = []; page.on('pageerror', e => errors.push(e.message))
     await page.route('**/sync-fixture', r => r.fulfill({ contentType: 'text/html', body: '<html class="dark" data-theme="dark"><body style="margin:0;background:#18191d"><div id="fixture" style="display:flex;height:700px"></div></body></html>' }))
-    await page.goto('http://127.0.0.1:5197/sync-fixture')
+    await page.goto('http://127.0.0.1:5514/sync-fixture')
     await page.evaluate(async () => {
       await import('/src/app.css')
       window.syncMode = 'ok'

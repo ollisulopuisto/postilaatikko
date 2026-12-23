@@ -11,18 +11,18 @@ const browserModule = process.env.POSTI_PLAYWRIGHT_PATH
 
 test('real App: offline repaired body uses snapshot content and live action identity', { skip: !browserModule, timeout: 60000 }, async () => {
   const { chromium } = await import(browserModule)
-  const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--host', '127.0.0.1', '--port', '5187', '--strictPort'], { cwd: fileURLToPath(new URL('..', import.meta.url)), stdio: ['ignore', 'pipe', 'pipe'] })
+  const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--host', '127.0.0.1', '--port', '5508', '--strictPort'], { cwd: fileURLToPath(new URL('..', import.meta.url)), stdio: ['ignore', 'pipe', 'pipe'] })
   let serverLog = ''
   server.stdout.on('data', data => { serverLog += data })
   server.stderr.on('data', data => { serverLog += data })
   let browser
   try {
     for (let i = 0; i < 100; i++) {
-      try { if ((await fetch('http://127.0.0.1:5187')).ok) break } catch { /* Vite starting */ }
+      try { if ((await fetch('http://127.0.0.1:5508')).ok) break } catch { /* Vite starting */ }
       if (server.exitCode !== null || i === 99) throw new Error(`Vite did not start: ${serverLog}`)
       await delay(100)
     }
-    browser = await chromium.launch({ ...(process.env.POSTI_CHROMIUM_BUNDLED ? {} : { executablePath: process.env.CHROME_BIN || '/usr/bin/google-chrome-stable' }), headless: true, args: ['--no-sandbox'] })
+    browser = await chromium.launch({ executablePath: process.env.POSTI_CHROMIUM_BUNDLED ? undefined : '/usr/bin/google-chrome-stable', headless: true, args: ['--no-sandbox'] })
     for (const width of [1280]) {
       const page = await browser.newPage({ viewport: { width, height: 800 } })
       const errors = []
@@ -40,7 +40,7 @@ test('real App: offline repaired body uses snapshot content and live action iden
         window.calls=[]
         window.go = { app: { App: new Proxy({}, { get: (_, key) => (...args) => {window.calls.push({name:key,args});return Promise.resolve(key === 'ResolveMailActionTarget' ? args[0].messages.map(message => message.messageId) : key in data ? data[key] : key.startsWith('Get') || key.startsWith('List') ? [] : null)} }) } }
       })
-      await page.goto('http://127.0.0.1:5187', { waitUntil: 'domcontentloaded' })
+      await page.goto('http://127.0.0.1:5508', { waitUntil: 'domcontentloaded' })
       await page.locator('[data-mail-row-key]').waitFor({state:'attached'})
       await page.mouse.move(25,300)
       await page.locator('[data-mail-row-key]').click()
