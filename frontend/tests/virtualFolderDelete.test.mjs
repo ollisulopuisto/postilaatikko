@@ -2,8 +2,8 @@
 //
 // window.confirm() does nothing in the macOS webview: Wails v2 does not
 // implement the WKWebView JavaScript confirm panel, so the call returns false
-// and the delete never happens. The sidebar must confirm through the app's own
-// ConfirmDialog, and the row's delete control must stay reachable by keyboard
+// and the delete never happens. The sidebar deletes at once and offers Undo
+// (undoDelete.browser.test.mjs), and the row's delete control must stay reachable by keyboard
 // (it was display:none until hovered).
 
 import { test } from 'node:test'
@@ -23,11 +23,6 @@ function deleteButton(source) {
 
 test('deleting a virtual folder does not use window.confirm', () => {
   assert.doesNotMatch(sidebar, /window\.confirm\(/)
-})
-
-test('deleting a virtual folder confirms through the app ConfirmDialog', () => {
-  assert.match(sidebar, /import ConfirmDialog from '\$lib\/components\/ui\/confirm-dialog\/ConfirmDialog\.svelte'/)
-  assert.match(sidebar, /<ConfirmDialog[\s\S]*?variant="destructive"/)
 })
 
 test('the row delete button is reachable by keyboard, not only on hover', () => {
