@@ -19,7 +19,7 @@
   // @ts-ignore - wailsjs path
   import { message, operations } from '../../../../wailsjs/go/models'
   // @ts-ignore - wailsjs path
-  import { OpenReaderWindow, MarkAsRead, MarkAsUnread, RemoveFromInboxWithUndo, ResolveMailActionTarget, UndoOperation } from '../../../../wailsjs/go/app/App'
+  import { OpenReaderWindow, MarkAsRead, MarkAsUnread, GetMessage, ResolveMailActionTarget, UndoOperation } from '../../../../wailsjs/go/app/App'
   import LaterQueueButton from '$lib/components/common/LaterQueueButton.svelte'
   import MessageContextMenu from '$lib/components/common/MessageContextMenu.svelte'
   import Avatar from '$lib/components/kit/Avatar.svelte'
@@ -29,7 +29,9 @@
   import { accountStore, isConfiguredAccountEmail } from '$lib/stores/accounts.svelte'
   import { contactPhotos } from '$lib/stores/contactPhotos.svelte'
   import { domainFromEmail, senderLogos } from '$lib/stores/senderLogos.svelte'
-  import { publishUndoOperationCompleted, publishUndoOperationCreated } from './undoMutationEvents'
+  import { publishUndoOperationCompleted, publishUndoOperationCreated, rememberUnreadForUndo } from './undoMutationEvents'
+  import { archiveAndMarkReadWithUndo } from '$lib/actions/actingFolder'
+  import { withShortcut } from '$lib/keyboard/format'
   import { isRowOpenTarget } from '../viewer/bubbleLayout'
   import { runMessageMutation } from './mutationInFlight'
   import { messageAnimations } from '$lib/stores/messageAnimations.svelte'
@@ -262,18 +264,30 @@
     }
   }
 
+  async function unreadOf(messageIds: string[]): Promise<string[]> {
+    if (!conversation.unreadCount) return []
+    if (conversation.unreadCount >= ownMessageIds.length) return messageIds
+    const flags = await Promise.all(messageIds.map(id => GetMessage(id).then(found => found && !found.isRead ? id : '').catch(() => '')))
+    return flags.filter(Boolean)
+  }
+
+  /** Done is archive and mark as read, as in the reader and with the key. */
   async function handleDoneClick(e: MouseEvent) {
     e.stopPropagation()
     messageAnimations.startRemoval(ownMessageIds, 'archive')
     try {
       const messageIds = await resolveOwnMessageTarget()
+      const unreadIds = await unreadOf(messageIds)
       await runMessageMutation(ownMessageIds, async () => {
         moveMutationInFlight = true
         try {
-          const result = await RemoveFromInboxWithUndo(messageIds)
+          const result = await archiveAndMarkReadWithUndo(messageIds, folderId)
           if (result.coalesced) return
           const operationID = result.operationId
-          publishUndoOperationCreated(operationID, messageIds, 'remove-from-inbox')
+          // The older two-step way undoes only the move.
+          if (!result.atomic) rememberUnreadForUndo(operationID, unreadIds)
+          publishUndoOperationCreated(operationID, messageIds, 'archive')
+          if (result.readFailed) toasts.error($_('toast.failedToUpdateReadStatus'))
           let toastId = ''
           toastId = toasts.success($_('toast.archived'), operationID ? [{ label: $_('common.undo'), onClick: () => handleUndo(toastId, operationID) }] : [])
           onActionComplete?.(true, [conversation.threadId])
@@ -635,7 +649,7 @@
       <button
         type="button"
         class="quick-row-action focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        title={$_('common.done')}
+        title={withShortcut($_('viewer.doneHint'), 'mail.archiveAndMarkRead')}
         aria-label={$_('common.done')}
         onclick={handleDoneClick}
         disabled={moveMutationInFlight}

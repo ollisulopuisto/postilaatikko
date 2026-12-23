@@ -42,7 +42,7 @@
             <button
               type="button"
               class="viewer-toolbar-action"
-              data-tooltip={action.shortcut ? withShortcut(action.label, action.shortcut) : action.label}
+              data-tooltip={action.shortcut ? withShortcut(action.hint ?? action.label, action.shortcut) : action.hint ?? action.label}
               data-native-action={action.native}
               aria-label={action.label}
               aria-keyshortcuts={action.shortcut ? ariaKeyshortcuts(action.shortcut) : undefined}

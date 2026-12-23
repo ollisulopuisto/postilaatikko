@@ -74,10 +74,27 @@ test('reading-pane toolbar: nine soft buttons on one row and the rest in the men
       assert.equal(new Set(await colours()).size, 3, `${theme}: toolbar, list and button differ`)
       assert.equal(await rows.first().evaluate(node => getComputedStyle(node).borderTopLeftRadius), '6px', `${theme}: rows are cards`)
     }
+    // Every theme: a button's icon is readable on its fill. The families had no
+    // fill of their own and got the light one, pale grey under pale icons.
+    const weak = await page.evaluate(() => {
+      const names = [...new Set([...document.styleSheets].flatMap(sheet => [...sheet.cssRules]).flatMap(function walk(rule) { return rule.cssRules?.length ? [...rule.cssRules].flatMap(walk) : [...(rule.selectorText || '').matchAll(/\[data-theme="([\w-]+)"\]/g)].map(match => match[1]) }))]
+      const canvas = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true })
+      const light = colour => { canvas.fillStyle = colour; canvas.fillRect(0, 0, 1, 1); return [...canvas.getImageData(0, 0, 1, 1).data].slice(0, 3).map(v => v / 255).map(v => v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4).reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0) }
+      const button = document.querySelector('.viewer-toolbar-action'), before = document.documentElement.getAttribute('data-theme')
+      const bad = names.map(name => {
+        document.documentElement.setAttribute('data-theme', name)
+        const style = getComputedStyle(button), pair = [light(style.color), light(style.backgroundColor)].sort((a, b) => b - a)
+        return [name, (pair[0] + 0.05) / (pair[1] + 0.05)]
+      })
+      document.documentElement.setAttribute('data-theme', before)
+      return { count: names.length, bad: bad.filter(([, ratio]) => ratio < 4.5) }
+    })
+    assert.ok(weak.count > 20, `only ${weak.count} themes found`)
+    assert.deepEqual(weak.bad, [])
     // Everything else is in the menu, and works from there.
     await toolbar.getByRole('button', { name: 'More actions' }).click()
     const items = await page.getByRole('menuitem').allInnerTexts()
-    for (const name of ['Star', 'Conversation', 'Traditional', 'Focus thread', 'Print']) assert.ok(items.some(text => text.includes(name)), `${name} in ${items}`)
+    for (const name of ['Archive', 'Conversation', 'Traditional', 'Focus thread', 'Print']) assert.ok(items.some(text => text.includes(name)), `${name} in ${items}`)
     await page.getByRole('menuitem', { name: 'Traditional' }).click()
     await page.locator('.conversation-bubble').waitFor({ state: 'detached' })
     await toolbar.getByRole('button', { name: 'More actions' }).click()
@@ -87,7 +104,7 @@ test('reading-pane toolbar: nine soft buttons on one row and the rest in the men
     assert.equal(await page.locator('.bubble-heading').getByText(/2026/).evaluateAll(nodes => nodes.filter(node => node.getBoundingClientRect().width > 2).length), 0)
     // All rows are in one folder, so none says so.
     assert.equal(await rows.locator('[title^="In "]').count(), 0)
-    // Star has no button, so a starred message says so itself.
+    // A starred message says so in the list and in the reader.
     assert.equal(await rows.getByRole('img', { name: 'Starred' }).count(), 1)
     assert.equal(await pane.getByRole('img', { name: 'Starred' }).count(), 0)
     await row('two').click(); await pane.getByText('Body two').waitFor()
@@ -105,7 +122,15 @@ test('reading-pane toolbar: nine soft buttons on one row and the rest in the men
     assert.equal((await toolbar.boundingBox()).height, height, 'still one row')
     assert.equal(await toolbar.evaluate(node => node.scrollWidth <= node.clientWidth), true)
     await toolbar.getByRole('button', { name: 'More actions' }).click()
-    assert.ok((await page.getByRole('menuitem').allInnerTexts()).some(text => text.includes('unread')), 'the button that left is in the menu')
+    assert.ok((await page.getByRole('menuitem').allInnerTexts()).some(text => /star/i.test(text)), 'the button that left is in the menu')
+    await page.keyboard.press('Escape')
+    // The check on a row does what Done does.
+    const left = await rows.count()
+    await row('three').hover(); await page.mouse.move(200, 500); await row('three').hover()
+    await row('three').locator('[data-quick-actions] button').first().click()
+    await page.waitForTimeout(600)
+    assert.equal(await rows.count(), left - 1)
+    assert.deepEqual(await page.evaluate(() => window.__archived), ['msg-three'])
     assert.equal(errors.length, 0, errors.join('\n'))
   } finally { await browser?.close(); server.kill(); await delay(150) }
 })

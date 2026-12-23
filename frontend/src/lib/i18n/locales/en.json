@@ -457,6 +457,7 @@
     "unknownFiles": "{count, plural, one {# message has} other {# messages have}} not been downloaded, so their attachments are not known."
   },
   "viewer": {
+    "doneHint": "Done: archive and mark as read",
     "starred": "Starred",
     "toolbar": "Message actions",
     "moreActions": "More actions",

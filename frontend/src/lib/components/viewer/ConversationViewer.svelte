@@ -6,7 +6,7 @@
   import { GetReaderIdentityEmails, GetIdentities, GetConversation, GetReadReceiptResponsePolicy, SendReadReceipt, IgnoreReadReceipt, ProcessSMIMEMessage, ProcessPGPMessage, FetchMessageBodyForAccount, PrintHTML, GetInlineAttachmentsForAccount, GetMessageAttachments } from '../../../../wailsjs/go/app/App'
   import { archiveAndMarkReadWithUndo, archiveWithUndo, moveWithUndo } from '$lib/actions/actingFolder'
   // @ts-ignore - wailsjs bindings
-  import { MoveToInboxWithUndo, GetAccounts, CopyToFolder, MarkAsRead, MarkAsUnread, Star, Unstar, RemoveFromInboxWithUndo, TrashWithUndo, MarkAsSpamWithUndo, MarkAsNotSpamWithUndo, DeletePermanently, ResolveMailActionTarget, UndoOperation } from '../../../../wailsjs/go/app/App'
+  import { MoveToInboxWithUndo, GetAccounts, CopyToFolder, MarkAsRead, MarkAsUnread, Star, Unstar, TrashWithUndo, MarkAsSpamWithUndo, MarkAsNotSpamWithUndo, DeletePermanently, ResolveMailActionTarget, UndoOperation } from '../../../../wailsjs/go/app/App'
   // @ts-ignore - wailsjs path
   import { EventsOn } from '../../../../wailsjs/runtime/runtime'
   // @ts-ignore - wailsjs path
@@ -1445,33 +1445,6 @@
     }
   }
 
-  async function handleDone() {
-    if (!conversation?.messages) return
-    let messageIds = conversation.messages.map(m => m.id)
-    try {
-      messageIds = await resolveDisplayedMessageTarget(messageIds)
-      messageAnimations.startRemoval(messageIds, 'archive')
-      await runMessageMutation(messageIds, async () => {
-        movingThreadId = threadId
-        try {
-          pendingReadOnLeave.cancel(messageIds)
-          const result = await RemoveFromInboxWithUndo(messageIds)
-          if (result.coalesced) return
-          publishUndoOperationCreated(result.operationId, messageIds, 'remove-from-inbox')
-          showArchiveUndoToast(result.operationId)
-          onActionComplete?.(true)
-        } finally {
-          movingThreadId = null
-          messageAnimations.settleRemoval(messageIds)
-        }
-      })
-    } catch (err) {
-      messageAnimations.finishRemoval(messageIds)
-      console.error('Done failed:', err)
-      toasts.error($_('toast.failedToArchive'))
-    }
-  }
-
   async function handleDelete() {
     if (!conversation?.messages) return
 
@@ -2158,14 +2131,13 @@
 
   const canExpandAll = $derived(readerMode === 'traditional' && (conversation?.messages?.length ?? 0) > 1)
   const threadFocused = $derived(inFocusMode && focusModeKind === 'thread')
-  // Archive has a button and Star is in the menu: Later took over most of what
-  // Star was for, which leaves it for finding a message again (owner 2026-12-23).
+  // Done is archive and mark as read, one command with one key (owner
+  // 2026-12-23). Archiving without marking as read is in the menu.
   const toolbarGroups = $derived<ToolbarAction[][]>([
     [
       isTrashFolder
         ? { id: 'inbox', label: $_('viewer.moveToInbox'), icon: 'lucide:inbox', native: 'mail.inbox', run: handleMoveToInbox, disabled: moveMutationInFlight }
-        : { id: 'done', label: $_('common.done'), icon: 'lucide:check', run: handleDone, disabled: moveMutationInFlight, busy: moveMutationInFlight },
-      { id: 'archive', label: $_('shortcuts.action.archiveAndMarkRead'), shortcut: 'mail.archiveAndMarkRead', icon: 'lucide:archive', run: archiveAndMarkRead, disabled: moveMutationInFlight },
+        : { id: 'done', label: $_('common.done'), hint: $_('viewer.doneHint'), shortcut: 'mail.archiveAndMarkRead', icon: 'lucide:check', run: archiveAndMarkRead, disabled: moveMutationInFlight, busy: moveMutationInFlight },
       isTrashFolder
         ? { id: 'delete', label: $_('shortcuts.action.deletePermanently'), shortcut: 'mail.deletePermanently', icon: 'lucide:trash', run: handleDelete, disabled: moveMutationInFlight }
         : { id: 'delete', label: $_('viewer.delete'), shortcut: 'mail.trash', icon: 'lucide:trash-2', run: handleDelete, disabled: moveMutationInFlight },
@@ -2176,6 +2148,7 @@
       { id: 'forward', label: $_('shortcuts.action.forward'), shortcut: 'mail.forward', icon: 'lucide:forward', run: handleForward },
     ],
     [
+      { id: 'star', label: $_(allStarred ? 'viewer.removeStar' : 'viewer.star'), shortcut: 'mail.star', icon: 'lucide:star', on: allStarred, run: handleStar },
       allRead
         ? { id: 'read', label: $_('shortcuts.action.markUnread'), shortcut: 'mail.markUnread', icon: 'lucide:mail-open', run: handleMarkRead }
         : { id: 'read', label: $_('shortcuts.action.markRead'), shortcut: 'mail.markRead', icon: 'lucide:mail', run: handleMarkRead },
@@ -2183,7 +2156,7 @@
   ])
   const toolbarMore = $derived<ToolbarAction[][]>([
     [
-      { id: 'star', label: $_(allStarred ? 'viewer.removeStar' : 'viewer.star'), shortcut: 'mail.star', icon: 'lucide:star', on: allStarred, run: handleStar },
+      { id: 'archive', label: $_('shortcuts.action.archive'), icon: 'lucide:archive', run: archive, disabled: moveMutationInFlight },
       isSpamFolder
         ? { id: 'spam', label: $_('viewer.markAsNotSpam'), icon: 'lucide:mail-check', run: handleSpam, disabled: moveMutationInFlight }
         : { id: 'spam', label: $_('shortcuts.action.spam'), shortcut: 'mail.spam', icon: 'lucide:octagon-alert', run: handleSpam, disabled: moveMutationInFlight },
@@ -2315,7 +2288,7 @@
     </div>
   {:else if conversation}
     <div class="conversation-viewer-content flex flex-col h-full">
-    <ReaderToolbar groups={toolbarGroups} more={toolbarMore} dropOrder={['read', 'forward', 'replyAll', 'delete', 'archive']}
+    <ReaderToolbar groups={toolbarGroups} more={toolbarMore} dropOrder={['star', 'read', 'forward', 'replyAll', 'delete']}
       lead={showBackButton || threadFocused ? toolbarLead : undefined} tail={toolbarTail} tailCount={folderType === 'snoozed' ? 1 : 2} />
     {#snippet toolbarLead()}
       {#if showBackButton}

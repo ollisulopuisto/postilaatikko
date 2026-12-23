@@ -457,6 +457,7 @@
     "unknownFiles": "{count, plural, one {# viestiä} other {# viestiä}} ei ole ladattu, joten niiden liitteitä ei tiedetä."
   },
   "viewer": {
+    "doneHint": "Valmis: arkistoi ja merkitse luetuksi",
     "starred": "Tähdellä merkitty",
     "toolbar": "Viestin toiminnot",
     "moreActions": "Lisää toimintoja",

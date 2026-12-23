@@ -14,12 +14,19 @@ test('no more than nine commands are always visible', () => {
   assert.equal(TOOLBAR_LIMIT, 9)
   // The bin has "Move to inbox" in Done's place, never both.
   const buttons = list('toolbarGroups').filter(id => id !== 'inbox')
-  assert.deepEqual(buttons, ['done', 'archive', 'delete', 'reply', 'replyAll', 'forward', 'read'])
+  assert.deepEqual(buttons, ['done', 'delete', 'reply', 'replyAll', 'forward', 'star', 'read'])
   assert.ok(buttons.length + 2 <= TOOLBAR_LIMIT, 'with Later and Snooze')
 })
 
+test('Done is archive and mark as read, with its key, in the reader and on a row', async () => {
+  assert.match(viewer, /id: 'done'[^\n]*shortcut: 'mail\.archiveAndMarkRead'[^\n]*run: archiveAndMarkRead/)
+  const row = await read('lib/components/list/ConversationRow.svelte')
+  assert.match(row.slice(row.indexOf('async function handleDoneClick')), /^[^]*?await archiveAndMarkReadWithUndo\(messageIds, folderId\)/)
+  assert.doesNotMatch(viewer + row, /RemoveFromInboxWithUndo/)
+})
+
 test('what has no button is in the menu, once', () => {
-  assert.deepEqual(list('toolbarMore'), ['star', 'spam', 'conversation', 'traditional', 'expand', 'collapse', 'focus', 'print'])
+  assert.deepEqual(list('toolbarMore'), ['archive', 'spam', 'conversation', 'traditional', 'expand', 'collapse', 'focus', 'print'])
 })
 
 test('a narrow pane moves buttons into the menu in order, only as many as it must', () => {

@@ -4,6 +4,8 @@ export const TOOLBAR_LIMIT = 9
 export interface ToolbarAction {
   id: string
   label: string
+  /** Says more than the label in the tooltip. */
+  hint?: string
   icon: string
   run: () => unknown
   /** Id in the shortcut registry; its key shows in the tooltip and the menu. */
