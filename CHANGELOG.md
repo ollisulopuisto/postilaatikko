@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## Postilaatikko 2026.12.23.1
+
 - Reading: messages open faster. A click no longer waits for a possible second click, a thread you point at is read in advance from what is already downloaded, and missing texts are downloaded newest first, three at a time. The last 30 threads open instantly.
 - Notifications: new mail in an inbox gives a desktop notification also when the mailbox is on another computer; until now there was none. It names the sender and the subject, clicking it opens the message, and the sender and domain rules in Settings > Inbox apply. macOS asks for permission the first time.
 - Reading: "View Source" shows a message as it was received, with buttons to copy it or save it as an .eml file. It is in the message's menu, the Message menu and the command palette (⌘⌥U), in both reading modes, and now also works when the mailbox is on another computer (the helper there must be updated too).
