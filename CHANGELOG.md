@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Notifications: new mail in an inbox gives a desktop notification also when the mailbox is on another computer; until now there was none. It names the sender and the subject, clicking it opens the message, and the sender and domain rules in Settings > Inbox apply. macOS asks for permission the first time.
+
 - Passwords and sign-ins: the Keychain now lists them under "postilaatikko" instead of "aerion". Nothing has to be entered again: existing items are copied when first used and kept up to date, so an earlier version still works.
 - Data folder: on the Mac and Linux the app's folder is now called Postilaatikko instead of Aerion, and the mail database postilaatikko.db. The app renames them once at start-up, when nothing else has the mailbox open; no mail is copied or downloaded again, and links under the old names keep earlier versions working. A helper on another computer renames its database only when asked (a file named `storage-rename.request` in its data folder). Windows keeps the old names.
 - Helper, Gmail: mail you have moved to Trash no longer comes back in All Mail as unread. Messages already filed in both places are corrected at the next syncs.
