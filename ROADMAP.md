@@ -313,9 +313,9 @@ Use the [task board](TASKS.md) for current claims and integration status; the [D
 
 ## Planned
 
-- **Wails 2.17.** We are on Wails v2.16.0 (#561, Aerion port). Upstream 2.17.x carries a Linux IPC security fix; bump once it is checked against our build (macOS DMG, Flatpak go.mod/modules list). Not started.
+- **Wails 2.17.** Upstream 2.17.x carries a Linux IPC security fix. Update ready in #641 but not merged (2026-12-23): GitHub's Go lint failed twice with SA5011 in `app/app_test.go`, a file the PR does not touch; the same lint passes locally and on main, so a stale lint cache on GitHub is suspected, not confirmed. The Mac is not affected by the security problem. The Flatpak has not been built.
 - **Reply Later and Focus & Reply.** Personal queue and focused reply sessions, preserving skipped items/drafts and completing entries only on confirmed send acceptance; UX-025–027. Separate from Send Later scheduling.
-- **People and attachment browsing.** Optional correspondent grouping with topic boundaries, plus scoped attachment discovery with explicit downloads and incomplete-cache indicators; UX-030–032.
+- **People and attachment browsing.** Optional correspondent grouping with topic boundaries, plus scoped attachment discovery with explicit downloads and incomplete-cache indicators; UX-030–032. Two sketches await the owner's choice since 2026-12-23: a person opens in the message list (recommended), or People as a view of its own (https://claude.ai/artifact/NJj66rdXiTQWFQCs7cvJ2q).
 - **Layout/search refinements.** Related searches/save view, configurable columns/density and optional sender bundles; UX-028/033/034. Optional saved-view tabs and hiding empty views remain later decisions.
 - **macOS Contacts integration.** Start with read-only address book browsing and recipient lookup/autocomplete, with macOS privacy authorization. For edits, link to the selected person in Apple's Contacts app; do not write contact changes from Postilaatikko in the initial version.
 - **Smart notifications.** Done: rules per sender and domain (Settings > Inbox), and since 2026-12-23 notifications also in remote mode, where there were none. Not yet confirmed on the owner's Mac. Possible later: muting a sender from the message's menu.
