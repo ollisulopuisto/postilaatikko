@@ -1,7 +1,7 @@
 <script lang="ts">
   import HideFolderDialog from './HideFolderDialog.svelte'
   import { onMount } from 'svelte'
-  import { registerMenuAction } from '$lib/nativeMenu'
+  import { openComposers, registerMenuAction } from '$lib/nativeMenu'
   import Icon from '@iconify/svelte'
   import { ContextMenu as ContextMenuPrimitive } from 'bits-ui'
   import {
@@ -38,7 +38,7 @@
   }: Props = $props()
 
   onMount(()=>{
-    const valid=()=>active&&!!document.querySelector('[data-native-mail-primary="true"]')&&!document.querySelector('[data-composer-root]')
+    const valid=()=>active&&!!document.querySelector('[data-native-mail-primary="true"]')&&!openComposers().length
     const removes=[
       registerMenuAction('folder.read',handleMarkAllRead,valid),registerMenuAction('folder.unread',handleMarkAllUnread,valid),
       registerMenuAction('folder.pin',handleTogglePin,()=>valid()&&!!accountId&&!!folder),

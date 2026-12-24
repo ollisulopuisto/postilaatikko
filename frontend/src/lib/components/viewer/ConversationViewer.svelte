@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { registerMenuAction } from '$lib/nativeMenu'
+  import { openComposers, registerMenuAction } from '$lib/nativeMenu'
   import { onMount, onDestroy, tick, untrack } from 'svelte'
   import Icon from '@iconify/svelte'
   // @ts-ignore - wailsjs bindings
@@ -2106,8 +2106,8 @@
 
 
   $effect(() => {
-    const available=()=>nativeOwnsMailActions&&nativeMailReady()&&!document.querySelector('[data-composer-root]')
-    const readerReady=()=>!!conversation && !loading && !!contentContainerRef?.getClientRects().length && !document.querySelector('[data-composer-root]')
+    const available=()=>nativeOwnsMailActions&&nativeMailReady()&&!openComposers().length
+    const readerReady=()=>!!conversation && !loading && !!contentContainerRef?.getClientRects().length && !openComposers().length
     const commands:Record<string,()=>unknown>={
       'mail.reply':handleReply,'mail.replyAll':handleReplyAll,'mail.forward':handleForward,
       'mail.archive':handleArchive,'mail.archiveAndMarkRead':handleArchiveAndMarkRead,'mail.trash':requestTrash,

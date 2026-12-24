@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte'
-  import { registerMenuAction } from '$lib/nativeMenu'
+  import { openComposers, registerMenuAction } from '$lib/nativeMenu'
   import Icon from '@iconify/svelte'
   import { laterQueue as replyLaterQueue } from '$lib/stores/later.svelte'
   import { laterQueue as readLaterQueue, undoLaterChange } from '$lib/stores/later.svelte'
@@ -237,7 +237,7 @@
     } catch (err) { toasts.error(`${$_('snooze.failed')}: ${String(err)}`) }
   }
 
-  onMount(()=>registerMenuAction('mail.unsnooze',handleUnsnooze,()=>nativeActive&&folderType==='snoozed'&&!!conversationId&&!document.querySelector('[data-composer-root]')))
+  onMount(()=>registerMenuAction('mail.unsnooze',handleUnsnooze,()=>nativeActive&&folderType==='snoozed'&&!!conversationId&&!openComposers().length))
 
   // Action handlers
   async function handleReply() {

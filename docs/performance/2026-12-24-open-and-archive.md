@@ -42,3 +42,24 @@ The Wails bridge, the real network, the Mac app's own window and a real mailbox.
 The mail's own frame may appear a frame or two later than the open figures say
 (median 85 instead of 66 with the near helper). Hyperbox was not run here: its
 numbers are from another machine, another system and a local mail store.
+
+## Why archiving slowed down with more rows
+
+Traced the same day with 50, 100 and 200 rows loaded. Two things grew with the page:
+
+- The menu bar works out which commands are available after every change on the
+  page. Each command asked by itself whether a composer is open, by searching the
+  whole page: 82 searches per update. Now one answer serves them all.
+- The open row's marker wrote its colour on the list, which restyled every row in
+  it, about 40 ms each time with 200 rows. Now it is written on that row, once.
+
+Archive until the row is gone, WebKit, 15 per row, median / p95 ms:
+
+| Rows loaded | Before | After | Also skipping rows off screen (not in the app) |
+| --- | ---: | ---: | ---: |
+| 50 | 300 / 322 | 271 / 289 | 256 / 282 |
+| 100 | 309 / 370 | 286 / 394 | 267 / 321 |
+| 200 | 426 / 464 | 318 / 447 | 273 / 294 |
+
+220 ms of each figure is the fade. The 100-row "before" is lower here than in the
+first table (388): that run had just opened many mails, and this one had not.

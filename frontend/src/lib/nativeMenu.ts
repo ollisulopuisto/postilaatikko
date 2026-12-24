@@ -77,6 +77,17 @@ function visible(element: HTMLElement) {
     !element.matches(':disabled, [aria-disabled="true"]')
 }
 
+let composersNow: HTMLElement[] | undefined
+/** The composers on the page. Every menu command asks this whenever the menu
+ * bar is worked out, so one answer serves all that ask in the same go. */
+export function openComposers(): HTMLElement[] {
+  if (!composersNow) {
+    composersNow = [...document.querySelectorAll<HTMLElement>('[data-composer-root]')]
+    queueMicrotask(() => { composersNow = undefined })
+  }
+  return composersNow
+}
+
 function readScope(root: Document) {
   const composer = [...root.querySelectorAll<HTMLElement>('[data-composer-root]')].find(visible)
   const modal = [...root.querySelectorAll<HTMLElement>('[role="dialog"]:not([aria-modal="false"]), [role="alertdialog"]:not([aria-modal="false"])')].filter(visible).at(-1)
