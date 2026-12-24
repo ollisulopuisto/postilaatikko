@@ -36,6 +36,7 @@ type CallbackServer struct {
 	started   bool
 	stopped   bool
 	accepting atomic.Bool
+	expected  atomic.Pointer[string]
 	listen    func(network, address string) (net.Listener, error)
 }
 
@@ -46,6 +47,17 @@ func NewCallbackServer() *CallbackServer {
 		resultCh: make(chan CallbackResult, 1),
 		done:     make(chan struct{}),
 		listen:   net.Listen,
+	}
+}
+
+// Expect makes the server wait for the answer that carries state. Any other
+// request is refused and ignored, so that it cannot end the sign-in; one that
+// came earlier is forgotten. The idea is from Aerion v0.3.7.
+func (s *CallbackServer) Expect(state string) {
+	s.expected.Store(&state)
+	select {
+	case <-s.resultCh:
+	default:
 	}
 }
 
@@ -188,6 +200,12 @@ func (s *CallbackServer) handleCallback(w http.ResponseWriter, r *http.Request) 
 		State:            query.Get("state"),
 		Error:            query.Get("error"),
 		ErrorDescription: query.Get("error_description"),
+	}
+
+	if expected := s.expected.Load(); expected != nil && result.State != *expected {
+		s.log.Warn().Msg("Ignored a callback that does not belong to this sign-in")
+		http.Error(w, "This request does not belong to the sign-in in progress and was ignored.", http.StatusBadRequest)
+		return
 	}
 
 	// Send result (non-blocking, only first result counts)

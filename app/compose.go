@@ -405,6 +405,52 @@ func (ops *composeOps) prepareMessageAt(accountID string, msg smtp.ComposeMessag
 	return rawMsg, nil
 }
 
+// smtpConfig returns how to reach and log in to an account's sending server.
+func (ops *composeOps) smtpConfig(ctx context.Context, acc *account.Account) (smtp.ClientConfig, error) {
+	config := smtp.DefaultConfig()
+	config.Host = acc.SMTPHost
+	config.Port = acc.SMTPPort
+	config.Security = smtp.SecurityType(acc.SMTPSecurity)
+	config.AuthMechanism = string(acc.EffectiveSMTPAuthMechanism())
+	config.TLSConfig = certificate.BuildTLSConfig(acc.SMTPHost, ops.certStore)
+	config.Username = acc.Username
+	// Shared mailboxes authenticate SMTP with the parent account's username
+	if acc.SharedMailboxParentID != "" {
+		parent, err := ops.accountStore.Get(acc.SharedMailboxParentID)
+		if err == nil && parent != nil {
+			config.Username = parent.Username
+		}
+	}
+
+	if acc.AuthType == account.AuthOAuth2 {
+		tokens, err := ops.getValidOAuthToken(ctx, acc.ID)
+		if err != nil {
+			return config, fmt.Errorf("failed to get OAuth token: %w", err)
+		}
+		config.AuthType = smtp.AuthTypeOAuth2
+		config.AccessToken = tokens.AccessToken
+		return config, nil
+	}
+
+	config.AuthType = smtp.AuthTypePassword
+	// Separate SMTP credentials (Generic provider; gated by non-empty
+	// SMTPUsername at the model layer).
+	if acc.SMTPUsername != "" {
+		password, err := ops.credStore.GetSMTPPassword(acc.ID)
+		if err != nil {
+			return config, fmt.Errorf("failed to get SMTP password: %w", err)
+		}
+		config.Username, config.Password = acc.SMTPUsername, password
+		return config, nil
+	}
+	password, err := ops.credStore.GetPassword(acc.ID)
+	if err != nil {
+		return config, fmt.Errorf("failed to get password: %w", err)
+	}
+	config.Password = password
+	return config, nil
+}
+
 // sendMessage performs the full send flow: build RFC822, sign, encrypt, SMTP send,
 // save to Sent folder, add recipients to contacts, and optionally delete a draft.
 // When d is non-nil, the draft is fully cleaned up (IMAP + message row + DB) after
@@ -505,53 +551,9 @@ func (ops *composeOps) sendMessage(ctx context.Context, accountID string, msg sm
 		}
 	} else {
 
-		// Create SMTP client config
-		smtpConfig := smtp.DefaultConfig()
-		smtpConfig.Host = acc.SMTPHost
-		smtpConfig.Port = acc.SMTPPort
-		smtpConfig.Security = smtp.SecurityType(acc.SMTPSecurity)
-		smtpConfig.AuthMechanism = string(acc.EffectiveSMTPAuthMechanism())
-		smtpConfig.Username = acc.Username
-		// Shared mailboxes authenticate SMTP with the parent account's username
-		if acc.SharedMailboxParentID != "" {
-			parent, parentErr := ops.accountStore.Get(acc.SharedMailboxParentID)
-			if parentErr == nil && parent != nil {
-				smtpConfig.Username = parent.Username
-			}
-		}
-		// Separate SMTP credentials override (Generic provider; gated by
-		// non-empty SMTPUsername at the model layer). Doesn't apply to OAuth
-		// accounts — those keep the bearer-token path below.
-		smtpUsesSeparateCreds := acc.SMTPUsername != "" && acc.AuthType != account.AuthOAuth2
-		if smtpUsesSeparateCreds {
-			smtpConfig.Username = acc.SMTPUsername
-		}
-		smtpConfig.TLSConfig = certificate.BuildTLSConfig(acc.SMTPHost, ops.certStore)
-
-		// Handle authentication based on auth type
-		switch acc.AuthType {
-		case account.AuthOAuth2:
-			tokens, tokenErr := ops.getValidOAuthToken(ctx, accountID)
-			if tokenErr != nil {
-				return nil, fmt.Errorf("failed to get OAuth token: %w", tokenErr)
-			}
-			smtpConfig.AuthType = smtp.AuthTypeOAuth2
-			smtpConfig.AccessToken = tokens.AccessToken
-		default:
-			smtpConfig.AuthType = smtp.AuthTypePassword
-			if smtpUsesSeparateCreds {
-				password, passErr := ops.credStore.GetSMTPPassword(accountID)
-				if passErr != nil {
-					return nil, fmt.Errorf("failed to get SMTP password: %w", passErr)
-				}
-				smtpConfig.Password = password
-				break
-			}
-			password, passErr := ops.credStore.GetPassword(accountID)
-			if passErr != nil {
-				return nil, fmt.Errorf("failed to get password: %w", passErr)
-			}
-			smtpConfig.Password = password
+		smtpConfig, err := ops.smtpConfig(ctx, acc)
+		if err != nil {
+			return nil, err
 		}
 
 		client := smtp.NewClient(smtpConfig)

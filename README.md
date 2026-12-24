@@ -88,3 +88,5 @@ Never attach real mail, account tokens or unredacted logs to a public bug report
 [Apache License 2.0](LICENSE). Postilaatikko retains the work of Eterno Mail and Aerion and aims to offer suitable changes back upstream. This fork's name does not erase their authorship or the identifiers retained for compatibility.
 
 Headless helper account setup: [docs/HEADLESS_ACCOUNTS.md](docs/HEADLESS_ACCOUNTS.md).
+
+Later work taken from other projects is listed in [docs/CREDITS.md](docs/CREDITS.md).

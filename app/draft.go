@@ -233,7 +233,8 @@ func resolveAttachmentContent(attachments []smtp.Attachment) ([]smtp.Attachment,
 }
 
 // encryptDraftBody encrypts the draft body to self if encryption is enabled.
-// Handles S/MIME and PGP (mutually exclusive). Falls back to unencrypted on failure.
+// Handles S/MIME and PGP (mutually exclusive). If encryption was asked for and
+// fails, that is an error: the text must never be stored readable instead.
 func (ops *draftOps) encryptDraftBody(accountID, fromEmail string, msg smtp.ComposeMessage) (*encryptResult, error) {
 	log := logging.WithComponent("draft")
 
@@ -262,8 +263,7 @@ func (ops *draftOps) encryptDraftBody(accountID, fromEmail string, msg smtp.Comp
 
 		enc, encErr := ops.smimeEncryptor.EncryptBytes(accountID, fromEmail, jsonBytes)
 		if encErr != nil {
-			log.Warn().Err(encErr).Msg("Failed to encrypt draft body, saving unencrypted")
-			break
+			return nil, fmt.Errorf("cannot encrypt draft: %w", encErr)
 		}
 		result.encrypted = true
 		result.encryptedBody = enc
@@ -280,8 +280,7 @@ func (ops *draftOps) encryptDraftBody(accountID, fromEmail string, msg smtp.Comp
 
 		enc, encErr := ops.pgpEncryptor.EncryptBytes(accountID, fromEmail, jsonBytes)
 		if encErr != nil {
-			log.Warn().Err(encErr).Msg("Failed to PGP encrypt draft body, saving unencrypted")
-			break
+			return nil, fmt.Errorf("cannot PGP-encrypt draft: %w", encErr)
 		}
 		result.pgpEncrypted = true
 		result.pgpEncryptedBody = enc
