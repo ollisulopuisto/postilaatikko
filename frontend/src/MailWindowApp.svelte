@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { registerMenuAction } from './lib/nativeMenu'
+  import { openComposers, registerMenuAction } from './lib/nativeMenu'
   import { onMount, untrack, tick } from 'svelte'
   import Icon from '@iconify/svelte'
   import GlobalSearch from './lib/components/common/GlobalSearch.svelte'
@@ -346,7 +346,7 @@
     if (KEY.LIST_TOGGLE_CHECK(event)) { event.preventDefault(); list?.toggleCheck() }
   }
   onMount(()=>{
-    const available=()=>active&&mailActive&&!document.querySelector('[data-composer-root]')
+    const available=()=>active&&mailActive&&!openComposers().length
     const listActive=()=>available()&&!readerTab&&getFocusedPane()==='messageList'
     const commands:Record<string,()=>unknown>={
       'app.close':Quit,/* 'window.new':newWindow, (shelved 2026-12-07) */'app.compose':compose,'app.search':()=>openAllMail(),'app.find':findInMessage,
