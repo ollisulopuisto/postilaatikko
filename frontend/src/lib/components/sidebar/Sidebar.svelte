@@ -6,7 +6,7 @@
   import { laterQueue as replyLaterQueue } from '$lib/stores/later.svelte'
   import { laterQueue as readLaterQueue } from '$lib/stores/later.svelte'
   import { navigationCards } from '$lib/stores/navigationCards.svelte'
-  import { matchVirtualFolders, type NavigationEntry } from '$lib/sidebar/cards'
+  import { matchVirtualFolders, type EntryPlace, type NavigationEntry } from '$lib/sidebar/cards'
   import { folderChoices, filterFolders } from '$lib/sidebar/folderSearch'
   import { pruneFolderTree, folderMatches, type FolderListFilter } from '$lib/sidebar/folderListFilter'
   import { folderQueueCounts } from '$lib/stores/folderQueueCounts.svelte'
@@ -388,9 +388,10 @@
   })
 
   // Deletes at once and offers Undo (Selkeä): a virtual folder holds no mail,
-  // and Undo brings back the same record, so favourites still find it.
+  // and Undo brings back the same record with its star, badge and place.
   async function deleteVirtualFolder(item: virtualfolder.VirtualFolder) {
     const deleted = $state.snapshot(item) as virtualfolder.VirtualFolder
+    const place = navigationCards.placeOf(`virtual:${item.id}`)
     try {
       await virtualFoldersStore.remove(item.id)
     } catch (error) {
@@ -399,16 +400,18 @@
     }
     if (selectedAccountId === 'virtual' && selectedFolderId === item.id) onUnifiedInboxSelect?.()
     toasts.success($_('sidebar.virtualFolderDeleted', { values: { name: item.name } }), [
-      { label: $_('common.undo'), onClick: () => void restoreVirtualFolder(deleted) },
+      { label: $_('common.undo'), onClick: () => void restoreVirtualFolder(deleted, place) },
     ])
   }
 
-  async function restoreVirtualFolder(item: virtualfolder.VirtualFolder) {
+  async function restoreVirtualFolder(item: virtualfolder.VirtualFolder, place: EntryPlace) {
     try {
       await virtualFoldersStore.restore(item)
+      await tick() // the restored folder is among the navigation entries again
+      navigationCards.putBack(`virtual:${item.id}`, place)
     } catch (error) {
       toasts.error(`${$_('sidebar.restoreVirtualFolderFailed')}: ${error instanceof Error ? error.message : String(error)}`, [
-        { label: $_('common.retry'), onClick: () => void restoreVirtualFolder(item) },
+        { label: $_('common.retry'), onClick: () => void restoreVirtualFolder(item, place) },
       ])
     }
   }
