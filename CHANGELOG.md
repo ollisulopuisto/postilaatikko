@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Opening a mail no longer fetches small icons for its links from Google. While images are blocked, showing a mail contacts no outside server.
+- Only the app's own script can run in the frame that shows a mail, as a second barrier behind the cleaning of its HTML.
 - Helper: automatic updates from `main` (the edge channel) are published only after all tests pass for that version, and only when the helper itself changed.
 - Mac: attachments you open or save are marked as downloaded, as in a browser, so macOS checks a program inside one before it runs for the first time.
 

@@ -161,16 +161,20 @@
       pre:not([style]) { background: rgba(127, 127, 127, 0.15); }`
   }
 
+  // Only the app's own script may run in the mail's frame, even if a script
+  // ever got past the sanitizer. One value per component: a new one for each
+  // drawing would make an unchanged mail look changed.
+  const frameScriptNonce = Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('')
+
   function buildIframeContent(html: string, applyDarken: boolean, surface = '#20242b'): string {
     // Conversation (bubble) mode renders the same faithful HTML as
     // Traditional: bluemonday has already sanitized it and the iframe is
     // sandboxed. Stripping authored styles here flattened HTML email layouts
     // (heading sizes, button fills, card backgrounds).
     const processedHtml = processHtml(html, imagesBlocked)
-    // Link icons use the same favicon provider already used by sender
-    // avatars. They are intentionally allowed even when marketing images in
-    // the email stay blocked; the provider only receives the link's domain.
-    const imgSrc = imagesBlocked ? "'self' data: https://www.google.com" : '* data:'
+    // Opening a mail must not tell anyone: while images are blocked the frame
+    // may reach no server at all, not even for an icon beside a link.
+    const imgSrc = imagesBlocked ? "'self' data:" : '* data:'
 
     // D1 uses authored dark CSS or adapts colors after the document loads.
     // No filter touches images, including transparent logos and inline CIDs.
@@ -227,28 +231,6 @@
         });
       }
 
-      function decorateTextLinks() {
-        var decorated = 0;
-        document.querySelectorAll('a[href]').forEach(function(link) {
-          if (decorated >= 12 || link.dataset.postilaatikkoFavicon || link.querySelector('img, svg')) return;
-          var url;
-          try { url = new URL(link.href); } catch (_err) { return; }
-          if (url.protocol !== 'http:' && url.protocol !== 'https:') return;
-          if (!link.textContent || !link.textContent.trim()) return;
-
-          var icon = document.createElement('img');
-          icon.className = 'postilaatikko-link-favicon';
-          icon.alt = '';
-          icon.setAttribute('aria-hidden', 'true');
-          icon.setAttribute('data-no-invert', '');
-          icon.src = 'https://www.google.com/s2/favicons?domain=' + encodeURIComponent(url.hostname) + '&sz=32';
-          icon.onerror = function() { icon.remove(); sendHeight(); };
-          link.insertBefore(icon, link.firstChild);
-          link.dataset.postilaatikkoFavicon = 'true';
-          decorated++;
-        });
-      }
-      
       window.addEventListener('message', function(e) {
         if (e.data?.type === 'select-all') {
           var range = document.createRange();
@@ -294,7 +276,6 @@
       window.addEventListener('load', function() {
         var adapted = '';
         ${applyDarken ? `try { adapted = (${adaptEmailDarkMode.toString()})(document, ${JSON.stringify(surface)}); } catch (error) { console.warn("Email dark mode adaptation failed", error); }` : ''}
-        decorateTextLinks();
         attachImageHandlers();
         sendHeight();
         // A darkened mail lost its own page colour: its main block decides the
@@ -457,7 +438,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self' data:; img-src ${imgSrc}; style-src 'unsafe-inline'; script-src 'unsafe-inline';">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' data:; img-src ${imgSrc}; style-src 'unsafe-inline'; script-src 'nonce-${frameScriptNonce}';">
   <sty` + `le>${darkenStyles}
     /* Minimal base styles - avoid overriding email's inline styles */
     * { box-sizing: border-box; }
@@ -476,7 +457,6 @@
     /* HTML emails often use fixed-width tables that overflow a narrow reader
        pane. Shrink them to fit instead of forcing a horizontal scrollbar. */
     table { max-width: 100%; }
-    img.postilaatikko-link-favicon { display: inline-block; width: 1em; height: 1em; min-width: 0; min-height: 0; margin: 0 0.26em 0 0; vertical-align: -0.14em; object-fit: contain; }
     /* Ensure empty paragraphs (blank lines) render with visible height */
     p:empty { min-height: 1em; }
     p:has(> br:only-child) { min-height: 1em; }
@@ -505,7 +485,7 @@
 </head>
 <body>
 ${processedHtml}
-<scr` + `ipt>${iframeScript}</scr` + `ipt>
+<scr` + `ipt nonce="${frameScriptNonce}">${iframeScript}</scr` + `ipt>
 </body>
 </html>`
   }
