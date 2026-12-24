@@ -7,6 +7,7 @@ import (
 	"net/http"
 
 	"github.com/ollisulopuisto/postilaatikko/internal/email/replycontent"
+	"github.com/ollisulopuisto/postilaatikko/internal/message"
 	"github.com/ollisulopuisto/postilaatikko/internal/views"
 )
 
@@ -130,6 +131,24 @@ type SearchRequest struct {
 type ThreadReadRequest struct {
 	Ref   ThreadRef `json:"ref"`
 	Scope Scope     `json:"scope"`
+	// IncludeContents asks for the stored texts and their splits in the same
+	// answer, so a reader over a slow network needs one trip and not four.
+	IncludeContents bool `json:"includeContents,omitempty"`
+}
+
+// ThreadWithContents is a thread and, when asked for, what its messages say.
+// A message that is missing from Contents is read with BodyReadRequest: it is
+// not downloaded, encrypted, or past the size limit of one answer.
+type ThreadWithContents struct {
+	views.ThreadView
+	Contents []ThreadContent `json:"contents,omitempty"`
+}
+
+// ThreadContent is one message with its stored text. Extracted is absent when
+// there was no time to split the text; ask for it with BodyReadRequest.
+type ThreadContent struct {
+	Message   *message.Message     `json:"message"`
+	Extracted *replycontent.Result `json:"extracted,omitempty"`
 }
 
 // BodyReadRequest reads a cached body or explicitly requests a provider fetch.

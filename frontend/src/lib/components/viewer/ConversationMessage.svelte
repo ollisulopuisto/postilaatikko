@@ -10,7 +10,8 @@
   import { GetReplyContent } from '../../../../wailsjs/go/app/App'
   import EmailBody from './EmailBody.svelte'
   import { _ } from '$lib/i18n'
-  import { buildBodyPlan, type BodyPlan } from './replyContent'
+  import type { BodyPlan } from './replyContent'
+  import { keptReplyPlan, loadReplyPlan } from './replyPlans'
   import type { ReaderMode } from './readerMode'
 
   interface Props {
@@ -33,24 +34,28 @@
     onBackground?: (color: string) => void
   }
 
-  let {
-    conversationId = '',
-    messageId,
-    accountId,
-    bodyHtml = '',
-    bodyText = '',
-    fromEmail = '',
-    extractable = true,
-    mode = 'conversation',
-    onCompose,
-    onImagesLoaded,
-    encryptedInlineAttachments,
-    darken = false,
-    onBackground,
-  }: Props = $props()
+  let props: Props = $props()
+
+  // The thread is replaced as a whole when it has been checked against the
+  // helper. Values that came back the same must not draw the mail again.
+  const conversationId = $derived(props.conversationId ?? '')
+  const messageId = $derived(props.messageId)
+  const accountId = $derived(props.accountId)
+  const bodyHtml = $derived(props.bodyHtml ?? '')
+  const bodyText = $derived(props.bodyText ?? '')
+  const fromEmail = $derived(props.fromEmail ?? '')
+  const extractable = $derived(props.extractable ?? true)
+  const mode = $derived(props.mode ?? 'conversation')
+  const encryptedInlineAttachments = $derived(props.encryptedInlineAttachments)
+  const darken = $derived(props.darken ?? false)
+  const onCompose = $derived(props.onCompose)
+  const onImagesLoaded = $derived(props.onImagesLoaded)
+  const onBackground = $derived(props.onBackground)
+
+  const ORIGINAL: BodyPlan = { mode: 'original', reason: 'unavailable' }
 
   // null while the split is being prepared.
-  let plan = $state<BodyPlan | null>(null)
+  let plan = $state.raw<BodyPlan | null>(null)
   let showFull = $state(false)
   let bodyRefs = $state<Record<string, { getPrintableHtml(): Promise<string> }>>({})
 
@@ -63,22 +68,24 @@
     }
   })
 
-  $effect(() => {
+  // Before drawing, so that a split already at hand is in the first frame.
+  $effect.pre(() => {
     // Re-run when the message or its body changes (for example a late download).
-    void bodyHtml
-    void bodyText
+    const html = bodyHtml
+    const text = bodyText
     const id = messageId
     const account = accountId
-    void mode
     if (!extractable || mode === 'traditional') {
-      plan = { mode: 'original', reason: 'unavailable' }
+      plan = ORIGINAL
       return
     }
-    plan = null
+    const kept = keptReplyPlan(account, id, html, text)
+    plan = kept
+    if (kept) return
     let stale = false
-    GetReplyContent(account, id, '', false)
-      .then((reply) => {
-        if (!stale) plan = buildBodyPlan(reply)
+    loadReplyPlan(account, id, html, text, () => GetReplyContent(account, id, '', false))
+      .then((made) => {
+        if (!stale) plan = made
       })
       .catch((err) => {
         // Superseded or failed: show the original rather than nothing.

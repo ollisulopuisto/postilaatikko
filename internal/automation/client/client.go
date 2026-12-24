@@ -1000,6 +1000,21 @@ func (c *Client) ReadThread(ctx context.Context, req v1.ThreadReadRequest) (*vie
 	return &resp.Data, nil
 }
 
+// ReadThreadContents retrieves a thread with the stored texts of its messages.
+// A helper that does not know the request answers without them.
+func (c *Client) ReadThreadContents(ctx context.Context, req v1.ThreadReadRequest) (*v1.ThreadWithContents, error) {
+	req.IncludeContents = true
+	bytes, err := c.doRequest(ctx, http.MethodPost, "/v1/threads/read", req, "")
+	if err != nil {
+		return nil, err
+	}
+	var resp v1.Response[v1.ThreadWithContents]
+	if err := json.Unmarshal(bytes, &resp); err != nil {
+		return nil, err
+	}
+	return &resp.Data, nil
+}
+
 // GetMessage returns account-qualified message metadata without the body.
 func (c *Client) GetMessage(ctx context.Context, accountID, messageID string) (*message.Message, error) {
 	query := url.Values{"accountId": []string{accountID}}

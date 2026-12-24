@@ -114,6 +114,7 @@ type App struct {
 	schemaOwner           *syncowner.Lock
 	mailboxService        *mailboxServiceConnector
 	remoteServiceMode     bool
+	remoteReader          remoteReader
 	remoteServiceEndpoint string
 	laterMutationMu       goSync.Mutex
 	remoteSendMu          goSync.Mutex
