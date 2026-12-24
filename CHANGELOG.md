@@ -4,6 +4,10 @@
 
 - Undo of a deleted virtual folder now also brings back its star, badge and place in the sidebar if you changed other favourites in between. Before, the star was lost.
 
+## Postilaatikko 2026.12.24.3
+
+- Mac: the Apple silicon app is now built on GitHub's Intel machines, because Apple silicon ones were not available. A new check stops a release whose app is built for the wrong processor or lacks its native macOS code. The app itself is unchanged.
+
 ## Postilaatikko 2026.12.24.2
 
 - Opening a mail no longer fetches small icons for its links from Google. While images are blocked, showing a mail contacts no outside server.
