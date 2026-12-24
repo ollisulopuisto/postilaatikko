@@ -20,10 +20,6 @@ permissions:
   id-token: write      # sign the build provenance (Sigstore)
   attestations: write  # store it as a GitHub artifact attestation
 
-concurrency:
-  group: helper-edge
-  cancel-in-progress: true
-
 jobs:
   publish:
     # A pull request's branch may be called main too: only this repository's own
@@ -33,6 +29,9 @@ jobs:
       (github.event.workflow_run.conclusion == 'success' &&
        github.event.workflow_run.event == 'push' &&
        github.event.workflow_run.head_repository.full_name == github.repository)
+    concurrency:
+      group: helper-edge
+      cancel-in-progress: false
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:

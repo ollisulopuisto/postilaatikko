@@ -73,6 +73,14 @@ class Workflow(unittest.TestCase):
         for later in ('go build', 'attest-build-provenance', 'gh release delete'):
             self.assertLess(gate_at, self.text.index(later), later)
 
+    def test_no_other_run_can_interrupt_publishing(self):
+        # Publishing deletes the release and creates it again. A run that will
+        # publish nothing must not even wait in line: it would replace one that
+        # will. So the line belongs to the job, behind its condition.
+        head, jobs = self.text.split('\njobs:\n', 1)
+        self.assertNotIn('concurrency:', head)
+        self.assertIn('    concurrency:\n      group: helper-edge\n      cancel-in-progress: false\n', jobs)
+
     def test_builds_the_tested_commit(self):
         self.assertIn('ref: ${{ env.TESTED_SHA }}', self.text)
         self.assertNotIn('--target "$GITHUB_SHA"', self.text)
