@@ -100,6 +100,10 @@ func NewSanitizer() *Sanitizer {
 	// ==========================================================================
 	p.AllowElements("ul", "ol", "li", "dl", "dt", "dd")
 	p.AllowElements("menu")
+	// Numbering is content: a list that starts at 3 must not restart at 1.
+	p.AllowAttrs("start", "type", "reversed").OnElements("ol")
+	p.AllowAttrs("type").OnElements("ul", "li")
+	p.AllowAttrs("value").OnElements("li")
 
 	// ==========================================================================
 	// Tables (heavily used in HTML emails for layout)
@@ -132,6 +136,7 @@ func NewSanitizer() *Sanitizer {
 	// Blockquotes and code (common in email replies)
 	// ==========================================================================
 	p.AllowElements("blockquote", "pre", "code")
+	p.AllowAttrs("type").OnElements("blockquote") // type="cite" marks quoted mail
 
 	// ==========================================================================
 	// Style elements (safe since emails render in sandboxed iframe)
@@ -152,6 +157,7 @@ func NewSanitizer() *Sanitizer {
 	// ==========================================================================
 	p.AllowAttrs("align", "valign", "width", "height", "border", "cellpadding", "cellspacing").OnElements("table", "td", "th", "tr", "tbody", "thead", "tfoot")
 	p.AllowAttrs("colspan", "rowspan", "scope", "headers").OnElements("td", "th")
+	p.AllowAttrs("colwidth").OnElements("td", "th") // the composer's own column width
 	p.AllowAttrs("bgcolor", "background").OnElements("table", "td", "th", "tr", "tbody", "thead", "tfoot", "body", "center")
 
 	// ==========================================================================

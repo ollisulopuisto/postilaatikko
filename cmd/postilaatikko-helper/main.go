@@ -9,7 +9,9 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"github.com/ollisulopuisto/postilaatikko/internal/mailreader"
 	"github.com/ollisulopuisto/postilaatikko/internal/platform"
+	"github.com/ollisulopuisto/postilaatikko/internal/sandbox"
 	"io"
 	"net"
 	"net/http"
@@ -58,6 +60,9 @@ func run(args []string) error {
 		return errors.New("usage: postilaatikko-helper setup|pair-code|update|auto-update|version|repair-summaries|bootstrap|init|public-key|accounts|pair|revoke|serve|install-agent|agent-status|start-agent|stop-agent|uninstall-agent|schedule|submit|status|cancel|list|resolve|api-client [flags]")
 	}
 	command := args[0]
+	if command == mailreader.Command { // before anything looks at files
+		return mailreader.Serve(os.Stdin, os.Stdout, sandbox.LockReader)
+	}
 	dataDefault, err := defaultDataDirectory()
 	if err != nil {
 		return err
@@ -324,6 +329,8 @@ func run(args []string) error {
 			return err
 		}
 		defer transport.Close()
+		// Before anything reads mail or listens to the network.
+		lockHelper(lockOptions(*data, *queue, transport.UsesKeyring(), []string{*cert, *key, *apiCert, *apiKey, *gmailPubSubCredentials}))
 		syncRuntime, err := alwayson.OpenSyncRuntime(*data, transport.IMAPClientConfig)
 		if err != nil {
 			return err
@@ -359,6 +366,10 @@ func run(args []string) error {
 		if err := syncRuntime.SetImmediateSendHandler(transport.Deliver, transport.ValidateSender); err != nil {
 			_ = syncRuntime.Close()
 			return err
+		}
+		if reader := startMailReader(); reader != nil {
+			defer reader.Close()
+			syncRuntime.SetBodyReader(reader)
 		}
 		apiConfig := apiListenerConfig{address: *apiListen, cert: *apiCert, key: *apiKey, allowedHost: apiAllowedHosts}
 		if pushConfigured {

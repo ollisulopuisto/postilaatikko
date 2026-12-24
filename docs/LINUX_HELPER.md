@@ -80,6 +80,27 @@ curl --fail http://127.0.0.1:8028/healthz
 
 Use the configured port if it differs. Health checks only prove the Send Later process responds, not that accounts are paired, mailbox sync works or messages were delivered. The authenticated mailbox API is separate.
 
+## What the running helper can reach
+
+When `serve` starts, the helper limits itself (`internal/sandbox`) and writes one line about it to the journal: `The helper is locked to its own files.`
+
+- **Files:** it can write only to its data and queue folders, the performance recording folder and the temporary folders. It can read those, its certificates and system configuration. The rest of the home folder, including the helper program and its service files, is closed. This uses Landlock (Linux 5.13 or newer, enabled by default in Ubuntu, Debian and Fedora).
+- **Programs:** it can start only itself, to read mail (see below).
+- **Local sockets:** closed, because the user's service manager listens on one and could start a program outside the lock. They stay open if passwords are in the desktop keyring, which needs one; a headless helper keeps them in its encrypted database.
+- **Network:** not limited. Mail servers can be anywhere.
+
+The lock is in the program, so an installed helper gets it with an update. Units written by a new `install-agent` or `setup` also set `NoNewPrivileges` and similar options. `ProtectSystem` and other file options are left out on purpose: in a user service, systemd can accept them and still not apply them.
+
+If the kernel lacks something, the helper runs anyway and the journal line says what is missing. To check whether the lock causes a problem, set `POSTILAATIKKO_HELPER_LOCKDOWN=off` in the service's environment and restart it.
+
+### Reading mail
+
+Downloaded mail is taken apart and cleaned in a process of its own (`internal/mailreader`), started by the helper from its own program. It gets one mail at a time through a pipe and answers with the texts and attachments. It cannot open files, use the network or start programs, and it is replaced after 50 mails. The journal says at start: `Mail is read in a separate process without files or network.`
+
+If a mail crashes or stalls that process, the mail is kept with its plain text and the others are not affected. If the process cannot be started at all, the helper reads mail itself and says so in the journal. That is also what happens in a helper you built yourself with shared libraries; build it with `CGO_ENABLED=0`, like the released one.
+
+Still done in the helper itself: message headers, base64 and character sets of mail from Gmail's API, splitting replies from quotes, and unpacking an attachment when you open it.
+
 ## Logout and boot
 
 The unit uses `Restart=on-failure` and `WantedBy=default.target`. A user manager normally follows login. To ask systemd to keep the user manager after logout and start it at boot, an operator can run:

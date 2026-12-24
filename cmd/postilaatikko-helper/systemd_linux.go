@@ -4,6 +4,12 @@ package main
 
 import "strings"
 
+// unitLockdown has only directives that a user service can apply without extra
+// privileges. Directives for files (ProtectSystem and others) are left out on
+// purpose: systemd accepts them here and then does nothing on many systems.
+// The helper limits its own file access when it starts; see lockdown.go.
+const unitLockdown = "UMask=0077\nNoNewPrivileges=yes\nLockPersonality=yes\nRestrictRealtime=yes\nRestrictSUIDSGID=yes\nRestrictNamespaces=yes\nSystemCallArchitectures=native\n"
+
 // renderSystemdUnit renders a user unit without invoking a shell. args must
 // contain the serve subcommand and its flags, as in the launchd ProgramArguments.
 // Both systemd specifiers (%) and environment expansion ($) are disabled for
@@ -16,7 +22,7 @@ func renderSystemdUnit(binary string, args []string) string {
 		unit.WriteByte(' ')
 		unit.WriteString(quoteSystemdArg(arg))
 	}
-	unit.WriteString("\nRestart=on-failure\nRestartSec=5\n\n[Install]\nWantedBy=default.target\n")
+	unit.WriteString("\nRestart=on-failure\nRestartSec=5\n" + unitLockdown + "\n[Install]\nWantedBy=default.target\n")
 	return unit.String()
 }
 
