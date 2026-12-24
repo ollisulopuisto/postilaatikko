@@ -229,6 +229,10 @@ Owner: the pop-out took dozens of seconds and then came up empty. Fixed in code:
 
 All inboxes and single-folder search go through the helper's `/v1/conversations/search` (#617). Not verified against the owner's real helper; it needs a helper build with the same change.
 
+### Building the Apple silicon app on Intel machines (2026-12-24)
+
+The macOS release of 2026.12.24.2 was never finished: in three tries GitHub had no free Apple silicon machine, so only the Intel app was built and the update is not offered. In review: releases and manual builds make both apps on `macos-26-intel`. A test build opened its window and quit normally on an Apple silicon Mac; what the window showed was not seen. The signing-password check moved to the same machines. Tests on `main` still use `macos-latest`, because they should run on the processor most Macs have.
+
 ### Layers between hostile mail and the owner (2026-12-24)
 
 Done in 2026.12.24.2: attachments carry macOS's download mark; the mail frame runs only the app's own script and asks no server for anything while images are blocked; edge helpers are published only after green tests. The download mark is tested only on macOS, which CI does not run Go tests for on this package, and has not been tried in the app.

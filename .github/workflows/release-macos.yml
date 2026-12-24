@@ -39,8 +39,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # Not macos-latest: on 2026-12-24 no Apple silicon machine was free in
+          # three tries, and the release was never built.
           - arch: arm64
-            runner: macos-latest
+            runner: macos-26-intel
           - arch: amd64
             runner: macos-26-intel
     runs-on: ${{ matrix.runner }}
@@ -113,6 +115,8 @@ jobs:
         run: scripts/sparkle_env.sh
       - name: Build macOS app
         run: make build
+      - name: Check that the app is built for the right processor
+        run: python3 scripts/check_macos_arch.py build/bin/postilaatikko.app "$GOARCH"
 
       - name: Sign app with Developer ID
         env:
