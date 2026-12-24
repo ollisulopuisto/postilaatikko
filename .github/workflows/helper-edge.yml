@@ -1,51 +1,78 @@
 name: Helper edge build
 
-# Every push to main publishes the Linux helper to the rolling pre-release
-# `helper-edge`. Servers that run `postilaatikko-helper auto-update --channel
-# edge` install it within 15 minutes, keep the previous binary and roll back
-# if the restarted service does not stay up. Each build carries a signed
-# build provenance attestation; the updater installs only binaries whose
-# provenance shows this workflow built them from main.
+# Every commit on main that passed CI publishes the Linux helper to the rolling
+# pre-release `helper-edge`, if anything the helper is built from changed.
+# Servers that run `postilaatikko-helper auto-update --channel edge` install it
+# within 15 minutes, keep the previous binary and roll back if the restarted
+# service does not stay up. Each build carries a signed build provenance
+# attestation; the updater installs only binaries whose provenance shows this
+# workflow built them from main.
 on:
-  push:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
     branches: [main]
-    paths:
-      - '**/*.go'
-      - 'go.mod'
-      - 'go.sum'
-      - 'VERSION'
-      - '.github/workflows/helper-edge.yml'
-  workflow_dispatch:
+  workflow_dispatch: # publishes the newest commit again; its tests must be green too
 
 permissions:
   contents: write
+  checks: read         # read CI's result for the commit
   id-token: write      # sign the build provenance (Sigstore)
   attestations: write  # store it as a GitHub artifact attestation
 
-concurrency:
-  group: helper-edge
-  cancel-in-progress: true
-
 jobs:
   publish:
+    # A pull request's branch may be called main too: only this repository's own
+    # pushes count.
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_repository.full_name == github.repository)
+    concurrency:
+      group: helper-edge
+      cancel-in-progress: false
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
+      # The commit CI tested; main may have moved on since.
+      TESTED_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
     steps:
       - uses: actions/checkout@v6
+        with:
+          ref: ${{ env.TESTED_SHA }}
+          fetch-depth: 0
+      - name: Require green tests for this commit
+        id: gate
+        env:
+          FORCE: ${{ github.event_name == 'workflow_dispatch' && '--force' || '' }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GH_REPO/commits/$TESTED_SHA/check-runs?check_name=Lint&filter=latest" > "$RUNNER_TEMP/checks.json"
+          PUBLISHED="$(gh release view helper-edge --json targetCommitish --jq .targetCommitish || true)"
+          python3 scripts/helper_edge_gate.py --check-runs "$RUNNER_TEMP/checks.json" --sha "$TESTED_SHA" --published "$PUBLISHED" $FORCE
       - uses: actions/setup-go@v6
+        if: steps.gate.outputs.publish == 'true'
         with:
           go-version-file: go.mod
       - name: Test the helper command
+        if: steps.gate.outputs.publish == 'true'
         # Static, like the binaries below: the GTK desktop deps are not installed.
         run: CGO_ENABLED=0 go test ./cmd/postilaatikko-helper
       - name: Build static Linux helpers
+        if: steps.gate.outputs.publish == 'true'
         run: |
           set -euo pipefail
-          VERSION="v$(cat VERSION).${GITHUB_RUN_NUMBER}"
-          echo "EDGE_VERSION=$VERSION" >> "$GITHUB_ENV"
+          # One plain version number, or stop.
+          version() {
+            local v
+            v="$(cat VERSION)"
+            [[ "$v" =~ ^[0-9]+(\.[0-9]+)+$ ]] || { echo 'VERSION is not a version number' >&2; return 1; }
+            echo "v$v.$GITHUB_RUN_NUMBER"
+          }
+          VERSION="$(version)"
           mkdir -p dist
           for arch in amd64 arm64; do
             CGO_ENABLED=0 GOOS=linux GOARCH=$arch go build -trimpath \
@@ -56,16 +83,20 @@ jobs:
           (cd dist && sha256sum postilaatikko-helper-linux-* > SHA256SUMS)
           cat dist/SHA256SUMS
       - name: Attest build provenance
+        if: steps.gate.outputs.publish == 'true'
         id: attest
         uses: actions/attest-build-provenance@v2
         with:
           subject-path: dist/postilaatikko-helper-linux-*
       - name: Publish the provenance bundle with the binaries
+        if: steps.gate.outputs.publish == 'true'
         run: cp "${{ steps.attest.outputs.bundle-path }}" dist/provenance.sigstore.json
       - name: Replace the helper-edge pre-release
+        if: steps.gate.outputs.publish == 'true'
         run: |
           set -euo pipefail
+          VERSION="$(dist/postilaatikko-helper-linux-amd64 version)"
           gh release delete helper-edge --cleanup-tag --yes || true
-          gh release create helper-edge dist/* --prerelease --target "$GITHUB_SHA" \
-            --title "$EDGE_VERSION" \
-            --notes "Linux helper built from main at $GITHUB_SHA (run $GITHUB_RUN_ID). Rolling pre-release for \`postilaatikko-helper auto-update --channel edge\`; not a supported release."
+          gh release create helper-edge dist/* --prerelease --target "$TESTED_SHA" \
+            --title "$VERSION" \
+            --notes "Linux helper built from main at $TESTED_SHA (run $GITHUB_RUN_ID). Rolling pre-release for \`postilaatikko-helper auto-update --channel edge\`; not a supported release."

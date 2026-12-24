@@ -229,6 +229,12 @@ Owner: the pop-out took dozens of seconds and then came up empty. Fixed in code:
 
 All inboxes and single-folder search go through the helper's `/v1/conversations/search` (#617). Not verified against the owner's real helper; it needs a helper build with the same change.
 
+### Layers between hostile mail and the owner (2026-12-24)
+
+In review: attachments carry macOS's download mark; the mail frame runs only the app's own script and asks no server for anything while images are blocked; edge helpers are published only after green tests. The download mark is tested only on macOS, which CI does not run Go tests for on this package, and has not been tried in the app.
+
+Next, in order: (1) the helper's systemd service gets a read-only system, write access to its own data only and no new privileges; (2) the desktop cleans a mail's HTML again when a helper sent it, measured so that opening stays fast; (3) reading and cleaning mail moves to a process without network, keys or mailbox access. (3) is a larger job and comes last. Also open: pinning CI actions to exact versions.
+
 ### Release-baseline checkpoint
 
 REL-001 restores the Send Later code already present in the remote v0.3.16 tag (`73ca27a`) onto current main in an isolated review branch. The tag and main had diverged; earlier statements that this code was never released were incomplete. Delivery/security/live-device gates remain open. The tagged message-focus shortcut change (`e30b37e`) touches Claude-owned EmailBody and is deferred until UX-008 integration; it must be reconciled before promoting a replacement release.
