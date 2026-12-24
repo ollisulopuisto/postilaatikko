@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## Postilaatikko 2026.12.24.2
+
 - Opening a mail no longer fetches small icons for its links from Google. While images are blocked, showing a mail contacts no outside server.
 - Only the app's own script can run in the frame that shows a mail, as a second barrier behind the cleaning of its HTML.
 - The app cleans the HTML of mail, replies, drafts and signatures again when it gets them from a helper, instead of trusting that the helper did. In a test this took about 3 ms for a 100 kB mail.
@@ -11,7 +13,6 @@
 - Mac: attachments you open or save are marked as downloaded, as in a browser, so macOS checks a program inside one before it runs for the first time.
 - Helper on Linux: it now locks itself to its own files when it starts. It cannot open the rest of its account, start other programs or reach other programs on the computer. An installed helper gets this with its next update.
 - Helper on Linux: mail is taken apart and cleaned in a process of its own that has no files, network or passwords. A mail that crashes it is kept as plain text, and other mail is not affected.
-
 - Network library updated (golang.org/x/net 0.64.0), which fixes a known flaw where a crafted server name could use a lot of processor time.
 
 ## Postilaatikko 2026.12.24.1
