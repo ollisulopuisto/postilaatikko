@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Undo of a deleted virtual folder now also brings back its star, badge and place in the sidebar if you changed other favourites in between. Before, the star was lost.
+
 ## Postilaatikko 2026.12.24.2
 
 - Opening a mail no longer fetches small icons for its links from Google. While images are blocked, showing a mail contacts no outside server.
