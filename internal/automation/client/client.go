@@ -37,6 +37,7 @@ type Client struct {
 	endpoint   string
 	token      string
 	httpClient *http.Client
+	cleanHTML  func(string) string
 }
 
 // Config configures a Client instance.
@@ -47,6 +48,10 @@ type Config struct {
 	// Transport optionally overrides the HTTP round tripper, for example to
 	// inject latency or count requests in benchmarks. Nil uses the default.
 	Transport http.RoundTripper
+	// CleanHTML, when set, runs on all HTML in the helper's answers: messages,
+	// reply blocks, prepared replies, drafts and signatures. The helper cleans
+	// mail too, but a program that shows it must not depend on that.
+	CleanHTML func(string) string
 }
 
 // New creates an automation Client.
@@ -61,8 +66,9 @@ func New(cfg Config) *Client {
 	}
 
 	return &Client{
-		endpoint: endpoint,
-		token:    cfg.Token,
+		endpoint:  endpoint,
+		token:     cfg.Token,
+		cleanHTML: cfg.CleanHTML,
 		httpClient: &http.Client{
 			Timeout:   timeout,
 			Transport: perflog.Transport{Base: cfg.Transport},
@@ -219,6 +225,7 @@ func (c *Client) GetIdentities(ctx context.Context, accountID string) ([]*accoun
 	if err := json.Unmarshal(data, &response); err != nil {
 		return nil, err
 	}
+	c.cleanIdentities(response.Data)
 	return response.Data, nil
 }
 
@@ -314,6 +321,9 @@ func (c *Client) ListDrafts(ctx context.Context, accountID string) ([]v1.DraftDo
 	if err := json.Unmarshal(data, &response); err != nil {
 		return nil, err
 	}
+	for i := range response.Data {
+		c.clean(&response.Data[i].Message.HTMLBody)
+	}
 	return response.Data, nil
 }
 
@@ -328,6 +338,7 @@ func (c *Client) GetDraft(ctx context.Context, accountID, draftID string) (*v1.D
 	if err := json.Unmarshal(data, &response); err != nil {
 		return nil, err
 	}
+	c.clean(&response.Data.Message.HTMLBody)
 	return &response.Data, nil
 }
 
@@ -350,6 +361,7 @@ func (c *Client) draftMutation(ctx context.Context, method, path string, mutatio
 	if err := json.Unmarshal(data, &response); err != nil {
 		return nil, err
 	}
+	c.clean(&response.Data.Message.HTMLBody)
 	return &response.Data, nil
 }
 
@@ -370,6 +382,7 @@ func (c *Client) PrepareReply(ctx context.Context, request v1.ReplyPreparationRe
 	if err := json.Unmarshal(data, &response); err != nil {
 		return nil, err
 	}
+	c.clean(&response.Data.HTMLBody)
 	return &response.Data, nil
 }
 
@@ -1012,6 +1025,7 @@ func (c *Client) ReadThreadContents(ctx context.Context, req v1.ThreadReadReques
 	if err := json.Unmarshal(bytes, &resp); err != nil {
 		return nil, err
 	}
+	c.cleanContents(resp.Data.Contents)
 	return &resp.Data, nil
 }
 
@@ -1026,6 +1040,7 @@ func (c *Client) GetMessage(ctx context.Context, accountID, messageID string) (*
 	if err := json.Unmarshal(data, &response); err != nil {
 		return nil, err
 	}
+	c.clean(&response.Data.BodyHTML)
 	return &response.Data, nil
 }
 
@@ -1039,6 +1054,10 @@ func (c *Client) ReadBody(ctx context.Context, req v1.BodyReadRequest) (*v1.Mess
 	if err := json.Unmarshal(bytes, &resp); err != nil {
 		return nil, err
 	}
+	if resp.Data.Original != nil {
+		c.clean(&resp.Data.Original.HTML)
+	}
+	c.cleanBlocks(resp.Data.Extracted)
 	return &resp.Data, nil
 }
 
@@ -1500,5 +1519,6 @@ func (c *Client) identityMutation(ctx context.Context, method, path string, conf
 	if err := json.Unmarshal(data, &resp); err != nil {
 		return nil, err
 	}
+	c.clean(&resp.Data.SignatureHTML)
 	return &resp.Data, nil
 }

@@ -233,7 +233,7 @@ All inboxes and single-folder search go through the helper's `/v1/conversations/
 
 In review: attachments carry macOS's download mark; the mail frame runs only the app's own script and asks no server for anything while images are blocked; edge helpers are published only after green tests. The download mark is tested only on macOS, which CI does not run Go tests for on this package, and has not been tried in the app.
 
-Next, in order: (1) the helper's systemd service gets a read-only system, write access to its own data only and no new privileges; (2) the desktop cleans a mail's HTML again when a helper sent it, measured so that opening stays fast; (3) reading and cleaning mail moves to a process without network, keys or mailbox access. (3) is a larger job and comes last. Also open: pinning CI actions to exact versions.
+Next, in order: (1) the helper's systemd service gets a read-only system, write access to its own data only and no new privileges; (2) in review: the desktop cleans HTML again when a helper sent it (mail, reply blocks, prepared replies, drafts, signatures; about 3 ms per 100 kB); (3) reading and cleaning mail moves to a process without network, keys or mailbox access. (3) is a larger job and comes last. Also open: pinning CI actions to exact versions.
 
 ### Release-baseline checkpoint
 

@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- The app cleans the HTML of mail, replies, drafts and signatures again when it gets them from a helper, instead of trusting that the helper did. In a test this took about 3 ms for a 100 kB mail.
+- Numbered lists keep their starting number and style.
 - Helper: automatic updates from `main` (the edge channel) are published only after all tests pass for that version, and only when the helper itself changed.
 
 ## Postilaatikko 2026.12.24.1

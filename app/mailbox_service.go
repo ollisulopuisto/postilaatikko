@@ -360,6 +360,7 @@ func newMailboxAPIClientAtWithTimeout(endpoint, token string, timeout time.Durat
 		Token:     token,
 		Timeout:   timeout,
 		Transport: transport,
+		CleanHTML: sharedSanitizer.Sanitize,
 	})
 }
 
