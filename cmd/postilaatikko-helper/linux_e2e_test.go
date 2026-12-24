@@ -162,6 +162,9 @@ func assertServiceLocked(t *testing.T) {
 	if !strings.Contains(string(journal), lockedMessage) {
 		t.Fatalf("the helper could not lock itself:\n%s", journal)
 	}
+	if !strings.Contains(string(journal), mailReaderMessage) {
+		t.Fatalf("the helper does not read mail in a separate process:\n%s", journal)
+	}
 }
 
 // TestLinuxScheduledSendE2E pairs a client with a one-time code against the

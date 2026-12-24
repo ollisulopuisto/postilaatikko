@@ -279,13 +279,8 @@ func (e *Engine) fetchMessageBodiesBatch(ctx context.Context, client *imapclient
 			Msg("Processing message body")
 
 		// Parse body content with timeout, extracting attachments in the same pass
-		parsed := e.parseMessageBodyFull(rawBytes, messageID, 30*time.Second)
-
-		// Sanitize HTML
+		parsed := e.readBody(rawBytes, messageID, 30*time.Second)
 		bodyHTML := parsed.BodyHTML
-		if bodyHTML != "" {
-			bodyHTML = e.sanitizer.Sanitize(bodyHTML)
-		}
 
 		// Generate snippet
 		var snippet string

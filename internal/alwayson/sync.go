@@ -113,6 +113,10 @@ type SyncRuntime struct {
 	virtualFolderCacheInterval  time.Duration
 }
 
+// SetBodyReader makes the runtime read downloaded mail with reader. Call it
+// before Start.
+func (r *SyncRuntime) SetBodyReader(reader mailSync.BodyReader) { r.syncEngine.SetBodyReader(reader) }
+
 const virtualFolderCacheRefreshInterval = 5 * time.Minute
 
 // OpenSyncRuntime opens an existing Postilaatikko data directory. It refuses

@@ -25,12 +25,16 @@ var systemReadable = []string{
 	"/dev/urandom", "/dev/random",
 }
 
+func supported() bool {
+	abi, _, errno := unix.Syscall(unix.SYS_LANDLOCK_CREATE_RULESET, 0, 0, unix.LANDLOCK_CREATE_RULESET_VERSION)
+	return errno == 0 && int(abi) >= 1
+}
+
 // Lock takes away, for the rest of this process's life, every right that is
 // not in options. Older kernels support less; Status tells what is in force.
 func Lock(options Options) (Status, error) {
 	var status Status
-	abi, _, errno := unix.Syscall(unix.SYS_LANDLOCK_CREATE_RULESET, 0, 0, unix.LANDLOCK_CREATE_RULESET_VERSION)
-	if errno != 0 || int(abi) < 1 {
+	if !supported() {
 		// Without the file lock the rest would promise more than it holds.
 		return status, fmt.Errorf("this kernel has no Landlock: %w", errors.ErrUnsupported)
 	}
@@ -57,6 +61,10 @@ func Lock(options Options) (Status, error) {
 			rules = append(rules, landlock.PathAccess(readOnly, runtimeDir).WithResolveUnix().IgnoreIfMissing())
 		}
 	}
+	if options.OwnProgram {
+		// The running program itself, also after an update replaced the file.
+		rules = append(rules, landlock.PathAccess(unix.LANDLOCK_ACCESS_FS_EXECUTE|unix.LANDLOCK_ACCESS_FS_READ_FILE, "/proc/self/exe"))
+	}
 	config := landlock.V11.BestEffort()
 	if err := config.RestrictPaths(rules...); err != nil {
 		return status, fmt.Errorf("limit file access: %w", err)
@@ -82,6 +90,21 @@ func readRule(path string) landlock.Rule {
 		return landlock.PathAccess(unix.LANDLOCK_ACCESS_FS_READ_FILE, path).IgnoreIfMissing()
 	}
 	return landlock.PathAccess(readOnly, path).IgnoreIfMissing()
+}
+
+// LockReader is for a process that only computes: it closes all files, the
+// network and other programs. What is already open, such as pipes, stays open.
+func LockReader() error {
+	if !supported() {
+		return fmt.Errorf("this kernel has no Landlock: %w", errors.ErrUnsupported)
+	}
+	if err := landlock.V11.BestEffort().Restrict(); err != nil {
+		return fmt.Errorf("limit access: %w", err)
+	}
+	if err := install(append(slices.Clone(refusedCalls), readerRefusedCalls...), false); err != nil {
+		return fmt.Errorf("limit system calls: %w", err)
+	}
+	return nil
 }
 
 // writeRule is landlock.RWDirs without the right to run programs.
@@ -114,6 +137,12 @@ var refusedCalls = []uint32{
 	unix.SYS_BPF, unix.SYS_PERF_EVENT_OPEN, unix.SYS_USERFAULTFD,
 	unix.SYS_ADD_KEY, unix.SYS_REQUEST_KEY, unix.SYS_KEYCTL,
 	unix.SYS_MOUNT, unix.SYS_UNSHARE, unix.SYS_SETNS,
+}
+
+// readerRefusedCalls would let a reading process reach anything but its pipes.
+var readerRefusedCalls = []uint32{
+	unix.SYS_SOCKET, unix.SYS_SOCKETPAIR, unix.SYS_CONNECT, unix.SYS_BIND, unix.SYS_LISTEN,
+	unix.SYS_EXECVE, unix.SYS_EXECVEAT, unix.SYS_KILL, unix.SYS_PIDFD_OPEN,
 }
 
 // Offsets in the kernel's struct seccomp_data.

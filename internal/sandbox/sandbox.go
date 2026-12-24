@@ -18,6 +18,9 @@ type Options struct {
 	// are in the desktop keyring needs it: the same socket also reaches the
 	// user's service manager, which can start programs outside the lock.
 	LocalSockets bool
+	// OwnProgram lets the helper start itself again, to read mail in a
+	// process of its own. That process inherits this lock.
+	OwnProgram bool
 
 	noTempDir bool // tests keep their files in the temporary directory
 }

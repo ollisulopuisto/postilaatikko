@@ -328,9 +328,6 @@ func (e *Engine) fetchGmailBody(ctx context.Context, c *gmail.Client, m *message
 	if err != nil {
 		return nil, err
 	}
-	if parsed.BodyHTML != "" {
-		parsed.BodyHTML = e.sanitizer.Sanitize(parsed.BodyHTML)
-	}
 	err = e.messageStore.UpdateBodiesBatch([]message.BodyUpdate{{MessageID: m.ID, BodyText: parsed.BodyText, BodyHTML: parsed.BodyHTML, Snippet: generateSnippet(parsed.BodyText, 200), HasAttachments: parsed.HasAttachments, SMIMERawBody: parsed.SMIMERawBody, SMIMEEncrypted: parsed.SMIMEEncrypted, PGPRawBody: parsed.PGPRawBody, PGPEncrypted: parsed.PGPEncrypted, Reaction: parsed.Reaction}})
 	if err != nil {
 		return nil, err

@@ -106,6 +106,7 @@ type Engine struct {
 	newMessageHandler    NewMessageHandler
 	smimeVerifier        *smime.Verifier
 	pgpVerifier          *pgp.Verifier
+	bodyReader           BodyReader // nil reads mail in this process
 
 	// Per-folder counter driving the periodic full flag sweep for large
 	// mailboxes on the CONDSTORE fast-path (see runFlagSync / condstore.go).
@@ -192,9 +193,7 @@ func (e *Engine) ParseRawBody(raw []byte) (bodyHTML, bodyText string) {
 func (e *Engine) ParseDecryptedBody(raw []byte, messageID string) *ParsedBody {
 	parsed := e.parseMessageBodyInternal(raw, messageID)
 
-	if parsed.BodyHTML != "" && e.sanitizer != nil {
-		parsed.BodyHTML = e.sanitizer.Sanitize(parsed.BodyHTML)
-	}
+	parsed.BodyHTML = e.cleanHere(parsed.BodyHTML)
 
 	return parsed
 }

@@ -36,7 +36,7 @@ func (e *Engine) gmailBody(ctx context.Context, c *gmail.Client, m *message.Mess
 		if err != nil {
 			return nil, err
 		}
-		return e.parseMessageBodyFull(raw, m.ID, 30*time.Second), nil
+		return e.readBody(raw, m.ID, 30*time.Second), nil
 	}
 	parsed := &ParsedBody{}
 	var visit func(*gmail.Part, int) error
@@ -128,6 +128,7 @@ func (e *Engine) gmailBody(ctx context.Context, c *gmail.Client, m *message.Mess
 	}
 	parsed.BodyText = strings.TrimSuffix(parsed.BodyText, "\n")
 	parsed.BodyHTML = strings.TrimSuffix(parsed.BodyHTML, "\n")
+	e.cleanBody(parsed)
 	return parsed, nil
 }
 func (e *Engine) FetchGmailAttachment(ctx context.Context, accountID, localID string) ([]byte, error) {

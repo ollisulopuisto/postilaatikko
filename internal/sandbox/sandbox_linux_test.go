@@ -171,6 +171,40 @@ var checks = map[string]func(string) error{
 		_, _, errno = unix.Syscall(unix.SYS_IO_URING_SETUP, 1, 0, 0)
 		return refused("io_uring", errno, unix.EPERM)
 	},
+	"own program": func(dir string) error {
+		o := options(dir)
+		o.OwnProgram = true
+		if err := lock(o); err != nil {
+			return err
+		}
+		command := exec.Command("/proc/self/exe")
+		command.Env = []string{"SANDBOX_CHECK=reader", "SANDBOX_DIR=" + dir}
+		if out, err := command.CombinedOutput(); err != nil {
+			return fmt.Errorf("own program: %w: %s", err, out)
+		}
+		return refused("run another program", exec.Command("/bin/true").Run(), os.ErrPermission)
+	},
+	"reader": func(dir string) error {
+		if err := LockReader(); err != nil {
+			return err
+		}
+		for _, path := range []string{"/etc/hosts", "/proc/self/status", filepath.Join(dir, "data", "file")} {
+			_, err := os.ReadFile(path)
+			if err := refused("read "+path, err, os.ErrPermission); err != nil {
+				return err
+			}
+		}
+		if err := refused("write", os.WriteFile(filepath.Join(dir, "data", "new"), nil, 0o600), os.ErrPermission); err != nil {
+			return err
+		}
+		for name, family := range map[string]int{"internet": unix.AF_INET, "internet 6": unix.AF_INET6, "local": unix.AF_UNIX, "netlink": unix.AF_NETLINK} {
+			_, err := unix.Socket(family, unix.SOCK_DGRAM, 0)
+			if err := refused(name+" socket", err, unix.EPERM); err != nil {
+				return err
+			}
+		}
+		return refused("run a program", exec.Command("/proc/self/exe").Run(), os.ErrPermission, unix.EPERM)
+	},
 	"sockets kept": func(dir string) error {
 		o := options(dir)
 		o.LocalSockets = true
@@ -213,3 +247,6 @@ func TestReadablePathsFollowLinksAndSkipEmpty(t *testing.T) {
 		}
 	}
 }
+
+func TestLockCanStartItselfButNothingElse(t *testing.T)  { runCheck(t, "own program") }
+func TestReaderHasNoFilesNetworkOrPrograms(t *testing.T) { runCheck(t, "reader") }

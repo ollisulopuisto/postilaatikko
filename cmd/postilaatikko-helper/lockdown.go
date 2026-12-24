@@ -15,7 +15,7 @@ import (
 const lockdownEnv = "POSTILAATIKKO_HELPER_LOCKDOWN"
 
 func lockOptions(data, queue string, usesKeyring bool, credentials []string) sandbox.Options {
-	options := sandbox.Options{Writable: []string{data, queue}, Readable: credentials, LocalSockets: usesKeyring}
+	options := sandbox.Options{Writable: []string{data, queue}, Readable: credentials, LocalSockets: usesKeyring, OwnProgram: true}
 	// The database can be a link to a file on another disk.
 	if database, err := filepath.EvalSymlinks(platform.DatabaseFile(data)); err == nil {
 		options.Writable = append(options.Writable, filepath.Dir(database))
