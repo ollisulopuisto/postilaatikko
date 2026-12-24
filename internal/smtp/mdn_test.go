@@ -127,3 +127,16 @@ func TestBuildMDN_BadMessageIDOmitted(t *testing.T) {
 		t.Fatalf("malformed Message-ID echoed into the report:\n%s", mdn)
 	}
 }
+
+// TestBuildMDN_MessageIDStoredWithoutBrackets: mail read over IMAP is stored
+// with a bare id. The receipt must still say which mail it belongs to.
+func TestBuildMDN_MessageIDStoredWithoutBrackets(t *testing.T) {
+	msg := &message.Message{MessageID: "orig-123@sender.test", ReadReceiptTo: "asker@sender.test", Subject: "Hello"}
+	raw, err := BuildMDN(msg, "Me", "me@example.test", MDNDisplayed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(raw), "\r\nOriginal-Message-ID: <orig-123@sender.test>\r\n") {
+		t.Fatalf("receipt does not name the original mail:\n%s", raw)
+	}
+}

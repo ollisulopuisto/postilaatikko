@@ -90,8 +90,9 @@ func BuildMDN(originalMsg *message.Message, fromName, fromEmail string, disposit
 	buf.WriteString("Content-Type: message/disposition-notification\r\n")
 	buf.WriteString("\r\n")
 	writeHeader(&buf, "Reporting-UA", "Postilaatikko")
-	// Only echo a Message-ID that still looks like one after cleaning
-	if id := stripCRLF(originalMsg.MessageID); isMessageID(id) {
+	// Only echo a Message-ID that still looks like one after cleaning. Mail
+	// read over IMAP is stored with the id's angle brackets removed.
+	if id := bracketed(stripCRLF(originalMsg.MessageID)); isMessageID(id) {
 		writeHeader(&buf, "Original-Message-ID", id)
 	}
 	writeHeader(&buf, "Final-Recipient", "rfc822; "+fromEmail)
@@ -119,6 +120,13 @@ func ParseReceiptRecipient(header string) (string, error) {
 
 func stripCRLF(s string) string {
 	return strings.NewReplacer("\r\n", "", "\r", "", "\n", "").Replace(s)
+}
+
+func bracketed(id string) string {
+	if id == "" || strings.HasPrefix(id, "<") {
+		return id
+	}
+	return "<" + id + ">"
 }
 
 // isMessageID reports whether s has the shape of an RFC 5322 msg-id:
