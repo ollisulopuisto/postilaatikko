@@ -22,6 +22,7 @@ func (a *App) GetFolders(accountID string) ([]*folder.Folder, error) {
 		status := a.mailboxService.status(ctx)
 		if status.Connected {
 			folders, err = a.mailboxService.folders(ctx, accountID)
+			a.remoteReader.rememberFolders(folders)
 		} else if status.ErrorCode != "service_unavailable" || a.mailboxService.isRemote() {
 			return nil, fmt.Errorf("list folders from mailbox service: %s", status.Message)
 		}

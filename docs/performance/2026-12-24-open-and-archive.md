@@ -22,7 +22,27 @@ Milliseconds.
 
 Scrolling 85 loaded rows for 5 s: 4 of 298 frames late (over 25 ms).
 
-## What the time goes to
+## Correction and first fix, later the same day
+
+The rows above with a helper 70 ms away are too good. The tool let the app ask
+twice (thread, split). Counted with a test helper, the app asked at least nine
+times in a row: capabilities twice, accounts, folders (once per account until the
+folder was found), thread, capabilities, header, text, split. Now the thread
+brings its stored texts and their splits, and the app remembers whose folder it
+is: one trip (`TestRemoteOpenIsOneTrip`). Same machine, 18 opens per row, run one
+after the other (`--trips 5,3,1` for the old version):
+
+| | Old median | Old p95 | New median | New p95 |
+| --- | ---: | ---: | ---: | ---: |
+| Open, helper answers in 3 ms | 120 | 147 | 64 | 101 |
+| Open, helper 70 ms away | 675 | 694 | 126 | 133 |
+| Same, pointed at for 0.25 s first | 463 | 543 | 70 | 104 |
+
+A mail whose text the helper has not downloaded yet, an encrypted one, and texts
+past 512 KiB in one thread still take three trips more (header, text, split).
+An app or helper of the older version works with the newer one, at the old speed.
+
+## What the time went to before the fix
 
 - **Two questions in a row.** The reader reads the thread (`GetConversation`) and
   only then asks how to split the text (`GetReplyContent`). Each is a trip to the

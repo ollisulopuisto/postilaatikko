@@ -152,6 +152,9 @@ func (a *App) fetchMessageBodyWithServiceStatus(ctx context.Context, accountID, 
 		ctx = context.Background()
 	}
 
+	if a.messageStore == nil && a.mailboxService != nil {
+		return a.remoteMessageBody(ctx, accountID, messageID)
+	}
 	if a.mailboxService != nil {
 		status := MailboxServiceStatus{}
 		if serviceStatus == nil {
@@ -160,17 +163,6 @@ func (a *App) fetchMessageBodyWithServiceStatus(ctx context.Context, accountID, 
 			status = *serviceStatus
 		}
 		if status.Connected {
-			if a.messageStore == nil {
-				if accountID == "" {
-					return nil, errors.New("account ID is required for remote body fetch")
-				}
-				msg, err := a.mailboxService.readMessageBody(ctx, accountID, messageID)
-				if err != nil {
-					return nil, fmt.Errorf("fetch message body through mailbox service: %w", err)
-				}
-				msg.RepairDisplayText()
-				return msg, nil
-			}
 			msg, err := a.messageStore.Get(messageID)
 			if err != nil {
 				return nil, fmt.Errorf("failed to get message: %w", err)
@@ -471,6 +463,9 @@ func (a *App) GetConversation(threadID, folderID string) (*message.Conversation,
 		if m, _ := a.messageStore.Get(threadID); m != nil && strings.HasPrefix(m.ThreadID, "gmail:") {
 			threadID = m.ThreadID
 		}
+	}
+	if a.messageStore == nil && a.mailboxService != nil {
+		return a.remoteConversation(threadID, folderID)
 	}
 	if a.mailboxService != nil {
 		status := a.GetMailboxServiceStatus()
