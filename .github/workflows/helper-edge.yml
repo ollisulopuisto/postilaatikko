@@ -25,7 +25,7 @@ jobs:
     # A pull request's branch may be called main too: only this repository's own
     # pushes count.
     if: >-
-      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
       (github.event.workflow_run.conclusion == 'success' &&
        github.event.workflow_run.event == 'push' &&
        github.event.workflow_run.head_repository.full_name == github.repository)
@@ -65,8 +65,14 @@ jobs:
         if: steps.gate.outputs.publish == 'true'
         run: |
           set -euo pipefail
-          VERSION="v$(cat VERSION).${GITHUB_RUN_NUMBER}"
-          echo "EDGE_VERSION=$VERSION" >> "$GITHUB_ENV"
+          # One plain version number, or stop.
+          version() {
+            local v
+            v="$(cat VERSION)"
+            [[ "$v" =~ ^[0-9]+(\.[0-9]+)+$ ]] || { echo 'VERSION is not a version number' >&2; return 1; }
+            echo "v$v.$GITHUB_RUN_NUMBER"
+          }
+          VERSION="$(version)"
           mkdir -p dist
           for arch in amd64 arm64; do
             CGO_ENABLED=0 GOOS=linux GOARCH=$arch go build -trimpath \
@@ -89,7 +95,8 @@ jobs:
         if: steps.gate.outputs.publish == 'true'
         run: |
           set -euo pipefail
+          VERSION="$(dist/postilaatikko-helper-linux-amd64 version)"
           gh release delete helper-edge --cleanup-tag --yes || true
           gh release create helper-edge dist/* --prerelease --target "$TESTED_SHA" \
-            --title "$EDGE_VERSION" \
+            --title "$VERSION" \
             --notes "Linux helper built from main at $TESTED_SHA (run $GITHUB_RUN_ID). Rolling pre-release for \`postilaatikko-helper auto-update --channel edge\`; not a supported release."

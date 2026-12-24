@@ -2,6 +2,7 @@ import pathlib
 import re
 import subprocess
 import sys
+import tempfile
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -80,6 +81,21 @@ class Workflow(unittest.TestCase):
         head, jobs = self.text.split('\njobs:\n', 1)
         self.assertNotIn('concurrency:', head)
         self.assertIn('    concurrency:\n      group: helper-edge\n      cancel-in-progress: false\n', jobs)
+
+    def test_a_run_started_by_hand_publishes_only_main(self):
+        self.assertIn("(github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')", self.text)
+
+    def test_the_version_file_cannot_set_the_workflows_environment(self):
+        self.assertNotIn('GITHUB_ENV', self.text)
+        script = re.search(r'(?s)( +version\(\) \{.*?\n +\}\n)', self.text).group(1)
+        for content, ok in (('2026.12.24.1', True), ('2026.12.24.1\nPATH=/tmp', False), ('$(id)', False), ('', False)):
+            with self.subTest(content=content), tempfile.TemporaryDirectory() as directory:
+                (pathlib.Path(directory) / 'VERSION').write_text(content + '\n')
+                run = subprocess.run(['bash', '-c', 'set -euo pipefail\n' + script + 'V="$(version)"\necho "$V"'], cwd=directory,
+                                     env={'PATH': '/usr/bin:/bin', 'GITHUB_RUN_NUMBER': '7'}, capture_output=True, text=True, check=False)
+                self.assertEqual(run.returncode == 0, ok, run.stderr)
+                if ok:
+                    self.assertEqual(run.stdout, 'v2026.12.24.1.7\n')
 
     def test_builds_the_tested_commit(self):
         self.assertIn('ref: ${{ env.TESTED_SHA }}', self.text)
