@@ -4,10 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/ollisulopuisto/postilaatikko/internal/gmail"
-	"strings"
 
-	"github.com/ollisulopuisto/postilaatikko/internal/account"
-	"github.com/ollisulopuisto/postilaatikko/internal/certificate"
 	"github.com/ollisulopuisto/postilaatikko/internal/logging"
 	"github.com/ollisulopuisto/postilaatikko/internal/settings"
 	"github.com/ollisulopuisto/postilaatikko/internal/smtp"
@@ -504,6 +501,11 @@ func (a *App) SendReadReceipt(accountID, messageID string) error {
 		fromName = acc.Name
 	}
 
+	recipientEmail, err := smtp.ParseReceiptRecipient(msg.ReadReceiptTo)
+	if err != nil {
+		return err
+	}
+
 	// Build MDN message
 	mdnBytes, err := smtp.BuildMDN(msg, fromName, fromEmail, smtp.MDNDisplayed)
 	if err != nil {
@@ -513,7 +515,7 @@ func (a *App) SendReadReceipt(accountID, messageID string) error {
 	if a.syncEngine != nil {
 		c, apiErr := a.syncEngine.GmailClient(a.ctx, accountID)
 		if apiErr == nil {
-			if _, err = c.Send(a.ctx, mdnBytes, extractEmailFromHeader(msg.ReadReceiptTo)); err != nil {
+			if _, err = c.Send(a.ctx, mdnBytes, recipientEmail); err != nil {
 				return a.gmailMutationError(accountID, err)
 			}
 			return a.messageStore.MarkReadReceiptHandled(messageID)
@@ -522,33 +524,10 @@ func (a *App) SendReadReceipt(accountID, messageID string) error {
 		}
 	}
 
-	// Create SMTP config
-	smtpConfig := smtp.ClientConfig{
-		Host:          acc.SMTPHost,
-		Port:          acc.SMTPPort,
-		Username:      acc.Username,
-		Security:      smtp.SecurityType(acc.SMTPSecurity),
-		AuthMechanism: string(acc.EffectiveSMTPAuthMechanism()),
-		TLSConfig:     certificate.BuildTLSConfig(acc.SMTPHost, a.certStore),
-	}
-
-	// Handle authentication based on auth type
-	if acc.AuthType == account.AuthOAuth2 {
-		// Get valid OAuth token (refreshing if needed)
-		tokens, err := a.getValidOAuthToken(accountID)
-		if err != nil {
-			return fmt.Errorf("failed to get OAuth token: %w", err)
-		}
-		smtpConfig.AuthType = smtp.AuthTypeOAuth2
-		smtpConfig.AccessToken = tokens.AccessToken
-	} else {
-		// Default to password authentication
-		password, err := a.credStore.GetPassword(accountID)
-		if err != nil {
-			return fmt.Errorf("failed to get password: %w", err)
-		}
-		smtpConfig.AuthType = smtp.AuthTypePassword
-		smtpConfig.Password = password
+	// The same login as for sending mail; receipts used the reading server's.
+	smtpConfig, err := a.composeOps.smtpConfig(a.ctx, acc)
+	if err != nil {
+		return err
 	}
 
 	// Create SMTP client and connect
@@ -561,9 +540,6 @@ func (a *App) SendReadReceipt(accountID, messageID string) error {
 	if err := client.Login(); err != nil {
 		return fmt.Errorf("failed to authenticate to SMTP: %w", err)
 	}
-
-	// Extract recipient email
-	recipientEmail := extractEmailFromHeader(msg.ReadReceiptTo)
 
 	// Send the MDN
 	if err := client.SendMail(fromEmail, []string{recipientEmail}, mdnBytes); err != nil {
@@ -606,20 +582,4 @@ func (a *App) IgnoreReadReceipt(accountID, messageID string) error {
 		Msg("Read receipt ignored")
 
 	return nil
-}
-
-// extractEmailFromHeader extracts the email address from a header value
-// e.g., "John Doe <john@example.com>" -> "john@example.com"
-func extractEmailFromHeader(header string) string {
-	header = strings.TrimSpace(header)
-
-	// Check if it's in "Name <email>" format
-	if start := strings.Index(header, "<"); start != -1 {
-		if end := strings.Index(header, ">"); end > start {
-			return header[start+1 : end]
-		}
-	}
-
-	// Otherwise, assume it's just an email address
-	return header
 }

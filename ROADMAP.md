@@ -229,6 +229,14 @@ Owner: the pop-out took dozens of seconds and then came up empty. Fixed in code:
 
 All inboxes and single-folder search go through the helper's `/v1/conversations/search` (#617). Not verified against the owner's real helper; it needs a helper build with the same change.
 
+### Ideas from other mail clients (2026-12-24)
+
+Owner request: take the best from similar open projects and credit them (`docs/CREDITS.md`). Compared: Aerion v0.3.4-0.3.7, monday, Petrel, Velo.
+
+In review: the faults Aerion fixed in v0.3.7 that were still here (encrypted drafts saved readable, header injection and wrong login in read receipts, sign-in ended by a stray request). Already fixed here in another way: STARTTLS fallback, attachment decoding, certificate trust per host, calendar and contact logins sent to other hosts, S/MIME trust roots, print preview. Not compared yet: Aerion's OAuth ID token checks and grant removal, PGP protected headers, the random fallback key, the Linux socket folder, and its sync and calendar fixes.
+
+Next, after the owner has seen a mock: unsubscribe from a mailing list with one click (Petrel, Velo), and a reminder when nobody has replied (Velo, monday). Neither exists here. Worth a look later: Petrel's in-memory test mail server.
+
 ### Layers between hostile mail and the owner (2026-12-24)
 
 Done in 2026.12.24.2: attachments carry macOS's download mark; the mail frame runs only the app's own script and asks no server for anything while images are blocked; edge helpers are published only after green tests. The download mark is tested only on macOS, which CI does not run Go tests for on this package, and has not been tried in the app.
