@@ -45,9 +45,9 @@ func Lock(options Options) (Status, error) {
 		// SQLite sorts large results in a temporary file.
 		writable = append(writable, os.TempDir(), "/var/tmp")
 	}
-	rules := []landlock.Rule{
-		landlock.PathAccess(readOnly, readable...).IgnoreIfMissing(),
-		landlock.RWFiles("/dev/null").IgnoreIfMissing(),
+	rules := []landlock.Rule{landlock.RWFiles("/dev/null").IgnoreIfMissing()}
+	for _, path := range readable {
+		rules = append(rules, readRule(path))
 	}
 	for _, path := range writable {
 		rules = append(rules, writeRule(path))
@@ -73,6 +73,15 @@ func Lock(options Options) (Status, error) {
 	}
 	status.Calls = true
 	return status, nil
+}
+
+// readRule allows reading a directory with all it holds, or a single file. The
+// kernel refuses the whole lock if a file is given a directory's rights.
+func readRule(path string) landlock.Rule {
+	if info, err := os.Stat(path); err == nil && !info.IsDir() {
+		return landlock.PathAccess(unix.LANDLOCK_ACCESS_FS_READ_FILE, path).IgnoreIfMissing()
+	}
+	return landlock.PathAccess(readOnly, path).IgnoreIfMissing()
 }
 
 // writeRule is landlock.RWDirs without the right to run programs.

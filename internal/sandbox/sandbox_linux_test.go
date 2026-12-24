@@ -103,6 +103,9 @@ var checks = map[string]func(string) error{
 		if _, err := os.ReadFile(filepath.Join(dir, "certs", "file")); err != nil {
 			return fmt.Errorf("certificate: %w", err)
 		}
+		if _, err := os.ReadDir("/etc/ssl"); err != nil {
+			return fmt.Errorf("list certificates: %w", err)
+		}
 		if _, err := os.ReadFile("/etc/hosts"); err != nil {
 			return fmt.Errorf("system configuration: %w", err)
 		}
