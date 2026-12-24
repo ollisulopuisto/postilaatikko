@@ -48,6 +48,9 @@ test('deleting a virtual folder or a filter rule happens at once and can be undo
     assert.equal(await page.getByRole('alertdialog').count(),0,'nothing is asked first')
     assert.deepEqual(await names(),['vf-a','vf-c'])
     assert.equal(await row.count(),0,'the row is gone')
+    // Starring something else before Undo saves the favourites without the
+    // deleted folder; Undo must still bring its star back.
+    await page.locator('[data-virtual-folder-row]').filter({hasText:'Matkat'}).locator('button[aria-pressed]').click()
     // A failed Undo says so and can be tried again.
     await page.evaluate(()=>{window.failCreate=true})
     await page.getByRole('button',{name:'Kumoa',exact:true}).click()
@@ -55,7 +58,7 @@ test('deleting a virtual folder or a filter rule happens at once and can be undo
     await page.evaluate(()=>{window.failCreate=false})
     await page.getByRole('button',{name:'Yritä uudelleen',exact:true}).click()
     await row.waitFor({timeout:3000})
-    assert.equal(await star.getAttribute('aria-pressed'),'true','still a favourite')
+    await row.locator('button[aria-pressed="true"]').waitFor({timeout:3000}).catch(()=>assert.fail('still a favourite'))
     assert.deepEqual(await names(),['vf-a','vf-b','vf-c'],'back in its place')
     const {createdAt:_c,updatedAt:_u,...after}=await page.evaluate(()=>window.vfs.find(v=>v.id==='vf-b'))
     for(const [key,value] of Object.entries(JSON.parse(before))) assert.deepEqual(after[key],value,key)

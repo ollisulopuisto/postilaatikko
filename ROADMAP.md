@@ -370,6 +370,7 @@ Use the [task board](TASKS.md) for current claims and integration status; the [D
 
 ## Done
 
+- In review: Undo of a deleted virtual folder restores its star, badge and place even if other favourites changed in between. Found while looking into one failed run of `undoDelete.browser.test.mjs` on GitHub (2026-12-24). That run's own cause is not proven: thirteen runs here, slowed down or with late settings, did not repeat it.
 - **Reply extraction parsers (PRs #33/#34; developer foundation).** Conservative plain-text segmentation and DOM-based sanitized HTML segmentation share the accepted result schema. Combined email/views tests, vet and macOS app-package build pass. Service/cache wiring, reader UI and actual-mail fidelity checks remain subsequent work.
 - **Reply-extraction schema and fixture corpus (PR #30; developer foundation).** Shared block/status/source-range validation and 22 synthetic text/HTML fixtures. No parser or conversation-reader UI is implemented by this change.
 - **Virtual-folder timestamp/subject query repair (PR #32; unreleased).** Normalize legacy Go timestamps for windowed list/search/count/unread queries and tolerate NULL subjects. Affected Go tests/vet and macOS app-package build pass. Actual mailbox verification and header-refresh/exclude-mode follow-ups remain open.

@@ -121,6 +121,26 @@ export function addQuickEntry(state: NavigationCards, id: string): NavigationCar
   if (state.quick.includes(id) || state.quick.length >= 10) return state
   return { ...state, quick: [...state.quick, id] }
 }
+/** Where an entry sits: its card, its star and its badge. Kept while a deleted
+ * entry can still be undone, because any other change saves the layout without it. */
+export interface EntryPlace { card: string; index: number; quick: number; badge?: QuickBadge }
+export function entryPlace(state: NavigationCards, id: string): EntryPlace {
+  const card = state.cards.find(c => c.entries.includes(id))
+  return { card: card?.id ?? '', index: card?.entries.indexOf(id) ?? 0, quick: state.quick.indexOf(id), badge: state.badges[id] }
+}
+/** Puts back what was lost; the same state object means nothing was. */
+export function putBackEntry(state: NavigationCards, id: string, place: EntryPlace): NavigationCards {
+  let next = state
+  const now = entryPlace(state, id)
+  if (now.card !== place.card || now.index !== place.index) next = moveEntry(next, id, place.card, place.index)
+  if (place.quick >= 0 && now.quick < 0 && next.quick.length < 10) {
+    const quick = [...next.quick]
+    quick.splice(place.quick, 0, id)
+    next = { ...next, quick }
+  }
+  if (place.badge && !now.badge) next = setQuickBadge(next, id, place.badge)
+  return next
+}
 export function matchVirtualFolders<T extends { name: string }>(folders: T[], query: string): T[] {
   const q = query.trim().toLowerCase()
   return q ? folders.filter(f => f.name.toLowerCase().includes(q)) : folders

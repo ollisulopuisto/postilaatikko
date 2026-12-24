@@ -4,7 +4,7 @@ import ts from 'typescript'
 import { readFile } from 'node:fs/promises'
 const source = await readFile(new URL('../src/lib/sidebar/cards.ts', import.meta.url), 'utf8')
 const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } })
-const { normalizeCards, moveEntry, moveCard, moveQuickEntry, quickEntries, shortcutIndex, isCurrentEntry } = await import(`data:text/javascript;base64,${Buffer.from(outputText).toString('base64')}`)
+const { normalizeCards, moveEntry, moveCard, moveQuickEntry, quickEntries, shortcutIndex, isCurrentEntry, entryPlace, putBackEntry } = await import(`data:text/javascript;base64,${Buffer.from(outputText).toString('base64')}`)
 const entries = [{ id: 'inboxes', kind: 'inboxes', name: 'All Inboxes' }, { id: 'sent', kind: 'system', name: 'Sent', folderType: 'sent' }, { id: 'folder:a:f', kind: 'folder', accountId: 'a', folderId: 'f', name: 'Work', path: 'Work' }]
 test('migration groups inboxes, system folders and pins with apps off', () => {
   const state = normalizeCards('', entries)
@@ -103,4 +103,24 @@ test('the rail highlights the favorite that is the current view (owner 2026-12-1
   assert.equal(isCurrentEntry(entries[1], at('unified', 'sent')), true)
   assert.equal(isCurrentEntry(entries[1], at('unified', 'inbox')), false)
   assert.equal(isCurrentEntry(entries[1], at(null, null)), false)
+})
+
+test('an entry that is deleted and brought back keeps its star, badge and place', () => {
+  const virtual = id => ({ id: `virtual:${id}`, kind: 'virtual', folderId: id, name: id })
+  const all = [...entries, virtual('a'), virtual('b'), virtual('c')]
+  const before = normalizeCards(JSON.stringify({ quick: ['inboxes', 'virtual:b', 'sent'], badges: { 'virtual:b': { text: 'LA' } } }), all)
+  const place = entryPlace(before, 'virtual:b')
+  // Any other change while it is gone saves the layout without it.
+  const without = normalizeCards(JSON.stringify(before), all.filter(e => e.id !== 'virtual:b'))
+  const saved = JSON.stringify({ ...without, quick: [...without.quick, 'virtual:c'] })
+  const back = putBackEntry(normalizeCards(saved, all), 'virtual:b', place)
+  assert.deepEqual(back.quick, ['inboxes', 'virtual:b', 'sent', 'virtual:c'])
+  assert.deepEqual(back.badges, { 'virtual:b': { text: 'LA' } })
+  assert.deepEqual(back.cards.find(c => c.id === 'virtual').entries, before.cards.find(c => c.id === 'virtual').entries)
+  // Nothing was lost: nothing changes. Not a favourite: it does not become one.
+  assert.equal(putBackEntry(before, 'virtual:b', place), before)
+  assert.deepEqual(putBackEntry(before, 'virtual:a', entryPlace(before, 'virtual:a')).quick, before.quick)
+  // A rail filled up meanwhile keeps what the user put there.
+  const full = { ...before, quick: Array.from({ length: 10 }, (_, i) => `x${i}`) }
+  assert.deepEqual(putBackEntry(full, 'virtual:b', place).quick, full.quick)
 })
