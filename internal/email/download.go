@@ -13,7 +13,9 @@ import (
 
 	gomessage "github.com/emersion/go-message"
 	msgcharset "github.com/emersion/go-message/charset"
+	"github.com/ollisulopuisto/postilaatikko/internal/logging"
 	"github.com/ollisulopuisto/postilaatikko/internal/message"
+	"github.com/ollisulopuisto/postilaatikko/internal/platform"
 	"golang.org/x/text/encoding/htmlindex"
 )
 
@@ -331,7 +333,9 @@ func (d *AttachmentDownloader) SaveAttachmentToDirectory(att *message.Attachment
 			_ = root.Remove(name)
 			return "", closeErr
 		}
-		return filepath.Join(directory, name), nil
+		saved := filepath.Join(directory, name)
+		markSaved(saved)
+		return saved, nil
 	}
 	return "", fmt.Errorf("no unused attachment filename available")
 }
@@ -408,7 +412,18 @@ func (d *AttachmentDownloader) SaveAttachment(att *message.Attachment, content [
 	if closeErr != nil {
 		return "", fmt.Errorf("failed to close attachment: %w", closeErr)
 	}
+	markSaved(savePath)
 	return savePath, nil
+}
+
+// markSaved marks a saved attachment as downloaded. Some network and USB disks
+// cannot hold the mark; the file the user asked for is kept there anyway, and
+// opening it from the app tries again and refuses without the mark.
+func markSaved(path string) {
+	if err := platform.MarkDownloaded(path); err != nil {
+		log := logging.WithComponent("attachments")
+		log.Warn().Err(err).Msg("Saved an attachment without the download mark")
+	}
 }
 
 // ExtractUniqueAttachmentContent refuses filename-only fallback unless the
