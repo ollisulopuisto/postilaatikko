@@ -412,6 +412,9 @@ func (a *App) readerMethods() map[string]any {
 		"SetStripTrackingParams":               a.SetStripTrackingParams,
 		"Star":                                 a.Star,
 		"TrashWithUndo":                        a.TrashWithUndo,
+		"GetUnsubscribe":                       a.GetUnsubscribe,
+		"Unsubscribe":                          a.Unsubscribe,
+		"GetInboxIDsFromSameSender":            a.GetInboxIDsFromSameSender,
 		"UndoOperation":                        a.UndoOperation,
 		"Unstar":                               a.Unstar,
 	}

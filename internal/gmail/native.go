@@ -13,7 +13,7 @@ import (
 	"time"
 )
 
-var metadataHeaders = []string{"Message-ID", "Subject", "From", "Date", "To", "Cc", "Bcc", "Reply-To", "In-Reply-To", "References", "Content-Type", "Disposition-Notification-To", "List-Id", "List-Unsubscribe", "List-Post", "Precedence", "Auto-Submitted", "Sender", "X-Auto-Response-Suppress"}
+var metadataHeaders = []string{"Message-ID", "Subject", "From", "Date", "To", "Cc", "Bcc", "Reply-To", "In-Reply-To", "References", "Content-Type", "Disposition-Notification-To", "List-Id", "List-Unsubscribe", "List-Unsubscribe-Post", "List-Post", "Precedence", "Auto-Submitted", "Sender", "X-Auto-Response-Suppress"}
 
 type wireMessage struct {
 	ID           string   `json:"id"`

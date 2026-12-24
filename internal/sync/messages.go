@@ -1071,7 +1071,7 @@ func (e *Engine) fetchMessageHeaders(ctx context.Context, client *imapclient.Cli
 			references = e.extractReferences(headerBytes)
 			m.ReadReceiptTo = e.extractDispositionNotificationTo(headerBytes)
 			m.InboxCategory = classifyInboxCategory(headerBytes, m)
-			m.ListID = extractListID(headerBytes)
+			readListHeaders(m, headerBytes)
 		}
 
 		// Store references as JSON array

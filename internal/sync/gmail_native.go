@@ -217,7 +217,7 @@ func (e *Engine) cacheGmailMetadata(accountID, folderID string, items []gmail.Me
 		}
 		header.WriteString("\r\n")
 		m.InboxCategory = classifyInboxCategory([]byte(header.String()), m)
-		m.ListID = extractListID([]byte(header.String()))
+		readListHeaders(m, []byte(header.String()))
 
 		refs, _ := json.Marshal(strings.Fields(item.References))
 		m.References = string(refs)

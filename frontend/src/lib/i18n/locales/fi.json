@@ -487,6 +487,18 @@
     "copyEmail": "Kopioi sähköpostiosoite napsauttamalla",
     "copySource": "Kopioi lähdekoodi",
     "readReceiptRequested": "Lähettäjä pyysi lukukuittausta.",
+    "unsubscribe": "Peru tilaus",
+    "unsubscribeSent": "Pyyntö lähetetty",
+    "unsubscribeSentTo": "Perumispyyntö lähetetty: {name}.",
+    "unsubscribeFailed": "Perumispyynnön lähettäminen epäonnistui",
+    "openUnsubscribePage": "Avaa sivu",
+    "archiveFromSender": "{count, plural, one {Arkistoi lähettäjän viesti} other {Arkistoi lähettäjän # viestiä}}",
+    "archivedFromSender": "{count, plural, one {# viesti arkistoitu} other {# viestiä arkistoitu}}",
+    "unsubscribeHow": {
+      "oneClick": "Pyytää listaa lopettamaan viestien lähettämisen",
+      "mail": "Lähettää listalle perumisviestin",
+      "page": "Avaa listan perumissivun"
+    },
     "sendReceipt": "Lähetä kuittaus",
     "ignoreReceipt": "Ohita",
     "sendingReadReceipt": "Lähetetään lukukuittausta...",

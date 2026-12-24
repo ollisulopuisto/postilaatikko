@@ -233,9 +233,14 @@ All inboxes and single-folder search go through the helper's `/v1/conversations/
 
 Owner request: take the best from similar open projects and credit them (`docs/CREDITS.md`). Compared: Aerion v0.3.4-0.3.7, monday, Petrel, Velo.
 
-In review: the faults Aerion fixed in v0.3.7 that were still here (encrypted drafts saved readable, header injection and wrong login in read receipts, sign-in ended by a stray request). Already fixed here in another way: STARTTLS fallback, attachment decoding, certificate trust per host, calendar and contact logins sent to other hosts, S/MIME trust roots, print preview. Not compared yet: Aerion's OAuth ID token checks and grant removal, PGP protected headers, the random fallback key, the Linux socket folder, and its sync and calendar fixes.
+Done after 2026.12.24.3 (#683): the faults Aerion fixed in v0.3.7 that were still here (encrypted drafts saved readable, header injection and wrong login in read receipts, sign-in ended by a stray request). Already fixed here in another way: STARTTLS fallback, attachment decoding, certificate trust per host, calendar and contact logins sent to other hosts, S/MIME trust roots, print preview. Not compared yet: Aerion's OAuth ID token checks and grant removal, PGP protected headers, the random fallback key, the Linux socket folder, and its sync and calendar fixes.
 
-Next, after the owner has seen a mock: unsubscribe from a mailing list with one click (Petrel, Velo), and a reminder when nobody has replied (Velo, monday). Neither exists here. Worth a look later: Petrel's in-memory test mail server.
+The owner approved a mock of two features on 2026-12-24:
+
+- In review: unsubscribe from a mailing list (Petrel). Tested with invented lists only, never against a real one. Known limits: an ad blocker's DNS can block a list's address, and then the app offers its page instead; a list that answers with a redirect counts as failed, as RFC 8058 says; the mail's DKIM signature is not checked before the link is offered.
+- Next: a reminder when nobody has replied (Velo, monday).
+
+Worth a look later: Petrel's in-memory test mail server.
 
 ### Building the Apple silicon app on Intel machines (2026-12-24)
 

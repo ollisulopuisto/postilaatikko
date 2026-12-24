@@ -487,6 +487,18 @@
     "copyEmail": "Click to copy email address",
     "copySource": "Copy source",
     "readReceiptRequested": "The sender requested a read receipt.",
+    "unsubscribe": "Unsubscribe",
+    "unsubscribeSent": "Request sent",
+    "unsubscribeSentTo": "Unsubscribe request sent to {name}.",
+    "unsubscribeFailed": "Could not send the unsubscribe request",
+    "openUnsubscribePage": "Open page",
+    "archiveFromSender": "{count, plural, one {Archive the sender’s message} other {Archive the sender’s # messages}}",
+    "archivedFromSender": "{count, plural, one {# message archived} other {# messages archived}}",
+    "unsubscribeHow": {
+      "oneClick": "Asks the list to stop sending you mail",
+      "mail": "Sends an unsubscribe message to the list",
+      "page": "Opens the list’s unsubscribe page"
+    },
     "sendReceipt": "Send Receipt",
     "ignoreReceipt": "Ignore",
     "sendingReadReceipt": "Sending read receipt...",

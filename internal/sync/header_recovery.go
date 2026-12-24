@@ -133,7 +133,7 @@ func (e *Engine) recoverFailedHeaderBatch(ctx context.Context, client *imapclien
 			}
 			m.ReadReceiptTo = e.extractDispositionNotificationTo(headerBytes)
 			m.InboxCategory = classifyInboxCategory(headerBytes, m)
-			m.ListID = extractListID(headerBytes)
+			readListHeaders(m, headerBytes)
 		}
 
 		if err := e.messageStore.Upsert(m); err != nil {

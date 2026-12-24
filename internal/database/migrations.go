@@ -2205,4 +2205,13 @@ var migrations = []Migration{
  ALTER TABLE identities ADD COLUMN encrypted_smtp_password TEXT;
  ALTER TABLE identities ADD COLUMN smtp_password_storage TEXT NOT NULL DEFAULT '';
  `},
+	// How to leave the mailing list a newsletter came from. A row with empty
+	// values means its headers were read and say nothing.
+	{Version: 93, SQL: `
+ CREATE TABLE IF NOT EXISTS message_unsubscribe (
+   message_id TEXT PRIMARY KEY REFERENCES messages(id) ON DELETE CASCADE,
+   list TEXT NOT NULL DEFAULT '',
+   post TEXT NOT NULL DEFAULT ''
+ );
+ `},
 }

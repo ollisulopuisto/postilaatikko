@@ -762,6 +762,10 @@ export function GetImageAllowlist() {
   return window['go']['app']['App']['GetImageAllowlist']();
 }
 
+export function GetInboxIDsFromSameSender(arg1) {
+  return window['go']['app']['App']['GetInboxIDsFromSameSender'](arg1);
+}
+
 export function GetInlineAttachments(arg1) {
   return window['go']['app']['App']['GetInlineAttachments'](arg1);
 }
@@ -1104,6 +1108,10 @@ export function GetUnifiedInboxCount(arg1) {
 
 export function GetUnifiedInboxUnreadCount() {
   return window['go']['app']['App']['GetUnifiedInboxUnreadCount']();
+}
+
+export function GetUnsubscribe(arg1) {
+  return window['go']['app']['App']['GetUnsubscribe'](arg1);
 }
 
 export function GetVirtualFolderCachedView(arg1) {
@@ -2080,6 +2088,10 @@ export function UnsnoozeConversationWithUndo(arg1, arg2) {
 
 export function Unstar(arg1) {
   return window['go']['app']['App']['Unstar'](arg1);
+}
+
+export function Unsubscribe(arg1, arg2, arg3) {
+  return window['go']['app']['App']['Unsubscribe'](arg1, arg2, arg3);
 }
 
 export function UnsubscribeFolder(arg1, arg2) {

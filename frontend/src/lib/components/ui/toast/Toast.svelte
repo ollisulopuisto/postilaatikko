@@ -22,21 +22,25 @@
     warning: 'text-[#f5bd47]'
   }
 
+  // The card is narrow: a long action beside the message would leave no room
+  // for the message, so it goes below.
+  const below = $derived((toast.actions ?? []).reduce((sum, action) => sum + action.label.length, 0) > 16)
+
 </script>
 
 <div
-  class="toast-card flex min-h-11 items-center gap-2.5 rounded-lg px-3.5 py-2 animate-slide-in"
+  class="toast-card flex {below ? 'flex-wrap gap-y-1' : ''} min-h-11 items-center gap-2.5 rounded-lg px-3.5 py-2 animate-slide-in"
   role="alert"
 >
   <Icon icon={icons[toast.type]} class="h-[18px] w-[18px] flex-shrink-0 {colors[toast.type]}" />
 
-  <p class="min-w-0 flex-1 {toast.type === 'error' ? 'whitespace-normal break-words' : 'truncate'} text-sm font-medium tracking-[-0.01em] text-white/85">{toast.message}</p>
+  <p class="min-w-0 flex-1 {toast.type === 'error' || below ? 'whitespace-normal break-words' : 'truncate'} text-sm font-medium tracking-[-0.01em] text-white/85">{toast.message}</p>
 
   {#if toast.actions && toast.actions.length > 0}
-    <div class="flex shrink-0 items-center border-l border-white/[0.12] pl-3">
+    <div class="flex items-center {below ? 'basis-full pl-[26px]' : 'shrink-0 border-l border-white/[0.12] pl-3'}">
       {#each toast.actions as action (action.label)}
         <button
-          class="rounded px-0.5 py-0.5 text-xs font-semibold uppercase tracking-wide text-[#2296f3] transition-colors hover:text-[#55b4ff] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2296f3]/70"
+          class="rounded px-0.5 py-0.5 text-left text-xs font-semibold uppercase tracking-wide text-[#2296f3] transition-colors hover:text-[#55b4ff] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2296f3]/70"
           onclick={action.onClick}
         >
           {action.label}
