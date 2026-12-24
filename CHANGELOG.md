@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Helper: automatic updates from `main` (the edge channel) are published only after all tests pass for that version, and only when the helper itself changed.
 - Mac: attachments you open or save are marked as downloaded, as in a browser, so macOS checks a program inside one before it runs for the first time.
 
 ## Postilaatikko 2026.12.24.1
