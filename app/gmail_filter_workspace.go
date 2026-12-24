@@ -224,6 +224,7 @@ func (a *App) authorizeNativeGmailWorkspace(workspace, accountID string, openURL
 		return fmt.Errorf("unexpected helper authorization context")
 	}
 
+	listener.Expect(u.Query().Get("state"))
 	openURL(reply.Email, reply.AuthURL)
 	callback, err := listener.WaitForCallback(a.ctx)
 	if err != nil {

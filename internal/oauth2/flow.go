@@ -134,6 +134,7 @@ func (m *Manager) startAuthFlowInternal(ctx context.Context, providerName string
 		redirectHost = "localhost"
 	}
 	callbackServer := NewCallbackServer()
+	callbackServer.Expect(state)
 	port, err := callbackServer.Start(ctx, redirectHost)
 	if err != nil {
 		return "", fmt.Errorf("failed to start callback server: %w", err)
