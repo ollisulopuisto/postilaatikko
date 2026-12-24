@@ -231,7 +231,7 @@ All inboxes and single-folder search go through the helper's `/v1/conversations/
 
 ### Building the Apple silicon app on Intel machines (2026-12-24)
 
-The macOS release of 2026.12.24.2 was never finished: in three tries GitHub had no free Apple silicon machine, so only the Intel app was built and the update is not offered. In review: releases and manual builds make both apps on `macos-26-intel`. A test build opened its window and quit normally on an Apple silicon Mac; what the window showed was not seen. The signing-password check moved to the same machines. Tests on `main` still use `macos-latest`, because they should run on the processor most Macs have.
+The macOS release of 2026.12.24.2 was never finished: in three tries GitHub had no free Apple silicon machine, so only the Intel app was built and the update is not offered. From 2026.12.24.3, releases and manual builds make both apps on `macos-26-intel`. A test build opened its window and quit normally on an Apple silicon Mac; what the window showed was not seen. The signing-password check moved to the same machines. Tests on `main` still use `macos-latest`, because they should run on the processor most Macs have.
 
 ### Layers between hostile mail and the owner (2026-12-24)
 
