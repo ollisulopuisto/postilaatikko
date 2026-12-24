@@ -237,6 +237,10 @@ In review: the faults Aerion fixed in v0.3.7 that were still here (encrypted dra
 
 Next, after the owner has seen a mock: unsubscribe from a mailing list with one click (Petrel, Velo), and a reminder when nobody has replied (Velo, monday). Neither exists here. Worth a look later: Petrel's in-memory test mail server.
 
+### Building the Apple silicon app on Intel machines (2026-12-24)
+
+The macOS release of 2026.12.24.2 was never finished: in three tries GitHub had no free Apple silicon machine, so only the Intel app was built and the update is not offered. From 2026.12.24.3, releases and manual builds make both apps on `macos-26-intel`. A test build opened its window and quit normally on an Apple silicon Mac; what the window showed was not seen. The signing-password check moved to the same machines. Tests on `main` still use `macos-latest`, because they should run on the processor most Macs have.
+
 ### Layers between hostile mail and the owner (2026-12-24)
 
 Done in 2026.12.24.2: attachments carry macOS's download mark; the mail frame runs only the app's own script and asks no server for anything while images are blocked; edge helpers are published only after green tests. The download mark is tested only on macOS, which CI does not run Go tests for on this package, and has not been tried in the app.

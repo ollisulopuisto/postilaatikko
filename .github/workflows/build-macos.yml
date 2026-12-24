@@ -40,8 +40,8 @@ concurrency:
 jobs:
   build:
     if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.draft_release) }}
-    # Keep the app and bundled CGO/keychain helper native to the selected CPU.
-    runs-on: ${{ inputs.architecture == 'amd64' && 'macos-26-intel' || 'macos-latest' }}
+    # Manual builds use the same Intel machines as releases, for both processors.
+    runs-on: ${{ github.event_name == 'workflow_dispatch' && 'macos-26-intel' || 'macos-latest' }}
     timeout-minutes: 25
     env:
       GOARCH: ${{ inputs.architecture || 'arm64' }}
@@ -106,6 +106,8 @@ jobs:
         run: scripts/sparkle_env.sh
       - name: Build macOS app
         run: make build
+      - name: Check that the app is built for the right processor
+        run: python3 scripts/check_macos_arch.py build/bin/postilaatikko.app "$GOARCH"
       - name: Sign app with Developer ID
         env:
           APPLE_SIGNING_IDENTITY: "Developer ID Application: Olli Sulopuisto (LWSR8T5392)"

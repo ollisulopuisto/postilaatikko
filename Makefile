@@ -102,7 +102,7 @@ ifneq ($(SPARKLE_FRAMEWORK),)
 	/usr/libexec/PlistBuddy -c "Add :SUPublicEDKey string $(SPARKLE_PUBLIC_KEY)" -c "Add :SUEnableAutomaticChecks bool true" build/bin/postilaatikko.app/Contents/Info.plist
 endif
 	@echo "Building the Send Later helper..."
-	go build -trimpath -ldflags="-s -w -X main.version=v$(shell cat VERSION)" -o build/bin/postilaatikko.app/Contents/MacOS/postilaatikko-helper ./cmd/postilaatikko-helper
+	CGO_ENABLED=1 go build -trimpath -ldflags="-s -w -X main.version=v$(shell cat VERSION)" -o build/bin/postilaatikko.app/Contents/MacOS/postilaatikko-helper ./cmd/postilaatikko-helper
 	@echo "Ad-hoc signing postilaatikko.app (required for macOS notifications)..."
 	codesign --force --deep --sign - build/bin/postilaatikko.app
 else ifeq ($(UNAME_S),Linux)
