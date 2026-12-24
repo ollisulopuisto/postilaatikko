@@ -3,7 +3,7 @@
   import { onMount, onDestroy, tick, untrack } from 'svelte'
   import Icon from '@iconify/svelte'
   // @ts-ignore - wailsjs bindings
-  import { ArchiveWithUndo, GetReaderIdentityEmails, GetIdentities, GetConversation, GetReadReceiptResponsePolicy, SendReadReceipt, IgnoreReadReceipt, ProcessSMIMEMessage, ProcessPGPMessage, FetchMessageBodyForAccount, PrintHTML, GetInlineAttachmentsForAccount, GetMessageAttachments } from '../../../../wailsjs/go/app/App'
+  import { GetReaderIdentityEmails, GetIdentities, GetConversation, GetReadReceiptResponsePolicy, SendReadReceipt, IgnoreReadReceipt, ProcessSMIMEMessage, ProcessPGPMessage, FetchMessageBodyForAccount, PrintHTML, GetInlineAttachmentsForAccount, GetMessageAttachments } from '../../../../wailsjs/go/app/App'
   import { archiveAndMarkReadWithUndo, archiveWithUndo, moveWithUndo } from '$lib/actions/actingFolder'
   // @ts-ignore - wailsjs bindings
   import { MoveToInboxWithUndo, GetAccounts, CopyToFolder, MarkAsRead, MarkAsUnread, Star, Unstar, TrashWithUndo, MarkAsSpamWithUndo, MarkAsNotSpamWithUndo, DeletePermanently, ResolveMailActionTarget, UndoOperation } from '../../../../wailsjs/go/app/App'
@@ -1420,7 +1420,8 @@
     const open = conversation?.messages?.some(m => messageIds.includes(m.id)) ?? false
     try {
       await runArchiveMutation(messageIds, async () => {
-        const result = await ArchiveWithUndo(messageIds)
+        // These are the inbox's messages, whichever folder is open.
+        const result = await archiveWithUndo(messageIds, '')
         if (result.coalesced) return
         publishUndoOperationCreated(result.operationId, messageIds, 'archive')
         showUndoableSuccess($_('viewer.archivedFromSender', { values: { count: messageIds.length } }), result.operationId)
