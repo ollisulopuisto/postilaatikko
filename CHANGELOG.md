@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Mac: attachments you open or save are marked as downloaded, as in a browser, so macOS checks a program inside one before it runs for the first time.
+
 ## Postilaatikko 2026.12.24.1
 
 - **Mail opens much faster over the network.** The app used to ask the helper nine or more questions in a row for each mail; now it asks one. In a test with a helper 70 ms away, a mail opened in 126 ms instead of 675, and in 70 ms if you point at it first. Needs both this app and an updated helper.

@@ -575,6 +575,12 @@ func (a *App) openFile(path string) error {
 		return platform.PortalOpenFile(path)
 	}
 
+	// Files saved by an older version have no mark yet. Without one macOS would
+	// run a program unchecked, so a file that cannot be marked is not opened.
+	if err := platform.MarkDownloaded(path); err != nil {
+		return err
+	}
+
 	var cmd *exec.Cmd
 
 	switch runtime.GOOS {
