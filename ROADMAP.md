@@ -233,7 +233,7 @@ All inboxes and single-folder search go through the helper's `/v1/conversations/
 
 In review: attachments carry macOS's download mark; the mail frame runs only the app's own script and asks no server for anything while images are blocked; edge helpers are published only after green tests. The download mark is tested only on macOS, which CI does not run Go tests for on this package, and has not been tried in the app.
 
-Next, in order: (1) in review: the helper locks itself to its own files, cannot start programs and cannot reach local sockets (Landlock and seccomp; systemd's file options had no effect in the owner's user service); (2) the desktop cleans a mail's HTML again when a helper sent it, measured so that opening stays fast; (3) reading and cleaning mail moves to a process without network, keys or mailbox access. (3) is a larger job and comes last. Also open: pinning CI actions to exact versions.
+Next, in order: (1) in review: the helper locks itself to its own files, cannot start programs and cannot reach local sockets (Landlock and seccomp; systemd's file options had no effect in the owner's user service); (2) in review: the desktop cleans HTML again when a helper sent it (mail, reply blocks, prepared replies, drafts, signatures; about 3 ms per 100 kB). Until then Gmail mail was stored uncleaned; without a helper, Gmail mail stored before this change is still shown as stored, behind the mail frame's own limits; (3) reading and cleaning mail moves to a process without network, keys or mailbox access. (3) is a larger job and comes last. Also open: pinning CI actions to exact versions.
 
 ### Release-baseline checkpoint
 
