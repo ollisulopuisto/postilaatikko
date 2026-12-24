@@ -4,6 +4,7 @@
 
 - Opening a mail no longer fetches small icons for its links from Google. While images are blocked, showing a mail contacts no outside server.
 - Only the app's own script can run in the frame that shows a mail, as a second barrier behind the cleaning of its HTML.
+- Helper: automatic updates from `main` (the edge channel) are published only after all tests pass for that version, and only when the helper itself changed.
 
 ## Postilaatikko 2026.12.24.1
 
