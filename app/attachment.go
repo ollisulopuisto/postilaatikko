@@ -577,7 +577,7 @@ func (a *App) openFile(path string) error {
 
 	// Files saved by an older version have no mark yet. Without one macOS would
 	// run a program unchecked, so a file that cannot be marked is not opened.
-	if err := platform.MarkDownloaded(path); err != nil {
+	if err := platform.EnsureMarkedDownloaded(path); err != nil {
 		return err
 	}
 

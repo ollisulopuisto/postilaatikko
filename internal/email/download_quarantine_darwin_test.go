@@ -20,8 +20,12 @@ func TestSavedAttachmentsAreMarkedAsDownloaded(t *testing.T) {
 	d := NewAttachmentDownloader(filepath.Join(dir, "cache"))
 	att := &message.Attachment{MessageID: "message-1", Filename: "tool.dmg"}
 	chosen := filepath.Join(dir, "chosen.dmg")
-	// Save As over an existing, unmarked file.
+	// Save As over a file the user has approved: the approval was for the old
+	// content and must not pass to the new one.
 	if err := os.WriteFile(chosen, []byte("old"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := unix.Setxattr(chosen, "com.apple.quarantine", []byte("00c1;00000000;Safari;"), 0); err != nil {
 		t.Fatal(err)
 	}
 	save := map[string]func() (string, error){
