@@ -94,6 +94,7 @@ Eterno Mail only connects to services you explicitly configure:
 - Google APIs (if you use Gmail)
 - Microsoft APIs (if you use Outlook/Microsoft 365)
 - CardDAV servers (if you configure contact sync)
+- A mailing list's own server, only when you choose to unsubscribe from that list. The request carries the address the list put in its mail and nothing else; the server also sees your IP address, as with any web page
 
 We do not integrate with any advertising networks, analytics services, or other third-party data collectors.
 

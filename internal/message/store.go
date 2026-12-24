@@ -879,7 +879,7 @@ func (s *Store) Get(id string) (*Message, error) {
 		       smime_encrypted, (smime_raw_body IS NOT NULL) as has_smime,
 		       pgp_status, pgp_signer_email, pgp_signer_key_id,
 		       pgp_encrypted, (pgp_raw_body IS NOT NULL) as has_pgp,
-		       received_at
+		       received_at, COALESCE(inbox_category, '')
 		FROM messages
 		WHERE id = ?
 	`
@@ -901,7 +901,7 @@ func (s *Store) Get(id string) (*Message, error) {
 		&m.SMIMEEncrypted, &m.HasSMIME,
 		&pgpStatus, &pgpSignerEmail, &pgpSignerKeyID,
 		&m.PGPEncrypted, &m.HasPGP,
-		&receivedAtStr,
+		&receivedAtStr, &m.InboxCategory,
 	)
 	if err == sql.ErrNoRows {
 		return nil, nil
@@ -2324,7 +2324,7 @@ func (s *Store) GetConversation(threadID, folderID string) (*Conversation, error
 		       m.smime_encrypted, (m.smime_raw_body IS NOT NULL) as has_smime,
 		       m.pgp_status, m.pgp_signer_email, m.pgp_signer_key_id,
 		       m.pgp_encrypted, (m.pgp_raw_body IS NOT NULL) as has_pgp,
-		       m.received_at
+		       m.received_at, COALESCE(m.inbox_category, '')
 		FROM messages m
 		INNER JOIN folders f ON m.folder_id = f.id
 		WHERE m.account_id = ? AND (
@@ -2361,7 +2361,7 @@ func (s *Store) GetConversation(threadID, folderID string) (*Conversation, error
 			&m.SMIMEEncrypted, &m.HasSMIME,
 			&pgpStatus, &pgpSignerEmail, &pgpSignerKeyID,
 			&m.PGPEncrypted, &m.HasPGP,
-			&receivedAtStr,
+			&receivedAtStr, &m.InboxCategory,
 		)
 		if err != nil {
 			return nil, fmt.Errorf("failed to scan message: %w", err)

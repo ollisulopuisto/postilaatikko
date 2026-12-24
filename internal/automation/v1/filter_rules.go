@@ -46,6 +46,10 @@ func MountFilterRuleRoutes(mux RouteMux, ops FilterRuleOperations, requireCap fu
 			ApplyFilterRuleToExisting(string) (int, error)
 			GetMessageListID(string) (string, error)
 		})
+		if lists, has := ops.(mailingListOperations); has && (req.Operation == OperationUnsubscribe || req.Operation == OperationSameSender) {
+			serveMailingList(w, r, lists, req)
+			return
+		}
 		if !ok {
 			writeFilterRuleError(w, r, 501, CodeInternal, "Filter evaluation unavailable")
 			return

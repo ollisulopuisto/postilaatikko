@@ -14,6 +14,7 @@
   import MessageSourceDialog from './MessageSourceDialog.svelte'
   import AttachmentList from './AttachmentList.svelte'
   import ConversationMessage from './ConversationMessage.svelte'
+  import UnsubscribeLink from './UnsubscribeLink.svelte'
   import FindBox from './FindBox.svelte'
   import { messageFind } from './messageFind.svelte'
   import InlineReply from './InlineReply.svelte'
@@ -1409,6 +1410,29 @@
     }
   }
 
+  // Mailing-list mail, outside the folders where answering only tells a
+  // spammer that the address is read.
+  function canUnsubscribe(msg: messageModels.Message): boolean {
+    return msg.inboxCategory === 'news' && !msg.isDraft && !isSpamFolder && !isTrashFolder
+  }
+
+  async function archiveFromSender(messageIds: string[]) {
+    const open = conversation?.messages?.some(m => messageIds.includes(m.id)) ?? false
+    try {
+      await runArchiveMutation(messageIds, async () => {
+        // These are the inbox's messages, whichever folder is open.
+        const result = await archiveWithUndo(messageIds, '')
+        if (result.coalesced) return
+        publishUndoOperationCreated(result.operationId, messageIds, 'archive')
+        showUndoableSuccess($_('viewer.archivedFromSender', { values: { count: messageIds.length } }), result.operationId)
+        if (open) onActionComplete?.(true)
+      })
+    } catch (err) {
+      console.error('Archive from sender failed:', err)
+      toasts.error($_('toast.failedToArchive'))
+    }
+  }
+
   async function handleArchiveAndMarkRead() {
     if (!conversation?.messages) return
     let messageIds = conversation.messages.map(m => m.id)
@@ -2261,6 +2285,10 @@
 
 </script>
 
+{#snippet unsubscribeLink(msg: messageModels.Message)}
+  <UnsubscribeLink messageId={msg.id} accountId={msg.accountId || accountId || ''} sender={msg.fromName || msg.fromEmail} recipients={`${msg.toList || ''}${msg.ccList || ''}`} onArchive={archiveFromSender} />
+{/snippet}
+
 <div data-native-context={JSON.stringify([accountId,folderId,threadId,focusedMessageId,isViewerVisible,nativeOwnsMailActions])} class="flex flex-col h-full {isFlashing ? 'pane-focus-flash' : ''}">
   {#if !threadId}
     <!-- No conversation selected -->
@@ -2421,6 +2449,7 @@
                         <Icon icon="lucide:chevron-down" class="h-3.5 w-3.5" />
                       </span>
                     </button>
+                    {#if canUnsubscribe(msg)}{@render unsubscribeLink(msg)}{/if}
                     {#if msg.isDraft}
                       <button type="button" class="inline-flex shrink-0 items-center gap-1 rounded px-2 py-1 text-primary hover:bg-muted" data-native-action="viewer.editDraft" title={$_('viewer.editDraft')} aria-label={$_('viewer.editDraft')} onkeydown={(event) => event.stopPropagation()} onclick={(event) => { event.stopPropagation(); onEditDraft?.(msg.id) }}>
                         <Icon icon="lucide:pencil" class="h-3.5 w-3.5" />{$_('viewer.editDraft')}
@@ -2557,6 +2586,7 @@
                   <!-- Date, edit button (drafts), and expand icon -->
                   <div class="flex flex-col items-end gap-1 flex-shrink-0">
                     <div class="flex items-center gap-2">
+                      {#if readerMode === 'traditional' && isExpanded && canUnsubscribe(msg)}{@render unsubscribeLink(msg)}{/if}
                       <span class="text-sm text-muted-foreground">
                         {formatDate(msg.date)}
                       </span>

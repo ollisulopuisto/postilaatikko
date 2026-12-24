@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- **Unsubscribe from a mailing list.** Mail from a list that says how to leave it has an Unsubscribe link beside the sender. One click sends the request, or a mail if the list wants one; if the list only has a web page, it opens. Nothing is sent before you click. Afterwards you can archive the sender's mail in the inbox, with Undo. Not offered in Spam or Trash. With a helper, it needs an updated helper. Idea from Petrel.
+- A notification with a long button shows its whole text; the button is on its own line.
 - Undo of a deleted virtual folder now also brings back its star, badge and place in the sidebar if you changed other favourites in between. Before, the star was lost.
 - A draft marked for encryption is no longer saved readable if encryption fails, for example because the key is missing. You get an error, and the text stays in the window. Found through Aerion v0.3.7.
 - Read receipts: the sender of a mail can no longer add their own headers or recipients to the receipt you send. An account with a separate login for its sending server now uses it for receipts too. From Aerion v0.3.7.

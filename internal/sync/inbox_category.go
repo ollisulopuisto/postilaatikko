@@ -32,6 +32,11 @@ func (e *Engine) persistListID(m *message.Message) {
 	if err := e.messageStore.SetListID(m.ID, m.ListID); err != nil {
 		e.log.Warn().Err(err).Str("message_id", m.ID).Msg("Failed to persist List-ID header")
 	}
+	if m.InboxCategory == message.NewsCategory {
+		if err := e.messageStore.SetUnsubscribe(m.ID, message.UnsubscribeHeaders{List: m.ListUnsubscribe, Post: m.ListUnsubscribePost}); err != nil {
+			e.log.Warn().Err(err).Str("message_id", m.ID).Msg("Failed to persist unsubscribe headers")
+		}
+	}
 }
 
 // normalizeListID trims a List-ID header value to its identifier: the
@@ -71,10 +76,10 @@ func classifyInboxCategory(raw []byte, m *message.Message) string {
 
 	// Mailing list headers are the strongest available newsletter signal.
 	if has("List-Unsubscribe", "List-Id", "List-Post", "List-Help", "List-Archive", "Mailing-List", "X-Mailman-Version", "X-Campaign-ID", "X-Mailchimp-Campaign-ID", "X-SFMC-Job") {
-		return "news"
+		return message.NewsCategory
 	}
 	if precedence := lower("Precedence"); precedence == "bulk" || precedence == "list" || precedence == "junk" {
-		return "news"
+		return message.NewsCategory
 	}
 
 	// These headers identify generated messages and delivery/system notices.

@@ -53,6 +53,7 @@ import (
 	"github.com/ollisulopuisto/postilaatikko/internal/syncowner"
 	"github.com/ollisulopuisto/postilaatikko/internal/triage"
 	"github.com/ollisulopuisto/postilaatikko/internal/undo"
+	"github.com/ollisulopuisto/postilaatikko/internal/unsubscribe"
 	"github.com/ollisulopuisto/postilaatikko/internal/virtualfolder"
 	wailsRuntime "github.com/wailsapp/wails/v2/pkg/runtime"
 )
@@ -119,6 +120,7 @@ type App struct {
 	laterMutationMu       goSync.Mutex
 	remoteSendMu          goSync.Mutex
 	remoteSendRequests    map[string]remotePreparedSend
+	unsubscribePoster     unsubscribe.Poster
 
 	// Stores
 	accountStore        *account.Store

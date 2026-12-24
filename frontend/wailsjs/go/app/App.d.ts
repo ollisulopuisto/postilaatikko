@@ -8,6 +8,7 @@ import {app} from '../models';
 import {proofread} from '../models';
 import {backend} from '../models';
 import {v1} from '../models';
+import {unsubscribe} from '../models';
 import {mailfilter} from '../models';
 import {virtualfolder} from '../models';
 import {drafthistory} from '../models';
@@ -413,6 +414,8 @@ export function GetIdentity(arg1:string):Promise<account.Identity>;
 
 export function GetImageAllowlist():Promise<Array<settings.AllowlistEntry>>;
 
+export function GetInboxIDsFromSameSender(arg1:string):Promise<Array<string>>;
+
 export function GetInlineAttachments(arg1:string):Promise<Record<string, string>>;
 
 export function GetInlineAttachmentsForAccount(arg1:string,arg2:string):Promise<Record<string, string>>;
@@ -584,6 +587,8 @@ export function GetUnifiedInboxConversations(arg1:number,arg2:number,arg3:string
 export function GetUnifiedInboxCount(arg1:string):Promise<number>;
 
 export function GetUnifiedInboxUnreadCount():Promise<number>;
+
+export function GetUnsubscribe(arg1:string):Promise<unsubscribe.Way>;
 
 export function GetVirtualFolderCachedView(arg1:string):Promise<app.VirtualFolderCachedView>;
 
@@ -1072,6 +1077,8 @@ export function UnsnoozeConversation(arg1:string,arg2:string):Promise<boolean>;
 export function UnsnoozeConversationWithUndo(arg1:string,arg2:string):Promise<app.TriageChangeResult>;
 
 export function Unstar(arg1:Array<string>):Promise<void>;
+
+export function Unsubscribe(arg1:string,arg2:string,arg3:string):Promise<unsubscribe.Way>;
 
 export function UnsubscribeFolder(arg1:string,arg2:string):Promise<void>;
 

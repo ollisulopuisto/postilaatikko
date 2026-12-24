@@ -4909,6 +4909,31 @@ export namespace triage {
 
 }
 
+export namespace unsubscribe {
+	
+	export class Way {
+	    kind: string;
+	    url?: string;
+	    address?: string;
+	    subject?: string;
+	    body?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Way(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.kind = source["kind"];
+	        this.url = source["url"];
+	        this.address = source["address"];
+	        this.subject = source["subject"];
+	        this.body = source["body"];
+	    }
+	}
+
+}
+
 export namespace v1 {
 	
 	export class AccountSetupHookRequest {

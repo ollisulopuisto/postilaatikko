@@ -91,6 +91,10 @@ type Message struct {
 	// newly synced mail reads it here; matching over stored mail joins the
 	// table instead.
 	ListID string `json:"-"`
+	// ListUnsubscribe and its Post header, on their way to the
+	// message_unsubscribe table.
+	ListUnsubscribe     string `json:"-"`
+	ListUnsubscribePost string `json:"-"`
 }
 
 // Address represents an email address
