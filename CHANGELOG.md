@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Network library updated (golang.org/x/net 0.64.0), which fixes a known flaw where a crafted server name could use a lot of processor time.
+
 ## Postilaatikko 2026.12.24.1
 
 - **Mail opens much faster over the network.** The app used to ask the helper nine or more questions in a row for each mail; now it asks one. In a test with a helper 70 ms away, a mail opened in 126 ms instead of 675, and in 70 ms if you point at it first. Needs both this app and an updated helper.
