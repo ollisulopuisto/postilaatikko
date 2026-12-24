@@ -80,6 +80,19 @@ curl --fail http://127.0.0.1:8028/healthz
 
 Use the configured port if it differs. Health checks only prove the Send Later process responds, not that accounts are paired, mailbox sync works or messages were delivered. The authenticated mailbox API is separate.
 
+## What the running helper can reach
+
+When `serve` starts, the helper limits itself (`internal/sandbox`) and writes one line about it to the journal: `The helper is locked to its own files.`
+
+- **Files:** it can write only to its data and queue folders, the performance recording folder and the temporary folders. It can read those, its certificates and system configuration. The rest of the home folder, including the helper program and its service files, is closed. This uses Landlock (Linux 5.13 or newer, enabled by default in Ubuntu, Debian and Fedora).
+- **Programs:** it cannot start any.
+- **Local sockets:** closed, because the user's service manager listens on one and could start a program outside the lock. They stay open if passwords are in the desktop keyring, which needs one; a headless helper keeps them in its encrypted database.
+- **Network:** not limited. Mail servers can be anywhere.
+
+The lock is in the program, so an installed helper gets it with an update. Units written by a new `install-agent` or `setup` also set `NoNewPrivileges` and similar options. `ProtectSystem` and other file options are left out on purpose: in a user service, systemd can accept them and still not apply them.
+
+If the kernel lacks something, the helper runs anyway and the journal line says what is missing. To check whether the lock causes a problem, set `POSTILAATIKKO_HELPER_LOCKDOWN=off` in the service's environment and restart it.
+
 ## Logout and boot
 
 The unit uses `Restart=on-failure` and `WantedBy=default.target`. A user manager normally follows login. To ask systemd to keep the user manager after logout and start it at boot, an operator can run:

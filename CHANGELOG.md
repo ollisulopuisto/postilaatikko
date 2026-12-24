@@ -6,6 +6,7 @@
 - Only the app's own script can run in the frame that shows a mail, as a second barrier behind the cleaning of its HTML.
 - Helper: automatic updates from `main` (the edge channel) are published only after all tests pass for that version, and only when the helper itself changed.
 - Mac: attachments you open or save are marked as downloaded, as in a browser, so macOS checks a program inside one before it runs for the first time.
+- Helper on Linux: it now locks itself to its own files when it starts. It cannot open the rest of its account, start programs or reach other programs on the computer. An installed helper gets this with its next update.
 
 - Network library updated (golang.org/x/net 0.64.0), which fixes a known flaw where a crafted server name could use a lot of processor time.
 

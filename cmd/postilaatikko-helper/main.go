@@ -324,6 +324,8 @@ func run(args []string) error {
 			return err
 		}
 		defer transport.Close()
+		// Before anything reads mail or listens to the network.
+		lockHelper(lockOptions(*data, *queue, transport.UsesKeyring(), []string{*cert, *key, *apiCert, *apiKey, *gmailPubSubCredentials}))
 		syncRuntime, err := alwayson.OpenSyncRuntime(*data, transport.IMAPClientConfig)
 		if err != nil {
 			return err

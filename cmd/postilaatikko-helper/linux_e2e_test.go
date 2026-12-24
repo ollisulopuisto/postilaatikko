@@ -78,6 +78,7 @@ func TestLinuxSetupPairAndAddAccount(t *testing.T) {
 	if got := strings.TrimSpace(run("version")); got != os.Getenv("POSTI_HELPER_E2E_VERSION") {
 		t.Fatalf("version = %q", got)
 	}
+	assertServiceLocked(t)
 	// Re-running setup is safe: same certificate, service reinstalled.
 	certPath, _ := pairing.SelfSignedPaths(apiTLSDirectory(data))
 	before, err := pairing.CertificateFileFingerprint(certPath)
@@ -133,6 +134,33 @@ func TestLinuxSetupPairAndAddAccount(t *testing.T) {
 	plain := automationclient.New(automationclient.Config{Endpoint: paired.Endpoint, Token: paired.Token, Transport: http.DefaultTransport})
 	if _, err := plain.GetCapabilities(ctx); err == nil {
 		t.Fatal("unpinned client trusted the self-signed certificate")
+	}
+}
+
+// assertServiceLocked checks the running service itself, not just the package:
+// systemd accepts limits that it then cannot apply to a user service.
+func assertServiceLocked(t *testing.T) {
+	t.Helper()
+	out, err := exec.Command("systemctl", "--user", "show", "--value", "-p", "MainPID", systemdServiceName).Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	status, err := os.ReadFile(filepath.Join("/proc", strings.TrimSpace(string(out)), "status"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	fields := map[string]string{}
+	for _, line := range strings.Split(string(status), "\n") {
+		if name, value, ok := strings.Cut(line, ":"); ok {
+			fields[name] = strings.TrimSpace(value)
+		}
+	}
+	if fields["NoNewPrivs"] != "1" || fields["Seccomp"] != "2" {
+		t.Fatalf("service can still gain rights: NoNewPrivs=%s Seccomp=%s", fields["NoNewPrivs"], fields["Seccomp"])
+	}
+	journal, _ := exec.Command("journalctl", "--user", "-u", systemdServiceName, "--no-pager", "-o", "cat").CombinedOutput()
+	if !strings.Contains(string(journal), lockedMessage) {
+		t.Fatalf("the helper could not lock itself:\n%s", journal)
 	}
 }
 

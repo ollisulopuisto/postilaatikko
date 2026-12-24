@@ -95,6 +95,12 @@ func OpenSMTPTransport(dataDirectory string) (*SMTPTransport, error) {
 		certs: certificate.NewStore(db.DB), folders: folder.NewStore(db), oauth: oauth2.NewManager()}, nil
 }
 
+// UsesKeyring reports whether passwords are kept in the desktop keyring, which
+// is reached over a local socket, and not in the encrypted database.
+func (t *SMTPTransport) UsesKeyring() bool {
+	return t != nil && t.creds != nil && t.creds.IsKeyringEnabled()
+}
+
 // Close releases the helper-local account database after delivery has stopped.
 func (t *SMTPTransport) Close() error {
 	return errors.Join(t.db.Close(), t.schemaOwner.Release())
