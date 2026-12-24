@@ -164,6 +164,11 @@ Rollout: the first release with Sparkle has to be installed by hand; only builds
 
 Update window (owner report 2026-12-23): the feed linked to the GitHub release page, so the window showed all of it. The notes now come from CHANGELOG.md inside the feed, and Sparkle hides the installed version and older ones. Rendered in Chromium, not yet seen in Sparkle. `releases/latest` used to move to a new release before its feeds were uploaded, so update checks failed (404) while a release was building. `release-macos.yml` now creates the release unmarked and marks it latest when every file is there (`scripts/release_latest.sh`); tested with a fake `gh`, first real run is the next release.
 
+### Smaller macOS download (2026-12-25)
+
+- Done: the DMG is compressed with LZMA instead of zlib (31.1 MB to 24.5 MB, measured with 2026.12.24.3 on Apple silicon). It needs macOS 10.15 to open, below what the app's Go runtime needs.
+- Next, not started, owner decides: the app and the bundled helper are separate programs built from almost the same code. One program in both roles would make the DMG about 16 MB (measured without the helper). It touches how the local helper is installed, started, updated and signed.
+
 ### Compose as a bubble (2026-11-09)
 
 The composer becomes a bubble docked at the bottom of the conversation view. Owner decisions across three sketch rounds; the consolidated build spec is [docs/plans/2026-11-09-compose-bubble-build-spec.md](docs/plans/2026-11-09-compose-bubble-build-spec.md).

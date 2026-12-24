@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Mac: the download is about a fifth smaller (31 MB is now 24 MB on Apple silicon), so updates arrive faster too.
 - **Unsubscribe from a mailing list.** Mail from a list that says how to leave it has an Unsubscribe link beside the sender. One click sends the request, or a mail if the list wants one; if the list only has a web page, it opens. Nothing is sent before you click. Afterwards you can archive the sender's mail in the inbox, with Undo. Not offered in Spam or Trash. With a helper, it needs an updated helper. Idea from Petrel.
 - A notification with a long button shows its whole text; the button is on its own line.
 - Undo of a deleted virtual folder now also brings back its star, badge and place in the sidebar if you changed other favourites in between. Before, the star was lost.
