@@ -31,6 +31,11 @@ func TestMain(m *testing.M) {
 
 func runCheck(t *testing.T, name string) {
 	t.Helper()
+	runCheckWith(t, os.Args[0], name)
+}
+
+func runCheckWith(t *testing.T, program, name string) {
+	t.Helper()
 	abi, _, errno := unix.Syscall(unix.SYS_LANDLOCK_CREATE_RULESET, 0, 0, unix.LANDLOCK_CREATE_RULESET_VERSION)
 	if errno != 0 || abi < 1 {
 		if os.Getenv("CI") != "" {
@@ -47,7 +52,7 @@ func runCheck(t *testing.T, name string) {
 			t.Fatal(err)
 		}
 	}
-	command := exec.Command(os.Args[0])
+	command := exec.Command(program)
 	// TMPDIR must not open up the directory the checks try to reach.
 	command.Env = append(os.Environ(), "SANDBOX_CHECK="+name, "SANDBOX_DIR="+dir)
 	if out, err := command.CombinedOutput(); err != nil {
@@ -248,5 +253,17 @@ func TestReadablePathsFollowLinksAndSkipEmpty(t *testing.T) {
 	}
 }
 
-func TestLockCanStartItselfButNothingElse(t *testing.T)  { runCheck(t, "own program") }
+// The released helper is static. A program with shared libraries also needs
+// the system's loader, which the lock refuses: it could start other programs.
+// So this check needs a static build, however the tests themselves were built.
+func TestLockCanStartItselfButNothingElse(t *testing.T) {
+	program := filepath.Join(t.TempDir(), "sandbox.test")
+	build := exec.Command("go", "test", "-c", "-o", program, ".")
+	build.Env = append(os.Environ(), "CGO_ENABLED=0", "GOFLAGS=")
+	if out, err := build.CombinedOutput(); err != nil {
+		t.Fatalf("build: %v\n%s", err, out)
+	}
+	runCheckWith(t, program, "own program")
+}
+
 func TestReaderHasNoFilesNetworkOrPrograms(t *testing.T) { runCheck(t, "reader") }

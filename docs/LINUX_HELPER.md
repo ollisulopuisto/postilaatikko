@@ -97,7 +97,7 @@ If the kernel lacks something, the helper runs anyway and the journal line says 
 
 Downloaded mail is taken apart and cleaned in a process of its own (`internal/mailreader`), started by the helper from its own program. It gets one mail at a time through a pipe and answers with the texts and attachments. It cannot open files, use the network or start programs, and it is replaced after 50 mails. The journal says at start: `Mail is read in a separate process without files or network.`
 
-If a mail crashes or stalls that process, the mail is kept with its plain text and the others are not affected. If the process cannot be started at all, the helper reads mail itself and says so in the journal.
+If a mail crashes or stalls that process, the mail is kept with its plain text and the others are not affected. If the process cannot be started at all, the helper reads mail itself and says so in the journal. That is also what happens in a helper you built yourself with shared libraries; build it with `CGO_ENABLED=0`, like the released one.
 
 Still done in the helper itself: message headers, base64 and character sets of mail from Gmail's API, splitting replies from quotes, and unpacking an attachment when you open it.
 
