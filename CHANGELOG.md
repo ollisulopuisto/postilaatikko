@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Helper: automatic updates from `main` (the edge channel) are published only after all tests pass for that version, and only when the helper itself changed.
+
 - Network library updated (golang.org/x/net 0.64.0), which fixes a known flaw where a crafted server name could use a lot of processor time.
 
 ## Postilaatikko 2026.12.24.1
