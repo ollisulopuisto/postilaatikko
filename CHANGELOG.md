@@ -6,6 +6,8 @@
 - **F6 moves to the next pane,** Shift+F6 to the previous one: folders, list, message. It works from a search field and from inside a message too. On a laptop, press fn+F6 unless your F keys are set as standard function keys. Alt with the arrow keys works as before.
 - Archiving no longer gets as slow in a long list: with 200 rows loaded a row was gone in 318 ms instead of 426 in a test. The app also does less work on every change of the window.
 - Under the hood: every automatic test of the app's windows now runs before a change is accepted (half of them did not), and tests that checked a copy of the code now check the app. Nothing looks or works differently.
+- **Mail opens much faster over the network.** The app used to ask the helper nine or more questions in a row for each mail; now it asks one. In a test with a helper 70 ms away, a mail opened in 126 ms instead of 675, and in 70 ms if you point at it first. Needs both this app and an updated helper.
+- An open mail is no longer drawn a second time when the helper confirms that nothing changed.
 - Under the hood: a tool that measures how long opening and archiving a mail take.
 
 ## Postilaatikko 2026.12.23.5

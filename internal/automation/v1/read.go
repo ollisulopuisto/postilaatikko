@@ -585,7 +585,55 @@ func (h *ReadHandler) handleThreadRead(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	h.writeResponse(w, r, http.StatusOK, threadView, nil)
+	response := ThreadWithContents{}
+	if threadView != nil {
+		response.ThreadView = *threadView
+	}
+	if req.IncludeContents {
+		response.Contents = h.threadContents(threadView)
+	}
+	h.writeResponse(w, r, http.StatusOK, response, nil)
+}
+
+const (
+	// maxThreadContentBytes bounds the texts sent along with a thread.
+	maxThreadContentBytes = 512 << 10
+	// threadSplitTime bounds the splitting done before a thread is answered.
+	// The newest message is always split: it is the one the reader opens at.
+	threadSplitTime = 50 * time.Millisecond
+)
+
+// threadContents collects the stored texts of a thread, newest first. It never
+// downloads anything. Whatever is left out is read separately by the client.
+func (h *ReadHandler) threadContents(thread *views.ThreadView) []ThreadContent {
+	if thread == nil {
+		return nil
+	}
+	var contents []ThreadContent
+	started, size := time.Now(), 0
+	for i := len(thread.Messages) - 1; i >= 0; i-- {
+		item := thread.Messages[i]
+		if item.ContentState != views.ContentCached || item.HasSMIME || item.HasPGP || item.SMIMEEncrypted || item.PGPEncrypted {
+			continue
+		}
+		msg, err := h.messages.GetMessage(item.Ref.AccountID, item.Ref.MessageID)
+		if err != nil || msg == nil || msg.AccountID != item.Ref.AccountID || !msg.BodyFetched {
+			continue
+		}
+		length := len(msg.BodyText) + len(msg.BodyHTML)
+		if size+length > maxThreadContentBytes {
+			continue
+		}
+		size += length
+		content := ThreadContent{Message: msg}
+		if len(contents) == 0 || time.Since(started) < threadSplitTime {
+			if reply, err := h.messages.GetReplyContent(item.Ref.AccountID, item.Ref.MessageID, "", false); err == nil && reply != nil {
+				content.Extracted = &reply.Result
+			}
+		}
+		contents = append(contents, content)
+	}
+	return contents
 }
 
 func (h *ReadHandler) handleMessageBody(w http.ResponseWriter, r *http.Request, requireCap func(http.ResponseWriter, *http.Request, Capability) bool) {

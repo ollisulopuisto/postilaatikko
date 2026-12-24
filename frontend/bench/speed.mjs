@@ -6,12 +6,15 @@
 // network and the Mac app's own window.
 //
 //   npm run build
-//   POSTI_PLAYWRIGHT_PATH=.../playwright/index.mjs node bench/speed.mjs [--engine webkit|chromium] [--opens 30] [--json file]
+//   POSTI_PLAYWRIGHT_PATH=.../playwright/index.mjs node bench/speed.mjs [--engine webkit|chromium] [--opens 30] [--trips 1,0,0] [--json file]
+//
+// --trips: how many helper trips in a row the app makes for the thread, for its
+// text and for the split. 1,0,0 since 2026-12-24; 5,3,1 before it.
 import { parseArgs } from 'node:util'
 import { writeFile } from 'node:fs/promises'
 import { preview } from 'vite'
 
-const { values: arg } = parseArgs({ options: { engine: { type: 'string', default: 'webkit' }, opens: { type: 'string', default: '30' }, json: { type: 'string' } } })
+const { values: arg } = parseArgs({ options: { engine: { type: 'string', default: 'webkit' }, opens: { type: 'string', default: '30' }, trips: { type: 'string', default: '1,0,0' }, json: { type: 'string' } } })
 const playwright = await import(process.env.POSTI_PLAYWRIGHT_PATH)
 const opens = Number(arg.opens)
 const summary = (list) => {
@@ -30,7 +33,7 @@ function fixture() {
     return
   }
   const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
-  window.delay = 3; window.shown = {}; window.drawn = {}
+  window.delay = 3; window.trips ??= [1, 0, 0]; window.shown = {}; window.drawn = {}
   addEventListener('message', e => { if (e.data?.bench) painted(() => { window.shown[e.data.bench] ??= performance.now() }); if (e.data?.drawn) window.drawn[e.data.drawn] ??= performance.now() })
   window.runtime = new Proxy({}, { get: (_, key) => key === 'EventsOnMultiple' ? () => () => {} : () => Promise.resolve() })
   const people = ['Aino Esimerkki', 'Kauppa Oy', 'Uutiskirje', 'Matti Malli', 'Pankki']
@@ -45,9 +48,10 @@ function fixture() {
   const calls = {
     GetConversations: (_a, _f, offset, limit) => page(offset, limit), GetUnifiedFolderConversations: (_, offset, limit) => page(offset, limit),
     GetConversationCount: async () => rows.length, GetUnifiedFolderCount: async () => rows.length,
-    GetConversation: async (...args) => { await wait(window.delay); const id = args.find(a => /^t\d+$/.test(a)), n = Number(id.slice(1)); return { threadId: id, id, subject: `Aihe ${n}.`, messages: [{ id: `m${n}`, accountId: 'demo', folderId: 'inbox', threadId: id, subject: `Aihe ${n}.`, fromName: people[n % 5], fromEmail: `a${n % 5}@example.test`, toList: '[]', ccList: '[]', date: '2026-12-20T11:09:00Z', isRead: true, bodyFetched: true, ...body(n) }] } },
+    GetConversation: async (...args) => { await wait(window.delay * window.trips[0]); const id = args.find(a => /^t\d+$/.test(a)), n = Number(id.slice(1)); return { threadId: id, id, subject: `Aihe ${n}.`, messages: [{ id: `m${n}`, accountId: 'demo', folderId: 'inbox', threadId: id, subject: `Aihe ${n}.`, fromName: people[n % 5], fromEmail: `a${n % 5}@example.test`, toList: '[]', ccList: '[]', date: '2026-12-20T11:09:00Z', isRead: true, ...(window.trips[1] ? { bodyFetched: false } : { bodyFetched: true, ...body(n) }) }] } },
+    FetchMessageBodyForAccount: async (accountId, id) => { await wait(window.delay * window.trips[1]); return { id, accountId, bodyFetched: true, ...body(Number(id.slice(1))) } },
     // The reader asks this for every mail before it draws the text.
-    GetReplyContent: async () => { await wait(window.delay); return [] },
+    GetReplyContent: async () => { await wait(window.delay * window.trips[2]); return [] },
     ResolveMailActionTarget: async target => (target?.messages || []).map(ref => ref.messageId),
     ArchiveWithUndo: archive, ArchiveFromFolderWithUndo: archive, ArchiveAndMarkReadWithUndo: archive, ArchiveAndMarkReadFromFolderWithUndo: archive,
   }
@@ -79,6 +83,7 @@ const out = { engine: `${arg.engine} ${browser.version()}`, date: new Date().toI
 try {
   const page = await browser.newPage({ viewport: { width: 1600, height: 1000 } })
   const errors = []; page.on('pageerror', e => errors.push(e.message))
+  await page.addInitScript(trips => { window.trips = trips }, arg.trips.split(',').map(Number))
   await page.addInitScript(fixture)
   await page.goto('http://127.0.0.1:5599/', { waitUntil: 'domcontentloaded' })
   const rows = page.locator('[data-mail-row-key]'); await rows.first().waitFor({ timeout: 15000 })

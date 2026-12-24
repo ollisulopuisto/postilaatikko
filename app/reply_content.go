@@ -28,6 +28,9 @@ func (a *App) GetReplyContent(accountID, messageID, channel string, fetch bool) 
 }
 
 func (a *App) remoteReplyContent(accountID, messageID string, fetch bool) (*replycontent.Reply, error) {
+	if result := a.remoteReader.takeSplit(accountID, messageID); result != nil {
+		return &replycontent.Reply{Ref: views.MessageRef{AccountID: accountID, MessageID: messageID}, State: views.ContentCached, Result: *result}, nil
+	}
 	client, err := a.mailboxService.getClient()
 	if err != nil {
 		return nil, err
