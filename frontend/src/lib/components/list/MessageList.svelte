@@ -53,6 +53,7 @@
   import Avatar from '$lib/components/kit/Avatar.svelte'
   import PersonAttachments from './PersonAttachments.svelte'
   import { personRows, type Person } from './personRows'
+  import { serverResultRow, sortSearchRows, type SearchOrder } from './searchRows'
   import { virtualFoldersStore } from '$lib/stores/virtualFolders.svelte'
   import { laterQueue as replyLaterQueue } from '$lib/stores/later.svelte'
   import { laterQueue as readLaterQueue, undoLaterChange } from '$lib/stores/later.svelte'
@@ -260,7 +261,7 @@
   let personFiles = $state<PersonAttachments | undefined>()
   let personFileMessage = $state('')
   let beforePerson: { row: string | null; thread: string | null; scrollTop: number } | null = null
-  let searchSort = $state('newest')
+  let searchSort = $state<SearchOrder>('newest')
   let searchTypedAt = 0
   let showSearch = $state(false)
   let searchQuery = $state('')
@@ -1506,7 +1507,7 @@
       const received = results || []
       results = withoutRemoved(received)
       count = Math.max(results.length, count - (received.length - results.length))
-      searchResults = sortSearchRows(results)
+      searchResults = sortSearchRows(results, searchSort)
       if (import.meta.env.DEV && allMailSearch) console.debug('[search timing]', {phase: 'list-first-page', query, requestMs: Math.round(performance.now() - started), inputToResultsMs: Math.round(performance.now() - searchTypedAt), count: searchResults.length})
       searchTotalCount = count
       // A list action chooses its own successor. Ordinary local searches
@@ -1567,7 +1568,7 @@
       results = withoutRemoved(results || [])
       if (results.length > 0) {
         const seen = new Set(searchResults.map(item => `${item.accountId}:${item.threadId}`))
-        searchResults = sortSearchRows([...searchResults, ...results.filter(item => !seen.has(`${item.accountId}:${item.threadId}`))])
+        searchResults = sortSearchRows([...searchResults, ...results.filter(item => !seen.has(`${item.accountId}:${item.threadId}`))], searchSort)
         searchOffset = newOffset
       }
       if (!person && (allMailSearch || isVirtualFolderView)) searchTotalCount = searchResults.length + (virtualQueryCursor ? 1 : 0)
@@ -1690,7 +1691,7 @@
       if (!serverSearchRequestState.accepts(requestGeneration, query) || searchSource !== 'server') {
         return
       }
-      const receivedItems = (response?.results || []).map(adaptServerResult)
+      const receivedItems = (response?.results || []).map(serverResultRow)
       const { results: items, suppressed } = serverSearchRequestState.filter(withoutRemoved(receivedItems))
       serverSearchResults = items
       serverSearchCount = items.length
@@ -1706,29 +1707,6 @@
       serverSearchError = searchFailureText(err)
     } finally {
       if (serverSearchRequestState.accepts(requestGeneration, query)) isServerSearching = false
-    }
-  }
-
-  // Map IMAPSearchResult to ConversationRow-compatible shape
-  function adaptServerResult(r: any): any {
-    return {
-      // Stable UI identity never becomes a bare canonical ID: those can match across accounts.
-      threadId: `server-${serverSearchResultIdentity({ accountId: r.accountId, folderId: r.folderId, _uid: r.uid, threadId: r.messageId || '' })}`,
-      _canonicalConversationId: '',
-      subject: r.subject,
-      snippet: r.isLocal ? r.snippet : '',
-      messageCount: 1,
-      unreadCount: r.isRead ? 0 : 1,
-      hasAttachments: r.hasAttachments,
-      isStarred: r.isStarred,
-      latestDate: r.date,
-      participants: [{ name: r.fromName, email: r.fromEmail }],
-      messageIds: r.messageId ? [r.messageId] : [],
-      accountId: r.accountId,
-      folderId: r.folderId,
-      _isLocal: r.isLocal,
-      _queueCanonical: false,
-      _uid: r.uid,
     }
   }
 
@@ -2455,26 +2433,6 @@
     }
   }
 
-  // latestDate is an ISO-8601 string from Go's time.Time JSON, which drops
-  // the fraction when it is zero, so "...:05Z" and "...:05.123Z" both occur
-  // and do NOT sort chronologically as plain strings ('.' < 'Z'). Parse each
-  // row's date once (decorate-sort-undecorate) instead of per comparison -
-  // O(n) parses instead of O(n log n) on every search reload / sort toggle.
-  // Date.parse returns NaN on a malformed date; NaN breaks a numeric
-  // comparator, so unparseable rows are pinned last in both directions.
-  function sortSearchRows(rows: any[]) {
-    const direction = searchSort === 'oldest' ? 1 : -1
-    return rows
-      .map((row) => ({ row, ts: Date.parse(row.latestDate) }))
-      .sort((a, b) => {
-        const aBad = Number.isNaN(a.ts)
-        const bBad = Number.isNaN(b.ts)
-        if (aBad || bBad) return aBad === bBad ? 0 : aBad ? 1 : -1
-        return direction * (a.ts - b.ts)
-      })
-      .map(({ row }) => row)
-  }
-
   export function startAllMailSearch(query: string, withPerson: Person | null = null) {
     person = withPerson
     personTab = 'threads'
@@ -3150,7 +3108,7 @@
       {#if allMailSearch && searchQuery.trim()}
         <div class="flex flex-wrap items-center gap-2 text-xs">
           <button type="button" data-native-action="list.saveSearch" class="rounded border border-border px-3 py-2 text-sm disabled:opacity-50" disabled={!searchQuery.trim() || !!filterMode} title={filterMode ? $_('searchUI.clearFiltersHint') : $_('searchUI.saveFolder')} onclick={() => virtualFoldersStore.requestSaveSearch(searchQuery.trim(), null, searchAccountScope || null)}>{$_('searchUI.save')}</button>
-          <label class="flex items-center gap-1 text-muted-foreground">{$_('searchUI.sortLoaded')} <select bind:value={searchSort} onchange={() => searchResults = sortSearchRows(searchResults)} class="rounded border border-border bg-background p-1"><option value="newest">{$_('searchUI.newest')}</option><option value="oldest">{$_('searchUI.oldestLoaded')}</option></select></label>
+          <label class="flex items-center gap-1 text-muted-foreground">{$_('searchUI.sortLoaded')} <select bind:value={searchSort} onchange={() => searchResults = sortSearchRows(searchResults, searchSort)} class="rounded border border-border bg-background p-1"><option value="newest">{$_('searchUI.newest')}</option><option value="oldest">{$_('searchUI.oldestLoaded')}</option></select></label>
         </div>
       {/if}
     </section>

@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
+import { loadModule } from './support/loadModule.mjs'
 const read = p => readFile(new URL(p, import.meta.url), 'utf8')
 const base = '../src/lib/components/'
 const viewer = await read(base+'viewer/ConversationViewer.svelte')
@@ -49,8 +50,11 @@ test('queue buttons share existing APIs, labels, ready/busy guards, hints and op
   }
 })
 
+const { serverResultRow } = await loadModule('components/list/searchRows.ts')
+
 test('unresolved IMAP result queue actions are disabled and excluded from bulk targets', () => {
-  assert.match(list, /_queueCanonical: false/)
+  assert.match(list, /\.map\(serverResultRow\)/)
+  assert.equal(serverResultRow({accountId:'A',folderId:'inbox',uid:42,isLocal:true,messageId:'msg-A'})._queueCanonical, false)
   assert.match(list, /queueActionsEnabled=\{result._queueCanonical === true\}/)
   assert.match(list, /conversation._queueCanonical !== false/)
   assert.match(row, /conversationId=\{queueActionsEnabled \? backendConversationId : ''\}/)
@@ -232,17 +236,16 @@ test('same-UID server rows keep independent checked keys through canonical resol
   const ts=(await import('typescript')).default
   const identityCode=ts.transpileModule(await read(base+'list/serverSearchResults.ts'),{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText
   const {serverSearchResultIdentity}=await import(`data:text/javascript;base64,${Buffer.from(identityCode).toString('base64')}`)
-  const adapter=list.slice(list.indexOf('  function adaptServerResult'),list.indexOf('  // Toggle search visibility'))
   const resolution=list.slice(list.indexOf('  async function resolveLocalServerConversation'),list.indexOf('  function isMissingServerSearchResult'))
-  const code=ts.transpileModule(adapter+resolution,{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText
+  const code=ts.transpileModule(resolution,{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText
   const factory=new Function('serverSearchResultIdentity',`
     let serverResultFetchGeneration=0,searchQuery='q',searchSource='server',selectedThreadId='',serverSearchResults=[],checkedThreadIds=new Set();
     const FetchServerMessage=async(account)=>({accountId:account,id:'msg-'+account,threadId:'thread-'+account}),onConversationSelect=()=>{};
     ${focusSupport}
     ${code}
-    return {adapt:adaptServerResult,open:fetchAndSelectServerResult,setup:rows=>{serverSearchResults=rows;checkedThreadIds=new Set(rows.map(r=>r.threadId));selectedThreadId=rows[0].threadId},checks:()=>checkedThreadIds,rows:()=>serverSearchResults};`)
+    return {open:fetchAndSelectServerResult,setup:rows=>{serverSearchResults=rows;checkedThreadIds=new Set(rows.map(r=>r.threadId));selectedThreadId=rows[0].threadId},checks:()=>checkedThreadIds,rows:()=>serverSearchResults};`)
   const state=factory(serverSearchResultIdentity)
-  const rows=[['A','inbox'],['B','inbox'],['A','archive']].map(([accountId,folderId])=>state.adapt({accountId,folderId,uid:42,isLocal:false}))
+  const rows=[['A','inbox'],['B','inbox'],['A','archive']].map(([accountId,folderId])=>serverResultRow({accountId,folderId,uid:42,isLocal:false}))
   assert.equal(new Set(rows.map(r=>r.threadId)).size,3)
   state.setup(rows)
   await state.open(rows[0],'inbox','A')
@@ -259,24 +262,23 @@ test('same canonical RFC thread in two accounts never checks or queues the unsel
   const ts=(await import('typescript')).default
   const identityCode=ts.transpileModule(await read(base+'list/serverSearchResults.ts'),{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText
   const {serverSearchResultIdentity}=await import(`data:text/javascript;base64,${Buffer.from(identityCode).toString('base64')}`)
-  const adapter=list.slice(list.indexOf('  function adaptServerResult'),list.indexOf('  // Toggle search visibility'))
   const resolution=list.slice(list.indexOf('  async function resolveLocalServerConversation'),list.indexOf('  function isMissingServerSearchResult'))
   const derived=list.slice(list.indexOf('  const selectedQueueRows'),list.indexOf('  const selectedAllReadLater'))
-  const code=ts.transpileModule(adapter+resolution,{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText
+  const code=ts.transpileModule(resolution,{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText
   const queueCode=ts.transpileModule(derived,{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText
   const factory=new Function('serverSearchResultIdentity',`
     let serverResultFetchGeneration=0,searchQuery='q',searchSource='server',selectedThreadId='',serverSearchResults=[],checkedThreadIds=new Set();
     const FetchServerMessage=async(account)=>({accountId:account,id:'msg-'+account,threadId:'root@example.org'}),GetMessage=async()=>({accountId:'A',id:'msg-A',threadId:'root@example.org'}),onConversationSelect=()=>{},toasts={error:()=>{}};
     ${focusSupport}
     ${code}
-    return {adapt:adaptServerResult,local:resolveLocalServerConversation,remote:fetchAndSelectServerResult,
+    return {local:resolveLocalServerConversation,remote:fetchAndSelectServerResult,
       setup:rows=>{serverSearchResults=rows;checkedThreadIds=new Set([rows[0].threadId]);selectedThreadId=rows[0].threadId},
       checks:()=>checkedThreadIds,rows:()=>serverSearchResults,
       targets:()=>{const isSearchMode=true,serverSearchMode=true,conversations=[],searchResults=[],accountId='unified',$derived=x=>x;${queueCode};return selectedQueueRefs}};`)
   for(const kind of ['local','remote']) {
     const state=factory(serverSearchResultIdentity)
-    const a=state.adapt({accountId:'A',folderId:'inbox-A',uid:42,isLocal:kind==='local',messageId:kind==='local'?'msg-A':undefined})
-    const b={...state.adapt({accountId:'B',folderId:'inbox-B',uid:42,isLocal:true,messageId:'msg-B'}),_canonicalConversationId:'root@example.org',_queueCanonical:true}
+    const a=serverResultRow({accountId:'A',folderId:'inbox-A',uid:42,isLocal:kind==='local',messageId:kind==='local'?'msg-A':undefined})
+    const b={...serverResultRow({accountId:'B',folderId:'inbox-B',uid:42,isLocal:true,messageId:'msg-B'}),_canonicalConversationId:'root@example.org',_queueCanonical:true}
     state.setup([a,b]); await state[kind](a,'inbox-A','A')
     assert.equal(state.rows()[0]._canonicalConversationId,'root@example.org')
     assert.equal(state.rows()[1]._canonicalConversationId,'root@example.org')
