@@ -164,6 +164,11 @@ Rollout: the first release with Sparkle has to be installed by hand; only builds
 
 Update window (owner report 2026-12-23): the feed linked to the GitHub release page, so the window showed all of it. The notes now come from CHANGELOG.md inside the feed, and Sparkle hides the installed version and older ones. Rendered in Chromium, not yet seen in Sparkle. `releases/latest` used to move to a new release before its feeds were uploaded, so update checks failed (404) while a release was building. `release-macos.yml` now creates the release unmarked and marks it latest when every file is there (`scripts/release_latest.sh`); tested with a fake `gh`, first real run is the next release.
 
+### Smaller macOS download (2026-12-25)
+
+- Done: the DMG is compressed with LZMA instead of zlib (31.1 MB to 24.5 MB, measured with 2026.12.24.3 on Apple silicon). It needs macOS 10.15 to open, below what the app's Go runtime needs.
+- Next, not started, owner decides: the app and the bundled helper are separate programs built from almost the same code. One program in both roles would make the DMG about 16 MB (measured without the helper). It touches how the local helper is installed, started, updated and signed.
+
 ### Compose as a bubble (2026-11-09)
 
 The composer becomes a bubble docked at the bottom of the conversation view. Owner decisions across three sketch rounds; the consolidated build spec is [docs/plans/2026-11-09-compose-bubble-build-spec.md](docs/plans/2026-11-09-compose-bubble-build-spec.md).
@@ -238,7 +243,7 @@ Done after 2026.12.24.3 (#683): the faults Aerion fixed in v0.3.7 that were stil
 The owner approved a mock of two features on 2026-12-24:
 
 - Done (#686): unsubscribe from a mailing list (Petrel). Tested with invented lists only, never against a real one. Known limits: an ad blocker's DNS can block a list's address, and then the app offers its page instead; a list that answers with a redirect counts as failed, as RFC 8058 says; the mail's DKIM signature is not checked before the link is offered.
-- In review: a reminder when nobody has replied (Velo, monday). Tested with invented mail only, never through a real server or Gmail.
+- Done (#688): a reminder when nobody has replied (Velo, monday). Tested with invented mail only, never through a real server or Gmail.
   - A bell beside Send later: tomorrow, in 3 days, in a week (at 9:00) or a chosen time. The choice shows as a chip until sending and stays with the draft, so Undo Send brings it back.
   - The helper stores the reminder before the mail leaves (a mail never goes out with a lost reminder) and checks every minute, so the laptop can be closed. The bell shows only in remote mode with a helper that keeps reminders.
   - Mail from anyone else in the conversation cancels it; the user's own mail does not. When due, the sent mail gets the Inbox and Unread labels (Gmail) or an unread copy in the inbox (IMAP), so a phone shows it too. Nothing is moved or deleted. The row says for example "Ei vastausta 3 päivään" until someone replies or the mail leaves the inbox.
