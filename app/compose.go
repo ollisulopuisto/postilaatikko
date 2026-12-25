@@ -673,6 +673,9 @@ func (a *App) SendMessage(accountID string, msg smtp.ComposeMessage) error {
 	if a.remoteServiceMode {
 		return errors.New("remote compose requires a stable send request ID")
 	}
+	if msg.RemindAt != "" {
+		return errRemindersNeedService
+	}
 	_, err := a.composeOps.sendMessage(a.ctx, accountID, msg, nil)
 	if err != nil {
 		return err
@@ -791,7 +794,7 @@ func (a *App) PrepareComposerSend(accountID string, msg smtp.ComposeMessage, dra
 	}
 	to := msg.AllRecipients()
 	return &v1.SendRequest{AccountID: accountID, From: msg.From.Address, To: to, RFC822: raw,
-		GmailThreadID: msg.GmailThreadID, DraftID: draftID, Revision: revision}, nil
+		GmailThreadID: msg.GmailThreadID, DraftID: draftID, Revision: revision, RemindAt: msg.RemindAt}, nil
 }
 
 // SendPreparedComposerMessage delegates an already signed/encrypted message to

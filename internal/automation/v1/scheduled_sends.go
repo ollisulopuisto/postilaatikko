@@ -32,6 +32,9 @@ type ScheduledSendRequest struct {
 	GmailThreadID string               `json:"gmailThreadId,omitempty"`
 	DueAt         string               `json:"dueAt"`
 	Repeat        *ScheduledSendRepeat `json:"repeat,omitempty"`
+	// RemindAt (RFC 3339) brings the sent mail back then if nobody replied.
+	// It cannot be combined with Repeat.
+	RemindAt string `json:"remindAt,omitempty"`
 }
 
 // ScheduledSendReschedule moves a pending scheduled send.

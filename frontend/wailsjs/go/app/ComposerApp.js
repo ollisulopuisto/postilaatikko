@@ -102,6 +102,10 @@ export function GetProofreaderStatus() {
   return window['go']['app']['ComposerApp']['GetProofreaderStatus']();
 }
 
+export function GetReplyReminders() {
+  return window['go']['app']['ComposerApp']['GetReplyReminders']();
+}
+
 export function GetSMIMECertificateForEmail(arg1, arg2) {
   return window['go']['app']['ComposerApp']['GetSMIMECertificateForEmail'](arg1, arg2);
 }

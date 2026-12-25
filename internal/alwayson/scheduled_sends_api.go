@@ -1,12 +1,15 @@
 package alwayson
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"errors"
+	"net/mail"
 	"time"
 
 	v1 "github.com/ollisulopuisto/postilaatikko/internal/automation/v1"
+	"github.com/ollisulopuisto/postilaatikko/internal/replyreminder"
 	"github.com/ollisulopuisto/postilaatikko/internal/scheduledsend"
 )
 
@@ -16,6 +19,10 @@ type scheduledSendOperations struct {
 	store *scheduledsend.Store
 	// changed announces a change to the queue; nil announces nothing.
 	changed func()
+	// remind stores the reminder of a mail; nil refuses reminders.
+	remind func(*replyreminder.Reminder) error
+	// forget drops the reminder of a mail that will not be sent.
+	forget func(accountID, messageID string) error
 }
 
 func (o *scheduledSendOperations) announce(err error) {
@@ -30,7 +37,7 @@ func (r *SyncRuntime) SetScheduledSends(store *scheduledsend.Store) {
 	if r == nil || store == nil {
 		return
 	}
-	r.scheduledSends = &scheduledSendOperations{store: store, changed: r.ScheduledSendsChanged}
+	r.scheduledSends = &scheduledSendOperations{store: store, changed: r.ScheduledSendsChanged, remind: r.addReplyReminder, forget: r.reminders.Remove}
 }
 
 // ScheduledSendsChanged tells connected clients that the Send later queue changed.
@@ -45,6 +52,19 @@ func (o *scheduledSendOperations) Schedule(ctx context.Context, jobID string, re
 	}
 	if err := delivery.Validate(); err != nil {
 		return v1.ScheduledSendStatus{}, v1.InvalidRequest(err.Error(), err)
+	}
+	reminder, err := newReplyReminder(req.AccountID, req.To, req.RFC822, dueAt, req.RemindAt)
+	if err != nil {
+		return v1.ScheduledSendStatus{}, err
+	}
+	if reminder != nil {
+		if req.Repeat != nil || o.remind == nil {
+			return v1.ScheduledSendStatus{}, v1.InvalidRequest("A repeating message cannot have a reminder; message not scheduled", nil)
+		}
+		// A mail that is never sent leaves a reminder that never fires.
+		if err := o.remind(reminder); err != nil {
+			return v1.ScheduledSendStatus{}, err
+		}
 	}
 	status, err := o.store.ScheduleLocal(ctx, jobID, delivery)
 	o.announce(err)
@@ -80,7 +100,15 @@ func (o *scheduledSendOperations) Content(ctx context.Context, jobID string) (v1
 }
 
 func (o *scheduledSendOperations) Cancel(ctx context.Context, jobID string) (v1.ScheduledSendStatus, error) {
+	// The queue keeps nothing readable after cancelling, so look first.
+	delivery, known, _ := o.store.PendingDeliveryLocal(ctx, jobID)
 	status, err := o.store.CancelLocal(ctx, jobID)
+	if err == nil && known && o.forget != nil {
+		if parsed, parseErr := mail.ReadMessage(bytes.NewReader(delivery.RFC822)); parseErr == nil {
+			// A leftover reminder never fires without its mail.
+			_ = o.forget(delivery.AccountID, parsed.Header.Get("Message-Id"))
+		}
+	}
 	o.announce(err)
 	return scheduledStatus(status, err)
 }

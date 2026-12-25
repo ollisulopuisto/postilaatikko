@@ -31,6 +31,7 @@ import (
 	"github.com/ollisulopuisto/postilaatikko/internal/message"
 	"github.com/ollisulopuisto/postilaatikko/internal/oauth2"
 	"github.com/ollisulopuisto/postilaatikko/internal/replylater"
+	"github.com/ollisulopuisto/postilaatikko/internal/replyreminder"
 	"github.com/ollisulopuisto/postilaatikko/internal/scheduledsend"
 	mailSync "github.com/ollisulopuisto/postilaatikko/internal/sync"
 	"github.com/ollisulopuisto/postilaatikko/internal/syncowner"
@@ -106,6 +107,8 @@ type SyncRuntime struct {
 	identityPasswords           identitysend.PasswordStore
 	oauthMutation               func(string, v1.OAuthCredentialMutation) error
 	accountMutationFingerprint  func([]byte) []byte
+	reminders                   *replyreminder.Store
+	returnToInbox               func(context.Context, string) error // tests
 	immediateSend               func(context.Context, scheduledsend.Delivery) error
 	validateSender              func(string, string) error
 	sharedMailboxValidate       func(context.Context, string, string) error
@@ -174,7 +177,7 @@ func OpenSyncRuntime(dataDirectory string, credentials IMAPConfigSource) (*SyncR
 	virtualFolders := virtualfolder.NewStore(db)
 	replyLater := replylater.NewStore(db)
 	triageStore := triage.NewStore(db)
-	runtime := &SyncRuntime{db: db, attachmentCacheRoot: filepath.Join(dataDirectory, "attachments"), schemaOwner: schemaOwner, accounts: accounts, messages: messages, drafts: drafts, attachments: attachments, virtualFolders: virtualFolders, replyLater: replyLater, triage: triageStore, replyContent: replycontent.NewService(replycontent.ServiceOptions{}), ctx: context.Background(), syncLockPath: filepath.Join(dataDirectory, "mail-sync.owner.lock")}
+	runtime := &SyncRuntime{db: db, attachmentCacheRoot: filepath.Join(dataDirectory, "attachments"), schemaOwner: schemaOwner, accounts: accounts, messages: messages, drafts: drafts, attachments: attachments, virtualFolders: virtualFolders, replyLater: replyLater, triage: triageStore, reminders: replyreminder.NewStore(db), replyContent: replycontent.NewService(replycontent.ServiceOptions{}), ctx: context.Background(), syncLockPath: filepath.Join(dataDirectory, "mail-sync.owner.lock")}
 	oauthManager := oauth2.NewManager()
 	runtime.oauth = oauthManager
 	contacts, contactsErr := newContactsRuntime(db, dataDirectory, accounts, oauthManager)
@@ -223,10 +226,7 @@ func OpenSyncRuntime(dataDirectory string, credentials IMAPConfigSource) (*SyncR
 		return err
 	}}
 	router := mailfilter.NewAutomaticRouter(runtime.rules, folders, func(rule *mailfilter.Rule, _ *folder.Folder, msg *message.Message) { runtime.enqueueFilter(rule, msg) })
-	engine.SetNewMessageHandler(func(accountID string, folderID string, msg *message.Message) {
-		router.Route(msg)
-		runtime.publishChange(v1.EventMailboxChanged, accountID, folderID)
-	})
+	engine.SetNewMessageHandler(runtime.newMessageHandler(router.Route))
 	return runtime, nil
 }
 
@@ -818,6 +818,9 @@ func (r *SyncRuntime) runTriageMaintenance(ctx context.Context) {
 		expireErr := r.expireSnoozes(time.Now())
 		if expireErr != nil {
 			log.Warn().Err(expireErr).Msg("Failed to expire due Snoozes")
+		}
+		if err := r.processReplyReminders(ctx, time.Now()); err != nil {
+			log.Warn().Err(err).Msg("Failed to bring back unanswered mail")
 		}
 		select {
 		case <-ctx.Done():
