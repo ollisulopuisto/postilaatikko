@@ -16,7 +16,7 @@ import (
 
 // microsoft_api.go: Phase 2b.3 Track C. Fills the createMicrosoftContact /
 // updateMicrosoftContact / deleteMicrosoftContact / listMicrosoftAddressbooks
-// shells that Track A scaffolded. Mirrors google_api.go's shape — the per-
+// shells that Track A scaffolded. The per-
 // provider files are intentionally parallel so a future maintainer can diff
 // the two paths and spot the provider-specific deltas.
 //

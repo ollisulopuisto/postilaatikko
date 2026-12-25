@@ -125,7 +125,7 @@ This shape is **subprocess-ready**: if community-extension demand emerges and a 
   "id": "contacts",
   "name": "Contacts",
   "version": "0.1.0",
-  "description": "Browse and edit contacts from your accounts (CardDAV, Google, Microsoft). Local-contact editing in v0.3.x; provider write capability rolling out incrementally.",
+  "description": "Browse and edit contacts from your accounts (local, CardDAV, Microsoft). Google contacts are read-only.",
   "author": "Eterno Mail",
   "minEterno MailVersion": "0.3.0",
   "capabilities": [
@@ -662,7 +662,7 @@ type ContactPatch struct {
 - **Contact CRUD** (`Search`/`Get`/`List`/`ListAddressbooks`/`Create`/`Update`/`Delete`): implemented in [`extensions/contacts/backend/api.go`](../extensions/contacts/backend/api.go) and exposed via the Contacts extension's Bridge. `Search`/`Get`/`List` wrap `contact.Store` + `carddav.Store`. `Create`/`Update`/`Delete` source-dispatch by `carddav.Source.Type`:
   - **Local** (`SourceID == "local"` / `"local:manual"`) → `contact.Store` directly.
   - **CardDAV** → `extensions/contacts/backend/api.go writeCardDAVRecord` / `deleteCardDAVRecord` (server PUT/DELETE with basic-auth + `If-None-Match: *` on create).
-  - **Google** → [`extensions/contacts/backend/google_api.go`](../extensions/contacts/backend/google_api.go) (Phase 2b.3 Track B). Uses the People API via [`extensions/contacts/backend/google_write.go`](../extensions/contacts/backend/google_write.go); `recordToGooglePerson` mapping in [`extensions/contacts/backend/google_convert.go`](../extensions/contacts/backend/google_convert.go). ETag stored per-record in the extension's SQLite (`oauth_record_state` table) and stamped at `metadata.sources[0].etag` on PATCH. 412/`failedPrecondition` becomes `*coreapi.ErrConflict` → `contacts:conflict` Wails event.
+  - **Google** → read-only. Create, update and delete return an error.
   - **Microsoft** → [`extensions/contacts/backend/microsoft_api.go`](../extensions/contacts/backend/microsoft_api.go) (Phase 2b.3 Track C). Uses Graph via [`extensions/contacts/backend/microsoft_write.go`](../extensions/contacts/backend/microsoft_write.go); `recordToMicrosoftContact` in [`extensions/contacts/backend/microsoft_convert.go`](../extensions/contacts/backend/microsoft_convert.go). Effectively last-writer-wins (Graph contacts don't strictly enforce `If-Match`); etag stored for telemetry only. Multi-URL records collapse to `businessHomePage` (single field on Graph) with a log warn — documented lossy mapping.
   - `SubscribeToContactEvents` returns `ErrUnimplemented` until a core event bus exists.
 - **Source management** (`ListSources`/`LinkAccountSource`/`SetSourceWritable`): implemented in [`app/coreimpl.go`](../app/coreimpl.go) `contactsCoreImpl`, wrapping `app.carddavStore.ListSources()` + the existing `App.LinkAccountContactSource` + `carddavStore.SetSourceWritable`. These live host-side because `contact_sources` is a host-owned table (mail's autocomplete also reads it). The Contacts extension's bridge proxies through `b.deps.Core.Contacts().*`.
@@ -676,12 +676,10 @@ type ContactPatch struct {
 | Source type | Addressbook ID format | Maps to |
 |---|---|---|
 | CardDAV | `<addressbook UUID>` | Row in `carddav_source_addressbooks` (local mirror table). |
-| Google — My Contacts | `google-mycontacts:<sourceID>` | Default destination; no `ModifyGroupMembership` call. |
-| Google — specific group | `google-group:<contactGroupResourceName>` | POST + then `POST .../{groupResourceName}/members:modify` to add the new contact. |
 | Microsoft — default folder | `ms-default:<sourceID>` | POST `/me/contacts`. |
 | Microsoft — specific folder | `ms-folder:<folderID>` | POST `/me/contactFolders/{folderID}/contacts`. |
 
-`parseAddressbookGroupID` / `parseAddressbookFolderID` (in `google_convert.go` / `microsoft_convert.go`) parse these back to remote IDs at write time.
+`parseAddressbookFolderID` (in `microsoft_convert.go`) parses these back to remote IDs at write time.
 
 **`ContactFilter.SourceID` conventions:**
 
@@ -1261,14 +1259,14 @@ Currently bound by the Contacts extension's bridge (all gate on `extension_conta
 |---|---|
 | `App.Contacts_ListContactsForBrowse(query, sourceID string, limit, offset int) ([]v1.Contact, error)` | Browse listing — wraps `extcontacts.API.ListContacts`. Returns `nil` when Contacts is disabled. |
 | `App.Contacts_GetContactDetail(emailOrID string) (*v1.Contact, error)` | Single-contact detail load. |
-| `App.Contacts_CreateContact(input v1.ContactCreateInput) (string, error)` | Create new contact. Dispatches by `input.SourceID`: `local:manual` → local store; CardDAV UUID → server PUT to the addressbook; Google source → People API; Microsoft source → Graph API. |
-| `App.Contacts_UpdateContact(id string, patch v1.ContactPatch) error` | Multi-field patch update. Backend dispatches by source type (local / CardDAV / Google / Microsoft). |
-| `App.Contacts_DeleteLocalContact(idOrEmail string) error` | Delete contact. Method name is historical — handles all source types (local cascade + CardDAV / Google / Microsoft server DELETE), not just local. |
+| `App.Contacts_CreateContact(input v1.ContactCreateInput) (string, error)` | Create new contact. Dispatches by `input.SourceID`: `local:manual` → local store; CardDAV UUID → server PUT to the addressbook; Google source → error, read-only; Microsoft source → Graph API. |
+| `App.Contacts_UpdateContact(id string, patch v1.ContactPatch) error` | Multi-field patch update. Backend dispatches by source type (local / CardDAV / Microsoft). Google is read-only. |
+| `App.Contacts_DeleteLocalContact(idOrEmail string) error` | Delete contact. Method name is historical — handles all source types (local cascade + CardDAV / Microsoft server DELETE; Google is read-only), not just local. |
 | `App.Contacts_ResizeContactPhoto(b64In string) (backend.ResizedContactPhoto, error)` | Backend image resize for the Edit dialog's photo picker (decodes base64 → CatmullRom rescale to 256px max edge → JPEG re-encode at quality 85). Returns `{data, mediaType}`. |
-| `App.Contacts_ListAddressbooks(sourceID string) ([]v1.Addressbook, error)` | Addressbooks for a source — CardDAV addressbooks; Google contactGroups (as `google-group:*` synthetic IDs) + a `google-mycontacts:*` default; Microsoft contactFolders (as `ms-folder:*`) + a `ms-default:*` default. See [§ Contacts](#contacts) for the synthetic-ID table. |
+| `App.Contacts_ListAddressbooks(sourceID string) ([]v1.Addressbook, error)` | Addressbooks for a source — CardDAV addressbooks; Microsoft contactFolders (as `ms-folder:*`) + a `ms-default:*` default. See [§ Contacts](#contacts) for the synthetic-ID table. |
 | `App.Contacts_ListSources() ([]v1.ContactSource, error)` | All configured contact sources. Routes through `coreapi.Contacts.ListSources` (host-owned, not bridge-API). |
 | `App.Contacts_LinkAccountSource(accountID, name string, syncInterval int) (string, error)` | Creates a contact source backed by an existing OAuth account. Routes through `coreapi.Contacts.LinkAccountSource`. Used by `AccountContactsHookPanel`. |
-| `App.Contacts_EnableWriteAccess(sourceID, authContextKind, authContextIdentifier, expectedEmail string) error` | Single entry point for granting write access on a Google or Microsoft contacts source. The frontend `WriteAccessAccountPicker` calls this after the user picks an existing auth identity (mail account or standalone contacts source). Backend derives `clientConfigID` and write-scope from the source's provider, then dispatches into `coreapi.Auth.StartIncrementalConsent` with either `AccountID` (for `"mail"` contexts) or `SourceID` (for `"standalone-contacts"` contexts) populated. `expectedEmail` is enforced post-callback — if the granted identity's email doesn't match, the tokens are discarded and the call returns an error. Flips the source's writable flag on success. Google write consent targets the selected contact source, validates its persisted email, and never writes Mail credentials. Cancellable mid-flow via `App.CancelOAuthFlow`. |
+| `App.Contacts_EnableWriteAccess(sourceID, authContextKind, authContextIdentifier, expectedEmail string) error` | Single entry point for granting write access on a Microsoft contacts source (Google is read-only). The frontend `WriteAccessAccountPicker` calls this after the user picks an existing auth identity (mail account or standalone contacts source). Backend derives `clientConfigID` and write-scope from the source's provider, then dispatches into `coreapi.Auth.StartIncrementalConsent` with either `AccountID` (for `"mail"` contexts) or `SourceID` (for `"standalone-contacts"` contexts) populated. `expectedEmail` is enforced post-callback — if the granted identity's email doesn't match, the tokens are discarded and the call returns an error. Flips the source's writable flag on success. Google write consent targets the selected contact source, validates its persisted email, and never writes Mail credentials. Cancellable mid-flow via `App.CancelOAuthFlow`. |
 
 ### Frontend logger
 
@@ -1955,7 +1953,7 @@ When a future extension needs a primitive that doesn't exist yet (e.g., Calendar
 
 ## Write capability
 
-Phase 2b introduces write capability to extensions. Google reads use source-owned Contacts OAuth credentials; optional Google write consent upgrades that source grant. Custom CardDAV and Microsoft keep their provider-specific authentication paths.
+Phase 2b introduces write capability to extensions. Google reads use source-owned Contacts OAuth credentials, and Google contacts are read-only. Custom CardDAV and Microsoft keep their provider-specific authentication paths.
 
 ### Per-extension OAuth client configs
 
@@ -1964,7 +1962,7 @@ Each first-party extension that needs OAuth has its own client config slot. Eter
 ```
 google-mail            ← Eterno Mail core (IMAP/SMTP + identity only)
 microsoft-mail         ← Eterno Mail core
-google-contacts        ← Contacts (optional READ, then optional WRITE consent)
+google-contacts        ← Contacts (optional READ)
 microsoft-contacts     ← Contacts extension
 google-calendar        ← Calendar extension (READ + WRITE; future)
 microsoft-calendar     ← Calendar extension (future)
@@ -1991,7 +1989,7 @@ When an extension calls `core.Auth().HTTPClient(accountID, scopes)`, the Auth Br
 - **Routes to the extension's own creds** (`<provider>-<extensionID>`) — NOT listed. If the account lacks those scopes under the extension's config, broker returns `*coreapi.ErrAdditionalConsentRequired`; the host runs an incremental-consent flow.
 
 ```jsonc
-// Contacts: Google READ and optional WRITE use separate source credentials.
+// Contacts: Google is read-only and uses separate source credentials.
 // These legacy declarations apply only to Microsoft routing.
 {
   "id": "contacts",
@@ -2049,7 +2047,7 @@ Two entry paths:
 
 ### Write-access grant flow (account-picker model)
 
-When the user wants to enable writes on a Google or Microsoft contacts source, the UI is explicit: a dialog asks which existing Eterno Mail auth identity to attach the new write grant to. No silent retries on access-denied; no inline "consent required" dialogs popping up mid-write.
+When the user wants to enable writes on a Microsoft contacts source, the UI is explicit: a dialog asks which existing Eterno Mail auth identity to attach the new write grant to. No silent retries on access-denied; no inline "consent required" dialogs popping up mid-write.
 
 **Frontend.** [`WriteAccessAccountPicker.svelte`](../frontend/src/lib/components/oauth/WriteAccessAccountPicker.svelte) is the canonical UI. It's a generic dialog that takes `provider` (`'google'` or `'microsoft'`), `sourceID`, and `sourceName`. On open it fetches `App.ListAuthContextsForProvider(provider)` to populate the radio list. The list is the union of:
 
@@ -2094,10 +2092,10 @@ For sent-recipient (local) contacts and CardDAV contacts alike, the Contacts ext
 | Frontend (`ContactEditDialog.svelte`) | Collects multi-field form state; calls `contactsView.updateContact(id, patch)` |
 | Frontend store ([`contactsView.svelte.ts`](../extensions/contacts/frontend/stores/contactsView.svelte.ts)) | Calls Wails-bound `App.Contacts_UpdateContact(id, patch)` (imported with alias `UpdateContact`) |
 | Bridge method ([`extensions/contacts/backend/bridge.go`](../extensions/contacts/backend/bridge.go)) | `Contacts_UpdateContact` gates on `gateEnabled()`, calls `ensureInit()`, then delegates to the lazy-initialized `b.api.UpdateContact(id, patch)` |
-| Extension API ([`extensions/contacts/backend/api.go`](../extensions/contacts/backend/api.go)) | `UpdateContact` calls `applyContactPatchToRecord(rec, patch)` to apply every non-nil patch field, then source-dispatches by source type: local → `contact.Store.UpsertRecord(rec)`; CardDAV → `writeCardDAVRecord(rec)` (PUT the full vCard); Google → `updateGoogleContact` in `google_api.go`; Microsoft → `updateMicrosoftContact` in `microsoft_api.go`. |
+| Extension API ([`extensions/contacts/backend/api.go`](../extensions/contacts/backend/api.go)) | `UpdateContact` calls `applyContactPatchToRecord(rec, patch)` to apply every non-nil patch field, then source-dispatches by source type: local → `contact.Store.UpsertRecord(rec)`; CardDAV → `writeCardDAVRecord(rec)` (PUT the full vCard); Google → error, read-only; Microsoft → `updateMicrosoftContact` in `microsoft_api.go`. |
 | Core store ([`internal/contact/store.go`](../internal/contact/store.go)) | `UpsertRecord` / `UpsertRecordTx` writes the record + all sub-tables (emails, phones, addresses, urls, impps, categories, photo). Sets `name_overridden=1` on every email when the Name field is patched, so auto-collection never clobbers a user edit. |
 
-**Why route through the extension API instead of calling the core store directly:** writes follow the same SDK pattern as reads. CardDAV writes shipped in 2b.2 (PUT/DELETE) and 2b.2.c (POST-new). Phase 2b.3 added Google + Microsoft branches inside `extcontactsbe.API.CreateContact` / `UpdateContact` / `DeleteContact` — the per-provider logic lives in [`extensions/contacts/backend/google_api.go`](../extensions/contacts/backend/google_api.go) and [`extensions/contacts/backend/microsoft_api.go`](../extensions/contacts/backend/microsoft_api.go). NO new Wails methods, NO new direct-store call sites. Future extensions (Calendar) declare their CRUD on their own `coreapi` interface and follow the same pattern.
+**Why route through the extension API instead of calling the core store directly:** writes follow the same SDK pattern as reads. CardDAV writes shipped in 2b.2 (PUT/DELETE) and 2b.2.c (POST-new). Phase 2b.3 added a Microsoft branch inside `extcontactsbe.API.CreateContact` / `UpdateContact` / `DeleteContact` — the logic lives in [`extensions/contacts/backend/microsoft_api.go`](../extensions/contacts/backend/microsoft_api.go). NO new Wails methods, NO new direct-store call sites. Future extensions (Calendar) declare their CRUD on their own `coreapi` interface and follow the same pattern.
 
 ### Source-dispatch pattern (transferable to Calendar / future extensions)
 

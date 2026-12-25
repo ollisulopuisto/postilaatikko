@@ -270,3 +270,21 @@ func TestMicrosoftWriter_ListContactFolders_Paginates(t *testing.T) {
 		t.Errorf("folder order/ids wrong: %+v", folders)
 	}
 }
+
+func TestParseRetryAfter(t *testing.T) {
+	tests := []struct {
+		in   string
+		want time.Duration
+	}{
+		{"", 0},
+		{"0", 0},
+		{"5", 5 * time.Second},
+		{"garbage", 0},
+	}
+	for _, tc := range tests {
+		got := parseRetryAfter(tc.in)
+		if got != tc.want {
+			t.Errorf("parseRetryAfter(%q): got %v, want %v", tc.in, got, tc.want)
+		}
+	}
+}

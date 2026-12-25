@@ -8,7 +8,7 @@ import (
 )
 
 // microsoft_convert.go: maps between contact.Record and msContact for the
-// Microsoft Graph write path. Mirrors google_convert.go's shape. The mapping
+// Microsoft Graph write path. The mapping
 // is lossier than Google's in two places:
 //
 //   1. URLs collapse: contact.Record can carry many URLs with types; Graph's
@@ -263,7 +263,7 @@ func addressFromMicrosoft(a *msPhysicalAddress, addrType string) contact.RecordA
 
 // parseAddressbookFolderID converts a synthetic addressbook id from
 // listMicrosoftAddressbooks back into a contactFolder id (or "" for the
-// default mailbox folder). Mirrors google_convert.go's parseAddressbookGroupID.
+// default mailbox folder).
 //
 //	"ms-default:<sourceID>"     → "" (default folder, no routing)
 //	"ms-folder:<folderID>"      → "<folderID>"

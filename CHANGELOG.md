@@ -16,6 +16,7 @@
 - Read receipts: the sender of a mail can no longer add their own headers or recipients to the receipt you send. An account with a separate login for its sending server now uses it for receipts too. From Aerion v0.3.7.
 - Signing in to an account: a request that does not belong to the sign-in no longer interrupts it. Idea from Aerion v0.3.7.
 - Built with Go 1.26.12, which fixes five known weaknesses in how Go handles network traffic.
+- The Contacts extension now says that Google contacts are read-only. They have been since September; its description claimed that you can edit them.
 - Work taken from other projects is now listed in docs/CREDITS.md.
 - Mac: the download is about a fifth smaller (31 MB is now 24 MB on Apple silicon), so updates arrive faster too.
 - Read receipts and unsubscribe mails go to one address only, also when the address in the mail is written in an unusual way.
