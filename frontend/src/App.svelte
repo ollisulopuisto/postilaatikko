@@ -809,7 +809,10 @@
     }
   })
 
+  // Sends that ended before the first list of them had come (onMount).
+  let endedBeforeList: Set<string> | null = new Set()
   function pendingRemove(id: string) {
+    endedBeforeList?.add(id)
     pendingSends = pendingSends.filter(p => p.id !== id)
   }
 
@@ -941,6 +944,23 @@
   })
 
   onMount(async () => {
+    // What the start needs to know, all asked for at once. One after another
+    // they were ten trips between this window and the app before the list.
+    // A failure is met where the answer is used.
+    const ask = <T>(call: () => Promise<T>): Promise<T> => { const answer = (async () => call())(); answer.catch(() => {}); return answer }
+    const asked = {
+      pendingSends: ask<PendingSendItem[]>(ListPendingSends),
+      systemTheme: ask(GetSystemTheme),
+      settings: ask(loadSettings),
+      decoration: ask(GetWindowDecorationStatus),
+      startHidden: ask(GetStartHiddenActive),
+      terms: ask(GetTermsAccepted),
+      oauth: ask(GetOAuthBuildStatus),
+      appInfo: ask(GetAppInfo),
+      lastSeen: ask(GetLastSeenVersion),
+      uiState: ask(loadUIState),
+      extensions: ask(refreshExtensionRegistry),
+    }
     syncMailboxActionEvents()
     mailboxEventPollTimer = setInterval(syncMailboxActionEvents, 20_000)
     window.addEventListener('focus', syncMailboxActionEvents)
@@ -975,13 +995,14 @@
     })
 
     // Listen for notification click events from backend
-    try {
-      pendingSends = await ListPendingSends() as PendingSendItem[]
-    } catch { /* older backend without pending sends */ }
     EventsOn('pending-send:queued', (ps: PendingSendItem) => {
       if (!pendingSends.some(p => p.id === ps.id)) pendingSends = [...pendingSends, ps]
     })
     EventsOn('pending-send:cancelled', (id: string) => pendingRemove(id))
+    void asked.pendingSends.then(listed => {
+      const known = new Set([...pendingSends.map(ps => ps.id), ...endedBeforeList ?? []])
+      pendingSends = [...(listed || []).filter(ps => !known.has(ps.id)), ...pendingSends]
+    }).catch(() => { /* older backend without pending sends */ }).finally(() => { endedBeforeList = null })
     EventsOn('filters:suggestionAvailable', (suggestion: FilterSuggestion) => {
       if (!suggestion?.key || showSuggestedFilterDialog) return
       addToast({
@@ -1094,15 +1115,15 @@
     window.addEventListener('escape-iframe-focus', handleEscapeIframeFocus)
 
     // Load application settings (including theme mode) and apply theme
-    const storedThemeMode = await loadSettings()
-    await initTheme(storedThemeMode, GetSystemTheme)
+    const storedThemeMode = await asked.settings
+    await initTheme(storedThemeMode, () => asked.systemTheme)
 
     // Release checks are deliberately non-blocking. The checker waits a few
     // seconds before contacting GitHub and silently tolerates offline mode.
     void initializeUpdateChecker()
 
     try {
-      effectiveTitleBarMode = (await GetWindowDecorationStatus()).effective_mode
+      effectiveTitleBarMode = (await asked.decoration).effective_mode
     } catch (err) {
       console.error('Failed to load window decoration status:', err)
     }
@@ -1112,14 +1133,14 @@
     // prepared as well. Revealing the GTK/WebKit window before a first-run
     // portal/focus trap is mounted can leave an invisible modal layer owning
     // pointer input on the first launch.
-    const shouldStartHidden = await GetStartHiddenActive()
+    const shouldStartHidden = await asked.startHidden
 
     // Load image allowlist cache for synchronous checks in EmailBody
     loadImageAllowlist()
 
     // Check if terms have been accepted
     try {
-      const termsAccepted = await GetTermsAccepted()
+      const termsAccepted = await asked.terms
       if (!termsAccepted) {
         showTermsDialog = true
       }
@@ -1135,7 +1156,7 @@
     // trigger fires when ANY of them is missing. Actual opening is
     // deferred via $effect so Terms can resolve first.
     try {
-      const status = await GetOAuthBuildStatus()
+      const status = await asked.oauth
       const anyMissing = !status.google || !status.microsoft
       if (anyMissing) {
         const disabled = await GetOAuthWarningDisabled()
@@ -1156,8 +1177,8 @@
     // the dialog (see acknowledgeWhatsNew); ESC/outside-click leaves it
     // unrecorded so the dialog fires again next launch.
     try {
-      const appInfo = await GetAppInfo()
-      const lastSeen = await GetLastSeenVersion()
+      const appInfo = await asked.appInfo
+      const lastSeen = await asked.lastSeen
       if (shouldShowAfterLaunch(appInfo.version, lastSeen)) {
         whatsNewVersion = appInfo.version
         whatsNewLastSeen = lastSeen
@@ -1182,11 +1203,11 @@
     }
 
     // Load persisted UI state
-    const uiState = await loadUIState()
+    const uiState = await asked.uiState
 
     // Load extension registry (enabled extensions, rail tabs) so the rail can
     // render synchronously when the layout mounts.
-    await refreshExtensionRegistry()
+    await asked.extensions
 
     // Restore the context pane width (already validated/clamped by loadUIState)
     listWidth = uiState.listWidth
@@ -1196,6 +1217,9 @@
       // Validate account still exists (unless unified inbox)
       const isUnified = uiState.selectedAccountId === 'unified'
       const isVirtualFolder = uiState.selectedAccountId === 'virtual'
+      // The accounts can come from another computer. Without them the folder
+      // would be taken for one that is gone; a second is the most it may cost.
+      if (!isUnified && !isVirtualFolder) await Promise.race([accountStore.listed, new Promise(resolve => setTimeout(resolve, 1000))])
       const accountExists = isUnified || isVirtualFolder || accountStore.accounts.some(
         a => a.account.id === uiState.selectedAccountId
       )
