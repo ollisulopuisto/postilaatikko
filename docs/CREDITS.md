@@ -11,5 +11,6 @@ Postilaatikko is a fork of [Eterno Mail](https://github.com/wesleiaqui/EternoMai
 | Read receipts use the sending server's own login | Aerion v0.3.7, reported by PineappleEmperor | Idea | Apache-2.0 |
 | A sign-in ignores requests that are not its own answer | Aerion v0.3.7, reported by PineappleEmperor | Idea | Apache-2.0 |
 | Leaving a mailing list from its mail: one click, then mail, then a web page (`internal/unsubscribe`) | [Petrel](https://github.com/Unfield/petrel) | Idea | MIT |
+| A reminder that brings a sent mail back when nobody replies (`internal/replyreminder`) | [Velo](https://github.com/avihaymenahem/velo) and [monday](https://github.com/dopeCape/monday) | Idea | Apache-2.0, MIT |
 
 Aerion is copyright its authors and licensed under the [Apache License 2.0](../LICENSE).

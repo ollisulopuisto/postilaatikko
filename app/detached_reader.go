@@ -327,6 +327,7 @@ func (a *App) readerMethods() map[string]any {
 		"GetDraftAttachmentBlob":               a.GetDraftAttachmentBlob,
 		"DraftHistoryCommitBlobs":              a.DraftHistoryCommitBlobs,
 		"QueuePendingSend":                     a.QueuePendingSend,
+		"GetReplyReminders":                    a.GetReplyReminders,
 		"GetSendLaterSetup":                    a.GetSendLaterSetup,
 		"InitializeSendLaterClient":            a.InitializeSendLaterClient,
 		"SaveSendLaterConfig":                  a.SaveSendLaterConfig,

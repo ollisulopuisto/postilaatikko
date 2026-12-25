@@ -40,6 +40,8 @@
   import EmailTemplates from './EmailTemplates.svelte'
   import ComposerAttachmentList from './ComposerAttachmentList.svelte'
   import SendLaterDialog from './SendLaterDialog.svelte'
+  import ReplyReminder from './ReplyReminder.svelte'
+  import { pendingReminder, reminderProblem } from '$lib/composer/replyReminder'
   import { applyListMode, NO_REPEAT, type ListMode, type RepeatRule } from '$lib/scheduledRepeat'
   import {
     addParagraphStyles,
@@ -206,6 +208,9 @@
 
   // Read receipt request
   let requestReadReceipt = $state(false)
+  // Bring the sent mail back then if nobody replies; '' for no reminder.
+  let remindAt = $state('')
+  let canRemind = $state(false)
   let showReadReceiptOption = $state(false)  // Show checkbox when policy is 'ask'
 
   // S/MIME signing
@@ -819,6 +824,7 @@
       in_reply_to: inReplyTo,
       references: references,
       gmail_thread_id: gmailThreadId,
+      remind_at: remindAt || undefined,
       request_read_receipt: requestReadReceipt,
       sign_message: signMessage,
       encrypt_message: encryptMessage,
@@ -857,6 +863,7 @@
       inReplyTo: inReplyTo || '',
       references,
       gmailThreadId: gmailThreadId || '',
+      remindAt,
     })
   }
 
@@ -1085,6 +1092,8 @@
 
   // Initialize
   onMount(async () => {
+    // Offered only when the mail service keeps reminders.
+    api.canRemind?.().then(can => { canRemind = can }).catch(() => {})
     window.addEventListener('postilaatikko:composer-undo', handleNativeUndoEvent)
 
     historyCtl = new DraftHistoryController(
@@ -1638,6 +1647,7 @@
     inReplyTo = initialMessage.in_reply_to
     references = initialMessage.references || []
     gmailThreadId = initialMessage.gmail_thread_id
+    remindAt = pendingReminder(initialMessage.remind_at, new Date())
 
     // Restore attachments and inline images from draft/reply/forward
     // Go []byte is serialized as base64 string via JSON, but TS type says number[]
@@ -1862,6 +1872,12 @@
         type: 'error',
         message: $_('composer.selectSenderIdentity'),
       })
+      return
+    }
+
+    const problem = reminderProblem(remindAt, scheduledDue ? new Date(scheduledDue) : new Date(), !!scheduledDue && scheduledRepeat.unit !== NO_REPEAT.unit)
+    if (problem) {
+      addToast({ type: 'error', message: $_(`replyReminder.${problem}`) })
       return
     }
 
@@ -2703,6 +2719,7 @@
         {/if}
       </button>
       {#if !isCompact}
+        {#if canRemind || remindAt}<ReplyReminder bind:remindAt disabled={sending || poppingOut} />{/if}
         <button
           data-native-action="composer.sendLater" onclick={() => showSendLaterDialog = true}
           disabled={sending || poppingOut}
@@ -3097,6 +3114,7 @@
       {/if}
       {#if !isCompact}<span class="text-xs">{formatShortcut('composer.send')}</span>{/if}
       {#if isCompact}
+        {#if canRemind || remindAt}<ReplyReminder bind:remindAt disabled={sending || poppingOut} compact />{/if}
         <button type="button" data-native-action="composer.sendLater" onclick={() => showSendLaterDialog = true} disabled={sending || poppingOut}
           class="w-9 h-9 shrink-0 inline-flex items-center justify-center rounded-full hover:bg-muted disabled:opacity-50"
           title={$_('sendLater.title')} aria-label={$_('sendLater.title')}>

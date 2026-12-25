@@ -2214,4 +2214,24 @@ var migrations = []Migration{
    post TEXT NOT NULL DEFAULT ''
  );
  `},
+	{Version: 94, SQL: `
+ CREATE TABLE IF NOT EXISTS reply_reminders (
+   id INTEGER PRIMARY KEY AUTOINCREMENT,
+   account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+   message_id TEXT NOT NULL,
+   subject TEXT NOT NULL DEFAULT '',
+   recipient TEXT NOT NULL DEFAULT '',
+   sent_at INTEGER NOT NULL,
+   remind_at INTEGER NOT NULL,
+   next_try INTEGER NOT NULL,
+   conversation_id TEXT NOT NULL DEFAULT '',
+   returned_at INTEGER NOT NULL DEFAULT 0,
+   UNIQUE(account_id, message_id)
+ );
+ CREATE INDEX IF NOT EXISTS idx_reply_reminders_next ON reply_reminders(returned_at, next_try);
+ CREATE TABLE IF NOT EXISTS draft_reminders (
+   draft_id TEXT PRIMARY KEY REFERENCES drafts(id) ON DELETE CASCADE,
+   remind_at TEXT NOT NULL
+ );
+ `},
 }

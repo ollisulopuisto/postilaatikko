@@ -3,16 +3,17 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import ts from 'typescript'
 import {plainTextToHtml} from '../src/lib/components/composer/composerUtils.ts'
+import {pendingReminder} from '../src/lib/composer/replyReminder.ts'
 const source=readFileSync(new URL('../src/lib/components/composer/Composer.svelte',import.meta.url),'utf8')
 const fn=source.match(/ {2}function initializeFromMessage\(\) \{[\s\S]*?\n {2}}/)[0]
 const js=ts.transpileModule(fn,{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText
 function seed(message,plain=false,draftId=null){
   const state={html:'',draftId}
-  new Function('initialMessage','plainTextToHtml','state','isPlainTextMode',`
- let toRecipients,ccRecipients,bccRecipients,showCc=false,showBcc=false,subject,inReplyTo,references,gmailThreadId,initialRichBody,plainTextContent,composerImagesBlocked,signMessage,encryptMessage,pgpSignMessage,pgpEncryptMessage;
+  new Function('initialMessage','plainTextToHtml','state','isPlainTextMode','pendingReminder',`
+ let toRecipients,ccRecipients,bccRecipients,showCc=false,showBcc=false,subject,inReplyTo,references,gmailThreadId,remindAt,initialRichBody,plainTextContent,composerImagesBlocked,signMessage,encryptMessage,pgpSignMessage,pgpEncryptMessage;
  const draftId=state.draftId??null;const htmlToMarkdown=x=>'MD:'+x; const toSmtpAddress=x=>x; const editor={commands:{setContent:x=>state.html=x,focus:()=>{}}};const stripParagraphStyles=x=>x;const getAlwaysLoadImages=()=>false;const isImageAllowedSync=()=>false;
  ${js};initializeFromMessage();Object.assign(state,{toRecipients,ccRecipients,bccRecipients,subject,plainTextContent,initialRichBody,showBcc});
- `)(message,plainTextToHtml,state,plain)
+ `)(message,plainTextToHtml,state,plain,pendingReminder)
   return state
 }
 test('text-only mailto seeds rich editor safely and preserves cc/bcc',()=>{
