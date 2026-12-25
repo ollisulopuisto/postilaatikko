@@ -2381,6 +2381,52 @@
   }
 </script>
 
+<!-- One mail in the folder or in search results. `index` is asked when it is
+     needed, as rows above can leave meanwhile. Only a server result can lack
+     its conversation (`_queueCanonical`) or its message on this computer. -->
+{#snippet mailRow(row: any, index: () => number, onHover?: () => void)}
+  {@const ownFolder = isSearchMode || isUnifiedView || isVirtualFolderView}
+  {@const rowFolderId = (ownFolder && row.folderId) || folderId!}
+  <ConversationRow
+    bind:this={rowRefs[row.threadId]}
+    conversation={row}
+    density={getMessageListDensity()}
+    showFolder={foldersDiffer}
+    selected={focusedRowIdentity === focusedRowKey(row, accountId || '', folderId || '')}
+    open={isOpenRow(row)}
+    checked={checkedThreadIds.has(row.threadId)}
+    selectionFooter={selectionFooterThread === row.threadId}
+    selectionActive={checkedThreadIds.size > 0}
+    accountId={(ownFolder && row.accountId) || accountId!}
+    folderId={rowFolderId}
+    folderType={isSearchMode
+      ? (allMailSearch || isVirtualFolderView ? row.folderType || 'folder' : folderType)
+      : (isVirtualFolderView ? folderTypesByID[rowFolderId] || 'folder' : folderType)}
+    {selectedMessageIds}
+    {selectedQueueRefs}
+    {selectedQueueReady}
+    selectedIsStarred={!selectedHasUnstarred}
+    selectedIsRead={!selectedHasUnread}
+    isNonLocal={row._isLocal === false}
+    queueActionsEnabled={row._queueCanonical !== false}
+    backendConversationId={row._queueCanonical === undefined ? undefined : row._canonicalConversationId || ''}
+    highlightedSubject={isSearchMode ? row.highlightedSubject : undefined}
+    highlightedSnippet={isSearchMode ? row.highlightedSnippet : undefined}
+    highlightedFromName={isSearchMode ? row.highlightedFromName : undefined}
+    searchFolderName={isSearchMode ? row.folderName : undefined}
+    searchFolderType={isSearchMode ? row.folderType : undefined}
+    {onOpenInTab}
+    {onReply}
+    {onHover}
+    onPointerActivate={() => focusConversation(row)}
+    onSelect={(event) => selectConversation(row.threadId, index(), event)}
+    onCheck={(checked, event) => handleCheck(row.threadId, checked, index(), event)}
+    onClearSelection={clearSelection}
+    onActionComplete={handleActionComplete}
+    onDelete={(ids) => requestDelete(ids)}
+  />
+{/snippet}
+
 <div data-native-context={JSON.stringify([accountId,folderId,selectedThreadId,[...checkedThreadIds]])} class="spark-message-list relative flex flex-col h-full {isFlashing ? 'pane-focus-flash' : ''}">
   {#if person}
     <PersonHeader {person} conversationCount={local.busy && !local.rows.length ? null : local.total} tab={personTab} onTab={setPersonTab} onClose={() => closePerson()} />
@@ -2667,40 +2713,7 @@
             </button>
           </div>
           {#each server.rows as result, index (searchRowKeys[index])}
-            {@const resultAccountId = result.accountId || accountId}
-            {@const resultFolderId = result.folderId || folderId}
-            <ConversationRow
-              bind:this={rowRefs[result.threadId]}
-              showFolder={foldersDiffer}
-              conversation={result}
-              density={getMessageListDensity()}
-              selected={focusedRowIdentity === focusedRowKey(result, accountId || '', folderId || '')}
-                  open={isOpenRow(result)}
-                  onPointerActivate={() => focusConversation(result)}
-              checked={checkedThreadIds.has(result.threadId)}
-              selectionFooter={selectionFooterThread === result.threadId}
-              selectionActive={checkedThreadIds.size > 0}
-              accountId={resultAccountId}
-              folderId={resultFolderId}
-              {folderType}
-              {selectedMessageIds}
-              {selectedQueueRefs}
-              {selectedQueueReady}
-              selectedIsStarred={!selectedHasUnstarred}
-              selectedIsRead={!selectedHasUnread}
-              isNonLocal={result._isLocal === false}
-              queueActionsEnabled={result._queueCanonical === true}
-              backendConversationId={result._canonicalConversationId || ''}
-              searchFolderName={result.folderName}
-              searchFolderType={result.folderType}
-              onOpenInTab={onOpenInTab}
-              onSelect={(e) => selectConversation(result.threadId, index, e)}
-              onCheck={(checked, e) => handleCheck(result.threadId, checked, index, e)}
-              onClearSelection={clearSelection}
-              onActionComplete={handleActionComplete}
-              {onReply}
-              onDelete={(ids) => requestDelete(ids)}
-            />
+            {@render mailRow(result, () => index)}
           {/each}
 
           <!-- Show all results button (when results are capped) -->
@@ -2760,40 +2773,7 @@
         </div>
         {/if}
         {#each local.rows as result, index (searchRowKeys[index])}
-          {@const resultAccountId = result.accountId || accountId}
-          {@const resultFolderId = result.folderId || folderId}
-          <ConversationRow
-            bind:this={rowRefs[result.threadId]}
-            showFolder={foldersDiffer}
-            conversation={result}
-            density={getMessageListDensity()}
-            selected={focusedRowIdentity === focusedRowKey(result, accountId || '', folderId || '')}
-                  open={isOpenRow(result)}
-                  onPointerActivate={() => focusConversation(result)}
-            checked={checkedThreadIds.has(result.threadId)}
-              selectionFooter={selectionFooterThread === result.threadId}
-              selectionActive={checkedThreadIds.size > 0}
-            accountId={resultAccountId!}
-            folderId={resultFolderId!}
-            folderType={allMailSearch || isVirtualFolderView ? result.folderType || 'folder' : folderType}
-            {selectedMessageIds}
-            {selectedQueueRefs}
-            {selectedQueueReady}
-            selectedIsStarred={!selectedHasUnstarred}
-            selectedIsRead={!selectedHasUnread}
-            highlightedSubject={result.highlightedSubject}
-            highlightedSnippet={result.highlightedSnippet}
-            highlightedFromName={result.highlightedFromName}
-            searchFolderName={result.folderName}
-            searchFolderType={result.folderType}
-            onOpenInTab={onOpenInTab}
-            onSelect={(e) => selectConversation(result.threadId, index, e)}
-            onCheck={(checked, e) => handleCheck(result.threadId, checked, index, e)}
-            onClearSelection={clearSelection}
-            onActionComplete={handleActionComplete}
-            {onReply}
-            onDelete={(ids) => requestDelete(ids)}
-          />
+          {@render mailRow(result, () => index)}
         {/each}
 
         <!-- Load more search results -->
@@ -2874,36 +2854,7 @@
           {#if grouping.mode === 'chronological' || !grouping.isFolded(group.id)}
             <div class="inbox-category-items" class:inbox-chronological-items={grouping.mode === 'chronological'}>
               {#each grouping.rowsOf(group) as conv (conv.threadId + '-' + ((conv as any).accountId || accountId || ''))}
-                {@const convAccountId = (conv as any).accountId || accountId}
-                {@const convFolderId = (conv as any).folderId || folderId}
-                <ConversationRow
-                  bind:this={rowRefs[conv.threadId]}
-                  showFolder={foldersDiffer}
-                  conversation={conv}
-                  density={getMessageListDensity()}
-                  selected={focusedRowIdentity === focusedRowKey(conv, accountId || '', folderId || '')}
-                  open={isOpenRow(conv)}
-                  onPointerActivate={() => focusConversation(conv)}
-                  checked={checkedThreadIds.has(conv.threadId)}
-              selectionFooter={selectionFooterThread === conv.threadId}
-              selectionActive={checkedThreadIds.size > 0}
-                  accountId={isUnifiedView || isVirtualFolderView ? convAccountId : accountId!}
-                  folderId={isUnifiedView || isVirtualFolderView ? convFolderId : folderId!}
-                  folderType={isVirtualFolderView ? folderTypesByID[convFolderId] || 'folder' : folderType}
-                  onOpenInTab={onOpenInTab}
-                  {selectedMessageIds}
-                  {selectedQueueRefs}
-                  {selectedQueueReady}
-                  selectedIsStarred={!selectedHasUnstarred}
-                  selectedIsRead={!selectedHasUnread}
-                  onSelect={(e) => selectConversation(conv.threadId, activeIndexOf(conv), e)}
-                  onCheck={(checked, e) => handleCheck(conv.threadId, checked, activeIndexOf(conv), e)}
-                  onClearSelection={clearSelection}
-                  onActionComplete={handleActionComplete}
-                  {onReply}
-                  onDelete={(ids) => requestDelete(ids)}
-                  onHover={() => prefetch.hover(conv)}
-                />
+                {@render mailRow(conv, () => activeIndexOf(conv), () => prefetch.hover(conv))}
               {/each}
               {#if grouping.hasMore(group)}
                 <button
