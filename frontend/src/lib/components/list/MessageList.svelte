@@ -43,7 +43,7 @@
   import { cn } from '$lib/utils'
   import { Button } from '$lib/components/ui/button'
   // @ts-ignore - wailsjs bindings
-  import { GetMessage, GetPersonThreads, RefreshViewHeaders, MoveToInboxWithUndo, GetConversations, GetConversationCount, SyncFolder, ForceSyncFolder, CancelFolderSync, SetMessageListSortOrder, GetUnifiedFolderConversations, GetUnifiedFolderCount, SearchConversations, SearchUnifiedFolder, GetSearchCount, GetSearchCountUnifiedFolder, SyncUnifiedFolder, SyncVirtualFolder, EmptyUnifiedTrash, TrashWithUndo, DeletePermanently, EmptyTrash, UndoOperation, IMAPSearchFolder, IMAPSearchUnifiedInbox, FetchServerMessage, GetVirtualFolderCachedView } from '../../../../wailsjs/go/app/App'
+  import { GetMessage, GetPersonThreads, RefreshViewHeaders, MoveToInboxWithUndo, GetConversations, GetConversationCount, SyncFolder, ForceSyncFolder, CancelFolderSync, SetMessageListSortOrder, GetUnifiedFolderConversations, GetUnifiedFolderCount, SearchConversations, SearchUnifiedFolder, GetSearchCount, GetSearchCountUnifiedFolder, SyncUnifiedFolder, SyncVirtualFolder, EmptyUnifiedTrash, TrashWithUndo, DeletePermanently, EmptyTrash, UndoOperation, GetVirtualFolderCachedView } from '../../../../wailsjs/go/app/App'
   import { toasts } from '$lib/stores/toast'
   import { snoozeDialog } from '$lib/stores/snoozeDialog.svelte'
   import { withShortcut, ariaKeyshortcuts } from '$lib/keyboard/format'
@@ -59,7 +59,7 @@
   import { viewDependsOnLater, viewHoldsFolder, type FolderRef, type OpenView } from './viewScope'
   import { conversationsKnown, distinctConversations, distinctMailIds, distinctMailRefs, mailIds, mailRefs, unreadAmong } from './rowMails'
   import { selectionActions } from './selectionActions'
-  import { serverResultRow, sortSearchRows, type SearchOrder } from './searchRows'
+  import { sortSearchRows, type SearchOrder } from './searchRows'
   import { virtualFoldersStore } from '$lib/stores/virtualFolders.svelte'
   import { laterQueue as replyLaterQueue } from '$lib/stores/later.svelte'
   import { laterQueue as readLaterQueue, undoLaterChange } from '$lib/stores/later.svelte'
@@ -67,7 +67,9 @@
   import { isDialogGuardActive, onDialogGuardChange } from '$lib/stores/dialogGuard'
   import { captureAutoSelectNext, findAutoSelectNext, openConversationAffected, threadIdsForMessageIds } from './autoSelectNext'
   import { applyReadDelta } from './readCounts'
-  import { removeServerSearchResults, restoreSearchResults, serverSearchResultIdentity, ServerSearchRequestState, updateServerSearchCounts } from './serverSearchResults'
+  import { serverSearchResultIdentity } from './serverSearchResults'
+  import { SearchResults } from './searchResults.svelte'
+  import { ServerSearch } from './serverSearch.svelte'
   import { publishUndoOperationCompleted, publishUndoOperationCreated, UNDO_OPERATION_COMPLETED_EVENT, UNDO_OPERATION_CREATED_EVENT, type UndoOperationCreatedDetail } from './undoMutationEvents'
   import { runMessageMutation } from './mutationInFlight'
   import { openCommandPalette } from '$lib/stores/commandPalette.svelte'
@@ -157,10 +159,7 @@
   // Each visible list owns its error. A background inbox reload must never
   // replace an active search with an unrelated failure panel.
   let listError = $state<string | null>(null)
-  let localSearchError = $state<string | null>(null)
-  let serverSearchError = $state<string | null>(null)
   let listErrorKind = $state<LoadFailureKind>('other')
-  let searchErrorKind = $state<LoadFailureKind>('other')
   const autoRetry = new AutoRetry()
   // Immediate UI lock for manual syncs. Backend progress events may arrive
   // slightly later, especially for unified folders.
@@ -202,8 +201,8 @@
       if (key === appliedReaderKey && untrack(() => selectedThreadId) !== null) return
       // Focus-only moves must not reapply the old reader selection. Keep the
       // opened UID when multiple messages share one canonical conversation.
-      const serverRow = serverRowForReaderSelection(serverSearchResults, selection, untrack(() => selectedThreadId))
-      const rows = showSearch ? (searchSource === 'server' ? serverSearchResults : searchResults) : conversations
+      const serverRow = serverRowForReaderSelection(server.rows, selection, untrack(() => selectedThreadId))
+      const rows = showSearch ? found.rows : conversations
       const readerRow = serverRow && showSearch && searchSource === 'server' ? serverRow : rows.find((row: any) =>
         (row._canonicalConversationId || row.threadId) === selection.threadId &&
         (row.accountId || accountId) === selection.accountId &&
@@ -270,10 +269,8 @@
   let searchTypedAt = 0
   let showSearch = $state(false)
   let searchQuery = $state('')
-  let searchResults = $state<any[]>([])  // ConversationSearchResult from backend
-  let searchTotalCount = $state(0)
+  const local = new SearchResults()
   let searchOffset = $state(0)
-  let isSearching = $state(false)
   let localSearchGeneration = 0
   let searchDebounceTimer: ReturnType<typeof setTimeout> | null = null
 
@@ -308,7 +305,7 @@
 
   function cancelRemoval(removal: Removal) {
     folderRows.cancel(removal)
-    if (removal.search) restoreSearchSnapshots(takeSearchSnapshots(removal.ids))
+    if (removal.search) found.putBack(removal.ids, searchQuery)
   }
 
   function beginRemoval(ids: string[], delay: number) {
@@ -325,7 +322,7 @@
     folderRows.takeOut(removal)
     if (!visible) return
     if (isSearchMode) {
-      invalidateActiveSearchResults(removal.ids)
+      removeSearchResults(removal.ids)
       pendingServerActionSelection = null
     }
     if ([...checkedThreadIds].some(id => removal.threads.has(id))) checkedThreadIds = new Set([...checkedThreadIds].filter(id => !removal.threads.has(id)))
@@ -397,20 +394,10 @@
   // and errors are independent caches for the two sources.
   let searchSource = $state<SearchSource>('local')
   const preferServerSearch = $derived(accountId !== 'unified' && folderType !== 'virtual' && accountStore.accounts.some(item => item.account.id === accountId && item.account.authType === 'oauth2' && item.account.imapHost?.toLowerCase() === 'imap.gmail.com'))
-  const serverSearchMode = $derived(searchSource === 'server')
-  let serverSearchResults = $state<any[]>([])
-  let serverSearchCount = $state(0)
-  let serverSearchTotalCount = $state(0)  // Total matching UIDs on server (may exceed serverSearchCount when limited)
-  let isServerSearching = $state(false)
-  const SERVER_SEARCH_LIMIT = 200
+  const server = new ServerSearch(rows => folderRows.withoutRemoved(rows), row => focusConversation(row))
+  const found = $derived(searchSource === 'server' ? server : local)
   let pendingServerActionSelection = $state<ReturnType<typeof captureAutoSelectNext> | null>(null)
-  type SearchMutationSnapshot = { source: SearchSource; query: string; result: any; index: number }
-  const removedSearchSnapshots = new Map<string, SearchMutationSnapshot>()
-  const undoSearchSnapshots = new Map<string, SearchMutationSnapshot[]>()
   const undoInFlight = new Set<string>()
-  let serverSearchSelectionLocked = $state(false)
-  const serverSearchRequestState = new ServerSearchRequestState()
-  let serverResultFetchGeneration = 0
 
   const searchIndex = new SearchIndexStatus(() => isVirtualFolderView ? null : folderId)
   let searchInputRef = $state<HTMLInputElement | null>(null)
@@ -545,8 +532,7 @@
       // would use a count that is already out of date.
       const touched = new Set<object>()
       const listed = folderRows.countRead(data.messageIds, data.isRead, touched)
-      applyReadDelta(searchResults, data.messageIds, data.isRead, touched)
-      applyReadDelta(serverSearchResults, data.messageIds, data.isRead, touched)
+      for (const search of [local, server]) applyReadDelta(search.rows, data.messageIds, data.isRead, touched)
       if (listed) {
         if (isVirtualFolderView) scheduleReload()
         return
@@ -563,11 +549,11 @@
     // for another IMAP SEARCH leaves a stale, clickable result behind.
     events.on('messages:moved', (data: { messageIds: string[] }) => {
       folderRows.finishAnimation(data.messageIds)
-      invalidateActiveSearchResults(data.messageIds)
+      removeSearchResults(data.messageIds)
     })
     events.on('messages:deleted', (messageIds: string[]) => {
       folderRows.finishAnimation(messageIds)
-      invalidateActiveSearchResults(messageIds)
+      removeSearchResults(messageIds)
     })
 
     window.addEventListener(UNDO_OPERATION_CREATED_EVENT, handleUndoOperationCreated as (e: Event) => void)
@@ -650,18 +636,14 @@
     allMailSearch = false
     person = null; beforePerson = null
     localSearchGeneration++
-    isSearching = false; isServerSearching = false
+    local.busy = false
     showSearch = false
     searchQuery = ''
-    searchResults = []
-    searchTotalCount = 0
+    local.rows = []
+    local.total = 0
     searchOffset = 0
     searchSource = preferServerSearch ? 'server' : 'local'
-    serverSearchResults = []
-    serverSearchCount = 0
-    serverSearchTotalCount = 0
-    serverSearchSelectionLocked = false
-    serverSearchRequestState.cancel()
+    server.clear()
     // Show only this folder's own small, session-only header cache while its
     // index reloads. Never leave the previous folder's rows under the new name.
     const remembered = recallFolder(`${currentAccount}:${currentFolder}`, filterMode)
@@ -705,14 +687,14 @@
   const isSearchMode = $derived(showSearch && (allMailSearch || searchQuery.trim().length > 0))
 
   // Rows of every list count: a ticked search result can also be in the folder.
-  const tickedRows = $derived([...conversations, ...searchResults, ...serverSearchResults].filter((row: any) => checkedThreadIds.has(row.threadId)))
+  const tickedRows = $derived([...conversations, ...local.rows, ...server.rows].filter((row: any) => checkedThreadIds.has(row.threadId)))
   const selectedMessageIds = $derived(distinctMailIds(tickedRows))
   const selectedMessageRefs = $derived(distinctMailRefs(tickedRows, accountId))
 
   // Queue decisions must use the active source, not hidden search caches that
   // can carry the same message ID with a different canonical-resolution state.
   const selectedQueueRows = $derived(
-    (isSearchMode ? (serverSearchMode ? serverSearchResults : searchResults) : conversations)
+    (isSearchMode ? found.rows : conversations)
       .filter((conversation: any) => checkedThreadIds.has(conversation.threadId))
   )
   const selectedQueueReady = $derived(conversationsKnown(selectedQueueRows))
@@ -773,12 +755,6 @@
   // The banner never shows raw internal error chains (#392); the full error is
   // logged to the console by each catch, and the helper logs its own cause.
   const loadFailureText = (_err: unknown) => $_('viewer.failedToLoadMessagesFriendly')
-  const searchFailureText = (err: unknown) => {
-    searchErrorKind = loadFailureKind(err)
-    if (searchErrorKind === 'timeout') return $_('viewer.searchTimedOut')
-    if (searchErrorKind === 'unreachable') return $_('viewer.searchHelperUnreachable')
-    return loadFailureText(err)
-  }
 
   // A folder switch, search or manual retry cancels the countdown.
   function scheduleAutoRetry(customLimit: number | undefined, mode: LoadMode) {
@@ -1129,35 +1105,28 @@
     checkedThreadIds = new Set()
     selectedThreadId = null
     localSearchGeneration++
-    serverSearchRequestState.cancel()
+    server.supersede()
     providers.cancel()
     onSearchQueryChange?.(searchQuery)
     if (searchDebounceTimer) clearTimeout(searchDebounceTimer)
 
     if (!searchQuery.trim()) {
       // Clear search immediately if query is empty
-      searchResults = []
-      searchTotalCount = 0
-      serverSearchResults = []
-      serverSearchCount = 0
-      serverSearchTotalCount = 0
+      local.rows = []
+      local.total = 0
       searchSource = !allMailSearch && preferServerSearch ? 'server' : 'local'
       localSearchGeneration += 1
-      isSearching = false; isServerSearching = false
-      serverSearchSelectionLocked = false
-      localSearchError = null
-      serverSearchError = null
-      serverSearchRequestState.cancel()
-      serverResultFetchGeneration += 1
+      local.busy = false
+      local.error = null
+      server.clear()
       return
     }
 
-    if (searchSource === 'server') serverSearchError = null
-    else localSearchError = null
+    found.error = null
 
     searchDebounceTimer = setTimeout(() => {
       if (searchSource === 'server') {
-        void performServerSearch()
+        performServerSearch()
       } else {
         void performSearch()
       }
@@ -1172,14 +1141,14 @@
   async function performSearch(preserveSelection: boolean = false) {
     const query = searchQuery.trim()
     if (!query) {
-      searchResults = []
-      searchTotalCount = 0
+      local.rows = []
+      local.total = 0
       searchOffset = 0
       return
     }
 
-    isSearching = true
-    localSearchError = null
+    local.busy = true
+    local.error = null
     searchOffset = 0  // Reset offset for new search
     const generation = ++localSearchGeneration
     const started = performance.now()
@@ -1219,13 +1188,13 @@
       const received = results || []
       results = folderRows.withoutRemoved(received)
       count = Math.max(results.length, count - (received.length - results.length))
-      searchResults = sortSearchRows(results, searchSort)
-      if (import.meta.env.DEV && allMailSearch) console.debug('[search timing]', {phase: 'list-first-page', query, requestMs: Math.round(performance.now() - started), inputToResultsMs: Math.round(performance.now() - searchTypedAt), count: searchResults.length})
-      searchTotalCount = count
+      local.rows = sortSearchRows(results, searchSort)
+      if (import.meta.env.DEV && allMailSearch) console.debug('[search timing]', {phase: 'list-first-page', query, requestMs: Math.round(performance.now() - started), inputToResultsMs: Math.round(performance.now() - searchTypedAt), count: local.rows.length})
+      local.total = count
       // A list action chooses its own successor. Ordinary local searches
       // retain the existing keyboard-navigation anchor behavior.
-      if (!preserveSelection && !filesShown && searchResults.length > 0) {
-        focusConversation((person && searchResults.find(row => isOpenRow(row))) || searchResults[0])
+      if (!preserveSelection && !filesShown && local.rows.length > 0) {
+        focusConversation((person && local.rows.find(row => isOpenRow(row))) || local.rows[0])
       }
     } catch (err) {
       if (generation !== localSearchGeneration || query !== searchQuery.trim() || searchSource !== 'local') {
@@ -1233,16 +1202,16 @@
       }
       if (isExpectedSearchCancellation(err)) return
       console.error('Search failed:', err)
-      localSearchError = searchFailureText(err)
+      local.error = loadFailureKind(err)
     } finally {
-      if (generation === localSearchGeneration) isSearching = false
+      if (generation === localSearchGeneration) local.busy = false
     }
   }
 
   // Load more search results (pagination)
   async function loadMoreSearchResults() {
     const query = searchQuery.trim()
-    if (!query || isSearching) return
+    if (!query || local.busy) return
 
     // Cancel any pending search debounce to prevent race conditions
     if (searchDebounceTimer) {
@@ -1250,7 +1219,7 @@
       searchDebounceTimer = null
     }
 
-    isSearching = true
+    local.busy = true
     const generation = ++localSearchGeneration
     const newOffset = searchOffset + PAGE_SIZE
 
@@ -1261,7 +1230,7 @@
         if (generation !== localSearchGeneration || !person) return
         results = personRows(page.conversations || [], person, sentToLabel)
         // An empty page ends the list even if mail left it meanwhile.
-        searchTotalCount = results.length ? page.total : searchResults.length
+        local.total = results.length ? page.total : local.rows.length
       } else if (allMailSearch || isVirtualFolderView) {
         if (!virtualQueryCursor) return
         const response = await providers.page(searchedByProviders(query), virtualQueryCursor)
@@ -1278,18 +1247,18 @@
       if (generation !== localSearchGeneration || query !== searchQuery.trim()) return
       results = folderRows.withoutRemoved(results || [])
       if (results.length > 0) {
-        const seen = new Set(searchResults.map(item => `${item.accountId}:${item.threadId}`))
-        searchResults = sortSearchRows([...searchResults, ...results.filter(item => !seen.has(`${item.accountId}:${item.threadId}`))], searchSort)
+        const seen = new Set(local.rows.map(item => `${item.accountId}:${item.threadId}`))
+        local.rows = sortSearchRows([...local.rows, ...results.filter(item => !seen.has(`${item.accountId}:${item.threadId}`))], searchSort)
         searchOffset = newOffset
       }
-      if (!person && (allMailSearch || isVirtualFolderView)) searchTotalCount = searchResults.length + (virtualQueryCursor ? 1 : 0)
+      if (!person && (allMailSearch || isVirtualFolderView)) local.total = local.rows.length + (virtualQueryCursor ? 1 : 0)
     } catch (err) {
       if (generation !== localSearchGeneration || query !== searchQuery.trim()) return
       if (isExpectedSearchCancellation(err)) return
       console.error('Load more search results failed:', err)
-      localSearchError = searchFailureText(err)
+      local.error = loadFailureKind(err)
     } finally {
-      if (generation === localSearchGeneration) isSearching = false
+      if (generation === localSearchGeneration) local.busy = false
     }
   }
 
@@ -1302,20 +1271,14 @@
     providers.cancel()
     searchQuery = ''
     onSearchQueryChange?.('')
-    searchResults = []
-    searchTotalCount = 0
+    local.rows = []
+    local.total = 0
     searchOffset = 0
     showSearch = false
     searchSource = preferServerSearch ? 'server' : 'local'
     localSearchGeneration += 1
-    isSearching = false
-    serverSearchResults = []
-    serverSearchCount = 0
-    serverSearchTotalCount = 0
-    isServerSearching = false
-    serverSearchRequestState.cancel()
-    serverResultFetchGeneration += 1
-    serverSearchSelectionLocked = false
+    local.busy = false
+    server.clear()
     if (searchDebounceTimer) clearTimeout(searchDebounceTimer)
   }
 
@@ -1356,32 +1319,28 @@
     if (searchSource !== 'server') {
       searchSource = 'server'
       localSearchGeneration += 1
-      isSearching = false
+      local.busy = false
       loadGeneration += 1
       loading = false
-      serverSearchSelectionLocked = false
     }
-    void performServerSearch()
+    performServerSearch()
   }
 
   function switchToLocalSearch() {
     searchSource = 'local'
-    serverSearchRequestState.cancel()
-    serverResultFetchGeneration += 1
-    isServerSearching = false
+    server.stop()
   }
 
   function refreshActiveSearch() {
     releaseFrozenOrder()
     if (searchSource === 'server') {
-      void performServerSearch()
+      performServerSearch()
       return
     }
     void performSearch(true)
   }
 
-  // Perform IMAP server-side search. limit=0 means no limit (show all).
-  async function performServerSearch(limit: number = SERVER_SEARCH_LIMIT, preserveSelection: boolean = false) {
+  function performServerSearch(all = false) {
     const query = searchQuery.trim()
     if (!query || isVirtualFolderView || (!isUnifiedView && (!accountId || !folderId))) return
 
@@ -1391,34 +1350,7 @@
       toasts.error('Server search is currently available for unified Inbox only')
       return
     }
-
-    isServerSearching = true
-    serverSearchError = null
-    const requestGeneration = serverSearchRequestState.begin(query)
-    try {
-      const response = isUnifiedView
-        ? await IMAPSearchUnifiedInbox(query, limit)
-        : await IMAPSearchFolder(accountId!, folderId!, query, limit)
-      if (!serverSearchRequestState.accepts(requestGeneration, query) || searchSource !== 'server') {
-        return
-      }
-      const receivedItems = (response?.results || []).map(serverResultRow)
-      const { results: items, suppressed } = serverSearchRequestState.filter(folderRows.withoutRemoved(receivedItems))
-      serverSearchResults = items
-      serverSearchCount = items.length
-      serverSearchTotalCount = Math.max(items.length, (response?.totalCount ?? receivedItems.length) - suppressed)
-      if (!preserveSelection && !serverSearchSelectionLocked && items.length > 0) {
-        focusConversation(items[0])
-      }
-    } catch (err) {
-      if (!serverSearchRequestState.accepts(requestGeneration, query) || searchSource !== 'server') {
-        return
-      }
-      console.error('Server search failed:', err)
-      serverSearchError = searchFailureText(err)
-    } finally {
-      if (serverSearchRequestState.accepts(requestGeneration, query)) isServerSearching = false
-    }
+    void server.run(query, openView(), all)
   }
 
   // Toggle search visibility
@@ -1441,10 +1373,10 @@
   )
   const visibleError = $derived(
     isSearchMode
-      ? (searchSource === 'server' ? serverSearchError : localSearchError)
+      ? found.error
       : listError
   )
-  const visibleErrorKind = $derived(isSearchMode ? searchErrorKind : listErrorKind)
+  const visibleErrorKind = $derived(isSearchMode ? found.error ?? 'other' : listErrorKind)
   // Grouping applies in every folder and view (#448); search has its own layout.
   const canUseInboxDisplay = $derived(!isSearchMode)
 
@@ -1453,7 +1385,7 @@
   // raw backend list here would select a conversation the user cannot see.
   const activeList = $derived(
     isSearchMode
-      ? (serverSearchMode ? serverSearchResults : searchResults)
+      ? found.rows
       : grouping.visibleRows(inboxGroups())
   )
   // What every row shares needs no mark on each (Selkeä, marks on the content).
@@ -1466,7 +1398,7 @@
   // again. The same conversation can be listed twice, once per folder.
   const searchRowKeys = $derived.by(() => {
     const seen = new Map<string, number>()
-    return (serverSearchMode ? serverSearchResults : searchResults).map(row => {
+    return found.rows.map(row => {
       const key = folderRows.key(row), nth = seen.get(key) ?? 0
       seen.set(key, nth + 1)
       return `${key}#${nth}`
@@ -1474,7 +1406,7 @@
   })
   const activeCount = $derived(
     isSearchMode
-      ? (serverSearchMode ? serverSearchTotalCount : searchTotalCount)
+      ? found.total
       : totalCount
   )
 
@@ -1555,80 +1487,37 @@
   }
 
   function openVerifiedConversation(conversation: any) {
-    serverResultFetchGeneration += 1
+    server.forgetOpening()
     const threadId = conversation.threadId
     // For unified view or search, use real folderId and accountId from conversation data
     const realFolderId = (isUnifiedView || isVirtualFolderView || isSearchMode) && conversation.folderId ? conversation.folderId : folderId!
     const realAccountId = (isUnifiedView || isVirtualFolderView || isSearchMode) && conversation.accountId ? conversation.accountId : accountId!
 
-    // If this is a non-local server result, fetch it first
-    if (searchSource === 'server' && conversation._isLocal === false && conversation._uid) {
-      fetchAndSelectServerResult(conversation, realFolderId, realAccountId)
-      return
-    }
-    if (searchSource === 'server' && conversation._queueCanonical === false && conversation._isLocal) {
-      void resolveLocalServerConversation(conversation, realFolderId, realAccountId)
+    // A server result may not be on this computer, or its conversation may not be known yet.
+    if (searchSource === 'server' && ((conversation._isLocal === false && conversation._uid) || (conversation._queueCanonical === false && conversation._isLocal))) {
+      void openServerResult(conversation, realFolderId, realAccountId)
       return
     }
     onConversationSelect?.(conversation._canonicalConversationId || threadId, realFolderId, realAccountId, conversation.subject)
   }
 
-  async function resolveLocalServerConversation(result: any, folder: string, account: string) {
-    const generation = ++serverResultFetchGeneration
+  async function openServerResult(result: any, folder: string, account: string) {
     const query = searchQuery.trim()
-    const selectionAtStart = selectedThreadId
+    const selected = selectedThreadId
     try {
-      const message = await GetMessage(result.messageIds?.[0] || '')
-      if (generation !== serverResultFetchGeneration || selectedThreadId !== selectionAtStart || searchSource !== 'server' || query !== searchQuery.trim() || !serverSearchResults.includes(result) || message?.accountId !== account || !message.id) return
-      const canonicalId = message.threadId || message.id
-      serverSearchResults = serverSearchResults.map(item => item === result ? { ...item, _canonicalConversationId: canonicalId, _queueCanonical: true } : item)
+      const conversation = await server.locate(result, folder, account, () =>
+        selectedThreadId === selected && searchSource === 'server' && query === searchQuery.trim())
+      if (!conversation) return
       focusConversation(result)
-      onConversationSelect?.(canonicalId, folder, account, result.subject)
-    } catch (error) {
-      if (generation !== serverResultFetchGeneration || selectedThreadId !== selectionAtStart) return
-      toasts.error(String(error))
-    }
-  }
-
-  // Fetch a non-local server result, save locally, update the result, then select
-  async function fetchAndSelectServerResult(conversation: any, realFolderId: string, realAccountId: string) {
-    const generation = ++serverResultFetchGeneration
-    const query = searchQuery.trim()
-    const selectionAtStart = selectedThreadId
-    const identity = serverSearchResultIdentity(conversation)
-    try {
-      const msg = await FetchServerMessage(realAccountId, realFolderId, conversation._uid)
-      if (generation !== serverResultFetchGeneration || selectedThreadId !== selectionAtStart || searchSource !== 'server' || query !== searchQuery.trim() || !serverSearchResults.some(result => serverSearchResultIdentity(result) === identity)) {
-        return
-      }
-      if (msg?.accountId === realAccountId && msg.id) {
-        // Update the server result to be local
-        const idx = serverSearchResults.findIndex(result => serverSearchResultIdentity(result) === identity)
-        if (idx >= 0) {
-          serverSearchResults[idx] = {
-            ...serverSearchResults[idx],
-            _canonicalConversationId: msg.threadId || msg.id,
-            messageIds: [msg.id],
-            snippet: msg.snippet || '',
-            _isLocal: true,
-            _queueCanonical: !!(msg.threadId || msg.id),
-            _uid: conversation._uid,
-          }
-          serverSearchResults = serverSearchResults
-          focusConversation(serverSearchResults[idx])
-        }
-        onConversationSelect?.(msg.threadId || msg.id, realFolderId, realAccountId, msg.subject)
-      }
+      onConversationSelect?.(conversation.id, folder, account, conversation.subject)
     } catch (err) {
-      if (generation !== serverResultFetchGeneration || selectedThreadId !== selectionAtStart || searchSource !== 'server' || query !== searchQuery.trim()) {
-        return
-      }
+      if (result._isLocal) { toasts.error(String(err)); return }
       if (isMissingServerSearchResult(err)) {
-        invalidateServerSearchResults([], [serverSearchResultIdentity(conversation)])
+        removeSearchResults([], [serverSearchResultIdentity(result)])
         return
       }
       console.error('Failed to fetch server message:', err)
-      serverSearchError = loadFailureText(err)
+      server.error = 'other'
     }
   }
 
@@ -1636,78 +1525,17 @@
     return /message not found on server|folder not found/i.test(String(err))
   }
 
-  function invalidateServerSearchResults(messageIds: Iterable<string>, identities: Iterable<string> = []) {
-    const affectedMessageIds = new Set(messageIds)
-    const affectedIdentities = new Set(identities)
-    const invalidatedIdentities = new Set(affectedIdentities)
-    for (const result of serverSearchResults) {
-      if (result.messageIds?.some((id: string) => affectedMessageIds.has(id))) {
-        invalidatedIdentities.add(serverSearchResultIdentity(result))
-      }
-    }
-    if (invalidatedIdentities.size === 0) {
-      // Mail that is not among the results. A search under way goes on.
-      serverSearchRequestState.messagesLeft(affectedMessageIds)
-      return
-    }
-    const selected = selectedThreadId
-    const selectedResult = selected
-      ? serverSearchResults.find(result => result.threadId === selected)
-      : undefined
-    if (selectedResult && (selectedResult.messageIds?.some((id: string) => affectedMessageIds.has(id)) || affectedIdentities.has(serverSearchResultIdentity(selectedResult)))) {
+  function removeSearchResults(messageIds: Iterable<string>, identities: Iterable<string> = []) {
+    if (!isSearchMode) return
+    const ids = [...messageIds], results = [...identities]
+    const selected = selectedThreadId ? found.rows.find(row => row.threadId === selectedThreadId) : undefined
+    if (selected && found.holding(ids, results).some(({ result }) => result === selected)) {
       // Events are emitted during the backend action, before its promise and
       // handleActionComplete resolve. Preserve the visual origin for the
       // shared auto-select rule before removing the row.
       pendingServerActionSelection ??= captureAutoSelectNext(activeList, selectedThreadId, checkedThreadIds)
     }
-    const updated = removeServerSearchResults(serverSearchResults, affectedMessageIds, affectedIdentities)
-    for (let index = 0; index < serverSearchResults.length; index += 1) {
-      const result = serverSearchResults[index]
-      if (result.messageIds?.some((id: string) => affectedMessageIds.has(id)) || affectedIdentities.has(serverSearchResultIdentity(result))) {
-        for (const messageID of result.messageIds || []) removedSearchSnapshots.set(messageID, { source: 'server', query: searchQuery, result, index })
-      }
-    }
-    serverSearchRequestState.invalidate(invalidatedIdentities)
-    serverResultFetchGeneration += 1
-    // A superseded request no longer owns this UI state. Its finally block is
-    // intentionally ignored by the generation guard, so clear its spinner now.
-    isServerSearching = false
-    serverSearchSelectionLocked = true
-    if (!updated.removed) return
-    serverSearchResults = updated.results as any[]
-    const counts = updateServerSearchCounts(serverSearchCount, serverSearchTotalCount, updated.removed)
-    serverSearchCount = counts.count
-    serverSearchTotalCount = counts.totalCount
-  }
-
-  function invalidateLocalSearchResults(messageIds: Iterable<string>, identities: Iterable<string> = []) {
-    const affectedMessageIds = new Set(messageIds)
-    const affectedIdentities = new Set(identities)
-    const selection = selectedThreadId
-      ? searchResults.find(result => result.threadId === selectedThreadId)
-      : undefined
-    if (selection && (selection.messageIds?.some((id: string) => affectedMessageIds.has(id)) || affectedIdentities.has(serverSearchResultIdentity(selection)))) {
-      pendingServerActionSelection ??= captureAutoSelectNext(activeList, selectedThreadId, checkedThreadIds)
-    }
-    const updated = removeServerSearchResults(searchResults, affectedMessageIds, affectedIdentities)
-    for (let index = 0; index < searchResults.length; index += 1) {
-      const result = searchResults[index]
-      if (result.messageIds?.some((id: string) => affectedMessageIds.has(id)) || affectedIdentities.has(serverSearchResultIdentity(result))) {
-        for (const messageID of result.messageIds || []) removedSearchSnapshots.set(messageID, { source: 'local', query: searchQuery, result, index })
-      }
-    }
-    if (!updated.removed) return
-    searchResults = updated.results as any[]
-    searchTotalCount = Math.max(searchResults.length, searchTotalCount - updated.removed)
-  }
-
-  function invalidateActiveSearchResults(messageIds: Iterable<string>, identities: Iterable<string> = []) {
-    if (!isSearchMode) return
-    if (searchSource === 'server') {
-      invalidateServerSearchResults(messageIds, identities)
-      return
-    }
-    invalidateLocalSearchResults(messageIds, identities)
+    found.remove(searchQuery, ids, results)
   }
 
   function handleCheck(threadId: string, isChecked: boolean, index: number, event?: MouseEvent) {
@@ -1773,9 +1601,8 @@
     // The backend action has completed. Invalidate the current result before
     // the viewer is cleared, even if runtime event delivery is delayed.
     if (openAffected && isSearchMode && selection?.originThreadId) {
-      const results = searchSource === 'server' ? serverSearchResults : searchResults
-      const origin = results.find(result => result.threadId === selection.originThreadId)
-      if (origin) invalidateActiveSearchResults([], [serverSearchResultIdentity(origin)])
+      const origin = found.rows.find(result => result.threadId === selection.originThreadId)
+      if (origin) removeSearchResults([], [serverSearchResultIdentity(origin)])
     }
     onRowActionComplete?.(autoSelectNext, openAffected)
     const scrollTop = listContainerRef?.scrollTop ?? 0
@@ -2155,14 +1982,14 @@
     loading = false
     allMailSearch = true
     searchAccountScope = ''
-    serverSearchRequestState.cancel(); isServerSearching = false
+    server.stop()
     showSearch = true
     searchSource = 'local' // SearchMail owns provider selection, not the legacy folder IMAP path.
     searchQuery = query
     filterMode = ''
     checkedThreadIds = new Set()
     selectedThreadId = null
-    searchResults = []; searchTotalCount = 0; virtualQueryCursor = ''
+    local.rows = []; local.total = 0; virtualQueryCursor = ''
     handleSearchInput()
     if (searchDebounceTimer) clearTimeout(searchDebounceTimer)
     void performSearch()
@@ -2214,7 +2041,7 @@
     personTab = tab
     clearChecked()
     // Commands act on the active row, so a hidden row must not stay active.
-    focusConversation(tab === 'files' ? undefined : searchResults.find(row => isOpenRow(row)) || searchResults[0])
+    focusConversation(tab === 'files' ? undefined : local.rows.find(row => isOpenRow(row)) || local.rows[0])
     if (listContainerRef) listContainerRef.scrollTop = 0
   }
 
@@ -2424,7 +2251,7 @@
       if (selectedQueueReady) snoozeDialog.show(selectedQueueRefs)
       return true
     }
-    const activeRows: any[] = isSearchMode ? (serverSearchMode ? serverSearchResults : searchResults) : conversations
+    const activeRows: any[] = isSearchMode ? found.rows : conversations
     const focused = findFocusedRow(activeRows, focusedRowIdentity, selectedThreadId, accountId || '', folderId || '')
     if (!focused) return true
     // Same guard as queue actions: an unresolved row has no canonical conversation yet.
@@ -2477,61 +2304,22 @@
     }
   }
 
-  function takeSearchSnapshots(messageIds: Iterable<string>): SearchMutationSnapshot[] {
-    const snapshots: SearchMutationSnapshot[] = []
-    for (const messageID of messageIds) {
-      const snapshot = removedSearchSnapshots.get(messageID)
-      removedSearchSnapshots.delete(messageID)
-      if (snapshot) snapshots.push(snapshot)
-    }
-    return snapshots
-  }
-
-  function associateSearchSnapshot(operationID: string, messageIds: string[]) {
-    if (!operationID) return
-    const snapshots = takeSearchSnapshots(messageIds)
-    if (snapshots.length > 0) undoSearchSnapshots.set(operationID, snapshots)
-  }
-
   function handleUndoOperationCreated(event: CustomEvent<UndoOperationCreatedDetail>) {
     folderRows.finishAnimation(event.detail.messageIds)
     for (const removal of folderRows.removalsOf(event.detail.messageIds)) removal.operation = event.detail.operationId
-    associateSearchSnapshot(event.detail.operationId, event.detail.messageIds)
+    for (const search of [local, server]) search.undoableAs(event.detail.operationId, event.detail.messageIds)
   }
 
   function handleUndoOperationCompleted(event: CustomEvent<string>) {
     releaseFrozenOrder()
     undoRemovals(event.detail)
-    restoreSearchSnapshot(event.detail)
+    found.undo(event.detail, searchQuery)
     // The undone rows come back to their places, not as new mail to fetch.
     if (!isSearchMode) { offset = 0; void loadConversations(Math.max(conversations.length, PAGE_SIZE), 'replace') }
   }
 
   function undoRemovals(operationID: string) {
     folderRows.removals.filter(item => item.operation === operationID).forEach(cancelRemoval)
-  }
-
-  function restoreSearchSnapshot(operationID: string) {
-    const snapshots = undoSearchSnapshots.get(operationID) || []
-    undoSearchSnapshots.delete(operationID)
-    restoreSearchSnapshots(snapshots)
-  }
-
-  function restoreSearchSnapshots(snapshots: SearchMutationSnapshot[]) {
-    const eligible = snapshots.filter(snapshot => snapshot.source === searchSource && snapshot.query === searchQuery)
-    if (eligible.length === 0) return
-    if (searchSource === 'server') {
-      const restored = restoreSearchResults(serverSearchResults, eligible)
-      serverSearchRequestState.restore(eligible.map(snapshot => serverSearchResultIdentity(snapshot.result)))
-      isServerSearching = false // The request under way is from before the undo; its answer is dropped.
-      serverSearchResults = restored.results
-      serverSearchCount += restored.restored
-      serverSearchTotalCount += restored.restored
-    } else {
-      const restored = restoreSearchResults(searchResults, eligible)
-      searchResults = restored.results
-      searchTotalCount += restored.restored
-    }
   }
 
   async function handleUndo(toastId: string, operationID: string) {
@@ -2699,7 +2487,7 @@
 
 <div data-native-context={JSON.stringify([accountId,folderId,selectedThreadId,[...checkedThreadIds]])} class="spark-message-list relative flex flex-col h-full {isFlashing ? 'pane-focus-flash' : ''}">
   {#if person}
-    <PersonHeader {person} conversationCount={isSearching && !searchResults.length ? null : searchTotalCount} tab={personTab} onTab={setPersonTab} onClose={() => closePerson()} />
+    <PersonHeader {person} conversationCount={local.busy && !local.rows.length ? null : local.total} tab={personTab} onTab={setPersonTab} onClose={() => closePerson()} />
   {:else if showSearch}
     <!-- One search (#448): the scope is the first thing in the field, an active
          filter the second; the local index answers first and the server is one
@@ -2717,7 +2505,7 @@
         <input bind:this={searchInputRef} bind:value={searchQuery} oninput={handleSearchInput} onkeydown={handleSearchKeydown} type="search" aria-label={$_('searchUI.searchMessages')} placeholder={$_('searchUI.searchMessagesPlaceholder')} class="min-w-[7rem] flex-1 bg-transparent px-1 py-1 text-sm focus:outline-none" />
         <button type="button" class="shrink-0 rounded px-1.5 py-0.5 text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label={$_('searchUI.closeSearch')} onclick={clearSearch}>×</button>
       </div>
-      <span role="status" class="text-xs text-muted-foreground" data-search-status>{isSearching || isServerSearching ? $_('searchUI.searching') : !searchQuery.trim() ? '' : allMailSearch && virtualQueryCursor ? `${searchResults.length}+` : $_('searchUI.resultCount', { values: { count: allMailSearch ? searchResults.length : activeCount } })}</span>
+      <span role="status" class="text-xs text-muted-foreground" data-search-status>{local.busy || server.busy ? $_('searchUI.searching') : !searchQuery.trim() ? '' : allMailSearch && virtualQueryCursor ? `${local.rows.length}+` : $_('searchUI.resultCount', { values: { count: allMailSearch ? local.rows.length : activeCount } })}</span>
       <button type="button" data-native-action="list.refresh" class="sr-only" onclick={refreshActiveSearch}>{$_('searchUI.refresh')}</button>
       {#if allMailSearch || isVirtualFolderView || (searchSource === 'server' && preferServerSearch)}<SearchOperators compact limited={!allMailSearch} onInsert={insertSearchOperator} />{/if}
       {#if !allMailSearch && preferServerSearch && !isVirtualFolderView && !(isUnifiedView && folderId !== 'inbox')}
@@ -2730,7 +2518,7 @@
       {#if allMailSearch && searchQuery.trim()}
         <div class="flex flex-wrap items-center gap-2 text-xs">
           <button type="button" data-native-action="list.saveSearch" class="rounded border border-border px-3 py-2 text-sm disabled:opacity-50" disabled={!searchQuery.trim() || !!filterMode} title={filterMode ? $_('searchUI.clearFiltersHint') : $_('searchUI.saveFolder')} onclick={() => virtualFoldersStore.requestSaveSearch(searchQuery.trim(), null, searchAccountScope || null)}>{$_('searchUI.save')}</button>
-          <label class="flex items-center gap-1 text-muted-foreground">{$_('searchUI.sortLoaded')} <select bind:value={searchSort} onchange={() => searchResults = sortSearchRows(searchResults, searchSort)} class="rounded border border-border bg-background p-1"><option value="newest">{$_('searchUI.newest')}</option><option value="oldest">{$_('searchUI.oldestLoaded')}</option></select></label>
+          <label class="flex items-center gap-1 text-muted-foreground">{$_('searchUI.sortLoaded')} <select bind:value={searchSort} onchange={() => local.rows = sortSearchRows(local.rows, searchSort)} class="rounded border border-border bg-background p-1"><option value="newest">{$_('searchUI.newest')}</option><option value="oldest">{$_('searchUI.oldestLoaded')}</option></select></label>
         </div>
       {/if}
     </section>
@@ -2940,7 +2728,7 @@
         kind={visibleErrorKind}
         context={isSearchMode ? 'search' : 'list'}
         retryInSeconds={isSearchMode ? null : autoRetry.secondsLeft}
-        retrying={loading || isSearching || isServerSearching}
+        retrying={loading || local.busy || server.busy}
         onRetry={() => isSearchMode ? refreshActiveSearch() : retryListNow()}
       />
     {:else if !allMailSearch && !isUnifiedView && !isVirtualFolderView && (!accountId || !folderId)}
@@ -2952,16 +2740,16 @@
       <PersonAttachments bind:this={personFiles} email={person.email} openMessageId={personFileMessage} onOpen={openPersonFile} />
     {:else if isSearchMode}
       <!-- Search Results -->
-      {#if (isSearching || isServerSearching) && !(allMailSearch && searchResults.length)}
+      {#if (local.busy || server.busy) && !(allMailSearch && local.rows.length)}
         <div class="flex flex-col items-center justify-center h-32 gap-2">
           <Icon icon="lucide:loader-circle" class="w-6 h-6 animate-spin text-muted-foreground" />
-          {#if isServerSearching}
+          {#if server.busy}
             <span class="text-xs text-muted-foreground">{$_('search.serverSearching')}</span>
           {/if}
         </div>
       {:else if searchSource === 'server'}
         <!-- Server search results -->
-        {#if serverSearchResults.length === 0}
+        {#if server.rows.length === 0}
           <div class="flex flex-col items-center justify-center h-full text-muted-foreground">
             <Icon icon="lucide:search" class="w-12 h-12 mb-2" />
             <p>No results found on server for "{searchQuery}"</p>
@@ -2971,10 +2759,10 @@
           <!-- Server results header -->
           <div class="flex items-center justify-between px-4 py-2 bg-muted/30 border-b border-border text-sm text-muted-foreground">
             <span>
-              {#if serverSearchCount < serverSearchTotalCount}
-                {$_('search.serverResultsCapped', { values: { shown: serverSearchCount, total: serverSearchTotalCount, query: searchQuery } })}
+              {#if server.rows.length < server.total}
+                {$_('search.serverResultsCapped', { values: { shown: server.rows.length, total: server.total, query: searchQuery } })}
               {:else}
-                {$_('search.serverResults', { values: { count: serverSearchCount, query: searchQuery } })}
+                {$_('search.serverResults', { values: { count: server.rows.length, query: searchQuery } })}
               {/if}
             </span>
             <span class="text-xs font-medium bg-primary/20 text-primary rounded-full px-1.5 py-0.5">{$_('search.server')}</span>
@@ -2982,7 +2770,7 @@
               {$_('search.localSearch')}
             </button>
           </div>
-          {#each serverSearchResults as result, index (searchRowKeys[index])}
+          {#each server.rows as result, index (searchRowKeys[index])}
             {@const resultAccountId = result.accountId || accountId}
             {@const resultFolderId = result.folderId || folderId}
             <ConversationRow
@@ -3020,20 +2808,20 @@
           {/each}
 
           <!-- Show all results button (when results are capped) -->
-          {#if serverSearchCount < serverSearchTotalCount}
+          {#if server.rows.length < server.total}
             <div class="flex justify-center py-4">
               <button
                 bind:this={loadMoreButtonRef}
                 class="text-sm text-primary hover:underline focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 rounded px-2 py-1"
-                onclick={() => performServerSearch(0)}
-                disabled={isServerSearching}
+                onclick={() => performServerSearch(true)}
+                disabled={server.busy}
               >
-                {isServerSearching ? $_('common.loading') : $_('search.showAllResults', { values: { total: serverSearchTotalCount } })}
+                {server.busy ? $_('common.loading') : $_('search.showAllResults', { values: { total: server.total } })}
               </button>
             </div>
           {/if}
         {/if}
-      {:else if searchResults.length === 0}
+      {:else if local.rows.length === 0}
         <div class="flex flex-col items-center justify-center h-full text-muted-foreground">
           <Icon icon="lucide:search" class="w-12 h-12 mb-2" />
           {#if !searchQuery.trim()}
@@ -3044,8 +2832,8 @@
             <p>{$_('messageList.noResults', { values: { query: searchQuery } })}</p>
           {/if}
           {#if virtualQueryCursor}
-            <button class="mt-3 rounded px-3 py-2 text-sm text-primary hover:underline" disabled={isSearching} onclick={() => loadMoreSearchResults()}>
-              {isSearching ? $_('common.loading') : $_('messageList.loadMore', {values:{remaining:1}})}
+            <button class="mt-3 rounded px-3 py-2 text-sm text-primary hover:underline" disabled={local.busy} onclick={() => loadMoreSearchResults()}>
+              {local.busy ? $_('common.loading') : $_('messageList.loadMore', {values:{remaining:1}})}
             </button>
           {/if}
           {#if !allMailSearch && !searchIndex.complete}
@@ -3064,7 +2852,7 @@
         <!-- Local search results header -->
         {#if !allMailSearch}
         <div class="flex items-center justify-between px-4 py-2 bg-muted/30 border-b border-border text-sm text-muted-foreground">
-          <span>{$_('messageList.foundResults', { values: { count: searchTotalCount, query: searchQuery } })}</span>
+          <span>{$_('messageList.foundResults', { values: { count: local.total, query: searchQuery } })}</span>
           {#if !allMailSearch && !isVirtualFolderView && (isUnifiedView || (accountId && folderId))}
             <button
               class="text-xs text-primary hover:underline"
@@ -3075,7 +2863,7 @@
           {/if}
         </div>
         {/if}
-        {#each searchResults as result, index (searchRowKeys[index])}
+        {#each local.rows as result, index (searchRowKeys[index])}
           {@const resultAccountId = result.accountId || accountId}
           {@const resultFolderId = result.folderId || folderId}
           <ConversationRow
@@ -3113,15 +2901,15 @@
         {/each}
 
         <!-- Load more search results -->
-        {#if searchResults.length < searchTotalCount}
+        {#if local.rows.length < local.total}
           <div class="flex justify-center py-4">
             <button
               bind:this={loadMoreButtonRef}
               class="text-sm text-primary hover:underline focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 rounded px-2 py-1"
               onclick={() => loadMoreSearchResults()}
-              disabled={isSearching}
+              disabled={local.busy}
             >
-              {isSearching ? $_('common.loading') : $_('messageList.loadMore', { values: { remaining: searchTotalCount - searchResults.length } })}
+              {local.busy ? $_('common.loading') : $_('messageList.loadMore', { values: { remaining: local.total - local.rows.length } })}
             </button>
           </div>
         {/if}

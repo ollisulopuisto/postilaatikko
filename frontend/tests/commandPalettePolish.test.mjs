@@ -95,6 +95,5 @@ test('unread snapshots expire by age, not count, and the list supplies them with
 test('read changes keep the search result rows in step with the list', async () => {
   const { readFile } = await import('node:fs/promises')
   const list = await readFile(new URL('../src/lib/components/list/MessageList.svelte', import.meta.url), 'utf8')
-  assert.match(list, /applyReadDelta\(searchResults,/)
-  assert.match(list, /applyReadDelta\(serverSearchResults,/)
+  assert.match(list, /for \(const search of \[local, server\]\) applyReadDelta\(search\.rows, data\.messageIds, data\.isRead, touched\)/)
 })

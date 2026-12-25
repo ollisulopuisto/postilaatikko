@@ -156,32 +156,22 @@ test('the single Search close control runs one reset and restores normal-list st
     const releaseFrozenOrder = () => {}
     const providers = { issues: 'one account is away', cancel() { providers.cancelled = true } }
     let searchQuery = 'needle'
-    let searchResults = ['local-result']
-    let searchTotalCount = 1
+    const local = { rows: ['local-result'], total: 1, busy: true }
     let searchOffset = 50
     let showSearch = true
     let searchSource = 'server'
     let localSearchGeneration = 4
-    let isSearching = true
-    let serverSearchResults = ['server-result']
-    let serverSearchCount = 1
-    let serverSearchTotalCount = 1
-    let isServerSearching = true
-    let serverResultFetchGeneration = 8
-    let serverSearchSelectionLocked = true
     let searchDebounceTimer = null
     const onSearchQueryChange = () => {}
-    let cancelCalls = 0
-    const serverSearchRequestState = { cancel() { cancelCalls += 1 } }
+    let serverCleared = 0
+    const server = { clear() { serverCleared += 1 } }
     let searchInputRef = null
     ${clearSearch}
     ${toggleSearch}
     function state() {
       return {
-        searchQuery, searchResults, searchTotalCount, searchOffset, showSearch,
-        searchSource, localSearchGeneration, isSearching, serverSearchResults,
-        serverSearchCount, serverSearchTotalCount, isServerSearching,
-        serverResultFetchGeneration, serverSearchSelectionLocked, cancelCalls,
+        searchQuery, local, searchOffset, showSearch,
+        searchSource, localSearchGeneration, serverCleared,
         issues: providers.issues, providersCancelled: providers.cancelled,
       }
     }
@@ -194,20 +184,12 @@ test('the single Search close control runs one reset and restores normal-list st
   harness.toggleSearch()
   assert.deepEqual(harness.state(), {
     searchQuery: '',
-    searchResults: [],
-    searchTotalCount: 0,
+    local: { rows: [], total: 0, busy: false },
     searchOffset: 0,
     showSearch: false,
     searchSource: 'local',
     localSearchGeneration: 5,
-    isSearching: false,
-    serverSearchResults: [],
-    serverSearchCount: 0,
-    serverSearchTotalCount: 0,
-    isServerSearching: false,
-    serverResultFetchGeneration: 9,
-    serverSearchSelectionLocked: false,
-    cancelCalls: 1,
+    serverCleared: 1,
     issues: '',
     providersCancelled: true,
   })

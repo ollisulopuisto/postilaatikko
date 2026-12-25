@@ -54,16 +54,33 @@ const { conversationsKnown, distinctConversations, distinctMailRefs } = await lo
 const { selectionActions } = await loadModule('components/list/selectionActions.ts')
 const { serverResultRow } = await loadModule('components/list/searchRows.ts')
 
+// The mail server and the store, one answer per call.
+const backend = {}
+globalThis.window = { go: { app: { App: new Proxy({}, { get: (_, name) => (...args) => backend[name](...args) }) } } }
+const { ServerSearch } = await loadModule('components/list/serverSearch.svelte.ts')
+const plain = rows => JSON.parse(JSON.stringify(rows))
+
+/** The list's own way to open a server result, with the real search behind it. */
+function resultOpener(rows, { checked = [], selected = rows[0].threadId } = {}) {
+  const code = focusTs.transpileModule(list.slice(list.indexOf('  async function openServerResult('), list.indexOf('  function isMissingServerSearchResult')), { compilerOptions: { target: focusTs.ScriptTarget.ES2022 } }).outputText
+  const server = new ServerSearch(found => found, () => {})
+  server.rows = rows
+  const opened = [], errors = []
+  const list_ = new Function('server', 'onConversationSelect', 'toasts', 'removeSearchResults', 'isMissingServerSearchResult', 'console', `
+    let checkedThreadIds = new Set(${JSON.stringify(checked)}), searchQuery = 'query', searchSource = 'server', selectedThreadId = ${JSON.stringify(selected)};
+    ${focusSupport}
+    ${code}
+    return { open: openServerResult, select: id => selectedThreadId = id, selected: () => selectedThreadId, checks: () => [...checkedThreadIds] };`)(
+    server, (...args) => opened.push(args), { error: text => errors.push(text) }, () => assert.fail('nothing to remove'), () => false, { error: () => errors.push('logged') })
+  return { ...list_, server, opened, errors, rows: () => plain(server.rows), open: index => list_.open(server.rows[index], server.rows[index].folderId, server.rows[index].accountId) }
+}
+
 test('unresolved IMAP result queue actions are disabled and excluded from bulk targets', () => {
-  assert.match(list, /\.map\(serverResultRow\)/)
   assert.equal(serverResultRow({accountId:'A',folderId:'inbox',uid:42,isLocal:true,messageId:'msg-A'})._queueCanonical, false)
   assert.match(list, /queueActionsEnabled=\{result._queueCanonical === true\}/)
   assert.deepEqual(distinctConversations([{accountId:'A',threadId:'t',_queueCanonical:false}],null),[])
   assert.match(row, /conversationId=\{queueActionsEnabled \? backendConversationId : ''\}/)
   assert.match(menu, /if \(!laterActionsEnabled \|\| laterBusy/)
-  assert.match(list, /message\?\.accountId !== account \|\| !message.id/)
-  assert.match(list, /_canonicalConversationId: canonicalId, _queueCanonical: true/)
-  assert.match(list, /_queueCanonical: !!\(msg.threadId \|\| msg.id\)/)
 })
 
 test('one failed selected conversation does not skip later targets or lose successful Undo receipts', async () => {
@@ -100,23 +117,34 @@ test('queue readiness never removes ordinary checked message refs and disables m
   assert.equal((bar.match(/disabled=\{disabled \|\| action.disabled\}/g)||[]).length,2)
 })
 
-test('local server result resolution uses message-id fallback without bypassing identity or race checks', () => {
-  const start=list.indexOf('  async function resolveLocalServerConversation')
-  const end=list.indexOf('  // Fetch a non-local server result',start)
-  const handler=list.slice(start,end)
-  assert.match(handler,/const canonicalId = message.threadId \|\| message.id/)
-  assert.match(handler,/generation !== serverResultFetchGeneration/)
-  assert.match(handler,/message\?\.accountId !== account/)
-  assert.match(handler,/!message.id/)
-  assert.match(handler,/onConversationSelect\?\.\(canonicalId, folder, account, result\.subject\)/)
+test('a local server result is resolved by its message, without bypassing identity or race checks', async () => {
+  const start = () => resultOpener([{accountId:'A',folderId:'inbox',threadId:'row',subject:'aihe',messageIds:['m'],_isLocal:true,_queueCanonical:false,_uid:1}])
+  // A message without a conversation of its own stands for itself.
+  backend.GetMessage = async id => ({ id, accountId: 'A' })
+  let state = start(); await state.open(0)
+  assert.deepEqual(state.opened, [['m', 'inbox', 'A', 'aihe']])
+  assert.deepEqual([state.rows()[0]._canonicalConversationId, state.rows()[0]._queueCanonical], ['m', true])
+  for (const [why, answer] of [['another account', { id: 'm', accountId: 'B' }], ['no id', { accountId: 'A', threadId: 't' }], ['gone', null]]) {
+    backend.GetMessage = async () => answer
+    state = start(); await state.open(0)
+    assert.deepEqual([state.opened, state.rows()[0]._queueCanonical], [[], false], why)
+  }
+  // A newer opening, and a result that was replaced meanwhile.
+  for (const meanwhile of [state => state.server.forgetOpening(), state => { state.server.rows = plain(state.server.rows) }]) {
+    let answer; backend.GetMessage = () => new Promise(resolve => { answer = resolve })
+    state = start(); const opening = state.open(0)
+    meanwhile(state); answer({ id: 'm', accountId: 'A', threadId: 't' }); await opening
+    assert.deepEqual([state.opened, state.rows()[0]._queueCanonical], [[], false])
+  }
 })
 
 test('queue readiness and targets use the active source rather than hidden unresolved cache rows', async () => {
   const ts = (await import('typescript')).default
   const source = list.slice(list.indexOf('  const selectedQueueRows'), list.indexOf('  const selectedAllReadLater'))
   const { outputText } = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022 } })
-  const queue = new Function('conversationsKnown','distinctConversations','isSearchMode','serverSearchMode','serverSearchResults','searchResults','conversations','checkedThreadIds','accountId','$derived',outputText+'; return {selectedQueueReady,selectedQueueRefs};')
-  const select = (...state) => queue(conversationsKnown, distinctConversations, ...state)
+  const queue = new Function('conversationsKnown','distinctConversations','isSearchMode','found','conversations','checkedThreadIds','accountId','$derived',outputText+'; return {selectedQueueReady,selectedQueueRefs};')
+  const select = (search, fromServer, server, local, ...state) => queue(conversationsKnown, distinctConversations, search, { rows: fromServer ? server : local }, ...state)
+  assert.match(list, /const found = \$derived\(searchSource === 'server' \? server : local\)/)
   const valid = {accountId:'one',threadId:'msg-no-thread',messageIds:['msg-no-thread']}
   const unresolved = {...valid,_queueCanonical:false}
   const checked=new Set(['msg-no-thread'])
@@ -134,59 +162,41 @@ test('queue readiness and targets use the active source rather than hidden unres
 })
 
 test('fetching a result with a shared mailbox UID updates only its account-qualified row', async () => {
-  const ts = (await import('typescript')).default
-  const identitySource=await read(base+'list/serverSearchResults.ts')
-  const identityCode=ts.transpileModule(identitySource,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText
-  const {serverSearchResultIdentity}=await import(`data:text/javascript;base64,${Buffer.from(identityCode).toString('base64')}`)
-  const source=list.slice(list.indexOf('  async function fetchAndSelectServerResult'),list.indexOf('  function isMissingServerSearchResult'))
-  const code=ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText
-  const factory=new Function('serverSearchResults','FetchServerMessage','onConversationSelect','serverSearchResultIdentity',`
-    let checkedThreadIds=new Set(); let serverResultFetchGeneration=0, searchQuery='query', searchSource='server', selectedThreadId='', serverSearchError=''; const migrateCheckedServerThread=()=>{};
-    ${focusSupport}
-    ${code}
-    return {run:fetchAndSelectServerResult,rows:()=>serverSearchResults};`)
   const a={accountId:'A',folderId:'inbox-A',threadId:'uid-A',_uid:42,_isLocal:false,_queueCanonical:false}
   const b={accountId:'B',folderId:'inbox-B',threadId:'uid-B',_uid:42,_isLocal:false,_queueCanonical:false}
   const c={...b,folderId:'archive-B',threadId:'uid-C'}
-  const selected=[]
-  const state=factory([a,b,c],async()=>({id:'message-B',threadId:'thread-B',accountId:'B'}),(...args)=>selected.push(args),serverSearchResultIdentity)
-  await state.run(b,'inbox-B','B')
+  const asked=[]
+  backend.FetchServerMessage=async(...args)=>{asked.push(args);return {id:'message-B',threadId:'thread-B',accountId:'B'}}
+  const state=resultOpener([a,b,c],{selected:'uid-B'})
+  await state.open(1)
+  assert.deepEqual(asked,[['B','inbox-B',42]])
   assert.deepEqual(state.rows()[0],a)
   assert.deepEqual(state.rows()[2],c)
-  assert.equal(state.rows()[1].accountId,'B')
-  assert.equal(state.rows()[1]._canonicalConversationId,'thread-B')
-  assert.equal(state.rows()[1].threadId,'uid-B')
-  assert.equal(state.rows()[1]._queueCanonical,true)
-  assert.deepEqual(selected,[['thread-B','inbox-B','B',undefined]])
-  const wrong=factory([a,b],async()=>({id:'message-A',threadId:'thread-A',accountId:'A'}),()=>assert.fail('must not open mismatched account'),serverSearchResultIdentity)
-  await wrong.run(b,'inbox-B','B')
+  assert.deepEqual(state.rows()[1],{...b,_canonicalConversationId:'thread-B',messageIds:['message-B'],snippet:'',_isLocal:true,_queueCanonical:true})
+  assert.deepEqual(state.opened,[['thread-B','inbox-B','B',undefined]])
+  backend.FetchServerMessage=async()=>({id:'message-A',threadId:'thread-A',accountId:'A'})
+  const wrong=resultOpener([a,b],{selected:'uid-B'})
+  await wrong.open(1)
+  assert.deepEqual(wrong.opened,[],'must not open mismatched account')
   assert.deepEqual(wrong.rows(),[a,b])
 })
 
 test('late local and fetched server opens cannot replace a newer click or keyboard selection', async () => {
-  const ts=(await import('typescript')).default
-  const source=list.slice(list.indexOf('  async function resolveLocalServerConversation'),list.indexOf('  function isMissingServerSearchResult'))
-  const code=ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText
-  const factory=new Function('serverSearchResults','GetMessage','FetchServerMessage','onConversationSelect','serverSearchResultIdentity',`
-    let checkedThreadIds=new Set(); let serverResultFetchGeneration=0, searchQuery='query', searchSource='server', selectedThreadId='rowA';
-    const toasts={error:()=>{throw new Error('stale error surfaced')}};
-    ${code}
-    return {local:resolveLocalServerConversation,remote:fetchAndSelectServerResult,select:id=>selectedThreadId=id,selected:()=>selectedThreadId,rows:()=>serverSearchResults};`)
   for(const mode of ['local','remote']) for(const outcome of ['success','failure']) {
-    const a={threadId:'rowA',accountId:'A',folderId:'inbox',_uid:42,messageIds:['messageA'],_queueCanonical:false}
+    const a={threadId:'rowA',accountId:'A',folderId:'inbox',_uid:42,messageIds:['messageA'],_isLocal:mode==='local',_queueCanonical:false}
     let complete,fail
-    const pending=new Promise((resolve,reject)=>{complete=resolve;fail=reject})
-    const opened=[]
-    const state=factory([a],()=>pending,()=>pending,(...args)=>opened.push(args),r=>`${r.accountId}:${r.folderId}:${r._uid}`)
-    const request=state[mode](a,'inbox','A')
+    backend.GetMessage=backend.FetchServerMessage=()=>new Promise((resolve,reject)=>{complete=resolve;fail=reject})
+    const state=resultOpener([a])
+    const request=state.open(0)
     // The shared selection state is changed by mouse, j/k, first/last and notifications.
     state.select('rowB')
     if(outcome==='success') complete({id:'messageA',threadId:'threadA',accountId:'A'})
     else fail(new Error('stale lookup failed'))
     await request
-    assert.deepEqual(opened,[],`${mode}/${outcome}`)
+    assert.deepEqual([state.opened,state.errors],[[],[]],`${mode}/${outcome}`)
     assert.equal(state.selected(),'rowB')
     assert.deepEqual(state.rows(),[a])
+    assert.equal(state.server.error,null)
   }
   const keyboard=list.slice(list.indexOf('  export function openSelected()'),list.indexOf('  // Select a specific thread by ID'))
   assert.match(keyboard,/openConversation\(activeList\[index\] as any\)/)
@@ -194,103 +204,65 @@ test('late local and fetched server opens cannot replace a newer click or keyboa
 
 test('keyboard opening preserves checked rows and resolves server rows through shared reader path', async () => {
   const ts=(await import('typescript')).default
-  const shared=list.slice(list.indexOf('  function openConversation('),list.indexOf('  async function resolveLocalServerConversation'))
+  const shared=list.slice(list.indexOf('  function openConversation('),list.indexOf('  async function openServerResult('))
   const keyboard=list.slice(list.indexOf('  export function openSelected()'),list.indexOf('  // Select a specific thread by ID')).replace('export function','function')
   const code=ts.transpileModule(shared+keyboard,{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText
-  const factory=new Function('activeList','onConversationSelect','resolveLocalServerConversation','fetchAndSelectServerResult',`
-    const pinInboxGroupForConversation=id=>{}; let serverResultFetchGeneration=0, selectedThreadId='A', checkedThreadIds=new Set(['A','B']);
+  const factory=new Function('activeList','onConversationSelect','openServerResult','server',`
+    const pinInboxGroupForConversation=id=>{}; let selectedThreadId='A', checkedThreadIds=new Set(['A','B']);
     const isUnifiedView=false,isVirtualFolderView=false,isSearchMode=true,filesShown=false,folderId='inbox',accountId='one',searchSource='server';
     const getSelectedIndex=()=>0;
     ${code}
-    return {open:openSelected,checks:()=>[...checkedThreadIds],generation:()=>serverResultFetchGeneration};`)
+    return {open:openSelected,checks:()=>[...checkedThreadIds]};`)
   for(const kind of ['ordinary','local','remote']) {
-    const calls=[]
+    const calls=[]; let superseded=0
     const row={threadId:'A',accountId:'one',folderId:'inbox',_uid:42,...(kind==='local'?{_isLocal:true,_queueCanonical:false}:kind==='remote'?{_isLocal:false}:{})}
-    const state=factory([row],(...args)=>calls.push(['reader',...args]),()=>calls.push(['local']),()=>calls.push(['remote']))
+    const state=factory([row],(...args)=>calls.push(['reader',...args]),result=>calls.push([result._isLocal?'local':'remote']),{forgetOpening:()=>{superseded+=1}})
     state.open()
     assert.deepEqual(state.checks(),['A','B'])
-    assert.equal(state.generation(),1)
+    assert.equal(superseded,1)
+    assert.equal(calls.length,1)
     assert.equal(calls[0][0],kind==='ordinary'?'reader':kind)
   }
 })
 
 test('canonical server resolution carries checked IDs forward and opening does not release frozen order', async () => {
-  const ts=(await import('typescript')).default
-  const source=list.slice(list.indexOf('  async function resolveLocalServerConversation'),list.indexOf('  function isMissingServerSearchResult'))
-  const code=ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText
-  const factory=new Function('serverSearchResults',`
-    let serverResultFetchGeneration=0, searchQuery='query', searchSource='server',selectedThreadId='provisional';
-    let checkedThreadIds=new Set(['provisional','other']); const toasts={error:()=>{}};
-    const GetMessage=async()=>({accountId:'one',id:'message',threadId:'canonical'}),FetchServerMessage=GetMessage;
-    const onConversationSelect=()=>{},serverSearchResultIdentity=r=>r.accountId+':'+r._uid;
-    ${focusSupport}
-    ${code}
-    return {local:resolveLocalServerConversation,remote:fetchAndSelectServerResult,checks:()=>[...checkedThreadIds],rows:()=>serverSearchResults};`)
+  backend.GetMessage=backend.FetchServerMessage=async()=>({accountId:'one',id:'message',threadId:'canonical'})
   for(const kind of ['local','remote']) {
-    const row={threadId:'provisional',accountId:'one',folderId:'inbox',_uid:42,messageIds:['message']}
-    const state=factory([row]); await state[kind](row,'inbox','one')
+    const row={threadId:'provisional',accountId:'one',folderId:'inbox',_uid:42,messageIds:['message'],_isLocal:kind==='local'}
+    const state=resultOpener([row],{checked:['provisional','other']}); await state.open(0)
     assert.deepEqual(state.checks(),['provisional','other'])
     assert.equal(state.rows()[0]._canonicalConversationId,'canonical')
     assert.equal(state.rows()[0].threadId,'provisional')
   }
-  const shared=list.slice(list.indexOf('  function openConversation'),list.indexOf('  async function resolveLocalServerConversation'))
+  const shared=list.slice(list.indexOf('  function openConversation'),list.indexOf('  async function openServerResult('))
   assert.doesNotMatch(shared,/releaseFrozenOrder\(/)
   assert.doesNotMatch(shared,/checkedThreadIds = new Set/)
 })
 
 test('same-UID server rows keep independent checked keys through canonical resolution', async () => {
-  const ts=(await import('typescript')).default
-  const identityCode=ts.transpileModule(await read(base+'list/serverSearchResults.ts'),{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText
-  const {serverSearchResultIdentity}=await import(`data:text/javascript;base64,${Buffer.from(identityCode).toString('base64')}`)
-  const resolution=list.slice(list.indexOf('  async function resolveLocalServerConversation'),list.indexOf('  function isMissingServerSearchResult'))
-  const code=ts.transpileModule(resolution,{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText
-  const factory=new Function('serverSearchResultIdentity',`
-    let serverResultFetchGeneration=0,searchQuery='q',searchSource='server',selectedThreadId='',serverSearchResults=[],checkedThreadIds=new Set();
-    const FetchServerMessage=async(account)=>({accountId:account,id:'msg-'+account,threadId:'thread-'+account}),onConversationSelect=()=>{};
-    ${focusSupport}
-    ${code}
-    return {open:fetchAndSelectServerResult,setup:rows=>{serverSearchResults=rows;checkedThreadIds=new Set(rows.map(r=>r.threadId));selectedThreadId=rows[0].threadId},checks:()=>checkedThreadIds,rows:()=>serverSearchResults};`)
-  const state=factory(serverSearchResultIdentity)
+  backend.FetchServerMessage=async account=>({accountId:account,id:'msg-'+account,threadId:'thread-'+account})
   const rows=[['A','inbox'],['B','inbox'],['A','archive']].map(([accountId,folderId])=>serverResultRow({accountId,folderId,uid:42,isLocal:false}))
   assert.equal(new Set(rows.map(r=>r.threadId)).size,3)
-  state.setup(rows)
-  await state.open(rows[0],'inbox','A')
-  assert.equal(state.checks().size,3)
-  assert.equal(state.checks().has(rows[0].threadId),true)
-  assert.equal(state.checks().has(rows[1].threadId),true)
-  assert.equal(state.checks().has(rows[2].threadId),true)
-  assert.deepEqual(state.rows().filter(r=>state.checks().has(r.threadId)).map(r=>r.accountId),['A','B','A'])
-  assert.equal(state.rows()[1]._queueCanonical,false)
-  assert.equal(state.rows()[2]._queueCanonical,false)
+  const state=resultOpener(rows,{checked:rows.map(r=>r.threadId)})
+  await state.open(0)
+  assert.deepEqual(state.checks(),rows.map(r=>r.threadId))
+  assert.deepEqual(state.rows().filter(r=>state.checks().includes(r.threadId)).map(r=>r.accountId),['A','B','A'])
+  assert.deepEqual(state.rows().map(r=>r._queueCanonical),[true,false,false])
 })
 
 test('same canonical RFC thread in two accounts never checks or queues the unselected account', async () => {
-  const ts=(await import('typescript')).default
-  const identityCode=ts.transpileModule(await read(base+'list/serverSearchResults.ts'),{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText
-  const {serverSearchResultIdentity}=await import(`data:text/javascript;base64,${Buffer.from(identityCode).toString('base64')}`)
-  const resolution=list.slice(list.indexOf('  async function resolveLocalServerConversation'),list.indexOf('  function isMissingServerSearchResult'))
   const derived=list.slice(list.indexOf('  const selectedQueueRows'),list.indexOf('  const selectedAllReadLater'))
-  const code=ts.transpileModule(resolution,{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText
-  const queueCode=ts.transpileModule(derived,{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText
-  const factory=new Function('serverSearchResultIdentity','conversationsKnown','distinctConversations',`
-    let serverResultFetchGeneration=0,searchQuery='q',searchSource='server',selectedThreadId='',serverSearchResults=[],checkedThreadIds=new Set();
-    const FetchServerMessage=async(account)=>({accountId:account,id:'msg-'+account,threadId:'root@example.org'}),GetMessage=async()=>({accountId:'A',id:'msg-A',threadId:'root@example.org'}),onConversationSelect=()=>{},toasts={error:()=>{}};
-    ${focusSupport}
-    ${code}
-    return {local:resolveLocalServerConversation,remote:fetchAndSelectServerResult,
-      setup:rows=>{serverSearchResults=rows;checkedThreadIds=new Set([rows[0].threadId]);selectedThreadId=rows[0].threadId},
-      checks:()=>checkedThreadIds,rows:()=>serverSearchResults,
-      targets:()=>{const isSearchMode=true,serverSearchMode=true,conversations=[],searchResults=[],accountId='unified',$derived=x=>x;${queueCode};return selectedQueueRefs}};`)
+  const queueCode=focusTs.transpileModule(derived,{compilerOptions:{target:focusTs.ScriptTarget.ES2022}}).outputText
+  const targets=new Function('conversationsKnown','distinctConversations','found','checkedThreadIds',`const isSearchMode=true,conversations=[],accountId='unified',$derived=x=>x;${queueCode};return selectedQueueRefs`)
+  backend.FetchServerMessage=async account=>({accountId:account,id:'msg-'+account,threadId:'root@example.org'})
+  backend.GetMessage=async()=>({accountId:'A',id:'msg-A',threadId:'root@example.org'})
   for(const kind of ['local','remote']) {
-    const state=factory(serverSearchResultIdentity,conversationsKnown,distinctConversations)
     const a=serverResultRow({accountId:'A',folderId:'inbox-A',uid:42,isLocal:kind==='local',messageId:kind==='local'?'msg-A':undefined})
     const b={...serverResultRow({accountId:'B',folderId:'inbox-B',uid:42,isLocal:true,messageId:'msg-B'}),_canonicalConversationId:'root@example.org',_queueCanonical:true}
-    state.setup([a,b]); await state[kind](a,'inbox-A','A')
-    assert.equal(state.rows()[0]._canonicalConversationId,'root@example.org')
-    assert.equal(state.rows()[1]._canonicalConversationId,'root@example.org')
-    assert.equal(state.checks().size,1)
-    assert.equal(state.checks().has(b.threadId),false)
-    assert.deepEqual(state.targets(),[{accountId:'A',conversationId:'root@example.org'}])
+    const state=resultOpener([a,b],{checked:[a.threadId]}); await state.open(0)
+    assert.deepEqual(state.rows().map(r=>r._canonicalConversationId),['root@example.org','root@example.org'])
+    assert.deepEqual(state.checks(),[a.threadId])
+    assert.deepEqual(targets(conversationsKnown,distinctConversations,{rows:state.rows()},new Set(state.checks())),[{accountId:'A',conversationId:'root@example.org'}])
   }
   assert.match(row,/conversationId=\{useMultiSelect \? undefined : backendConversationId\}/)
   assert.match(row,/OpenReaderWindow\(accountId, folderId, backendConversationId/)
@@ -311,5 +283,5 @@ test('reader restoration preserves selected same-thread UID and matches both acc
   assert.equal(resolve(rows,{threadId:'T',accountId:'B',folderId:'inbox'},'uid-42'),account)
   assert.equal(resolve(rows,{threadId:'T',accountId:'A',folderId:'archive'},'uid-42'),folder)
   assert.equal(resolve(rows,{threadId:'T',accountId:'C',folderId:'inbox'},null),undefined)
-  assert.match(list,/serverRowForReaderSelection\(serverSearchResults, selection, untrack\(\(\) => selectedThreadId\)\)/)
+  assert.match(list,/serverRowForReaderSelection\(server\.rows, selection, untrack\(\(\) => selectedThreadId\)\)/)
 })
