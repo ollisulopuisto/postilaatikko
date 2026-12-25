@@ -3,6 +3,10 @@
  */
 // @ts-ignore - Wails generated imports
 import { account } from '../../../../wailsjs/go/models'
+import { htmlToMarkdown } from '$lib/composer/htmlToMarkdown'
+import { plainTextToHtml } from './composerUtils'
+import { resolveSignatureRule, type SignatureRecipient } from './contextualSignature'
+import { plainTextOf } from './heldImages'
 
 // Re-export the Identity type for use in other files
 export type Identity = account.Identity
@@ -197,4 +201,78 @@ function quoteStart(content: string): number {
  */
 export function hasOwnSignature(content: string, isSavedDraft: boolean): boolean {
   return hasSignatureMarker(isSavedDraft ? content : content.slice(0, quoteStart(content)))
+}
+
+/** The sender's signature for this mail: that of the best matching rule, or else
+ * the sender's usual one. */
+export function signatureFor(identity: Identity, mode: ComposeMode, recipients: SignatureRecipient[]): { profile: Identity; ruleId: string } {
+  const rule = resolveSignatureRule(identity.signatureRules as any, mode, recipients)
+  if (!rule) return { profile: identity, ruleId: '' }
+
+  const signatureHtml = rule.signatureHtml || plainTextToHtml(rule.signatureText || '')
+  const profile = {
+    ...identity,
+    signatureHtml,
+    signatureText: rule.signatureText || '',
+    signatureEnabled: Boolean(signatureHtml),
+    signatureForNew: true,
+    signatureForReply: true,
+    signatureForForward: true,
+    signaturePlacement: rule.signaturePlacement || identity.signaturePlacement,
+    signatureSeparator: Boolean(rule.signatureSeparator),
+  } as Identity
+  return { profile, ruleId: rule.id }
+}
+
+/** The words of an HTML signature, to tell later whether it was edited. */
+export function signatureText(html: string): string {
+  return plainTextOf(html).replace(/\s+/g, ' ').trim()
+}
+
+/** Whether the marked signature in the HTML text still reads as we put it in. */
+export function htmlSignatureIsUntouched(content: string, inserted: string): boolean {
+  const markerIndex = content.indexOf(SIGNATURE_MARKER)
+  if (!inserted || markerIndex < 0) return false
+  const quoteIndexes = [content.indexOf('<blockquote'), content.search(/wrote:\s*(<br[^>]*>)?\s*<\/p>/i)]
+    .filter(index => index > markerIndex)
+  const quoteBoundary = quoteIndexes.length ? Math.min(...quoteIndexes) : content.length
+  const visible = signatureText(content.slice(markerIndex, quoteBoundary))
+    .replace(/\u200B/g, '').replace(/^--\s*/, '').trim()
+  return visible === inserted
+}
+
+/** Where a quoted or forwarded mail can start in Markdown text. */
+const markdownQuotes = (content: string): number[] =>
+  [content.search(/^.*wrote:\s*$/m), content.indexOf('---------- Forwarded message ----------')]
+
+/** The signature as it is written in Markdown text; empty for none. */
+export function markdownSignature(profile: Identity): string {
+  return (profile.signatureText || (profile.signatureHtml ? htmlToMarkdown(profile.signatureHtml) : '')).trim()
+}
+
+/** Whether the marked signature in the Markdown text still reads as we put it in. */
+export function markdownSignatureIsUntouched(content: string, inserted: string): boolean {
+  const markerIndex = content.indexOf(SIGNATURE_MARKER)
+  if (!inserted || markerIndex < 0) return false
+  const quoteIndexes = markdownQuotes(content).filter(index => index > markerIndex)
+  const quoteBoundary = quoteIndexes.length ? Math.min(...quoteIndexes) : content.length
+  const actual = content.slice(markerIndex + SIGNATURE_MARKER.length, quoteBoundary).replace(/\r\n/g, '\n').trim()
+  return actual === inserted.replace(/\r\n/g, '\n').trim()
+}
+
+/** Put a signature above the quoted mail, or last when there is none. */
+export function addMarkdownSignature(content: string, text: string, placement?: string): string {
+  const signature = SIGNATURE_MARKER + text
+  const quotes = markdownQuotes(content).filter(index => index >= 0)
+  if (placement !== 'below' && quotes.length) {
+    const boundary = Math.min(...quotes)
+    return `${content.slice(0, boundary).replace(/\s*$/, '')}\n\n${signature}\n\n${content.slice(boundary)}`
+  }
+  return `${content.replace(/\s*$/, '')}\n\n${signature}`
+}
+
+/** Take out a signature that is still as we put it in. */
+export function removeMarkdownSignature(content: string, inserted: string): string {
+  const start = content.indexOf(SIGNATURE_MARKER)
+  return (content.slice(0, start) + content.slice(start + SIGNATURE_MARKER.length + inserted.length)).replace(/\n{3,}/g, '\n\n')
 }

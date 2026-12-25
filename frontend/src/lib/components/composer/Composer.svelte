@@ -6,7 +6,7 @@
   import { ComposerBody } from './composerBody.svelte'
   import MarkdownEditor from '$lib/composer/markdownEditor/MarkdownEditor.svelte'
   import { renderMarkdownEmail, styleMarkdownEmail } from '$lib/composer/markdown'
-  import { effectiveComposerFormat, htmlToMarkdown } from '$lib/composer/htmlToMarkdown'
+  import { effectiveComposerFormat } from '$lib/composer/htmlToMarkdown'
   // @ts-ignore - Wails generated imports
   import { smtp, account, app, settings } from '../../../../wailsjs/go/models'
   // @ts-ignore - Wails runtime for events
@@ -28,21 +28,12 @@
     addParagraphStyles,
     stripParagraphStyles,
     parseFileUris,
-    plainTextToHtml,
     readFileAsBase64,
     readFileAsDataUrl,
     textMentionsAttachment,
   } from './composerUtils'
-  import {
-    buildSignatureHtml,
-    shouldAppendSignature,
-    insertSignatureIntoContent,
-    removeSignatureFromContent,
-    hasSignatureMarker,
-    hasOwnSignature,
-  } from './composerSignature'
-  import { resolveSignatureRule } from './contextualSignature'
-  import { plainTextOf, releaseImages } from './heldImages'
+  import { SignatureKeeper } from './signatureKeeper'
+  import { releaseImages } from './heldImages'
   import { QuotedPictures } from './quotedPictures.svelte'
   import {
     buildComposeMessage,
@@ -148,13 +139,6 @@
   let identities = $state<account.Identity[]>([])  // Flat list of all identities (union)
   let selectedIdentityId = $state<string>('')
   let signatureSelectionReady = $state(false)
-  let lastAppliedSignatureKey = ''
-  let lastAutoSignatureText = ''
-  let lastAutoPlainSignatureText = ''
-  // The signature came with a draft, or the writer edited or removed ours: it is
-  // the writer's now, and no recipient or sender change adds another one.
-  let signatureByHand = false
-
   // Derive the active account ID from the selected identity's accountId.
   // Falls back to the prop accountId if no identity is selected yet.
   let activeAccountId = $derived.by(() => {
@@ -296,7 +280,10 @@
     ]
     void signatureInputs
     if (!signatureSelectionReady || !body.isReady) return
-    untrack(() => syncContextualSignature())
+    untrack(() => {
+      const identity = identities.find(item => item.id === selectedIdentityId)
+      if (identity) signature.update(identity)
+    })
   })
   let saveStatus = $state<'idle' | 'saving' | 'saved' | 'error'>('idle')
   // The real reason the last save failed, kept so the send path can surface
@@ -901,6 +888,11 @@
     }
   }
 
+  const signature = new SignatureKeeper(body, () => ({
+    mode: displayMode,
+    recipients: [...toRecipients, ...ccRecipients, ...bccRecipients],
+  }))
+
   const pictures = new QuotedPictures(body, {
     isSavedDraft: () => !!draftId,
     shownInReader: () => imagesLoaded,
@@ -945,7 +937,6 @@
     onTitleChange(displayTo, subject)
   })
 
-  // Track current signature for swapping when identity changes
   // Apply read receipt policy from account settings
   function applyReadReceiptPolicy(policy: string) {
     switch (policy) {
@@ -1056,15 +1047,7 @@
     // Then focus the To field once everything is initialized
     setTimeout(() => {
       const identity = identities.find(i => i.id === selectedIdentityId)
-      if (identity) {
-        // A sender picked during start-up has signed a new mail already, and that
-        // signature is still ours. The writer's own stays as it was saved.
-        const signed = !draftId && (body.isMarkdown
-          ? generatedPlainSignatureIsUntouched(body.markdown, lastAutoPlainSignatureText)
-          : generatedRichSignatureIsUntouched(body.html))
-        signatureByHand = !signed && hasOwnSignature(body.source, !!draftId)
-        if (!signed && !signatureByHand) appendSignatureForIdentity(identity)
-      }
+      if (identity) signature.start(identity, !!draftId)
       signatureSelectionReady = true
       if (initialMessage) {
         // Capture only after restored state and the initial signature settle.
@@ -1132,172 +1115,6 @@
     // Subject-only templates must be durable edits too. Body callbacks may
     // already record this state; the history controller deduplicates it.
     historyEdit('template')
-  }
-
-  // Append signature for the current identity based on compose mode
-  function currentSignatureProfile(identity: account.Identity) {
-    const mode = displayMode
-    const recipients = [...toRecipients, ...ccRecipients, ...bccRecipients]
-    const rule = resolveSignatureRule(identity.signatureRules as any, mode, recipients)
-    if (!rule) return { profile: identity, ruleId: '' }
-
-    const signatureHtml = rule.signatureHtml || plainTextToHtml(rule.signatureText || '')
-    const profile = {
-      ...identity,
-      signatureHtml,
-      signatureText: rule.signatureText || '',
-      signatureEnabled: Boolean(signatureHtml),
-      signatureForNew: true,
-      signatureForReply: true,
-      signatureForForward: true,
-      signaturePlacement: rule.signaturePlacement || identity.signaturePlacement,
-      signatureSeparator: Boolean(rule.signatureSeparator),
-    } as account.Identity
-    return { profile, ruleId: rule.id }
-  }
-
-  function signatureChoiceKey(identity: account.Identity, ruleId: string) {
-    const recipients = [...toRecipients, ...ccRecipients, ...bccRecipients]
-      .map(item => (item.address || '').trim().toLowerCase()).filter(Boolean).sort()
-    return JSON.stringify([identity.id, ruleId, displayMode, recipients])
-  }
-
-  function signaturePlainText(html: string): string {
-    return plainTextOf(html).replace(/\s+/g, ' ').trim()
-  }
-
-  function generatedRichSignatureIsUntouched(content: string): boolean {
-    const markerIndex = content.indexOf('\u200B\u200B\u200B')
-    if (!lastAutoSignatureText || markerIndex < 0) return false
-    const quoteIndexes = [content.indexOf('<blockquote'), content.search(/wrote:\s*(<br[^>]*>)?\s*<\/p>/i)]
-      .filter(index => index > markerIndex)
-    const quoteBoundary = quoteIndexes.length ? Math.min(...quoteIndexes) : content.length
-    const visible = signaturePlainText(content.slice(markerIndex, quoteBoundary))
-      .replace(/\u200B/g, '').replace(/^--\s*/, '').trim()
-    return visible === lastAutoSignatureText
-  }
-
-  function generatedPlainSignatureIsUntouched(content: string, expected: string): boolean {
-    const marker = '\u200B\u200B\u200B'
-    const markerIndex = content.indexOf(marker)
-    if (!expected || markerIndex < 0) return false
-    const quoteIndexes = [content.search(/^.*wrote:\s*$/m), content.indexOf('---------- Forwarded message ----------')]
-      .filter(index => index > markerIndex)
-    const quoteBoundary = quoteIndexes.length ? Math.min(...quoteIndexes) : content.length
-    const actual = content.slice(markerIndex + marker.length, quoteBoundary).replace(/\r\n/g, '\n').trim()
-    return actual === expected.replace(/\r\n/g, '\n').trim()
-  }
-
-  function appendSignatureForIdentity(identity: account.Identity) {
-    const mode = displayMode
-    const { profile, ruleId } = currentSignatureProfile(identity)
-    const choiceKey = signatureChoiceKey(identity, ruleId)
-    if (!shouldAppendSignature(profile, mode)) {
-      lastAppliedSignatureKey = choiceKey
-      lastAutoSignatureText = ''
-      lastAutoPlainSignatureText = ''
-      return
-    }
-
-    if (body.isMarkdown) {
-      const signatureText = (profile.signatureText || (profile.signatureHtml ? htmlToMarkdown(profile.signatureHtml) : '')).trim()
-      if (!signatureText) {
-        lastAppliedSignatureKey = choiceKey
-        lastAutoPlainSignatureText = ''
-        return
-      }
-      const content = body.markdown
-      const signature = `\u200B\u200B\u200B${signatureText}`
-      const wroteIndex = content.search(/^.*wrote:\s*$/m)
-      const forwardedIndex = content.indexOf('---------- Forwarded message ----------')
-      const quoteBoundaries = [wroteIndex, forwardedIndex].filter(index => index >= 0)
-      let nextContent: string
-      if (profile.signaturePlacement !== 'below' && quoteBoundaries.length) {
-        const boundary = Math.min(...quoteBoundaries)
-        nextContent = `${content.slice(0, boundary).replace(/\s*$/, '')}\n\n${signature}\n\n${content.slice(boundary)}`
-      } else {
-        nextContent = `${content.replace(/\s*$/, '')}\n\n${signature}`
-      }
-      body.markdown = nextContent
-      lastAppliedSignatureKey = choiceKey
-      lastAutoPlainSignatureText = signatureText
-      lastAutoSignatureText = signatureText
-      return
-    }
-
-    if (!body.editor) return
-
-    const signatureHtml = buildSignatureHtml(profile)
-    if (!signatureHtml) {
-      lastAppliedSignatureKey = choiceKey
-      lastAutoSignatureText = ''
-      return
-    }
-
-    const content = body.editor.getHTML()
-    const newContent = insertSignatureIntoContent(
-      content,
-      signatureHtml,
-      mode,
-      profile.signaturePlacement || 'above'
-    )
-
-    body.editor.commands.setContent(newContent)
-    lastAppliedSignatureKey = choiceKey
-    lastAutoSignatureText = signaturePlainText(profile.signatureHtml || '')
-    lastAutoPlainSignatureText = ''
-  }
-
-  function syncContextualSignature() {
-    const activeEditor = body.editor
-    const identity = identities.find(item => item.id === selectedIdentityId)
-    if (!identity || (!activeEditor && !body.isMarkdown)) return
-    const { ruleId } = currentSignatureProfile(identity)
-    const choiceKey = signatureChoiceKey(identity, ruleId)
-    if (choiceKey === lastAppliedSignatureKey) return
-    if (signatureByHand) {
-      lastAppliedSignatureKey = choiceKey
-      return
-    }
-
-    if (body.isMarkdown) {
-      const marker = '\u200B\u200B\u200B'
-      const content = body.markdown
-      if (lastAutoPlainSignatureText) {
-        if (!generatedPlainSignatureIsUntouched(content, lastAutoPlainSignatureText)) {
-          // The user edited or removed the generated plain-text signature.
-          signatureByHand = true
-          lastAppliedSignatureKey = choiceKey
-          lastAutoPlainSignatureText = ''
-          return
-        }
-        const signatureStart = content.indexOf(marker)
-        const signatureEnd = signatureStart + marker.length + lastAutoPlainSignatureText.length
-        body.markdown = content.slice(0, signatureStart) + content.slice(signatureEnd)
-        body.markdown = body.markdown.replace(/\n{3,}/g, '\n\n')
-      }
-      appendSignatureForIdentity(identity)
-      return
-    }
-
-    if (!activeEditor) return
-    const content = activeEditor.getHTML()
-    if (!hasSignatureMarker(content) && lastAutoSignatureText) {
-      // A missing marker means the user removed the generated signature.
-      signatureByHand = true
-      lastAppliedSignatureKey = choiceKey
-      lastAutoSignatureText = ''
-      return
-    }
-    if (hasSignatureMarker(content)) {
-      if (!generatedRichSignatureIsUntouched(content)) {
-        // The signature was loaded from a draft or edited by the user. Preserve it.
-        lastAppliedSignatureKey = choiceKey
-        return
-      }
-      activeEditor.commands.setContent(removeSignatureFromContent(content))
-    }
-    appendSignatureForIdentity(identity)
   }
 
   // Update security bar visibility based on the selected identity's email
@@ -1428,45 +1245,7 @@
     // Update security bars for the new identity (uses activeAccountId which is now updated)
     updateSecurityForIdentity(newIdentity.email)
 
-    // Replace only the signature we inserted. If the user edited or removed it,
-    // preserve that manual choice across sender changes.
-    if (signatureByHand) {
-      lastAppliedSignatureKey = signatureChoiceKey(newIdentity, currentSignatureProfile(newIdentity).ruleId)
-      scheduleDraftSave()
-      return
-    }
-    if (body.isMarkdown) {
-      const oldSignature = `\u200B\u200B\u200B${lastAutoPlainSignatureText}`
-      if (lastAutoPlainSignatureText && generatedPlainSignatureIsUntouched(body.markdown, lastAutoPlainSignatureText)) {
-        const signatureStart = body.markdown.indexOf('\u200B\u200B\u200B')
-        const signatureEnd = signatureStart + oldSignature.length
-        body.markdown = body.markdown.slice(0, signatureStart) + body.markdown.slice(signatureEnd)
-        body.markdown = body.markdown.replace(/\n{3,}/g, '\n\n')
-      } else if (lastAutoPlainSignatureText) {
-        signatureByHand = true
-        lastAppliedSignatureKey = signatureChoiceKey(newIdentity, currentSignatureProfile(newIdentity).ruleId)
-        lastAutoPlainSignatureText = ''
-        lastAutoSignatureText = ''
-        scheduleDraftSave()
-        return
-      }
-      lastAutoPlainSignatureText = ''
-      lastAutoSignatureText = ''
-      appendSignatureForIdentity(newIdentity)
-    } else if (body.editor) {
-      const content = body.editor.getHTML()
-      if (hasSignatureMarker(content) && generatedRichSignatureIsUntouched(content)) {
-        body.editor.commands.setContent(removeSignatureFromContent(content))
-      } else if (lastAutoSignatureText || hasSignatureMarker(content)) {
-        signatureByHand = true
-        lastAppliedSignatureKey = signatureChoiceKey(newIdentity, currentSignatureProfile(newIdentity).ruleId)
-        lastAutoSignatureText = ''
-        lastAutoPlainSignatureText = ''
-        scheduleDraftSave()
-        return
-      }
-      appendSignatureForIdentity(newIdentity)
-    }
+    signature.changeSender(newIdentity)
     scheduleDraftSave()
   }
 
