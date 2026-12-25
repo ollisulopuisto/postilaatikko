@@ -9,6 +9,9 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/ollisulopuisto/postilaatikko/internal/logging"
+	"github.com/ollisulopuisto/postilaatikko/internal/recurrencebounded"
 )
 
 // RemoteEventsInRange is the bounded, store-only query for a trusted helper.
@@ -75,7 +78,7 @@ func (s *Store) RemoteEventsInRange(ctx context.Context, calendarIDs []string, f
 	// rows into memory while this transaction is open, then expand without SQL.
 	out := []EventInstance{}
 	responseBudget := int64(0)
-	remainingIterations := 1000000
+	remainingIterations := 10 * maxLocalIterations
 	for _, id := range ids {
 		if err := ctx.Err(); err != nil {
 			return nil, err
@@ -88,9 +91,20 @@ func (s *Store) RemoteEventsInRange(ctx context.Context, calendarIDs []string, f
 		if err != nil {
 			return nil, err
 		}
-		instances, err := expandInRange(ctx, *ev, overrides, time.Unix(fromUnix, 0), time.Unix(toUnix, 0), 1000-len(out), &remainingIterations)
+		iterations := min(maxLocalIterations, remainingIterations)
+		remainingIterations -= iterations
+		instances, err := expandForRemote(ctx, *ev, overrides, time.Unix(fromUnix, 0), time.Unix(toUnix, 0), 1000-len(out), &iterations)
+		remainingIterations += iterations
 		if err != nil {
-			return nil, err
+			tooMany := errors.Is(err, recurrencebounded.ErrInstances) && !everyMinute(ev.RRuleText)
+			if ctx.Err() != nil || remainingIterations <= 0 || tooMany || errors.Is(err, errInputBudget) {
+				return nil, err
+			}
+			// The event itself is at fault, as in the calendar on this computer:
+			// it is left out, or a stranger's invitation could hide all the others.
+			log := logging.WithComponent("calendar")
+			log.Warn().Err(err).Str("event", id).Msg("Leaving out an event that cannot be laid out")
+			continue
 		}
 		overrideBytes := int64(0)
 		for _, override := range overrides {
