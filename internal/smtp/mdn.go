@@ -46,9 +46,9 @@ func BuildMDN(originalMsg *message.Message, fromName, fromEmail string, disposit
 	// The requester's address comes from the untrusted
 	// Disposition-Notification-To header: parse it and re-serialize so a
 	// crafted value can neither inject headers nor smuggle extra recipients.
-	recipient, err := mail.ParseAddress(originalMsg.ReadReceiptTo)
+	recipient, err := parseReceiptAddress(originalMsg.ReadReceiptTo)
 	if err != nil {
-		return nil, fmt.Errorf("invalid Disposition-Notification-To address: %w", err)
+		return nil, err
 	}
 
 	// The subject is attacker-controlled and already RFC 2047-decoded, so it
@@ -111,11 +111,24 @@ func BuildMDN(originalMsg *message.Message, fromName, fromEmail string, disposit
 // well-formed address. The SMTP RCPT and the MDN's To header must come from
 // this same parse so they can never disagree.
 func ParseReceiptRecipient(header string) (string, error) {
-	addr, err := mail.ParseAddress(header)
+	addr, err := parseReceiptAddress(header)
 	if err != nil {
-		return "", fmt.Errorf("invalid Disposition-Notification-To address: %w", err)
+		return "", err
 	}
 	return addr.Address, nil
+}
+
+func parseReceiptAddress(header string) (*mail.Address, error) {
+	addr, err := mail.ParseAddress(header)
+	if err != nil {
+		return nil, fmt.Errorf("invalid Disposition-Notification-To address: %w", err)
+	}
+	// net/mail drops the quotes of a quoted local part: `"a@x, b"@y` becomes
+	// `a@x, b@y`, which reads as two recipients. Such addresses are not in use.
+	if (&mail.Address{Address: addr.Address}).String() != "<"+addr.Address+">" {
+		return nil, fmt.Errorf("invalid Disposition-Notification-To address: it needs quotes")
+	}
+	return addr, nil
 }
 
 func stripCRLF(s string) string {
