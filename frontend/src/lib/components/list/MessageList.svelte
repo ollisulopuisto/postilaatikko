@@ -28,12 +28,14 @@
   import Icon from '@iconify/svelte'
   import ConversationRow from './ConversationRow.svelte'
   import ListViewBar from './ListViewBar.svelte'
+  import PersonHeader from './PersonHeader.svelte'
+  import SearchScopeMenu from './SearchScopeMenu.svelte'
   import OpenRowMarker from './OpenRowMarker.svelte'
   import SelectionObject from './SelectionObject.svelte'
   import ReplyLaterUnavailable from './ReplyLaterUnavailable.svelte'
   import ActionBar from '../kit/ActionBar.svelte'
   import SearchOperators from '../common/SearchOperators.svelte'
-  import { ContextMenu, DropdownMenu } from 'bits-ui'
+  import { ContextMenu } from 'bits-ui'
   import TriageScopeMenu from './TriageScopeMenu.svelte'
   import { isTriageScopeId, type TriageScope } from '$lib/list/triageScope'
   import { cn } from '$lib/utils'
@@ -50,7 +52,6 @@
   import { folder, message } from '../../../../wailsjs/go/models'
   import { getLanguage, getMessageListDensity, getMessageListSortOrder, setMessageListSortOrder } from '$lib/stores/settings.svelte'
   import { accountStore } from '$lib/stores/accounts.svelte'
-  import Avatar from '$lib/components/kit/Avatar.svelte'
   import PersonAttachments from './PersonAttachments.svelte'
   import { personRows, type Person } from './personRows'
   import { serverResultRow, sortSearchRows, type SearchOrder } from './searchRows'
@@ -2493,6 +2494,11 @@
     onOpenMessage?.(item)
   }
 
+  function chooseSearchAccount(id: string) {
+    searchAccountScope = id
+    handleSearchInput()
+  }
+
   function setPersonTab(tab: 'threads' | 'files') {
     personTab = tab
     clearChecked()
@@ -3037,21 +3043,7 @@
 
 <div data-native-context={JSON.stringify([accountId,folderId,selectedThreadId,[...checkedThreadIds]])} class="spark-message-list relative flex flex-col h-full {isFlashing ? 'pane-focus-flash' : ''}">
   {#if person}
-    <section class="shrink-0 space-y-2 border-b border-border p-3" aria-label={$_('person.mailWith', { values: { name: person.name || person.email } })}>
-      <div class="flex min-w-0 items-center gap-3">
-        <Avatar email={person.email} name={person.name} size={32} />
-        <div class="min-w-0 flex-1">
-          <h2 class="truncate text-sm font-semibold">{person.name || person.email}</h2>
-          <p class="truncate text-xs text-muted-foreground"><span title={person.email}>{person.email}</span> · <span role="status">{isSearching && !searchResults.length ? $_('searchUI.searching') : $_('person.threadCount', { values: { count: searchTotalCount } })}</span></p>
-        </div>
-        <button type="button" class="shrink-0 rounded-md p-2 text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label={$_('person.close')} title={$_('person.close')} onclick={closePerson}><Icon icon="lucide:x" class="h-4 w-4" /></button>
-      </div>
-      <div class="flex gap-1 rounded-lg bg-muted/40 p-1" role="group" aria-label={$_('person.show')}>
-        {#each [['threads', 'person.threads'], ['files', 'person.files']] as const as [tab, label] (tab)}
-          <button type="button" aria-pressed={personTab === tab} class="flex-1 rounded-md px-2 py-1 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring {personTab === tab ? 'bg-background font-medium text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'}" onclick={() => setPersonTab(tab)}>{$_(label)}</button>
-        {/each}
-      </div>
-    </section>
+    <PersonHeader {person} conversationCount={isSearching && !searchResults.length ? null : searchTotalCount} tab={personTab} onTab={setPersonTab} onClose={() => closePerson()} />
   {:else if showSearch}
     <!-- One search (#448): the scope is the first thing in the field, an active
          filter the second; the local index answers first and the server is one
@@ -3059,33 +3051,7 @@
     <section class="shrink-0 space-y-2 border-b border-border p-3" aria-label={$_('searchUI.workspace')}>
       <div class="flex min-w-0 items-center gap-1.5 rounded-lg border-2 border-ring/60 bg-muted/30 px-2 py-1 focus-within:border-ring">
         <Icon icon="lucide:search" width="18" class="shrink-0 text-muted-foreground" />
-        <DropdownMenu.Root>
-          <DropdownMenu.Trigger class="inline-flex max-w-[45%] shrink-0 items-center gap-1 rounded-md bg-primary/15 px-2 py-1 text-xs font-semibold text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label={`${$_('searchUI.scope')}: ${allMailSearch ? (searchAccountScope ? (accountStore.accounts.find(item => item.account.id === searchAccountScope)?.account.name || $_('searchUI.selectedScope')) : $_('searchUI.allMail')) : folderName}`}>
-            <span class="truncate">{allMailSearch ? (searchAccountScope ? (accountStore.accounts.find(item => item.account.id === searchAccountScope)?.account.name || $_('searchUI.selectedScope')) : $_('searchUI.allMail')) : folderName}</span>
-            <Icon icon="lucide:chevron-down" class="h-3.5 w-3.5 shrink-0" />
-          </DropdownMenu.Trigger>
-          <DropdownMenu.Portal>
-            <DropdownMenu.Content side="bottom" align="start" sideOffset={4} class="z-50 min-w-[200px] rounded-md border bg-popover p-1 text-popover-foreground shadow-md">
-              {#if !allMailSearch}
-                <DropdownMenu.Item class="relative flex cursor-default select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none focus:bg-accent focus:text-accent-foreground">
-                  <Icon icon="lucide:check" class="mr-2 h-4 w-4" />{folderName}
-                </DropdownMenu.Item>
-                <DropdownMenu.Item onSelect={() => onWidenSearch?.(searchQuery)} class="relative flex cursor-default select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none focus:bg-accent focus:text-accent-foreground">
-                  <Icon icon="lucide:check" class="mr-2 h-4 w-4 invisible" />{$_('searchUI.allMail')}
-                </DropdownMenu.Item>
-              {:else}
-                <DropdownMenu.Item onSelect={() => { searchAccountScope = ''; handleSearchInput() }} class="relative flex cursor-default select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none focus:bg-accent focus:text-accent-foreground">
-                  <Icon icon="lucide:check" class="mr-2 h-4 w-4 {searchAccountScope ? 'invisible' : ''}" />{$_('searchUI.allMail')}
-                </DropdownMenu.Item>
-                {#each accountStore.accounts as item (item.account.id)}
-                  <DropdownMenu.Item onSelect={() => { searchAccountScope = item.account.id; handleSearchInput() }} class="relative flex cursor-default select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none focus:bg-accent focus:text-accent-foreground">
-                    <Icon icon="lucide:check" class="mr-2 h-4 w-4 {searchAccountScope === item.account.id ? '' : 'invisible'}" />{item.account.name || item.account.email}
-                  </DropdownMenu.Item>
-                {/each}
-              {/if}
-            </DropdownMenu.Content>
-          </DropdownMenu.Portal>
-        </DropdownMenu.Root>
+        <SearchScopeMenu {allMailSearch} {folderName} accountId={searchAccountScope} onAccount={chooseSearchAccount} onAllMail={() => onWidenSearch?.(searchQuery)} />
         {#if filterMode}
           <span class="inline-flex shrink-0 items-center rounded-md bg-muted px-2 py-1 text-xs text-foreground">
             {filterLabel}
@@ -3097,7 +3063,7 @@
       </div>
       <span role="status" class="text-xs text-muted-foreground" data-search-status>{isSearching || isServerSearching ? $_('searchUI.searching') : !searchQuery.trim() ? '' : allMailSearch && virtualQueryCursor ? `${searchResults.length}+` : $_('searchUI.resultCount', { values: { count: allMailSearch ? searchResults.length : activeCount } })}</span>
       <button type="button" data-native-action="list.refresh" class="sr-only" onclick={refreshActiveSearch}>{$_('searchUI.refresh')}</button>
-      {#if allMailSearch || isVirtualFolderView || (searchSource === 'server' && preferServerSearch)}{#if allMailSearch || isVirtualFolderView || (searchSource === 'server' && preferServerSearch)}<SearchOperators compact limited={!allMailSearch} onInsert={insertSearchOperator} />{/if}{/if}
+      {#if allMailSearch || isVirtualFolderView || (searchSource === 'server' && preferServerSearch)}<SearchOperators compact limited={!allMailSearch} onInsert={insertSearchOperator} />{/if}
       {#if !allMailSearch && preferServerSearch && !isVirtualFolderView && !(isUnifiedView && folderId !== 'inbox')}
         {#if searchSource === 'server'}
           <button type="button" class="text-xs text-primary hover:underline" onclick={() => { switchToLocalSearch(); void performSearch() }}>{$_('searchUI.searchLocalInstead')}</button>

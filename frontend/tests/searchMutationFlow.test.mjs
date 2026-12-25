@@ -132,12 +132,14 @@ test('global Ctrl+Z publishes the returned operation ID for snapshot restoration
 
 // #448: one field; the scope is a token inside it (widening to all mail is a
 // menu choice), the server is a link, and there is one close control.
-test('search is one field with a scope token, refresh, a server link and one explicit close', () => {
+test('search is one field with a scope token, refresh, a server link and one explicit close', async () => {
   const workspace = messageListSource.slice(messageListSource.indexOf('{:else if showSearch}'), messageListSource.indexOf('<!-- Header -->'))
   assert.match(workspace, /searchUI\.searchMessages/)
   assert.match(workspace, /class="min-w-\[7rem\] flex-1 bg-transparent/)
-  assert.match(workspace, /searchUI\.scope/)
-  assert.match(workspace, /onWidenSearch\?\.\(searchQuery\)/)
+  assert.match(workspace, /<SearchScopeMenu [^\n]*onAllMail=\{\(\) => onWidenSearch\?\.\(searchQuery\)\}/)
+  const scope = await readFile(new URL('../src/lib/components/list/SearchScopeMenu.svelte', import.meta.url), 'utf8')
+  assert.match(scope, /searchUI\.scope/)
+  assert.match(scope, /onSelect=\{\(\) => onAllMail\(\)\}/)
   assert.match(workspace, /onclick=\{refreshActiveSearch\}/)
   assert.match(workspace, /searchUI\.searchServerToo/)
   assert.equal((workspace.match(/onclick=\{clearSearch\}/g) || []).length, 1)
