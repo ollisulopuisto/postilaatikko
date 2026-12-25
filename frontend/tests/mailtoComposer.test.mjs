@@ -11,7 +11,7 @@ function seed(message,plain=false,draftId=null){
   const state={html:'',draftId}
   new Function('initialMessage','plainTextToHtml','state','isPlainTextMode','pendingReminder',`
  let toRecipients,ccRecipients,bccRecipients,showCc=false,showBcc=false,subject,inReplyTo,references,gmailThreadId,remindAt,initialRichBody,plainTextContent,composerImagesBlocked,signMessage,encryptMessage,pgpSignMessage,pgpEncryptMessage;
- const draftId=state.draftId??null;const htmlToMarkdown=x=>'MD:'+x; const toSmtpAddress=x=>x; const editor={commands:{setContent:x=>state.html=x,focus:()=>{}}};const stripParagraphStyles=x=>x;const getAlwaysLoadImages=()=>false;const isImageAllowedSync=()=>false;
+ const draftId=state.draftId??null;const htmlToMarkdown=x=>'MD:'+x; const toSmtpAddress=x=>x; const editor={commands:{setContent:x=>state.html=x,focus:()=>{}}};const stripParagraphStyles=x=>x;const holdDraftImages=x=>x;const offerHeldImages=()=>{};
  ${js};initializeFromMessage();Object.assign(state,{toRecipients,ccRecipients,bccRecipients,subject,plainTextContent,initialRichBody,showBcc});
  `)(message,plainTextToHtml,state,plain,pendingReminder)
   return state

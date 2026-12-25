@@ -167,7 +167,7 @@ Update window (owner report 2026-12-23): the feed linked to the GitHub release p
 ### Smaller macOS download (2026-12-25)
 
 - Done: the DMG is compressed with LZMA instead of zlib (31.1 MB to 24.5 MB, measured with 2026.12.24.3 on Apple silicon). It needs macOS 10.15 to open, below what the app's Go runtime needs.
-- In review: the app contains the helper, and `postilaatikko-helper` in the bundle is a small launcher that starts the app program in that role. Measured on Apple silicon with the same frontend and Sparkle: DMG 25.1 MB to 17.1 MB, app bundle 77.6 MB to 49.0 MB. Linux and Windows keep the helper as a program of its own.
+- Done (#695), not released yet: the app contains the helper, and `postilaatikko-helper` in the bundle is a small launcher that starts the app program in that role. Measured on Apple silicon with the same frontend and Sparkle: DMG 25.1 MB to 17.1 MB, app bundle 77.6 MB to 49.0 MB. Linux and Windows keep the helper as a program of its own.
   - Not tried yet: a login item started by launchd from a Developer ID signed app, both a new one and one from an earlier version. The tests cover what the login item names and how the helper answers, not launchd itself. Try it with a signed test build before the release.
   - The Mac-only tests (`go test . ./internal/helpercmd`) run on no CI machine yet.
 
@@ -263,7 +263,7 @@ Done in 2026.12.24.2: attachments carry macOS's download mark; the mail frame ru
 
 Done in 2026.12.24.2, not yet watched with real mail on the owner's server: (1) the helper locks itself to its own files, cannot start programs and cannot reach local sockets (Landlock and seccomp; systemd's file options had no effect in the owner's user service); (2) the desktop cleans HTML again when a helper sent it (mail, reply blocks, prepared replies, drafts, signatures; about 3 ms per 100 kB). Until then Gmail mail was stored uncleaned; without a helper, Gmail mail stored before this change is still shown as stored, behind the mail frame's own limits; (3) on Linux, the helper takes downloaded mail apart and cleans it in a process without files, network or keys (`internal/mailreader`). Left in the helper: headers, Gmail's character sets, reply splitting and unpacking opened attachments. CI actions are pinned to exact commits in #692; the pins do not update by themselves, and there is no Dependabot configuration yet (owner decides).
 
-Done on 2026-12-25 (#690, #693): receipts and unsubscribe mails go to one plain address, quoted mail and printouts load no outside pictures, names are shown without hidden characters, one calendar event can only cause a limited amount of work, and releases are built with Go 1.26.12. Tested with invented mail and events only.
+Done on 2026-12-25 (#690, #693): receipts and unsubscribe mails go to one plain address, quoted mail and printouts load no outside pictures, names are shown without hidden characters, one calendar event can only cause a limited amount of work, and releases are built with Go 1.26.12. A sender's name that contains another address shows the real address first (#698), and a saved draft asks before it loads the quoted mail's pictures. Tested with invented mail and events only.
 
 ### Release-baseline checkpoint
 

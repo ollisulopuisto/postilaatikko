@@ -44,9 +44,8 @@ export function getFileIcon(contentType: string): string {
  * Convert HTML to plain text (basic conversion)
  */
 export function htmlToPlainText(html: string): string {
-  // Create a temporary element to parse HTML
-  const temp = document.createElement('div')
-  temp.innerHTML = html
+  // A document of its own: an element of this window would load the pictures
+  const temp = new DOMParser().parseFromString(html, 'text/html').body
 
   // Replace <br> and block elements with newlines
   const blockElements = temp.querySelectorAll('p, div, br, h1, h2, h3, h4, h5, h6, li')

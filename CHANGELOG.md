@@ -22,6 +22,7 @@
 - Mac: the download is about half the size (31 MB is now about 17 MB on Apple silicon), so updates arrive faster too. The app now contains the helper instead of a second copy of the same code. A helper that is already installed keeps working. If you use a copy of `postilaatikko-helper` taken out of the app, use the one inside the app instead.
 - Read receipts and unsubscribe mails go to one address only, also when the address in the mail is written in an unusual way.
 - Answering or forwarding a mail does not load pictures from the internet that its tables or colours point to, and the quoted mail cannot be drawn over the rest of the window.
+- A saved answer or forward no longer loads the quoted mail's pictures from the internet when you open it again. It asks first, as a new answer does. Pictures in your own signatures show as before.
 - Printing a conversation where you load images for only some of the senders no longer loads pictures from the others when their address is written in an unusual way. The offer to load images now appears for such mail too.
 - The name of an attachment is shown and saved the way it really reads. Hidden characters in a name could make a program look like a PDF. The same characters are removed from senders' names in new mail.
 - Calendar: an event with an unreasonable repeat rule can no longer freeze or close the app, or keep the other events from showing.

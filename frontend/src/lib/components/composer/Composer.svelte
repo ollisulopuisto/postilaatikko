@@ -61,6 +61,7 @@
     hasSignatureMarker,
   } from './composerSignature'
   import { resolveSignatureRule } from './contextualSignature'
+  import { holdImages, plainTextOf, releaseImages, signatureImages } from './heldImages'
   import * as Select from '$lib/components/ui/select'
   import * as AlertDialog from '$lib/components/ui/alert-dialog'
   import Switch from '$lib/components/ui/switch/Switch.svelte'
@@ -479,7 +480,8 @@
       plainTextContent = st.plain
     } else if (st.html != null) {
       ensureEditor()
-      editor?.commands.setContent(st.html, { emitUpdate: false })
+      editor?.commands.setContent(holdDraftImages(st.html), { emitUpdate: false })
+      offerHeldImages()
     }
     await tick()
   }
@@ -601,6 +603,7 @@
 
   // Whether remote images are blocked in the composer's quoted content
   let composerImagesBlocked = $state(false)
+  let composerImagesShown = false
 
   // Max attachment size (100 MB) — server enforces its own limits for smaller caps
   const MAX_ATTACHMENT_SIZE = 100 * 1024 * 1024
@@ -631,9 +634,7 @@
     const fwdIndex = html.indexOf(FWD_SEPARATOR)
     const cutoffs = [blockquoteIndex, fwdIndex].filter(i => i > -1)
     const userHtml = cutoffs.length > 0 ? html.substring(0, Math.min(...cutoffs)) : html
-    const tmp = document.createElement('div')
-    tmp.innerHTML = userHtml
-    return tmp.textContent || ''
+    return plainTextOf(userHtml)
   }
 
   // Check if the email body contains keywords that suggest an attachment should be present
@@ -774,14 +775,7 @@
     }
 
     // Restore blocked remote images for sending — replace placeholder with original URL
-    htmlContent = htmlContent.replace(
-      /<img([^>]*)\sdata-original-src="([^"]+)"([^>]*)>/gi,
-      (match, _before, originalSrc, _after) => {
-        return match
-          .replace(/src="[^"]*"/, `src="${originalSrc}"`)
-          .replace(/\s*data-original-src="[^"]*"/, '')
-      }
-    )
+    htmlContent = releaseImages(htmlContent)
 
     // Convert ComposerAttachment to smtp.Attachment format (regular attachments)
     // Use content_base64 (string) instead of content (number[]) to avoid
@@ -1033,6 +1027,29 @@
       }
     })
     composerImagesBlocked = false
+    composerImagesShown = true
+  }
+
+  // A saved draft has the real addresses of the quoted mail's pictures.
+  function holdDraftImages(html: string): string {
+    if (!draftId || composerImagesShown || imagesLoaded || getAlwaysLoadImages()) return html
+    const signatures = identities.flatMap(identity =>
+      [identity.signatureHtml, ...(identity.signatureRules || []).map(rule => rule.signatureHtml)])
+    return holdImages(html, signatureImages(signatures))
+  }
+
+  // Pictures wait in the text: offer to load them, or load them if the user has
+  // already chosen that.
+  function offerHeldImages(senderEmail = '') {
+    if (!editor?.getHTML().includes('data-original-src')) {
+      composerImagesBlocked = false
+      return
+    }
+    composerImagesBlocked = true
+    if (composerImagesShown || getAlwaysLoadImages() || imagesLoaded || (senderEmail && isImageAllowedSync(senderEmail))) {
+      // Use setTimeout to ensure editor has rendered the content first
+      setTimeout(() => loadComposerImages(), 0)
+    }
   }
 
   // Delete the current draft
@@ -1307,9 +1324,7 @@
   }
 
   function signaturePlainText(html: string): string {
-    const container = document.createElement('div')
-    container.innerHTML = html
-    return (container.textContent || '').replace(/\s+/g, ' ').trim()
+    return plainTextOf(html).replace(/\s+/g, ' ').trim()
   }
 
   function generatedRichSignatureIsUntouched(content: string): boolean {
@@ -1686,7 +1701,7 @@
     // Set editor content (with restored data URLs for inline images)
     // Strip email-client paragraph styles so TipTap doesn't double-space empty lines
     if (editor && htmlBody) {
-      editor.commands.setContent(stripParagraphStyles(htmlBody))
+      editor.commands.setContent(stripParagraphStyles(holdDraftImages(htmlBody)))
       // Move cursor to beginning (before the quoted content)
       editor.commands.focus('start')
     }
@@ -1701,14 +1716,7 @@
 
     // Check for blocked remote images in quoted content.
     // If the sender is allowlisted or always-load is enabled, unblock immediately.
-    if (htmlBody.includes('data-original-src')) {
-      composerImagesBlocked = true
-      const senderEmail = ((initialMessage.from as any)?.address || (initialMessage.from as any)?.email || '').toLowerCase()
-      if (getAlwaysLoadImages() || imagesLoaded || (senderEmail && isImageAllowedSync(senderEmail))) {
-        // Use setTimeout to ensure editor has rendered the content first
-        setTimeout(() => loadComposerImages(), 0)
-      }
-    }
+    offerHeldImages(((initialMessage.from as any)?.address || (initialMessage.from as any)?.email || '').toLowerCase())
 
     // Restore S/MIME toggles from draft
     if (initialMessage.sign_message) {
