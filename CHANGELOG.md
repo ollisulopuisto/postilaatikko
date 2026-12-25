@@ -39,6 +39,7 @@
 - Moving through a long mail list with the arrow keys is smoother on a Mac.
 - A newsletter opens faster on a Mac, by about a third of the time the app itself takes.
 - A mail opens at its full height at once. Before, it was cut to a low box for a moment on a Mac and then jumped.
+- In the dark theme, a mail is dark as soon as it opens. Before, it was white until its last picture had come.
 
 ## Postilaatikko 2026.12.24.3
 

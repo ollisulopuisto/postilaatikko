@@ -275,22 +275,31 @@
         }
       });
 
-      window.addEventListener('load', function() {
-        var adapted = '';
-        ${applyDarken ? `try { adapted = (${adaptEmailDarkMode.toString()})(document, ${JSON.stringify(surface)}); } catch (error) { console.warn("Email dark mode adaptation failed", error); }` : ''}
-        attachImageHandlers();
-        sendHeight();
-        // A darkened mail lost its own page colour: its main block decides the
-        // bubble's colour, and the parts that were light follow it. Without such
-        // a block the bubble keeps its tint, whatever touches the edge.
+      // The colours need only the mail itself. Waiting for the pictures left a
+      // darkened mail white until the last one had come.
+      var adapted = '';
+      ${applyDarken ? `try { adapted = (${adaptEmailDarkMode.toString()})(document, ${JSON.stringify(surface)}); } catch (error) { console.warn("Email dark mode adaptation failed", error); }` : ''}
+
+      // A darkened mail lost its own page colour: its main block decides the
+      // bubble's colour, and the parts that were light follow it. Without such
+      // a block the bubble keeps its tint, whatever touches the edge.
+      function tellColour() {
         var colour = '';
         if (adapted === 'adapted') {
+          document.documentElement.style.removeProperty('--reader-page');
           colour = (${mainBlockColour.toString()})(document, getComputedStyle(document.body).backgroundColor) || '';
           if (colour) document.documentElement.style.setProperty('--reader-page', colour);
         } else {
           colour = edgeBackground();
         }
         window.parent.postMessage({ type: 'iframe-background', color: colour }, '*');
+      }
+
+      window.addEventListener('load', function() {
+        attachImageHandlers();
+        sendHeight();
+        // Again: pictures can change which block fills the mail.
+        tellColour();
         window.parent.postMessage({ type: 'iframe-ready' }, '*');
       });
       
@@ -299,6 +308,7 @@
       // The first one at once: WebKit gives this frame an animation frame only
       // every 33 ms, and until then the mail is cut to the box it opens in.
       sendHeightNow();
+      tellColour();
       setTimeout(sendHeight, 50);
       setTimeout(sendHeight, 200);
       
