@@ -496,7 +496,7 @@
     "archivedFromSender": "{count, plural, one {# viesti arkistoitu} other {# viestiä arkistoitu}}",
     "unsubscribeHow": {
       "oneClick": "Pyytää listaa lopettamaan viestien lähettämisen",
-      "mail": "Lähettää listalle perumisviestin",
+      "mail": "Lähettää perumisviestin osoitteeseen {address}",
       "page": "Avaa listan perumissivun"
     },
     "sendReceipt": "Lähetä kuittaus",
