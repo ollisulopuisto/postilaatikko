@@ -21,7 +21,7 @@ const mailWindowEventType = "mail_window_event"
 var mailWindowEvents = []string{
 	"folder:synced", "folder:syncError", "folders:countsChanged", "messages:updated",
 	"messages:readChanged", "messages:starredChanged", "messages:moved", "messages:deleted",
-	"replyLater:changed", "replyLater:refresh", "replyLater:synced", "readLater:changed", "readLater:refresh", "readLater:synced",
+	"replyLater:changed", "replyLater:refresh", "replyLater:synced", "replyReminders:refresh", "readLater:changed", "readLater:refresh", "readLater:synced",
 	"sync:progress", "fts:progress", "fts:complete", "fts:indexing", "contacts:changed",
 	"sent:synced", "scheduled:changed", "network:online", "network:offline",
 	"virtualfolder:cacheUpdated",

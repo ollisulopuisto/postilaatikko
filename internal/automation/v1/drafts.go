@@ -56,6 +56,8 @@ type SendRequest struct {
 	GmailThreadID string   `json:"gmailThreadId,omitempty"`
 	DraftID       string   `json:"draftId,omitempty"`
 	Revision      string   `json:"revision,omitempty"`
+	// RemindAt (RFC 3339) brings the sent mail back then if nobody replied.
+	RemindAt string `json:"remindAt,omitempty"`
 }
 
 type SendResponse struct {

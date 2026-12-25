@@ -2,7 +2,7 @@
   import Icon from '@iconify/svelte'
   import * as Dialog from '$lib/components/ui/dialog'
   import { Button } from '$lib/components/ui/button'
-  import { _ } from '$lib/i18n'
+  import { _, locale } from '$lib/i18n'
   import { toasts } from '$lib/stores/toast'
   import { dialogGuardOpen, dialogGuardClose } from '$lib/stores/dialogGuard'
   import { snoozePresets, parseCustomSnooze, toDatetimeLocal } from '$lib/snooze/presets'
@@ -38,7 +38,7 @@
   const minValue = $derived(toDatetimeLocal(new Date(now.getTime() + 60 * 1000)))
 
   function describe(date: Date): string {
-    return new Intl.DateTimeFormat(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(date)
+    return new Intl.DateTimeFormat($locale || 'en', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(date)
   }
 
   async function snoozeUntil(wakeAt: Date) {

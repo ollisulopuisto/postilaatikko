@@ -242,8 +242,12 @@ Done after 2026.12.24.3 (#683): the faults Aerion fixed in v0.3.7 that were stil
 
 The owner approved a mock of two features on 2026-12-24:
 
-- In review: unsubscribe from a mailing list (Petrel). Tested with invented lists only, never against a real one. Known limits: an ad blocker's DNS can block a list's address, and then the app offers its page instead; a list that answers with a redirect counts as failed, as RFC 8058 says; the mail's DKIM signature is not checked before the link is offered.
-- Next: a reminder when nobody has replied (Velo, monday).
+- Done (#686): unsubscribe from a mailing list (Petrel). Tested with invented lists only, never against a real one. Known limits: an ad blocker's DNS can block a list's address, and then the app offers its page instead; a list that answers with a redirect counts as failed, as RFC 8058 says; the mail's DKIM signature is not checked before the link is offered.
+- Done (#688): a reminder when nobody has replied (Velo, monday). Tested with invented mail only, never through a real server or Gmail.
+  - A bell beside Send later: tomorrow, in 3 days, in a week (at 9:00) or a chosen time. The choice shows as a chip until sending and stays with the draft, so Undo Send brings it back.
+  - The helper stores the reminder before the mail leaves (a mail never goes out with a lost reminder) and checks every minute, so the laptop can be closed. The bell shows only in remote mode with a helper that keeps reminders.
+  - Mail from anyone else in the conversation cancels it; the user's own mail does not. When due, the sent mail gets the Inbox and Unread labels (Gmail) or an unread copy in the inbox (IMAP), so a phone shows it too. Nothing is moved or deleted. The row says for example "Ei vastausta 3 päivään" until someone replies or the mail leaves the inbox.
+  - Known limits: an automatic out-of-office answer counts as a reply; editing a scheduled mail drops its reminder; a repeating mail cannot have one; not available in local mode or with a separately paired Send Later helper. The user's filter rules skip a returned mail. An app that has been open since the mail was sent shows an ordinary new-mail notification for it; one opened later does not.
 
 Worth a look later: Petrel's in-memory test mail server.
 

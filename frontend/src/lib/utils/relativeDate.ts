@@ -34,3 +34,9 @@ export function relativeDate(date: Date, now: Date, locale: string, labels: Rela
   }
   return new Intl.DateTimeFormat(locale, numeric ? { day: 'numeric', month: 'numeric', year: 'numeric' } : { day: 'numeric', month: 'short', year: 'numeric' }).format(date)
 }
+
+/** A coming day and time: the weekday within the next six days, the date as well after that. */
+export function comingTime(date: Date, now: Date, locale: string): string {
+  const far = date.getTime() - now.getTime() > 6 * 24 * 60 * 60 * 1000
+  return new Intl.DateTimeFormat(locale, { weekday: 'short', hour: 'numeric', minute: '2-digit', ...(far ? { day: 'numeric', month: 'numeric' } : {}) }).format(date)
+}

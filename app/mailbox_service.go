@@ -32,6 +32,7 @@ import (
 	"github.com/ollisulopuisto/postilaatikko/internal/operations"
 	"github.com/ollisulopuisto/postilaatikko/internal/pairing"
 	"github.com/ollisulopuisto/postilaatikko/internal/replylater"
+	"github.com/ollisulopuisto/postilaatikko/internal/replyreminder"
 	"github.com/ollisulopuisto/postilaatikko/internal/sendlaterservice"
 	"github.com/ollisulopuisto/postilaatikko/internal/servicebootstrap"
 	"github.com/ollisulopuisto/postilaatikko/internal/settings"
@@ -133,6 +134,7 @@ type mailboxServiceConnector struct {
 	// scheduledSendManager replaces the helper client for cancel, refresh and reschedule in tests.
 	scheduledSendManager sendlaterservice.Manager
 	scheduleSendFunc     func(context.Context, v1.ScheduledSendRequest, string) (*v1.ScheduledSendStatus, error)
+	replyRemindersFunc   func(context.Context) ([]replyreminder.Ref, error)
 	deleteDraftFunc      func(context.Context, string, string) error
 	undoHistoryFunc      func(context.Context, int) ([]v1.ActionUndoSummary, error)
 	undoLatestFunc       func(context.Context, string) (*v1.ActionUndoResult, error)
