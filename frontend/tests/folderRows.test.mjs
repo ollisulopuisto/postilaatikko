@@ -46,6 +46,23 @@ test('reading a mail changes its mark, not the order', () => {
   assert.equal(byDay.list.countRead(['elsewhere'], true), false)
 })
 
+test('a mail that was read stays read when the rows are arranged anew', () => {
+  const { list } = open([1, 2])
+  list.countRead(['m1'], true)
+  assert.deepEqual(list.latest.map(row => row.unreadCount), [0, 1])
+  list.settleOrder()
+  assert.deepEqual(list.rows.map(row => row.unreadCount), [0, 1])
+  const waiting = open([1, 2])
+  waiting.answer(mails(0, 1, 2)); waiting.list.countRead(['m1'], true); waiting.list.settleOrder()
+  assert.deepEqual(waiting.list.rows.map(row => row.unreadCount), [1, 0, 1], 'also with new mail waiting')
+})
+
+test('a mail read in Unread stays until the user acts, and is not announced as a change', () => {
+  const { list, answer, shown } = open([1, 2], { filterMode: 'unread' })
+  list.countRead(['m1'], true); answer(mails(2))
+  assert.deepEqual([shown(), list.orderChanged], [[1, 2], false])
+})
+
 test('a removed row leaves at once and an older answer does not bring it back', () => {
   const { list, answer, remove, shown } = open([1, 2, 3])
   remove(['m2'])

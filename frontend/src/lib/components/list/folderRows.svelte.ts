@@ -137,9 +137,14 @@ export class FolderRows {
   }
 
   /** Moves the unread counts. False when no row holds any of the messages. `seen` as in applyReadDelta. */
-  countRead(messageIds: readonly string[], isRead: boolean, seen?: Set<object>): boolean {
+  countRead(messageIds: readonly string[], isRead: boolean, seen: Set<object> = new Set()): boolean {
     if (!applyReadDelta(this.rows, messageIds, isRead, seen)) return false
-    if (this.#order) this.#order = updateFrozenOrder(this.#order, this.#order.latest, this.key, this.#rules)
+    if (this.#order) {
+      // Svelte state gives the latest answer its own copy of each row. Without
+      // this the mark would come back with the next deliberate action.
+      applyReadDelta(this.#order.latest, messageIds, isRead, seen)
+      this.#order = updateFrozenOrder(this.#order, this.#order.latest, this.key, this.#rules)
+    }
     return true
   }
 
