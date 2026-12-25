@@ -64,6 +64,16 @@ export function shouldAppendSignature(identity: Identity, mode: ComposeMode): bo
   }
 }
 
+/** Only empty paragraphs and line breaks: nothing written yet. */
+const BLANK = /^(?:<p[^>]*>(?:\s|<br[^>]*>)*<\/p>|<br[^>]*>|\s)*$/i
+
+/** The signature between the writer's own text and the quoted mail. */
+function signatureAboveQuote(written: string, signatureHtml: string, quoted: string): string {
+  // typing area + blank line below content + signature + 2 blank lines before citation
+  const above = BLANK.test(written) ? '<p></p>' : written.replace(/(<p>\s*<\/p>\s*)+$/, '')
+  return above + '<p></p>' + signatureHtml + '<p></p><p></p>' + quoted
+}
+
 /**
  * Insert signature into editor content based on compose mode and placement settings
  */
@@ -82,9 +92,7 @@ export function insertSignatureIntoContent(
       const before = content.substring(0, wroteMatch.index)
       const pStart = before.lastIndexOf('<p')
       if (pStart > -1) {
-        const quotedContent = content.substring(pStart)
-        // typing area + blank line below content + signature + 2 blank lines before citation
-        return '<p></p><p></p>' + signatureHtml + '<p></p><p></p>' + quotedContent
+        return signatureAboveQuote(content.substring(0, pStart), signatureHtml, content.substring(pStart))
       }
     }
 
@@ -94,17 +102,14 @@ export function insertSignatureIntoContent(
       const fwdBefore = content.substring(0, fwdMatch.index)
       const fwdPStart = fwdBefore.lastIndexOf('<p')
       if (fwdPStart > -1) {
-        const forwardedContent = content.substring(fwdPStart)
-        return '<p></p><p></p>' + signatureHtml + '<p></p><p></p>' + forwardedContent
+        return signatureAboveQuote(content.substring(0, fwdPStart), signatureHtml, content.substring(fwdPStart))
       }
     }
 
     // Fallback: try blockquote
     const blockquoteIndex = content.indexOf('<blockquote')
     if (blockquoteIndex > -1) {
-      const blockquote = content.substring(blockquoteIndex)
-      // typing area + blank line below content + signature + 2 blank lines before citation
-      return '<p></p><p></p>' + signatureHtml + '<p></p><p></p>' + blockquote
+      return signatureAboveQuote(content.substring(0, blockquoteIndex), signatureHtml, content.substring(blockquoteIndex))
     }
   }
 

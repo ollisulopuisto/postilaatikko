@@ -445,6 +445,26 @@ test('the composer keeps what is written, attached and marked', { skip: !browser
       })
     }
 
+    for (const format of ['rich', 'markdown']) {
+      const text = page => format === 'rich' ? body(page).innerText() : page.locator('.cm-content').innerText()
+      const reply = { ...newTo(), subject: 'Re: Hello', in_reply_to: '<m@example.test>', reply_mode: 'reply', html_body: '<p></p><p>On Monday, Anna wrote:</p><blockquote><p>Hello</p></blockquote>', text_body: '\n\nOn Monday, Anna wrote:\n> Hello' }
+      await check(`a reply keeps what was written before the senders arrived (${format})`, async open => {
+        const page = await open({ format, props: { initialMessage: reply }, backend: { groups }, before: 'getAllAccountIdentities', settled: false })
+        await page.waitForTimeout(100)
+        await write(page, 'Written early\n')
+        await page.evaluate(() => window.be.release('getAllAccountIdentities'))
+        await page.waitForTimeout(300)
+        assert.match(await text(page), /^\s*Written early\s*\u200B*Regards, One\s*On Monday, Anna wrote:/)
+      })
+      await check(`a reply keeps its text when the new sender has a signature (${format})`, async open => {
+        const unsigned = { ...me, signatureEnabled: false }
+        const page = await open({ format, props: { initialMessage: reply }, backend: { groups: [{ ...groups[0], identities: [unsigned, alias] }] } })
+        await write(page, 'My answer\n')
+        await pickSender(page, 'alias@one.test')
+        assert.match(await text(page), /^\s*My answer\s*\u200B*Regards, Alias\s*On Monday, Anna wrote:/)
+      })
+    }
+
     await check('undo and redo bring back text, subject and recipients', async open => {
       const page = await open({ props: { initialMessage: newTo() } })
       await write(page, 'a')
