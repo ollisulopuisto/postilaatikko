@@ -32,6 +32,9 @@
     textMentionsAttachment,
   } from './composerUtils'
   import { SignatureKeeper } from './signatureKeeper'
+  import { MailSecurity } from './composerSecurity.svelte'
+  import SecurityBar from './SecurityBar.svelte'
+  import MissingKeys from './MissingKeys.svelte'
   import { FileIntake } from './fileIntake.svelte'
   import FlatpakDropDialog from './FlatpakDropDialog.svelte'
   import { InlineImages } from './inlineImages'
@@ -50,7 +53,6 @@
   } from './composeMessage'
   import * as Select from '$lib/components/ui/select'
   import * as AlertDialog from '$lib/components/ui/alert-dialog'
-  import Switch from '$lib/components/ui/switch/Switch.svelte'
   import { ThreeOptionDialog } from '$lib/components/ui/confirm-dialog'
   import { addToast } from '$lib/stores/toast'
   import { getComposerFormat, getDarkComposerBody } from '$lib/stores/settings.svelte'
@@ -188,44 +190,8 @@
   let canRemind = $state(false)
   let showReadReceiptOption = $state(false)  // Show checkbox when policy is 'ask'
 
-  // S/MIME signing
-  let signMessage = $state(false)
-  let showSignOption = $state(false)  // Only show if account has a cert
-
-  // S/MIME encryption
-  let encryptMessage = $state(false)
-  let showEncryptOption = $state(false)  // Only show if account has a cert
-  let recipientCertStatus = $state<Record<string, boolean>>({})
-  let missingCertRecipients = $derived.by(() => {
-    if (!encryptMessage) return []
-    const allRecipients = [...toRecipients, ...ccRecipients, ...bccRecipients]
-    return allRecipients
-      .map(r => r.address)
-      .filter(email => email && recipientCertStatus[email] === false)
-  })
-
-  // PGP signing
-  let pgpSignMessage = $state(false)
-  let showPGPSignOption = $state(false)  // Only show if account has a PGP key
-
-  // PGP encryption
-  let pgpEncryptMessage = $state(false)
-  let showPGPEncryptOption = $state(false)  // Only show if account has a PGP key
-  let recipientPGPKeyStatus = $state<Record<string, boolean>>({})
-  let missingPGPKeyRecipients = $derived.by(() => {
-    if (!pgpEncryptMessage) return []
-    const allRecipients = [...toRecipients, ...ccRecipients, ...bccRecipients]
-    return allRecipients
-      .map(r => r.address)
-      .filter(email => email && recipientPGPKeyStatus[email] === false)
-  })
-
-  // Identity-aware cert/key info (for display in security bars)
-  let smimeCertFingerprint = $state<string>('')  // First 8 hex chars of fingerprint
-  let pgpKeyId = $state<string>('')  // Last 8 hex chars of fingerprint (short key ID)
-
-  // Security mode for keyboard shortcuts (Alt+P / Alt+S activate, then s/e toggle sign/encrypt)
-  let securityMode = $state<'pgp' | 'smime' | null>(null)
+  const security = new MailSecurity(resolvedApi, () => activeAccountId, () =>
+    [...toRecipients, ...ccRecipients, ...bccRecipients].map(r => r.address).filter(Boolean))
 
   // Owner 2026-12-05: the Markdown composer by default; HTML only when chosen
   // in Settings (the old plain-text choice is Markdown). Markdown is sent as
@@ -291,96 +257,9 @@
     if (historyCtl) historyCommit('recipients')
   })
 
-  // Check recipient certs when encrypt is toggled on or recipients change
-  $effect(() => {
-    if (!encryptMessage) return
-    const allEmails = [...toRecipients, ...ccRecipients, ...bccRecipients]
-      .map(r => r.address)
-      .filter(Boolean)
-    if (allEmails.length === 0) return
-    checkRecipientCertsDebounced(allEmails)
-  })
-
-  let certCheckTimeout: ReturnType<typeof setTimeout> | null = null
-  function checkRecipientCertsDebounced(emails: string[]) {
-    if (certCheckTimeout) clearTimeout(certCheckTimeout)
-    certCheckTimeout = setTimeout(async () => {
-      try {
-        recipientCertStatus = await api.checkRecipientCerts(emails)
-      } catch (err) {
-        console.error('Failed to check recipient certs:', err)
-      }
-    }, 300)
-  }
-
-  // Check recipient PGP keys when encrypt is toggled on or recipients change
-  $effect(() => {
-    if (!pgpEncryptMessage) return
-    const allEmails = [...toRecipients, ...ccRecipients, ...bccRecipients]
-      .map(r => r.address)
-      .filter(Boolean)
-    if (allEmails.length === 0) return
-    checkRecipientPGPKeysDebounced(allEmails)
-  })
-
-  let pgpKeyCheckTimeout: ReturnType<typeof setTimeout> | null = null
-  function checkRecipientPGPKeysDebounced(emails: string[]) {
-    if (pgpKeyCheckTimeout) clearTimeout(pgpKeyCheckTimeout)
-    pgpKeyCheckTimeout = setTimeout(async () => {
-      try {
-        recipientPGPKeyStatus = await api.checkRecipientPGPKeys(emails)
-
-        // Auto-discover missing keys via unified WKD+HKP lookup
-        const missingEmails = emails.filter(e => !recipientPGPKeyStatus[e])
-        for (const email of missingEmails) {
-          try {
-            const armored = await api.lookupPGPKey(email)
-            if (armored) {
-              recipientPGPKeyStatus = { ...recipientPGPKeyStatus, [email]: true }
-            }
-          } catch { /* silent — lookup failure is not an error for the user */ }
-        }
-      } catch (err) {
-        console.error('Failed to check recipient PGP keys:', err)
-      }
-    }, 300)
-  }
-
-  async function handleImportRecipientCert() {
-    try {
-      const filePath = await api.pickRecipientCertFile()
-      if (!filePath) return
-      // Import for the first missing recipient
-      if (missingCertRecipients.length > 0) {
-        await api.importRecipientCert(missingCertRecipients[0], filePath)
-        addToast({ type: 'success', message: $_('composer.certImported', { values: { email: missingCertRecipients[0] } }) })
-        // Re-check certs
-        const allEmails = [...toRecipients, ...ccRecipients, ...bccRecipients]
-          .map(r => r.address).filter(Boolean)
-        recipientCertStatus = await api.checkRecipientCerts(allEmails)
-      }
-    } catch (err) {
-      console.error('Failed to import recipient cert:', err)
-      addToast({ type: 'error', message: $_('composer.failedToImportCert') })
-    }
-  }
-
-  async function handleImportRecipientPGPKey() {
-    try {
-      const filePath = await api.pickRecipientPGPKeyFile()
-      if (!filePath) return
-      if (missingPGPKeyRecipients.length > 0) {
-        await api.importRecipientPGPKey(missingPGPKeyRecipients[0], filePath)
-        addToast({ type: 'success', message: $_('composer.pgpKeyImported', { values: { email: missingPGPKeyRecipients[0] } }) })
-        const allEmails = [...toRecipients, ...ccRecipients, ...bccRecipients]
-          .map(r => r.address).filter(Boolean)
-        recipientPGPKeyStatus = await api.checkRecipientPGPKeys(allEmails)
-      }
-    } catch (err) {
-      console.error('Failed to import recipient PGP key:', err)
-      addToast({ type: 'error', message: $_('composer.failedToImportPGPKey') })
-    }
-  }
+  // Encryption turned on, or other recipients: can they all read the mail?
+  $effect(() => security.smime.checkRecipients())
+  $effect(() => security.pgp.checkRecipients())
 
   let syncStatus = $state<'pending' | 'synced' | 'failed'>('pending') // IMAP sync status
   let lastSavedAt = $state<Date | null>(null)
@@ -507,7 +386,7 @@
     if (saveStatus === 'saving') return 'lucide:loader-circle'
     if (saveStatus === 'error') return 'lucide:circle-alert'
     if (saveStatus !== 'saved' || !lastSavedAt) return ''
-    if (encryptMessage || pgpEncryptMessage) {
+    if (security.encrypts) {
       return syncStatus === 'synced' ? 'lucide:lock-keyhole' : 'lucide:lock'
     }
     switch (syncStatus) {
@@ -529,10 +408,10 @@
     }
   })
   let draftStatusLabel = $derived.by(() => {
-    if (saveStatus === 'saving') return (encryptMessage || pgpEncryptMessage) ? $_('composer.encrypting') : $_('composer.saving')
+    if (saveStatus === 'saving') return security.encrypts ? $_('composer.encrypting') : $_('composer.saving')
     if (saveStatus === 'error') return $_('composer.saveFailed')
     if (saveStatus !== 'saved' || !lastSavedAt) return ''
-    if (encryptMessage || pgpEncryptMessage) {
+    if (security.encrypts) {
       switch (syncStatus) {
         case 'synced': return $_('composer.encryptedSynced')
         case 'pending': return $_('composer.encryptedDraft')
@@ -576,7 +455,7 @@
       sender: { id: selectedIdentityId, name: identity?.name || '', email: identity?.email || '' },
       to: toRecipients, cc: ccRecipients, bcc: bccRecipients, subject,
       inReplyTo, references, gmailThreadId, remindAt, requestReadReceipt,
-      signMessage, encryptMessage, pgpSignMessage, pgpEncryptMessage,
+      ...security.choices,
     }
   }
 
@@ -784,7 +663,7 @@
   // Watch for content changes and trigger auto-save
   $effect(() => {
     // Dependencies to watch
-    const _ = [toRecipients, ccRecipients, bccRecipients, subject, signMessage, encryptMessage, pgpSignMessage, pgpEncryptMessage]
+    const _ = [toRecipients, ccRecipients, bccRecipients, subject, security.choices]
     // untrack prevents $effect from creating a reactive dependency on saveStatus
     // (which scheduleDraftSave reads), avoiding a circular re-run that causes flash
     untrack(() => scheduleDraftSave())
@@ -904,7 +783,7 @@
     {
       const selectedIdentity = identities.find(i => i.id === selectedIdentityId)
       if (selectedIdentity) {
-        await updateSecurityForIdentity(selectedIdentity.email)
+        await security.load(selectedIdentity.email)
       }
       restoreSecurityChoices()
     }
@@ -988,74 +867,6 @@
     historyEdit('template')
   }
 
-  // Update security bar visibility based on the selected identity's email
-  async function loadSMIMEForEmail(email: string) {
-    const acctId = activeAccountId
-    const cert = await api.getSMIMECertificateForEmail(acctId, email)
-    if (!cert || cert.isExpired) {
-      signMessage = false
-      encryptMessage = false
-      return
-    }
-
-    showSignOption = true
-    showEncryptOption = true
-    smimeCertFingerprint = cert.fingerprint ? cert.fingerprint.substring(0, 8).toUpperCase() : ''
-
-    const [signPolicy, encryptPolicy] = await Promise.all([
-      api.getSMIMESignPolicy(acctId),
-      api.getSMIMEEncryptPolicy(acctId),
-    ])
-    signMessage = signPolicy === 'always'
-    encryptMessage = encryptPolicy === 'always'
-  }
-
-  async function loadPGPForEmail(email: string) {
-    const acctId = activeAccountId
-    const key = await api.getPGPKeyForEmail(acctId, email)
-    if (!key || key.isExpired) {
-      pgpSignMessage = false
-      pgpEncryptMessage = false
-      return
-    }
-
-    showPGPSignOption = true
-    showPGPEncryptOption = true
-    pgpKeyId = key.fingerprint ? key.fingerprint.slice(-8).toUpperCase() : ''
-
-    const [pgpSignPolicy, pgpEncryptPolicy] = await Promise.all([
-      api.getPGPSignPolicy(acctId),
-      api.getPGPEncryptPolicy(acctId),
-    ])
-    // Only enable PGP defaults if S/MIME is not already active (mutual exclusivity)
-    pgpSignMessage = !signMessage && pgpSignPolicy === 'always'
-    pgpEncryptMessage = !encryptMessage && pgpEncryptPolicy === 'always'
-  }
-
-  async function updateSecurityForIdentity(email: string) {
-    // Reset all security state
-    showSignOption = false
-    showEncryptOption = false
-    showPGPSignOption = false
-    showPGPEncryptOption = false
-    signMessage = false
-    encryptMessage = false
-    pgpSignMessage = false
-    pgpEncryptMessage = false
-    smimeCertFingerprint = ''
-    pgpKeyId = ''
-
-    if (!email) return
-
-    try { await loadSMIMEForEmail(email) } catch (err) {
-      console.error('Failed to load S/MIME settings:', err)
-    }
-
-    try { await loadPGPForEmail(email) } catch (err) {
-      console.error('Failed to load PGP settings:', err)
-    }
-  }
-
   function pickIdentityByHand(newIdentityId: string) {
     senderTouched = true
     senderNote = ''
@@ -1114,7 +925,7 @@
     }
 
     // Update security bars for the new identity (uses activeAccountId which is now updated)
-    securityLoaded = updateSecurityForIdentity(newIdentity.email)
+    securityLoaded = security.load(newIdentity.email)
 
     signature.changeSender(newIdentity)
     scheduleDraftSave()
@@ -1171,29 +982,17 @@
 
   // What the draft was marked for, whatever the account's policy says.
   function restoreSecurityChoices() {
-    if (initialMessage?.sign_message) signMessage = true
-    if (initialMessage?.encrypt_message) encryptMessage = true
-    if (initialMessage?.pgp_sign_message) pgpSignMessage = true
-    if (initialMessage?.pgp_encrypt_message) pgpEncryptMessage = true
+    if (initialMessage?.sign_message) security.smime.sign = true
+    if (initialMessage?.encrypt_message) security.smime.encrypt = true
+    if (initialMessage?.pgp_sign_message) security.pgp.sign = true
+    if (initialMessage?.pgp_encrypt_message) security.pgp.encrypt = true
   }
 
   // Pre-send validation - returns true if we should proceed, false if waiting for confirmation
   function validateBeforeSend(): boolean {
-    // Block send if encrypt is on but recipients are missing certs
-    if (encryptMessage && missingCertRecipients.length > 0) {
-      addToast({
-        type: 'error',
-        message: $_('composer.cannotEncryptMissingCert', { values: { emails: missingCertRecipients.join(', ') } }),
-      })
-      return false
-    }
-
-    // Block send if PGP encrypt is on but recipients are missing keys
-    if (pgpEncryptMessage && missingPGPKeyRecipients.length > 0) {
-      addToast({
-        type: 'error',
-        message: $_('composer.cannotEncryptMissingPGPKey', { values: { emails: missingPGPKeyRecipients.join(', ') } }),
-      })
+    // Block send if encryption is on but not possible for every recipient
+    if (security.problem) {
+      addToast({ type: 'error', message: security.problem })
       return false
     }
 
@@ -1216,10 +1015,10 @@
     const available = () => !sending && !poppingOut
     const cleanups = [
       registerMenuAction('composer.toolbar',focusFormattingToolbar,available),
-      registerMenuAction('composer.pgpSign',()=>{pgpSignMessage=!pgpSignMessage;if(pgpSignMessage)signMessage=false},()=>available()&&showPGPSignOption),
-      registerMenuAction('composer.pgpEncrypt',()=>{pgpEncryptMessage=!pgpEncryptMessage;if(pgpEncryptMessage)encryptMessage=false},()=>available()&&showPGPEncryptOption),
-      registerMenuAction('composer.smimeSign',()=>{signMessage=!signMessage;if(signMessage)pgpSignMessage=false},()=>available()&&showSignOption),
-      registerMenuAction('composer.smimeEncrypt',()=>{encryptMessage=!encryptMessage;if(encryptMessage)pgpEncryptMessage=false},()=>available()&&showEncryptOption),
+      registerMenuAction('composer.pgpSign', () => security.toggle('pgp', 'sign'), () => available() && security.pgp.available),
+      registerMenuAction('composer.pgpEncrypt', () => security.toggle('pgp', 'encrypt'), () => available() && security.pgp.available),
+      registerMenuAction('composer.smimeSign', () => security.toggle('smime', 'sign'), () => available() && security.smime.available),
+      registerMenuAction('composer.smimeEncrypt', () => security.toggle('smime', 'encrypt'), () => available() && security.smime.available),
     ]
     return ()=>cleanups.forEach(remove=>remove())
   })
@@ -1300,7 +1099,7 @@
       try {
         await loadAndSelectIdentity()
         const identity = identities.find(i => i.id === selectedIdentityId)
-        if (identity) await updateSecurityForIdentity(identity.email)
+        if (identity) await security.load(identity.email)
         restoreSecurityChoices()
       } catch (err) {
         addToast({ type: 'error', message: String(err) })
@@ -1619,36 +1418,25 @@
     if (isCollapsed) return
     if (showSendLaterDialog || sending || poppingOut) return
     // Security mode key handling (must be early in handleKeyDown)
-    if (securityMode) {
+    if (security.keyMode) {
+      const kind = security.keyMode
       if (e.key === 'Escape') {
         e.preventDefault()
-        securityMode = null
+        security.keyMode = null
         return
       }
       if (e.key === 's' || e.key === 'S') {
         e.preventDefault()
-        if (securityMode === 'pgp' && showPGPSignOption) {
-          pgpSignMessage = !pgpSignMessage
-          if (pgpSignMessage) signMessage = false
-        } else if (securityMode === 'smime' && showSignOption) {
-          signMessage = !signMessage
-          if (signMessage) pgpSignMessage = false
-        }
+        if (security[kind].available) security.toggle(kind, 'sign')
         return
       }
       if (e.key === 'e' || e.key === 'E') {
         e.preventDefault()
-        if (securityMode === 'pgp' && showPGPEncryptOption) {
-          pgpEncryptMessage = !pgpEncryptMessage
-          if (pgpEncryptMessage) encryptMessage = false
-        } else if (securityMode === 'smime' && showEncryptOption) {
-          encryptMessage = !encryptMessage
-          if (encryptMessage) pgpEncryptMessage = false
-        }
+        if (security[kind].available) security.toggle(kind, 'encrypt')
         return
       }
       // Any other key exits security mode
-      securityMode = null
+      security.keyMode = null
     }
 
     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
@@ -1671,14 +1459,10 @@
     }
     // Alt+P / Alt+S to toggle security mode
     if (e.altKey && (e.key === 'p' || e.key === 's')) {
-      if (e.key === 'p' && (showPGPSignOption || showPGPEncryptOption)) {
+      const kind = e.key === 'p' ? 'pgp' : 'smime'
+      if (security[kind].available) {
         e.preventDefault()
-        securityMode = securityMode === 'pgp' ? null : 'pgp'
-        return
-      }
-      if (e.key === 's' && (showSignOption || showEncryptOption)) {
-        e.preventDefault()
-        securityMode = securityMode === 'smime' ? null : 'smime'
+        security.keyMode = security.keyMode === kind ? null : kind
         return
       }
     }
@@ -2054,65 +1838,7 @@
       </div>
     {/if}
 
-    <!-- Security toggles -->
-    {#if showPGPSignOption || showPGPEncryptOption}
-      <div class="flex items-center px-4 py-3.5 border-b border-border text-xs {securityMode === 'pgp' ? 'bg-muted/50' : ''}">
-        <div class="flex items-center gap-1.5">
-          <Icon icon="lucide:lock" class="w-3.5 h-3.5 text-muted-foreground flex-shrink-0" />
-          <span class="text-muted-foreground font-medium">PGP</span>
-          {#if pgpKeyId}
-            <span class="text-muted-foreground">|</span>
-            <span class="text-muted-foreground font-mono">{pgpKeyId}</span>
-          {/if}
-        </div>
-        <div class="flex items-center gap-3 ml-auto">
-          {#if securityMode === 'pgp'}
-            <span class="text-muted-foreground">{$_('composer.securityModeHint')}</span>
-          {/if}
-          {#if showPGPSignOption}
-            <div class="flex items-center gap-1.5" title={$_('composer.pgpSign')}>
-              <span>{$_('composer.sign')}</span>
-              <Switch bind:checked={pgpSignMessage} onCheckedChange={(v) => { if (v) { signMessage = false } }} class="scale-75 origin-left" />
-            </div>
-          {/if}
-          {#if showPGPEncryptOption}
-            <div class="flex items-center gap-1.5" title={$_('composer.pgpEncrypt')}>
-              <span>{$_('composer.encrypt')}</span>
-              <Switch bind:checked={pgpEncryptMessage} onCheckedChange={(v) => { if (v) { encryptMessage = false } }} class="scale-75 origin-left" />
-            </div>
-          {/if}
-        </div>
-      </div>
-    {/if}
-    {#if showSignOption || showEncryptOption}
-      <div class="flex items-center px-4 py-3.5 border-b border-border text-xs {securityMode === 'smime' ? 'bg-muted/50' : ''}">
-        <div class="flex items-center gap-1.5">
-          <Icon icon="lucide:shield" class="w-3.5 h-3.5 text-muted-foreground flex-shrink-0" />
-          <span class="text-muted-foreground font-medium">S/MIME</span>
-          {#if smimeCertFingerprint}
-            <span class="text-muted-foreground">|</span>
-            <span class="text-muted-foreground font-mono">{smimeCertFingerprint}</span>
-          {/if}
-        </div>
-        <div class="flex items-center gap-3 ml-auto">
-          {#if securityMode === 'smime'}
-            <span class="text-muted-foreground">{$_('composer.securityModeHint')}</span>
-          {/if}
-          {#if showSignOption}
-            <div class="flex items-center gap-1.5" title={$_('composer.smimeSign')}>
-              <span>{$_('composer.sign')}</span>
-              <Switch bind:checked={signMessage} onCheckedChange={(v) => { if (v) { pgpSignMessage = false } }} class="scale-75 origin-left" />
-            </div>
-          {/if}
-          {#if showEncryptOption}
-            <div class="flex items-center gap-1.5" title={$_('composer.smimeEncrypt')}>
-              <span>{$_('composer.encrypt')}</span>
-              <Switch bind:checked={encryptMessage} onCheckedChange={(v) => { if (v) { pgpEncryptMessage = false } }} class="scale-75 origin-left" />
-            </div>
-          {/if}
-        </div>
-      </div>
-    {/if}
+    <SecurityBar {security} />
 
     <!-- Toolbar - extracted to separate component for performance -->
     <!-- Alt+T to focus toolbar, Tab skips it -->
@@ -2164,25 +1890,7 @@
     <!-- Attachments List -->
     <ComposerAttachmentList attachments={attachments.files} onRemove={removeAttachment} compact={isCompact} />
 
-    <!-- Missing S/MIME cert warning -->
-    {#if encryptMessage && missingCertRecipients.length > 0}
-      <div class="flex items-center gap-2 text-xs px-3 py-1.5 bg-amber-50 dark:bg-amber-950/30 border-t border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-300">
-        <Icon icon="lucide:triangle-alert" class="w-3.5 h-3.5 flex-shrink-0" />
-        <span class="flex-1">{$_('composer.noCertFor', { values: { emails: missingCertRecipients.join(', ') } })}</span>
-        <button onclick={handleImportRecipientCert} class="px-2 py-0.5 rounded bg-amber-200 dark:bg-amber-800 hover:bg-amber-300 dark:hover:bg-amber-700 font-medium transition-colors">{$_('composer.import')}</button>
-        <button onclick={() => encryptMessage = false} class="px-2 py-0.5 rounded hover:bg-amber-200 dark:hover:bg-amber-800 font-medium transition-colors">{$_('common.cancel')}</button>
-      </div>
-    {/if}
-
-    <!-- Missing PGP key warning -->
-    {#if pgpEncryptMessage && missingPGPKeyRecipients.length > 0}
-      <div class="flex items-center gap-2 text-xs px-3 py-1.5 bg-amber-50 dark:bg-amber-950/30 border-t border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-300">
-        <Icon icon="lucide:triangle-alert" class="w-3.5 h-3.5 flex-shrink-0" />
-        <span class="flex-1">{$_('composer.noPGPKeyFor', { values: { emails: missingPGPKeyRecipients.join(', ') } })}</span>
-        <button onclick={handleImportRecipientPGPKey} class="px-2 py-0.5 rounded bg-amber-200 dark:bg-amber-800 hover:bg-amber-300 dark:hover:bg-amber-700 font-medium transition-colors">{$_('composer.import')}</button>
-        <button onclick={() => pgpEncryptMessage = false} class="px-2 py-0.5 rounded hover:bg-amber-200 dark:hover:bg-amber-800 font-medium transition-colors">{$_('common.cancel')}</button>
-      </div>
-    {/if}
+    <MissingKeys {security} />
 
     {#if isCompact && showFormatting}
       <div class={isCompact ? 'composer-formatting-panel' : ''}>
