@@ -288,11 +288,10 @@ func getFilename(part *gomessage.Entity) string {
 	return "attachment" + ext
 }
 
-// sanitizeFilename removes directory components and NUL bytes from a filename.
+// sanitizeFilename removes directory components and misleading characters from a filename.
 // Both separator styles are handled because attachments may come from any OS.
 func sanitizeFilename(name string) string {
-	name = strings.ReplaceAll(name, "\x00", "")
-	name = strings.ReplaceAll(name, "\\", "/")
+	name = strings.ReplaceAll(CleanName(name), "\\", "/")
 	name = filepath.Base(filepath.Clean(name))
 	if name == "" || name == "." || name == ".." || name == string(filepath.Separator) {
 		return "attachment"

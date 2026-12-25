@@ -73,7 +73,7 @@
   </span>
 {:else if way?.kind}
   <button type="button" class="shrink-0 whitespace-nowrap rounded text-xs text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
-    data-unsubscribe disabled={busy} title={$_(`viewer.unsubscribeHow.${way.kind}`)}
+    data-unsubscribe disabled={busy} title={$_(`viewer.unsubscribeHow.${way.kind}`, { values: { address: way.address ?? '' } })}
     onkeydown={(event) => event.stopPropagation()}
     onclick={(event) => { event.stopPropagation(); void leave() }}>{$_('viewer.unsubscribe')}</button>
 {/if}

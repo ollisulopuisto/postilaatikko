@@ -24,6 +24,8 @@ func TestParse(t *testing.T) {
 		{"mail without a subject", "<mailto:leave@list.example>", "", Way{Kind: Mail, Address: "leave@list.example", Subject: "unsubscribe"}},
 		{"page", "<https://list.example/u/1>", "", Way{Kind: Page, URL: "https://list.example/u/1"}},
 		{"more than one recipient", "<mailto:a@list.example,b@other.example>", "", Way{}},
+		{"two recipients in one quoted name", `<mailto:%22a@list.example,b%22@other.example>`, "", Way{}},
+		{"mail command in a quoted name", `<mailto:%22a%3E%20SIZE=1%22@list.example>`, "", Way{}},
 		{"line break in the subject", "<mailto:a@list.example?subject=x%0D%0ABcc:%20b@other.example>", "", Way{Kind: Mail, Address: "a@list.example", Subject: "x Bcc: b@other.example"}},
 		{"script", "<javascript:alert(1)>", oneClick, Way{}},
 		{"login in the address", "<https://user:pass@list.example/>", oneClick, Way{}},

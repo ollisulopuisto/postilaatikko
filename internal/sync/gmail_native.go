@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"github.com/ollisulopuisto/postilaatikko/internal/account"
 	"github.com/ollisulopuisto/postilaatikko/internal/database"
+	"github.com/ollisulopuisto/postilaatikko/internal/email"
 	"github.com/ollisulopuisto/postilaatikko/internal/folder"
 	"github.com/ollisulopuisto/postilaatikko/internal/gmail"
 	"github.com/ollisulopuisto/postilaatikko/internal/message"
@@ -189,7 +190,7 @@ func gmailAddresses(value string) string {
 	}
 	out := make([]message.Address, 0, len(addresses))
 	for _, a := range addresses {
-		out = append(out, message.Address{Name: a.Name, Email: a.Address})
+		out = append(out, message.Address{Name: email.CleanName(a.Name), Email: a.Address})
 	}
 	encoded, _ := json.Marshal(out)
 	return string(encoded)
@@ -203,7 +204,7 @@ func (e *Engine) cacheGmailMetadata(accountID, folderID string, items []gmail.Me
 		}
 
 		if from, err := mail.ParseAddress(item.From); err == nil {
-			m.FromName = from.Name
+			m.FromName = email.CleanName(from.Name)
 			m.FromEmail = from.Address
 		} else {
 			m.FromEmail = item.From

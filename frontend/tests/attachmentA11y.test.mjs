@@ -10,8 +10,8 @@ test('viewer AttachmentList action buttons have accessible names and focus-visib
   const filePath = path.resolve(__dirname, '../src/lib/components/viewer/AttachmentList.svelte')
   const content = fs.readFileSync(filePath, 'utf-8')
 
-  assert.equal((content.match(/aria-label=\{`\$\{\$_\('attachment\.open'\)\}: \$\{item\.attachment\.filename\}`\}/g) || []).length, 2, 'chip and expanded Open name their exact file')
-  assert.equal((content.match(/aria-label=\{`\$\{\$_\('attachment\.download'\)\}: \$\{item\.attachment\.filename\}`\}/g) || []).length, 2, 'chip and expanded Download name their exact file')
+  assert.equal((content.match(/aria-label=\{`\$\{\$_\('attachment\.open'\)\}: \$\{item\.name\}`\}/g) || []).length, 2, 'chip and expanded Open name their exact file')
+  assert.equal((content.match(/aria-label=\{`\$\{\$_\('attachment\.download'\)\}: \$\{item\.name\}`\}/g) || []).length, 2, 'chip and expanded Download name their exact file')
   assert.ok(content.includes('aria-expanded={expanded}'))
   assert.ok(content.includes('focus-visible:ring-2 focus-visible:ring-ring'))
 })

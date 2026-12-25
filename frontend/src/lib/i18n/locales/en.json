@@ -496,7 +496,7 @@
     "archivedFromSender": "{count, plural, one {# message archived} other {# messages archived}}",
     "unsubscribeHow": {
       "oneClick": "Asks the list to stop sending you mail",
-      "mail": "Sends an unsubscribe message to the list",
+      "mail": "Sends an unsubscribe message to {address}",
       "page": "Opens the list’s unsubscribe page"
     },
     "sendReceipt": "Send Receipt",

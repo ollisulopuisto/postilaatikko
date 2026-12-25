@@ -8,7 +8,7 @@
 - Moving an account up or down in Settings moved the wrong one if you have a shared mailbox.
 - The Cancel button of some questions, such as deleting for good, was in English in every language.
 - Snooze shows its times in the app's language.
-- **Unsubscribe from a mailing list.** Mail from a list that says how to leave it has an Unsubscribe link beside the sender. One click sends the request, or a mail if the list wants one; if the list only has a web page, it opens. Nothing is sent before you click. Afterwards you can archive the sender's mail in the inbox, with Undo. Not offered in Spam or Trash. With a helper, it needs an updated helper. Idea from Petrel.
+- **Unsubscribe from a mailing list.** Mail from a list that says how to leave it has an Unsubscribe link beside the sender. One click sends the request, or a mail if the list wants one; if the list only has a web page, it opens. Nothing is sent before you click. Afterwards you can archive the sender's mail in the inbox, with Undo. Not offered in Spam or Trash. If it sends a mail, point at the link to see the address. With a helper, it needs an updated helper. Idea from Petrel.
 - A notification with a long button shows its whole text; the button is on its own line.
 - Undo of a deleted virtual folder now also brings back its star, badge and place in the sidebar if you changed other favourites in between. Before, the star was lost.
 - A draft marked for encryption is no longer saved readable if encryption fails, for example because the key is missing. You get an error, and the text stays in the window. Found through Aerion v0.3.7.
@@ -17,6 +17,12 @@
 - Built with Go 1.26.12, which fixes five known weaknesses in how Go handles network traffic.
 - Work taken from other projects is now listed in docs/CREDITS.md.
 - Mac: the download is about a fifth smaller (31 MB is now 24 MB on Apple silicon), so updates arrive faster too.
+- Read receipts and unsubscribe mails go to one address only, also when the address in the mail is written in an unusual way.
+- Answering or forwarding a mail does not load pictures from the internet that its tables or colours point to, and the quoted mail cannot be drawn over the rest of the window.
+- Printing a conversation where you load images for only some of the senders no longer loads pictures from the others when their address is written in an unusual way. The offer to load images now appears for such mail too.
+- The name of an attachment is shown and saved the way it really reads. Hidden characters in a name could make a program look like a PDF. The same characters are removed from senders' names in new mail.
+- Calendar: an event with an unreasonable repeat rule can no longer freeze or close the app, or keep the other events from showing.
+- Linux: when the app is opened a second time, it only talks to a running app of the same user. This matters on a computer with several users.
 
 ## Postilaatikko 2026.12.24.3
 

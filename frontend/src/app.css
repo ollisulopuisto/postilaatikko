@@ -1346,6 +1346,10 @@ mark {
   font-size: 0.875rem; /* 14px */
   line-height: 1.5;
   color: var(--foreground);
+  /* A quoted mail brings its own styles; none may be drawn over the app. With
+     a transform even "fixed" parts belong to this box, and the scroll area
+     around it cuts them off. "contain: paint" would also cut off wide tables. */
+  transform: translate(0);
 }
 
 /* Force a white message-body surface even in dark mode (default; the user can
