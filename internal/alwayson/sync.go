@@ -226,10 +226,7 @@ func OpenSyncRuntime(dataDirectory string, credentials IMAPConfigSource) (*SyncR
 		return err
 	}}
 	router := mailfilter.NewAutomaticRouter(runtime.rules, folders, func(rule *mailfilter.Rule, _ *folder.Folder, msg *message.Message) { runtime.enqueueFilter(rule, msg) })
-	engine.SetNewMessageHandler(func(accountID string, folderID string, msg *message.Message) {
-		router.Route(msg)
-		runtime.publishChange(v1.EventMailboxChanged, accountID, folderID)
-	})
+	engine.SetNewMessageHandler(runtime.newMessageHandler(router.Route))
 	return runtime, nil
 }
 

@@ -120,8 +120,18 @@ func TestFindsSentMailByRecipientAndSubject(t *testing.T) {
 	remind(t, s)
 	mail(t, db, "old", "sent", "old@mail.example", "me@example.test", sent.Add(-48*time.Hour))
 	mail(t, db, "m1", "sent", "changed@mail.example", "me@example.test", sent.Add(5*time.Second))
-	if got := run(t, s, sent.Add(days3+time.Minute), nil); len(got) != 1 || got[0] != "m1" {
-		t.Fatalf("returned %v", got)
+	now := sent.Add(days3 + time.Minute)
+	// The mail's arrival in the inbox can be seen before Process has finished.
+	if _, err := s.Process(now, func(id string) error {
+		if due, err := s.Due("a", "<changed@mail.example>", now); id != "m1" || !due || err != nil {
+			t.Errorf("returned %s, known as due: %v %v", id, due, err)
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if refs, err := s.Returned(); err != nil || len(refs) != 0 { // still only in Sent
+		t.Fatalf("%v %v", refs, err)
 	}
 }
 

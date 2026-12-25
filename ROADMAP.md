@@ -242,7 +242,7 @@ The owner approved a mock of two features on 2026-12-24:
   - A bell beside Send later: tomorrow, in 3 days, in a week (at 9:00) or a chosen time. The choice shows as a chip until sending and stays with the draft, so Undo Send brings it back.
   - The helper stores the reminder before the mail leaves (a mail never goes out with a lost reminder) and checks every minute, so the laptop can be closed. The bell shows only in remote mode with a helper that keeps reminders.
   - Mail from anyone else in the conversation cancels it; the user's own mail does not. When due, the sent mail gets the Inbox and Unread labels (Gmail) or an unread copy in the inbox (IMAP), so a phone shows it too. Nothing is moved or deleted. The row says for example "Ei vastausta 3 päivään" until someone replies or the mail leaves the inbox.
-  - Known limits: an automatic out-of-office answer counts as a reply; editing a scheduled mail drops its reminder; a repeating mail cannot have one; not available in local mode or with a separately paired Send Later helper. Not checked: whether a returned mail also triggers a new-mail notification or the user's own filter rules.
+  - Known limits: an automatic out-of-office answer counts as a reply; editing a scheduled mail drops its reminder; a repeating mail cannot have one; not available in local mode or with a separately paired Send Later helper. The user's filter rules skip a returned mail. An app that has been open since the mail was sent shows an ordinary new-mail notification for it; one opened later does not.
 
 Worth a look later: Petrel's in-memory test mail server.
 

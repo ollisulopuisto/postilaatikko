@@ -220,3 +220,21 @@ func TestReturnToInboxMarksExistingUnread(t *testing.T) {
 		t.Fatalf("flagged %v", flagged)
 	}
 }
+
+func TestReturnedMailSkipsFilterRules(t *testing.T) {
+	r, _ := reminderRuntime(t)
+	now := time.Now()
+	for id, due := range map[string]time.Time{"back": now.Add(-time.Minute), "waiting": now.Add(time.Hour)} {
+		if err := r.reminders.Add(replyreminder.Reminder{AccountID: "a", MessageID: id + "@example.test", SentAt: now.Add(-48 * time.Hour), RemindAt: due}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var routed []string
+	arrive := r.newMessageHandler(func(m *message.Message) { routed = append(routed, m.MessageID) })
+	for _, id := range []string{"<back@example.test>", "<waiting@example.test>", "<other@example.test>"} {
+		arrive("a", "in", &message.Message{AccountID: "a", MessageID: id})
+	}
+	if got := strings.Join(routed, " "); got != "<waiting@example.test> <other@example.test>" {
+		t.Fatalf("rules ran on %s", got)
+	}
+}

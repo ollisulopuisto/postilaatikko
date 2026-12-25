@@ -68,6 +68,14 @@ func (s *Store) Remove(accountID, messageID string) error {
 	return err
 }
 
+// Due reports that a mail came back, or is coming back right now. Its arrival
+// in the inbox is then not new mail.
+func (s *Store) Due(accountID, messageID string, now time.Time) (due bool, err error) {
+	err = s.db.QueryRow(`SELECT EXISTS (SELECT 1 FROM reply_reminders WHERE account_id=? AND message_id=? AND remind_at<=?)`,
+		accountID, bare(messageID), now.Unix()).Scan(&due)
+	return due, err
+}
+
 func (s *Store) count() (n int, err error) {
 	err = s.db.QueryRow(`SELECT COUNT(*) FROM reply_reminders`).Scan(&n)
 	return n, err
@@ -143,6 +151,12 @@ func (s *Store) process(r row, now time.Time, toInbox func(string) error) (bool,
 	}
 	if answered {
 		return false, s.forget(r)
+	}
+	// The provider may have given the mail another Message-ID; Due needs it
+	// before the mail arrives in the inbox.
+	if _, err := s.db.Exec(`UPDATE OR IGNORE reply_reminders SET message_id=(SELECT trim(message_id,'<> ') FROM messages WHERE id=?1)
+		WHERE id=?2 AND EXISTS (SELECT 1 FROM messages WHERE id=?1 AND COALESCE(message_id,'')<>'')`, id, r.id); err != nil {
+		return false, err
 	}
 	if err := toInbox(id); err != nil {
 		return false, errors.Join(err, s.retryLater(r, now))

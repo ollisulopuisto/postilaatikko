@@ -102,6 +102,21 @@ func (r *SyncRuntime) processReplyReminders(ctx context.Context, now time.Time) 
 	return err
 }
 
+// newMessageHandler routes new mail through the filter rules, except a sent
+// mail that came back: a rule could take it out of the inbox again.
+func (r *SyncRuntime) newMessageHandler(route func(*message.Message)) func(accountID, folderID string, msg *message.Message) {
+	return func(accountID, folderID string, msg *message.Message) {
+		back := false
+		if r.reminders != nil && msg != nil {
+			back, _ = r.reminders.Due(accountID, msg.MessageID, time.Now())
+		}
+		if !back {
+			route(msg)
+		}
+		r.publishChange(v1.EventMailboxChanged, accountID, folderID)
+	}
+}
+
 // returnToInbox puts a sent mail in the inbox on the mail server, unread, so
 // other mail clients show it too. Nothing is moved or deleted.
 func (o *mailboxActionOperations) returnToInbox(id string, providerID func(context.Context, *gmail.Client, *message.Message) (string, error)) error {
