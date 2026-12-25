@@ -33,7 +33,7 @@
    gets nothing, so only one row ever looks current. */
 
 /* The message the reading pane shows has no fill or outline of its own: the
-   list edge bulges into a chevron at its row (MessageList's data-open-marker).
+   list edge bulges into a chevron at its row (OpenRowMarker's data-open-marker).
    The fill marks the active row. When the open row is also active, its
    highlight runs on into the chevron, so its right end goes square. */
 .message-list-scroll [data-conversation-row][data-open="true"]:not([data-active="true"]) {
