@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"github.com/ollisulopuisto/postilaatikko/internal/pendingremote"
 	"net/http"
 	"net/http/httptest"
@@ -201,6 +202,61 @@ func TestRemotePendingDefinitiveRejectionReleasesDraft(t *testing.T) {
 			}
 			if lookups != 0 {
 				t.Fatal("definitive rejection unnecessarily queried unavailable receipt")
+			}
+		})
+	}
+}
+
+// When the helper finds out what became of an uncertain send, the draft is free
+// again and the person is told which it was.
+func TestSettledUncertainSendFreesTheDraftAndSaysSo(t *testing.T) {
+	for code, state := range map[string]v1.OperationState{"not_in_sent": v1.OperationFailed, "confirmed_sent": v1.OperationSent} {
+		t.Run(code, func(t *testing.T) {
+			db, err := database.Open(filepath.Join(t.TempDir(), "device.db"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer db.Close()
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.Method != http.MethodGet || !strings.HasPrefix(r.URL.Path, "/v1/send/receipts/") {
+					t.Errorf("asked for %s %s", r.Method, r.URL.Path)
+				}
+				w.Header().Set("Content-Type", "application/json")
+				_ = json.NewEncoder(w).Encode(v1.Response[v1.SendReceiptLookup]{Data: v1.SendReceiptLookup{Found: true, Response: &v1.SendResponse{Receipt: v1.OperationReceipt{OperationID: "o", State: state}, Code: code}}})
+			}))
+			defer server.Close()
+			told := []string{}
+			a := &App{ctx: context.Background(), deviceDB: db, remoteServiceMode: true, remoteServiceEndpoint: server.URL, paths: &platform.Paths{Data: t.TempDir()}, runtimeEventEmitter: func(name string, data ...interface{}) {
+				told = append(told, fmt.Sprint(name, data))
+			}, mailboxService: &mailboxServiceConnector{statusFunc: func(context.Context) MailboxServiceStatus {
+				return MailboxServiceStatus{Connected: true, Capabilities: []string{"mail.read", "mail.body.fetch", "mail.send", "draft.read", "draft.write"}}
+			}, client: automationclient.New(automationclient.Config{Endpoint: server.URL, Token: "test"})}}
+			store, err := a.remotePendingStore()
+			if err != nil {
+				t.Fatal(err)
+			}
+			envelope, err := json.Marshal(remotePendingEnvelope{Endpoint: server.URL, Request: v1.SendRequest{AccountID: "a", DraftID: "d"}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			item := pendingremote.Item{ID: "one", AccountID: "a", DraftID: "d", Payload: "{}", Prepared: envelope, DispatchAt: time.Now().Add(time.Minute)}
+			if err := store.Queue(item); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := store.Claim("one"); err != nil {
+				t.Fatal(err)
+			}
+			if err := store.Finish("one", pendingremote.StateUnknown); err != nil {
+				t.Fatal(err)
+			}
+			a.reconcileRemotePendingOutcomes(store)
+			a.reconcileRemotePendingOutcomes(store)
+			if want := "pending-send:warning[pendingSend.warning." + code + "]"; len(told) != 1 || told[0] != want {
+				t.Fatalf("told %q, want %q once", told, want)
+			}
+			item.ID = "two"
+			if err := store.Queue(item); err != nil {
+				t.Fatalf("draft still locked: %v", err)
 			}
 		})
 	}

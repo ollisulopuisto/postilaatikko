@@ -97,7 +97,7 @@ func TestSendWarningsHaveTextsInEveryLanguage(t *testing.T) {
 		if err := json.Unmarshal(data, &texts); err != nil {
 			t.Fatal(err)
 		}
-		for _, code := range []string{"sent_copy_failed", "sent_draft_cleanup_failed", "something new", "confirmed_sent"} {
+		for _, code := range []string{"sent_copy_failed", "sent_draft_cleanup_failed", "something new", "confirmed_sent", "not_in_sent"} {
 			key := strings.TrimPrefix(sendWarningText(code), "pendingSend.warning.")
 			if texts.PendingSend.Warning[key] == "" {
 				t.Errorf("%s: no text for %s (%s)", language, code, key)

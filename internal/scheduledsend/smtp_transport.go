@@ -656,6 +656,12 @@ func (t *SMTPTransport) Deliver(ctx context.Context, delivery Delivery) error {
 	return t.deliverSMTP(ctx, acc, config, delivery, false)
 }
 
+// GmailFilesCopy reports whether mail from this address leaves through Gmail's
+// API, so that Gmail itself puts it in Sent.
+func GmailFilesCopy(acc *account.Account, identities []*account.Identity, from string) bool {
+	return usesGmailAPI(acc) && !account.SenderIdentity(identities, from).OwnSMTP()
+}
+
 func usesGmailAPI(acc *account.Account) bool {
 	return acc.AuthType == account.AuthOAuth2 && strings.EqualFold(acc.IMAPHost, "imap.gmail.com")
 }
