@@ -20,7 +20,9 @@ fi
 main=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Contents/Info.plist")
 for binary in "$app"/Contents/MacOS/*; do
   # Helpers (the Send Later helper) keep the app's entitlements, as --deep gave them.
-  [ "$(basename "$binary")" = "$main" ] || sign --entitlements "$entitlements" "$binary"
+  # Their identity is their name: launchd ties the login item to it.
+  name=$(basename "$binary")
+  [ "$name" = "$main" ] || sign --identifier "$name" --entitlements "$entitlements" "$binary"
 done
 sign --entitlements "$entitlements" "$app"
 codesign --verify --deep --strict --verbose=2 "$app"
