@@ -27,6 +27,8 @@
   import { getAccentBarUnread, getShowMessageListCircles, getShowMessageListProfilePics, getAlwaysShowMessageCheckbox } from '$lib/stores/settings.svelte'
   import { getLayoutMode } from '$lib/stores/layout.svelte'
   import { accountStore, isConfiguredAccountEmail } from '$lib/stores/accounts.svelte'
+  import { replyReminders } from '$lib/stores/replyReminders.svelte'
+  import { daysWaited } from '$lib/composer/replyReminder'
   import { contactPhotos } from '$lib/stores/contactPhotos.svelte'
   import { domainFromEmail, senderLogos } from '$lib/stores/senderLogos.svelte'
   import { publishUndoOperationCompleted, publishUndoOperationCreated, rememberUnreadForUndo } from './undoMutationEvents'
@@ -376,6 +378,7 @@
   let readOverride: boolean | null = $state(null)
   const ownIsRead = $derived(readOverride ?? backendIsRead)
   const hasUnread = $derived(!ownIsRead)
+  const unansweredSince = $derived(backendConversationId ? replyReminders.sentAt(accountId, backendConversationId) : undefined)
 
   // Context menu state - determines whether to use multi-select or single row
   let useMultiSelect = $state(false)
@@ -775,6 +778,12 @@
         <!-- One compact status line keeps attachment and location information
              available without spending a full label-sized column on the folder. -->
         <div class="flex flex-shrink-0 items-center gap-1.5 text-muted-foreground">
+          {#if unansweredSince}
+            <span data-no-reply class="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-primary/15 px-1.5 text-[11px] leading-4 text-foreground">
+              <Icon icon="lucide:bell" class="h-3 w-3" />
+              {daysWaited(unansweredSince, new Date()) > 0 ? $_('replyReminder.noReply', { values: { days: daysWaited(unansweredSince, new Date()) } }) : $_('replyReminder.noReplyYet')}
+            </span>
+          {/if}
           {#if conversation.messageCount > 1}
             <span class="rounded-full bg-muted px-1.5 text-[10px] leading-4 tabular-nums" title={$_('undoHistory.messages', { values: { count: conversation.messageCount } })}>
               {conversation.messageCount}

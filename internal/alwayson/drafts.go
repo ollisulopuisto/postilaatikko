@@ -154,6 +154,9 @@ func (r *SyncRuntime) saveDraft(id string, mutation v1.DraftMutation) (*v1.Draft
 		if err := r.drafts.UpdateIfRevision(current, revision); err != nil {
 			return nil, err
 		}
+		if err := r.setDraftReminder(id, composed.RemindAt); err != nil {
+			return nil, err
+		}
 		updated, err := r.drafts.Get(id)
 		if err != nil {
 			return nil, err
@@ -202,6 +205,9 @@ func (r *SyncRuntime) saveDraft(id string, mutation v1.DraftMutation) (*v1.Draft
 			return nil, createErr
 		}
 		return r.draftDocument(existing)
+	}
+	if err := r.setDraftReminder(item.ID, composed.RemindAt); err != nil {
+		return nil, err
 	}
 	created, err := r.drafts.Get(item.ID)
 	if err != nil {
@@ -462,6 +468,11 @@ func (r *SyncRuntime) Send(ctx context.Context, req v1.SendRequest, key, hash st
 			return nil, draft.ErrDraftRevisionConflict
 		}
 	}
+	sendAt := time.Now()
+	reminder, err := newReplyReminder(req.AccountID, req.To, req.RFC822, sendAt, req.RemindAt)
+	if err != nil {
+		return nil, err
+	}
 	operationID := uuid.NewString()
 	result, err := r.db.Exec(`INSERT INTO send_api_idempotency (idempotency_key, request_hash, operation_id, state) VALUES (?, ?, ?, 'processing') ON CONFLICT(idempotency_key) DO NOTHING`, key, hash, operationID)
 	if err != nil {
@@ -481,7 +492,12 @@ func (r *SyncRuntime) Send(ctx context.Context, req v1.SendRequest, key, hash st
 		}
 		return response, nil
 	}
-	delivery := scheduledsend.Delivery{AccountID: req.AccountID, From: req.From, To: req.To, RFC822: req.RFC822, GmailThreadID: req.GmailThreadID, DueAt: time.Now()}
+	if err := r.addReplyReminder(reminder); err != nil {
+		// Nothing was submitted: free the key so the same request can be retried.
+		_, _ = r.db.Exec(`DELETE FROM send_api_idempotency WHERE idempotency_key = ? AND state = 'processing'`, key)
+		return nil, err
+	}
+	delivery := scheduledsend.Delivery{AccountID: req.AccountID, From: req.From, To: req.To, RFC822: req.RFC822, GmailThreadID: req.GmailThreadID, DueAt: sendAt}
 	deliveryErr := r.immediateSend(ctx, delivery)
 	state, code := v1.OperationSent, ""
 	if deliveryErr != nil {
@@ -500,6 +516,9 @@ func (r *SyncRuntime) Send(ctx context.Context, req v1.SendRequest, key, hash st
 		} else {
 			state, code = v1.OperationUnknown, "delivery_outcome_unknown"
 		}
+	}
+	if state == v1.OperationFailed || state == v1.OperationRetry {
+		r.dropReplyReminder(reminder)
 	}
 	_, persistErr := r.db.Exec(`UPDATE send_api_idempotency SET state = ?, code = ?, updated_at = datetime('now') WHERE idempotency_key = ? AND request_hash = ? AND state = 'processing'`, state, code, key, hash)
 	if persistErr != nil {
@@ -639,12 +658,35 @@ func (r *SyncRuntime) draftDocument(item *draft.Draft) (*v1.DraftDocument, error
 			from = smtp.Address{Name: identity.Name, Address: identity.Email}
 		}
 	}
+	remindAt, err := r.draftReminder(item.ID)
+	if err != nil {
+		return nil, err
+	}
 	return &v1.DraftDocument{ID: item.ID, AccountID: item.AccountID, Revision: item.StorageVersion, UpdatedAt: item.UpdatedAt.Format(time.RFC3339Nano),
 		Encrypted: item.Encrypted, EncryptedBody: item.EncryptedBody, PGPEncrypted: item.PGPEncrypted,
 		PGPEncryptedBody: item.PGPEncryptedBody, AttachmentsData: item.AttachmentsData,
 		Message: smtp.ComposeMessage{From: from, IdentityID: item.IdentityID, ReplyMode: item.ReplyType, To: to, Cc: cc, Bcc: bcc, Subject: item.Subject,
-			HTMLBody: item.BodyHTML, TextBody: item.BodyText, Attachments: attachments, InReplyTo: item.InReplyToID, References: references,
+			HTMLBody: item.BodyHTML, TextBody: item.BodyText, Attachments: attachments, InReplyTo: item.InReplyToID, References: references, RemindAt: remindAt,
 			SignMessage: item.SignMessage, PGPSignMessage: item.PGPSignMessage}}, nil
+}
+
+// The reminder chosen in the composer stays with the draft, so Undo Send and
+// reopening the draft keep it.
+func (r *SyncRuntime) setDraftReminder(draftID, remindAt string) error {
+	if remindAt == "" {
+		_, err := r.db.Exec(`DELETE FROM draft_reminders WHERE draft_id=?`, draftID)
+		return err
+	}
+	_, err := r.db.Exec(`INSERT INTO draft_reminders (draft_id, remind_at) VALUES (?,?) ON CONFLICT(draft_id) DO UPDATE SET remind_at=excluded.remind_at`, draftID, remindAt)
+	return err
+}
+
+func (r *SyncRuntime) draftReminder(draftID string) (remindAt string, err error) {
+	err = r.db.QueryRow(`SELECT remind_at FROM draft_reminders WHERE draft_id=?`, draftID).Scan(&remindAt)
+	if errors.Is(err, sql.ErrNoRows) {
+		err = nil
+	}
+	return remindAt, err
 }
 
 func jsonAddresses(addresses []smtp.Address) (string, error) {

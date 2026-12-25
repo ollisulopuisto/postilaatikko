@@ -65,6 +65,8 @@ export function GetPGPSignPolicy(arg1:string):Promise<string>;
 
 export function GetProofreaderStatus():Promise<app.ProofreaderStatus>;
 
+export function GetReplyReminders():Promise<app.ReplyReminders>;
+
 export function GetSMIMECertificateForEmail(arg1:string,arg2:string):Promise<smime.Certificate>;
 
 export function GetSMIMEEncryptPolicy(arg1:string):Promise<string>;

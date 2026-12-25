@@ -26,6 +26,7 @@ import (
 	"github.com/ollisulopuisto/postilaatikko/internal/operations"
 	"github.com/ollisulopuisto/postilaatikko/internal/perflog"
 	"github.com/ollisulopuisto/postilaatikko/internal/replylater"
+	"github.com/ollisulopuisto/postilaatikko/internal/replyreminder"
 	"github.com/ollisulopuisto/postilaatikko/internal/smtp"
 	"github.com/ollisulopuisto/postilaatikko/internal/triage"
 	"github.com/ollisulopuisto/postilaatikko/internal/views"
@@ -748,6 +749,20 @@ func (c *Client) GetSnoozedConversations(ctx context.Context) ([]triage.Ref, err
 		return nil, err
 	}
 	var resp v1.Response[[]triage.Ref]
+	if err := json.Unmarshal(bytes, &resp); err != nil {
+		return nil, err
+	}
+	return resp.Data, nil
+}
+
+// GetReplyReminders lists conversations that came back unanswered. A helper
+// without reminders answers 404.
+func (c *Client) GetReplyReminders(ctx context.Context) ([]replyreminder.Ref, error) {
+	bytes, err := c.doRequest(ctx, http.MethodGet, "/v1/triage/reply-reminders", nil, "")
+	if err != nil {
+		return nil, err
+	}
+	var resp v1.Response[[]replyreminder.Ref]
 	if err := json.Unmarshal(bytes, &resp); err != nil {
 		return nil, err
 	}

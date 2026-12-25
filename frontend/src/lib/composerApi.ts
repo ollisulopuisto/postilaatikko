@@ -40,6 +40,8 @@ export interface ComposerApi {
   getSendLaterSetup: (accountId: string) => Promise<SendLaterSetup>
   initializeSendLaterClient: () => Promise<string>
   saveSendLaterConfig: (config: SendLaterConfig) => Promise<void>
+  /** Whether the mail service can bring a sent mail back when nobody replies. */
+  canRemind?: () => Promise<boolean>
   scheduleMessage: (accountId: string, message: smtp.ComposeMessage, draftId: string, due: string, repeat: RepeatRule) => Promise<ScheduleResult>
   listScheduledMessages: (accountId: string) => Promise<ScheduledJob[]>
   updateScheduledMessage: (id: string, action: string) => Promise<ScheduleResult>
@@ -233,6 +235,10 @@ export function createMainWindowApi(): ComposerApi {
     getSendLaterSetup: accountId => sendLaterBackend().GetSendLaterSetup(accountId),
     initializeSendLaterClient: () => sendLaterBackend().InitializeSendLaterClient(),
     saveSendLaterConfig: config => sendLaterBackend().SaveSendLaterConfig(config),
+    canRemind: async () => {
+      const { GetReplyReminders } = await import('../../wailsjs/go/app/App.js')
+      return (await GetReplyReminders())?.available === true
+    },
     scheduleMessage: (accountId, message, draftId, due, repeat) => sendLaterBackend().ScheduleMessage(accountId, message, draftId, due, repeat),
     listScheduledMessages: accountId => sendLaterBackend().ListScheduledMessages(accountId),
     updateScheduledMessage: (id, action) => sendLaterBackend().UpdateScheduledMessage(id, action),
@@ -446,6 +452,10 @@ export function createComposerWindowApi(_accountId: string): ComposerApi {
     getSendLaterSetup: accountId => sendLaterBackend(true).GetSendLaterSetup(accountId),
     initializeSendLaterClient: () => sendLaterBackend(true).InitializeSendLaterClient(),
     saveSendLaterConfig: config => sendLaterBackend(true).SaveSendLaterConfig(config),
+    canRemind: async () => {
+      const { GetReplyReminders } = await import('../../wailsjs/go/app/ComposerApp.js')
+      return (await GetReplyReminders())?.available === true
+    },
     scheduleMessage: (accountId, message, draftId, due, repeat) => sendLaterBackend(true).ScheduleMessage(accountId, message, draftId, due, repeat),
     listScheduledMessages: accountId => sendLaterBackend(true).ListScheduledMessages(accountId),
     updateScheduledMessage: (id, action) => sendLaterBackend(true).UpdateScheduledMessage(id, action),

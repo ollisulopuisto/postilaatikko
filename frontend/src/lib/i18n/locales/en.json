@@ -1791,6 +1791,23 @@
       "close": "to close"
     }
   },
+  "replyReminder": {
+    "title": "Remind me if nobody replies",
+    "tomorrow": "Tomorrow",
+    "threeDays": "In 3 days",
+    "week": "In a week",
+    "custom": "Choose date and time…",
+    "customTitle": "Remind me if nobody replies",
+    "customHelp": "The message returns to the inbox if nobody has replied by then.",
+    "time": "Reminder time",
+    "set": "Remind me",
+    "chip": "Remind {when}",
+    "remove": "Remove the reminder",
+    "tooEarly": "The reminder must be after the message is sent.",
+    "noRepeat": "A repeating message cannot have a reminder.",
+    "noReply": "No reply in {days, plural, one {a day} other {# days}}",
+    "noReplyYet": "No reply yet"
+  },
   "sendLater": {
     "cancelledKept": "Not sent. The message is in Drafts.",
     "textAtRisk": "The message is still scheduled: it could not be saved as a draft first. If you cancel anyway, its text is lost.",
