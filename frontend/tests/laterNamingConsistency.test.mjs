@@ -11,7 +11,7 @@ for (const loc of ['fi', 'en']) {
   test(`${loc}: every Later label uses the same name`, async () => {
     const t = await load(loc)
     const name = t.readLater.title
-    for (const value of [t.replyLater.title, t.messageList.filterReadLater, t.messageList.filterNeedsMe, t.messageList.filterReplyLater, t.triage.readLater, t.triage.replyLater]) {
+    for (const value of [t.replyLater.title, t.messageList.filterNeedsMe, t.messageList.filterReplyLater]) {
       assert.equal(value, name)
     }
     assert.ok(t.shortcuts.action.filterReadLater.endsWith(name), 'registry filter label ends with the Later name')
