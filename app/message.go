@@ -317,7 +317,7 @@ func (a *App) listServiceConversations(scope views.Scope, offset, limit int, sor
 	if a.mailboxService == nil {
 		return nil, false, nil
 	}
-	status := a.GetMailboxServiceStatus()
+	status := a.mailboxService.status(a.accountContext())
 	if !status.Connected {
 		if status.ErrorCode == "service_unavailable" {
 			return nil, false, nil
@@ -468,7 +468,7 @@ func (a *App) GetConversation(threadID, folderID string) (*message.Conversation,
 		return a.remoteConversation(threadID, folderID)
 	}
 	if a.mailboxService != nil {
-		status := a.GetMailboxServiceStatus()
+		status := a.mailboxService.status(a.accountContext())
 		if status.Connected {
 			selectedFolder, err := a.resolveThreadFolder(folderID)
 			if err != nil {

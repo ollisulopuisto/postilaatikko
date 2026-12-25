@@ -31,6 +31,9 @@ func newMemoHelper(t *testing.T) *memoHelper {
 	h := &memoHelper{trips: map[string]int{}, tokens: automation.NewMemoryTokenStore()}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /v1/views", func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte(`{"data":[]}`)) })
+	mux.HandleFunc("POST /v1/conversations", func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"data":{"items":[],"complete":true}}`))
+	})
 	mux.HandleFunc("POST /v1/triage/later/mutations", func(w http.ResponseWriter, r *http.Request) {
 		if !automation.RequireGrantCapability(w, r, v1.CapabilityMailWrite) {
 			return
@@ -97,8 +100,13 @@ func TestRemoteCommandsAskForCapabilitiesOnce(t *testing.T) {
 	if _, err := app.ChangeLaterWithUndo("account-a", "thread-a", true); err != nil {
 		t.Fatal(err)
 	}
+	for range 3 {
+		if _, err := app.GetConversations("account-a", "folder-a", 0, 50, "newest", ""); err != nil {
+			t.Fatal(err)
+		}
+	}
 	if asked := helper.asked(); asked != 1 {
-		t.Fatalf("capabilities asked %d times for 21 commands, want 1", asked)
+		t.Fatalf("capabilities asked %d times for 24 commands, want 1", asked)
 	}
 	// At start many commands go out at once; they wait for one answer.
 	app, _ = helper.pair(t)

@@ -1076,7 +1076,7 @@ func (a *App) GetDraftForEdit(ref string) (*DraftEditResult, error) {
 			return nil, err
 		}
 	}
-	if d == nil && remoteMessage == nil && a.mailboxService != nil && a.GetMailboxServiceStatus().Connected {
+	if d == nil && remoteMessage == nil && a.mailboxService != nil && a.mailboxService.status(a.accountContext()).Connected {
 		// The reader shows the helper's copies; a ref unknown here is the helper's.
 		accounts, err := a.GetAccounts()
 		if err != nil {
