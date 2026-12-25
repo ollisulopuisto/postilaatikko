@@ -1814,7 +1814,7 @@
     "error": {
       "refused": "The message was not sent: the mail provider did not accept it. It is still in Drafts.",
       "try_again": "The message was not sent because of a temporary problem. It is still in Drafts, so you can try again.",
-      "uncertain": "It is not certain whether the message was sent. Look in Sent before you send it again. It is still in Drafts."
+      "uncertain": "It is not certain whether the message was sent. Look in Sent. If it is not there, copy the text from Drafts into a new message: this draft cannot be sent again."
     },
     "warning": {
       "sent_copy_failed": "The message was sent, but no copy could be saved in Sent. The draft was kept so that you still have the text. Don't send it again.",

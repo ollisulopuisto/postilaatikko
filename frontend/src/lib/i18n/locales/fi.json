@@ -1814,7 +1814,7 @@
     "error": {
       "refused": "Viesti ei lähtenyt: sähköpostipalvelu ei hyväksynyt sitä. Se on yhä luonnoksissa.",
       "try_again": "Viesti ei lähtenyt tilapäisen ongelman takia. Se on yhä luonnoksissa, joten voit yrittää uudelleen.",
-      "uncertain": "Viestin lähtemisestä ei ole varmuutta. Katso Lähetetyistä ennen kuin lähetät sen uudelleen. Se on yhä luonnoksissa."
+      "uncertain": "Viestin lähtemisestä ei ole varmuutta. Katso Lähetetyistä. Jos viestiä ei ole siellä, kopioi teksti luonnoksesta uuteen viestiin: tätä luonnosta ei voi lähettää uudelleen."
     },
     "warning": {
       "sent_copy_failed": "Viesti lähti, mutta siitä ei saatu tallennettua kopiota Lähetettyihin. Luonnos säilytettiin, jotta teksti on tallessa. Älä lähetä sitä uudelleen.",
