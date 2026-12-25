@@ -1,3 +1,4 @@
+import { installWindowPolicy } from './lib/windowPolicy'
 import { installNativeMenu } from './lib/nativeMenu'
 import './app.css'
 import './sidebar-polish.css'
@@ -20,6 +21,7 @@ import { insertClipboardTextAtFocus } from './lib/nativePaste'
 // decoration mode. Showing it earlier can render the custom title bar with a
 // native frame before the settings IPC calls complete.
 async function bootstrap(): Promise<void> {
+  installWindowPolicy()
   await waitForRuntime()
   EventsOn('native:paste-text', (text: string) => insertClipboardTextAtFocus(text))
   await initI18n()

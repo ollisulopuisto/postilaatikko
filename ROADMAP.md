@@ -265,6 +265,8 @@ Done in 2026.12.24.2, not yet watched with real mail on the owner's server: (1) 
 
 Done on 2026-12-25 (#690, #693): receipts and unsubscribe mails go to one plain address, quoted mail and printouts load no outside pictures, names are shown without hidden characters, one calendar event can only cause a limited amount of work, and releases are built with Go 1.26.12. Tested with invented mail and events only.
 
+Done on 2026-12-25: each window sets a rule at start that only the app's own scripts run there. Checked in Chromium and in Apple's web view with the built pages; not tried in the real app, nor in WebKitGTK or WebView2.
+
 ### Release-baseline checkpoint
 
 REL-001 restores the Send Later code already present in the remote v0.3.16 tag (`73ca27a`) onto current main in an isolated review branch. The tag and main had diverged; earlier statements that this code was never released were incomplete. Delivery/security/live-device gates remain open. The tagged message-focus shortcut change (`e30b37e`) touches Claude-owned EmailBody and is deferred until UX-008 integration; it must be reconciled before promoting a replacement release.

@@ -1,3 +1,4 @@
+import { installWindowPolicy } from './lib/windowPolicy'
 import { installNativeMenu } from './lib/nativeMenu'
 import './app.css'
 import './lib/iconify-offline'
@@ -17,6 +18,7 @@ interface MailBackend {
   Call(operation: string, args: unknown[]): Promise<unknown>
 }
 async function bootstrap() {
+  installWindowPolicy()
   const host = window as unknown as { go: { app: { ReaderApp: MailBackend; App: unknown } } }
   const deadline = Date.now() + 10000
   while (!host.go?.app?.ReaderApp) {
