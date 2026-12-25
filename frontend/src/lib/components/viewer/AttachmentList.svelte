@@ -4,6 +4,7 @@
   // @ts-ignore - wailsjs path
   import { message as messageModels } from '../../../../wailsjs/go/models'
   import { toasts } from '$lib/stores/toast'
+  import { shownName } from '$lib/utils/shownName'
   import { _ } from '$lib/i18n'
 
   // Decrypted attachment metadata (from encrypted messages, not in DB)
@@ -34,8 +35,8 @@
   const owner = $derived(`${accountId}:${messageId}`)
   const expanded = $derived(expandedFor === owner)
   const items = $derived(isEncrypted
-    ? (encryptedAttachments ?? []).map((attachment,index)=>({key:`encrypted:${index}`,attachment,encrypted:true}))
-    : attachments.map(attachment=>({key:attachment.id,attachment,encrypted:false})))
+    ? (encryptedAttachments ?? []).map((attachment,index)=>({key:`encrypted:${index}`,name:shownName(attachment.filename),attachment,encrypted:true}))
+    : attachments.map(attachment=>({key:attachment.id,name:shownName(attachment.filename),attachment,encrypted:false})))
   function toggleExpanded() { expandedFor = expanded ? '' : owner }
   function openItem(item: typeof items[number]) {
     return item.encrypted ? handleEncryptedOpen(item.attachment as DecryptedAttachment) : handleOpen(item.attachment as messageModels.Attachment)
@@ -84,7 +85,7 @@
     try {
       const path = await SaveAttachmentAsForAccount(accountId, messageId, att.id)
       if (path) {
-        toasts.success($_('toast.attachmentSaved', { values: { filename: att.filename } }), [
+        toasts.success($_('toast.attachmentSaved', { values: { filename: shownName(att.filename) } }), [
           {
             label: $_('attachment.openFile'),
             onClick: () => OpenFile(path)
@@ -97,7 +98,7 @@
       }
     } catch (err) {
       console.error('Failed to save attachment:', err)
-      toasts.error($_('toast.failedToSaveAttachment', { values: { filename: att.filename } }))
+      toasts.error($_('toast.failedToSaveAttachment', { values: { filename: shownName(att.filename) } }))
     } finally {
       downloadingIds = new Set([...downloadingIds].filter(id => id !== att.id))
     }
@@ -109,7 +110,7 @@
       await OpenAttachmentForAccount(accountId, messageId, att.id)
     } catch (err) {
       console.error('Failed to open attachment:', err)
-      toasts.error($_('toast.failedToOpenAttachment', { values: { filename: att.filename } }))
+      toasts.error($_('toast.failedToOpenAttachment', { values: { filename: shownName(att.filename) } }))
     } finally {
       downloadingIds = new Set([...downloadingIds].filter(id => id !== att.id))
     }
@@ -121,7 +122,7 @@
     try {
       const path = await SaveEncryptedAttachmentAs(messageId, att.filename)
       if (path) {
-        toasts.success($_('toast.attachmentSaved', { values: { filename: att.filename } }), [
+        toasts.success($_('toast.attachmentSaved', { values: { filename: shownName(att.filename) } }), [
           {
             label: $_('attachment.openFile'),
             onClick: () => OpenFile(path)
@@ -134,7 +135,7 @@
       }
     } catch (err) {
       console.error('Failed to save encrypted attachment:', err)
-      toasts.error($_('toast.failedToSaveAttachment', { values: { filename: att.filename } }))
+      toasts.error($_('toast.failedToSaveAttachment', { values: { filename: shownName(att.filename) } }))
     } finally {
       downloadingIds = new Set([...downloadingIds].filter(id => id !== key))
     }
@@ -147,7 +148,7 @@
       await OpenEncryptedAttachment(messageId, att.filename)
     } catch (err) {
       console.error('Failed to open encrypted attachment:', err)
-      toasts.error($_('toast.failedToOpenAttachment', { values: { filename: att.filename } }))
+      toasts.error($_('toast.failedToOpenAttachment', { values: { filename: shownName(att.filename) } }))
     } finally {
       downloadingIds = new Set([...downloadingIds].filter(id => id !== key))
     }
@@ -228,12 +229,12 @@
           {#each items as item (item.key)}
             <div data-native-row role="group" tabindex="-1" class="attachment-chip flex min-w-[8rem] flex-1 items-center rounded-md border border-border bg-muted/30">
               <button type="button" onkeydown={(event) => event.stopPropagation()} class="flex min-w-0 flex-1 items-center gap-1.5 rounded-md p-1.5 text-left hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                title={item.attachment.filename} aria-label={`${$_('attachment.open')}: ${item.attachment.filename}`} data-native-action="attachment.open" disabled={busy(item)} onclick={()=>openItem(item)}>
+                title={item.name} aria-label={`${$_('attachment.open')}: ${item.name}`} data-native-action="attachment.open" disabled={busy(item)} onclick={()=>openItem(item)}>
                 <Icon icon={busy(item)?'lucide:loader-circle':getFileIcon(item.attachment.contentType)} class="h-4 w-4 shrink-0 text-primary" />
-                <span class="min-w-0"><span class="block truncate text-xs font-medium">{item.attachment.filename}</span><span class="block whitespace-nowrap text-[10px] text-muted-foreground">{formatSize(item.attachment.size)}</span></span>
+                <span class="min-w-0"><span class="block truncate text-xs font-medium">{item.name}</span><span class="block whitespace-nowrap text-[10px] text-muted-foreground">{formatSize(item.attachment.size)}</span></span>
               </button>
               <button type="button" onkeydown={(event) => event.stopPropagation()} class="shrink-0 rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                title={`${$_('attachment.download')}: ${item.attachment.filename}`} aria-label={`${$_('attachment.download')}: ${item.attachment.filename}`} data-native-action="attachment.save" disabled={busy(item)} onclick={()=>saveItem(item)}>
+                title={`${$_('attachment.download')}: ${item.name}`} aria-label={`${$_('attachment.download')}: ${item.name}`} data-native-action="attachment.save" disabled={busy(item)} onclick={()=>saveItem(item)}>
                 <Icon icon="lucide:download" class="h-3.5 w-3.5" />
               </button>
             </div>
@@ -253,11 +254,11 @@
         {#each items as item (item.key)}
           <li data-native-row tabindex="-1" class="flex min-w-0 items-center gap-2 rounded-md border border-border bg-muted/20 p-2">
             <Icon icon={getFileIcon(item.attachment.contentType)} class="h-5 w-5 shrink-0 text-primary" />
-            <div class="min-w-0 flex-1"><span class="block break-all text-sm">{item.attachment.filename}</span><span class="text-xs text-muted-foreground">{formatSize(item.attachment.size)} {item.attachment.isInline?$_('attachment.inline'):''}</span></div>
+            <div class="min-w-0 flex-1"><span class="block break-all text-sm">{item.name}</span><span class="text-xs text-muted-foreground">{formatSize(item.attachment.size)} {item.attachment.isInline?$_('attachment.inline'):''}</span></div>
             <button type="button" onkeydown={(event) => event.stopPropagation()} class="shrink-0 rounded-md p-2 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              aria-label={`${$_('attachment.open')}: ${item.attachment.filename}`} title={$_('attachment.open')} data-native-action="attachment.open" disabled={busy(item)} onclick={()=>openItem(item)}><Icon icon={busy(item)?'lucide:loader-circle':'lucide:external-link'} class="h-4 w-4" /></button>
+              aria-label={`${$_('attachment.open')}: ${item.name}`} title={$_('attachment.open')} data-native-action="attachment.open" disabled={busy(item)} onclick={()=>openItem(item)}><Icon icon={busy(item)?'lucide:loader-circle':'lucide:external-link'} class="h-4 w-4" /></button>
             <button type="button" onkeydown={(event) => event.stopPropagation()} class="shrink-0 rounded-md p-2 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              aria-label={`${$_('attachment.download')}: ${item.attachment.filename}`} title={$_('attachment.download')} data-native-action="attachment.save" disabled={busy(item)} onclick={()=>saveItem(item)}><Icon icon="lucide:download" class="h-4 w-4" /></button>
+              aria-label={`${$_('attachment.download')}: ${item.name}`} title={$_('attachment.download')} data-native-action="attachment.save" disabled={busy(item)} onclick={()=>saveItem(item)}><Icon icon="lucide:download" class="h-4 w-4" /></button>
           </li>
         {/each}
       </ul>

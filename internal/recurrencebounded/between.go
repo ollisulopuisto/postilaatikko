@@ -11,6 +11,9 @@ import (
 	"time"
 )
 
+// ErrInstances means that more occurrences fit the asked range than the caller takes.
+var ErrInstances = errors.New("recurrence instance budget exceeded")
+
 // Between expands an existing parsed recurrence set inclusively. Budgets are
 // shared by the caller across events. Errors return no partial occurrence list.
 func Between(ctx context.Context, set *upstream.Set, from, to time.Time, maxInstances int, budget *int) ([]time.Time, error) {
@@ -73,7 +76,7 @@ func Between(ctx context.Context, set *upstream.Set, from, to time.Time, maxInst
 			return nil
 		}
 		if len(out) >= maxInstances {
-			return errors.New("recurrence instance budget exceeded")
+			return ErrInstances
 		}
 		out = append(out, d)
 		return nil

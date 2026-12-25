@@ -17,6 +17,7 @@ import (
 
 	coreapi "github.com/ollisulopuisto/postilaatikko/internal/core/api/v1"
 	"github.com/ollisulopuisto/postilaatikko/internal/kit/davutil"
+	"github.com/ollisulopuisto/postilaatikko/internal/logging"
 )
 
 // caldavProvider — Provider impl for SourceTypeCalDAV.
@@ -171,7 +172,11 @@ func (p caldavProvider) SyncCalendar(ctx context.Context, src Source, cal Calend
 			alarmWindow := now.Add(7 * 24 * time.Hour)
 			instances, expErr := ExpandInRange(ev, srv.parsed.Overrides, now, alarmWindow)
 			if expErr != nil {
-				return fmt.Errorf("expand for alarms: %w", expErr)
+				// No reminders for an event that cannot be laid out, but the
+				// rest of the calendar still has to arrive.
+				log := logging.WithComponent("calendar")
+				log.Warn().Err(expErr).Str("event", eventID).Msg("Skipping reminders of an event")
+				continue
 			}
 			alarms, aerr := ExtractAlarms(ev, srv.parsed.Overrides, instances)
 			if aerr != nil {

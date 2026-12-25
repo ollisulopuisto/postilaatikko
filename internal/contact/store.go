@@ -133,6 +133,26 @@ func (s *Store) Search(query string, limit int) ([]*Contact, error) {
 	return merged, nil
 }
 
+// Both read the newest matching messages. The first reads every match and sorts
+// them, which is right for a rare word. A common one, such as the owner's own
+// name, matches most of the mailbox: the second walks the date index from the
+// newest and reads only the messages it returns.
+const (
+	fewCandidatesSQL = `
+		SELECT m.from_name, m.from_email, m.to_list, m.cc_list, m.date
+		FROM messages_fts
+		JOIN messages m ON m.rowid = messages_fts.rowid
+		WHERE messages_fts MATCH ? AND COALESCE(m.is_deleted, 0) = 0
+		ORDER BY m.date DESC
+		LIMIT ?`
+	manyCandidatesSQL = `
+		SELECT m.from_name, m.from_email, m.to_list, m.cc_list, m.date
+		FROM messages m INDEXED BY idx_messages_date
+		WHERE m.rowid IN (SELECT rowid FROM messages_fts WHERE messages_fts MATCH ?) AND COALESCE(m.is_deleted, 0) = 0
+		ORDER BY m.date DESC
+		LIMIT ?`
+)
+
 // searchMessageParticipants finds recipient suggestions in already-synced message
 // headers. It reads only envelope fields, never bodies or attachments. FTS narrows
 // the search to a bounded set of candidate messages before their address lists are
@@ -155,17 +175,19 @@ func (s *Store) searchMessageParticipants(query string, limit int) ([]*Contact, 
 	if token.Len() < 2 {
 		return nil, nil
 	}
-	ftsQuery := `from_email : "` + token.String() + `"* OR from_name : "` + token.String() + `"* OR to_list : "` + token.String() + `"* OR cc_list : "` + token.String() + `"*`
+	ftsQuery := `{from_email from_name to_list cc_list} : "` + token.String() + `"*`
 
 	const candidateLimit = 200
-	rows, err := s.db.Query(`
-		SELECT m.from_name, m.from_email, m.to_list, m.cc_list, m.date
-		FROM messages_fts
-		JOIN messages m ON m.rowid = messages_fts.rowid
-		WHERE messages_fts MATCH ? AND COALESCE(m.is_deleted, 0) = 0
-		ORDER BY m.date DESC
-		LIMIT ?
-	`, ftsQuery, candidateLimit)
+	var matches int
+	if err := s.db.QueryRow(`SELECT COUNT(*) FROM (SELECT 1 FROM messages_fts WHERE messages_fts MATCH ? LIMIT ?)`,
+		ftsQuery, 2*candidateLimit+1).Scan(&matches); err != nil {
+		return nil, fmt.Errorf("count message headers for recipients: %w", err)
+	}
+	candidates := fewCandidatesSQL
+	if matches > 2*candidateLimit {
+		candidates = manyCandidatesSQL
+	}
+	rows, err := s.db.Query(candidates, ftsQuery, candidateLimit)
 	if err != nil {
 		return nil, fmt.Errorf("search message headers for recipients: %w", err)
 	}

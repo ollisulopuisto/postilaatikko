@@ -121,6 +121,9 @@ func TestIsBlockedIP(t *testing.T) {
 		"::ffff:127.0.0.1", "::ffff:10.0.0.5", "::ffff:192.168.1.1",
 		"::ffff:169.254.169.254", "::ffff:100.64.0.1",
 		"64:ff9b::7f00:1", "64:ff9b:1::a00:1", "2002:7f00:1::", "2001::1",
+		// "This network", reserved, protocol assignments, old site-local and
+		// IPv4-compatible addresses: some systems route them to themselves.
+		"0.1.2.3", "240.0.0.1", "255.255.255.255", "192.0.0.8", "fec0::1", "::127.0.0.1", "::10.0.0.5",
 	}
 	for _, s := range blocked {
 		if !IsBlockedIP(netip.MustParseAddr(s)) {

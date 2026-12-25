@@ -25,6 +25,7 @@ import (
 	automationclient "github.com/ollisulopuisto/postilaatikko/internal/automation/client"
 	v1 "github.com/ollisulopuisto/postilaatikko/internal/automation/v1"
 	"github.com/ollisulopuisto/postilaatikko/internal/database"
+	"github.com/ollisulopuisto/postilaatikko/internal/email/replycontent"
 	"github.com/ollisulopuisto/postilaatikko/internal/folder"
 	"github.com/ollisulopuisto/postilaatikko/internal/keyring"
 	"github.com/ollisulopuisto/postilaatikko/internal/mailfilter"
@@ -115,6 +116,7 @@ type mailboxServiceConnector struct {
 	keyring            mailboxSecretStore
 	credential         *desktopMailboxCredential
 	client             *automationclient.Client
+	statusMemo         *statusMemo // nil without a remote client
 	searchMu           sync.Mutex
 	actionEventSyncMu  sync.Mutex
 	searches           map[string]activeMailboxSearch
@@ -233,6 +235,10 @@ func (c *mailboxServiceConnector) getClient() (*automationclient.Client, error) 
 			}
 		}
 		c.credential = &credential
+		if remote {
+			c.connectRemoteLocked(endpoint, &credential)
+			return c.client, nil
+		}
 		c.client = newMailboxAPIClientAtWithTimeout(endpoint, credential.Token, mailboxRequestTimeoutFor(endpoint), c.transportForLocked(&credential))
 		return c.client, nil
 	} else if !errors.Is(err, keyring.ErrCredentialNotFound) {
@@ -298,7 +304,16 @@ func (c *mailboxServiceConnector) setRemoteCredential(endpoint string, credentia
 	c.endpoint = endpoint
 	c.sendLaterProbe.Reset()
 	c.credential = &credential
-	c.client = newMailboxAPIClientAtWithTimeout(endpoint, credential.Token, mailboxRemoteAPIRequestTimeout, c.transportForLocked(&credential))
+	c.connectRemoteLocked(endpoint, &credential)
+}
+
+// connectRemoteLocked makes the client for a remote helper together with its
+// status memo. Callers hold c.mu.
+func (c *mailboxServiceConnector) connectRemoteLocked(endpoint string, credential *desktopMailboxCredential) {
+	memo := &statusMemo{}
+	c.client = newMailboxAPIClientAtWithTimeout(endpoint, credential.Token, mailboxRemoteAPIRequestTimeout, memo.watch(c.transportForLocked(credential)))
+	memo.client = c.client
+	c.statusMemo = memo
 }
 
 func (c *mailboxServiceConnector) setEndpoint(endpoint string) {
@@ -307,6 +322,7 @@ func (c *mailboxServiceConnector) setEndpoint(endpoint string) {
 	c.endpoint = endpoint
 	c.sendLaterProbe.Reset()
 	c.client = nil
+	c.statusMemo = nil
 	c.credential = nil
 }
 
@@ -322,6 +338,7 @@ func (c *mailboxServiceConnector) clearCredential(endpoint string) error {
 	c.sendLaterProbe.Reset()
 	c.credential = nil
 	c.client = nil
+	c.statusMemo = nil
 	return nil
 }
 
@@ -390,10 +407,13 @@ func (c *mailboxServiceConnector) status(ctx context.Context) MailboxServiceStat
 		return MailboxServiceStatus{ErrorCode: "credential_unavailable", Message: "Desktop service credentials are unavailable."}
 	}
 	c.mu.Lock()
-	credential := c.credential
+	credential, memo := c.credential, c.statusMemo
 	c.mu.Unlock()
 	if credential == nil {
 		return MailboxServiceStatus{ErrorCode: "credential_unavailable", Message: "Desktop service credentials are unavailable."}
+	}
+	if memo != nil && memo.client == client {
+		return memo.get(ctx, func(ctx context.Context) MailboxServiceStatus { return c.askStatus(ctx, client) })
 	}
 	if !c.isRemote() {
 		grant, err := automation.NewSQLiteTokenStore(c.db).GetGrant(credential.Token)
@@ -404,6 +424,11 @@ func (c *mailboxServiceConnector) status(ctx context.Context) MailboxServiceStat
 			return MailboxServiceStatus{ErrorCode: "credential_unavailable", Message: "Desktop service credentials are unavailable."}
 		}
 	}
+	return c.askStatus(ctx, client)
+}
+
+// askStatus asks the helper which version it speaks and what it allows.
+func (c *mailboxServiceConnector) askStatus(ctx context.Context, client *automationclient.Client) MailboxServiceStatus {
 	statusTimeout := 2 * time.Second
 	if c.isRemote() {
 		statusTimeout = mailboxRemoteAPIRequestTimeout
@@ -413,7 +438,7 @@ func (c *mailboxServiceConnector) status(ctx context.Context) MailboxServiceStat
 	capabilities, err := c.getCapabilities(statusCtx, client)
 	if err != nil {
 		if c.isRemote() {
-			return MailboxServiceStatus{ErrorCode: "remote_unavailable", Message: "The configured remote mailbox service is not reachable or did not authorize this device."}
+			return remoteStatusUnavailable
 		}
 		return MailboxServiceStatus{ErrorCode: "service_unavailable", Message: "The local mailbox service is not reachable."}
 	}
@@ -503,33 +528,39 @@ func (c *mailboxServiceConnector) fetchMessageBody(ctx context.Context, accountI
 	return err
 }
 
-func (c *mailboxServiceConnector) readMessageBody(ctx context.Context, accountID, messageID string) (*message.Message, error) {
+// readMessageBody downloads a text if the helper does not have it, and returns
+// the message with its text and the split of the text.
+func (c *mailboxServiceConnector) readMessageBody(ctx context.Context, accountID, messageID string) (*message.Message, *replycontent.Result, error) {
 	client, err := c.getClient()
 	if err != nil {
-		return nil, err
-	}
-	msg, err := client.GetMessage(ctx, accountID, messageID)
-	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	body, err := client.ReadBody(ctx, v1.BodyReadRequest{
 		Ref:             v1.MessageRef{AccountID: accountID, MessageID: messageID},
 		Mode:            v1.FetchExplicit,
 		IncludeOriginal: true,
+		IncludeMessage:  true,
 	})
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	if msg == nil || body == nil || body.Original == nil {
-		return nil, errors.New("mailbox service returned no original message body")
+	if body == nil {
+		return nil, nil, errors.New("mailbox service returned no original message body")
 	}
-	msg.BodyText = body.Original.Text
-	msg.BodyHTML = body.Original.HTML
-	msg.BodyFetched = body.ContentState == views.ContentCached
-	if !msg.BodyFetched {
-		return nil, fmt.Errorf("mailbox service body state is %s", body.ContentState)
+	if body.ContentState != views.ContentCached {
+		return nil, nil, fmt.Errorf("mailbox service body state is %s", body.ContentState)
 	}
-	return msg, nil
+	msg := body.Message
+	if msg == nil { // an older helper
+		if msg, err = client.GetMessage(ctx, accountID, messageID); err != nil {
+			return nil, nil, err
+		}
+	}
+	if msg == nil || body.Original == nil {
+		return nil, nil, errors.New("mailbox service returned no original message body")
+	}
+	msg.BodyText, msg.BodyHTML, msg.BodyFetched = body.Original.Text, body.Original.HTML, true
+	return msg, body.Extracted, nil
 }
 
 func (c *mailboxServiceConnector) listConversations(ctx context.Context, req v1.ConversationListRequest) (*v1.ConversationListPage, error) {
@@ -672,7 +703,7 @@ func (c *mailboxServiceConnector) mutateAction(ctx context.Context, req v1.Actio
 		c.mu.Lock()
 		credential := c.credential
 		endpoint := c.endpoint
-		transport := c.transportForLocked(credential)
+		transport := c.statusMemo.watch(c.transportForLocked(credential))
 		c.mu.Unlock()
 		if credential == nil || credential.Token == "" {
 			return nil, errDesktopMailboxAuthorizationRequired
@@ -743,12 +774,35 @@ func (c *mailboxServiceConnector) undoHistory(ctx context.Context, limit int) ([
 	return client.GetUndoHistory(ctx, limit)
 }
 
+// namedMessages lets operations.Resolve check the form of a target whose
+// messages only the helper can look up.
+type namedMessages []operations.MessageRef
+
+func (n namedMessages) GetByIDs([]string) ([]*message.Message, error) {
+	items := make([]*message.Message, len(n))
+	for i, ref := range n {
+		items[i] = &message.Message{ID: ref.MessageID, AccountID: ref.AccountID}
+	}
+	return items, nil
+}
+
+func (namedMessages) GetMessageIDsInThread(string, string) ([]string, error) {
+	return nil, errors.New("only the helper can look up a thread")
+}
+
 func (c *mailboxServiceConnector) resolveActionTarget(ctx context.Context, target operations.Target) ([]string, error) {
 	client, err := c.getClient()
 	if err != nil {
 		return nil, err
 	}
-	refs, err := client.ResolveActionTarget(ctx, target)
+	refs := target.Messages
+	if c.isRemote() && target.Kind != operations.TargetThread {
+		// The action route checks that these messages exist in these accounts
+		// before it changes anything, so asking first only adds a trip.
+		_, err = operations.Resolve(target, namedMessages(refs))
+	} else {
+		refs, err = client.ResolveActionTarget(ctx, target)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -1368,6 +1422,7 @@ func (a *App) GetMailboxServiceStatus() MailboxServiceStatus {
 	if ctx == nil {
 		ctx = context.Background()
 	}
+	a.mailboxService.forgetStatus() // the settings show how it is now
 	return a.mailboxService.status(ctx)
 }
 

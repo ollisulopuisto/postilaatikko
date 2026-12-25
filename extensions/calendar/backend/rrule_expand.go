@@ -2,6 +2,7 @@ package backend
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"sort"
 	"strings"
@@ -17,10 +18,20 @@ import (
 // RECURRENCE-ID overrides REPLACE the matching default-expanded instance
 // (matched by occurrence start time = override's RECURRENCE-ID).
 //
-// Returns instances sorted by InstanceStartUnix ASC.
+// Returns instances sorted by InstanceStartUnix ASC. The rule comes from the
+// calendar's server, or from a stranger's invitation, so the work has a limit:
+// an event that needs more is an error.
 func ExpandInRange(ev Event, overrides []EventOverride, from, to time.Time) ([]EventInstance, error) {
-	return expandInRange(context.Background(), ev, overrides, from, to, 0, nil)
+	iterations := maxLocalIterations
+	return expandInRange(context.Background(), ev, overrides, from, to, maxLocalInstances, &iterations)
 }
+
+const (
+	// Enough for an hourly event over a year on screen, begun 20 years ago.
+	// This much work takes about 30 ms.
+	maxLocalInstances  = 10_000
+	maxLocalIterations = 1_500_000
+)
 
 // ExpandInRangeBounded caps returned instances and iterator work for authenticated
 // remote reads. Exceeding a bound returns an error, never a misleading partial list.
@@ -28,8 +39,25 @@ func ExpandInRangeBounded(ctx context.Context, ev Event, overrides []EventOverri
 	if ctx == nil || maxInstances < 1 || maxIterations < 1 {
 		return nil, fmt.Errorf("bounded recurrence requires context and positive limits")
 	}
-	return expandInRange(ctx, ev, overrides, from, to, maxInstances, &maxIterations)
+	return expandForRemote(ctx, ev, overrides, from, to, maxInstances, &maxIterations)
 }
+
+var errInputBudget = errors.New("recurrence input budget exceeded")
+
+// everyMinute tells a rule no calendar app makes: an event each minute or second.
+func everyMinute(rule string) bool {
+	rule = strings.ToUpper(rule)
+	return strings.Contains(rule, "FREQ=MINUTELY") || strings.Contains(rule, "FREQ=SECONDLY")
+}
+
+// expandForRemote also limits the size of the stored event.
+func expandForRemote(ctx context.Context, ev Event, overrides []EventOverride, from, to time.Time, maxInstances int, remainingIterations *int) ([]EventInstance, error) {
+	if ev.RRuleText != "" && (len(ev.ICSBlob) > 1024*1024 || len(overrides) > 1000) {
+		return nil, errInputBudget
+	}
+	return expandInRange(ctx, ev, overrides, from, to, maxInstances, remainingIterations)
+}
+
 func expandInRange(ctx context.Context, ev Event, overrides []EventOverride, from, to time.Time, maxInstances int, remainingIterations *int) ([]EventInstance, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -53,9 +81,6 @@ func expandInRange(ctx context.Context, ev Event, overrides []EventOverride, fro
 		}}, nil
 	}
 
-	if remainingIterations != nil && (len(ev.ICSBlob) > 1024*1024 || len(overrides) > 1000) {
-		return nil, fmt.Errorf("recurrence input budget exceeded")
-	}
 	// Recurring: re-parse the master ICS blob, run RecurrenceSet,
 	// generate the occurrence list in window, then apply overrides.
 	loc := resolveLocation(ev.TZName)
@@ -90,11 +115,9 @@ func expandInRange(ctx context.Context, ev Event, overrides []EventOverride, fro
 	// entire calendar. Split multi-value props into single-value props first.
 	splitMultiValueDateLists(masterEv)
 
-	if remainingIterations != nil {
-		for _, prop := range masterEv.Props.Values(ical.PropRecurrenceRule) {
-			if err := recurrencebounded.ValidateRuleText(prop.Value); err != nil {
-				return nil, err
-			}
+	for _, prop := range masterEv.Props.Values(ical.PropRecurrenceRule) {
+		if err := recurrencebounded.ValidateRuleText(prop.Value); err != nil {
+			return nil, err
 		}
 	}
 	set, err := masterEv.RecurrenceSet(loc)
@@ -105,14 +128,9 @@ func expandInRange(ctx context.Context, ev Event, overrides []EventOverride, fro
 	if set == nil {
 		return nil, fmt.Errorf("rrule_expand: missing recurrence set")
 	}
-	var occurrences []time.Time
-	if remainingIterations == nil {
-		occurrences = set.Between(from, to, true)
-	} else {
-		occurrences, err = recurrencebounded.Between(ctx, set, from, to, maxInstances, remainingIterations)
-		if err != nil {
-			return nil, err
-		}
+	occurrences, err := recurrencebounded.Between(ctx, set, from, to, maxInstances, remainingIterations)
+	if err != nil {
+		return nil, err
 	}
 
 	// Index overrides by their RECURRENCE-ID for O(1) lookup. Multiple

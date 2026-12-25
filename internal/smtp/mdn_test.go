@@ -77,9 +77,14 @@ func TestBuildMDN_RecipientParsed(t *testing.T) {
 		t.Error("well-formed Original-Message-ID dropped")
 	}
 
-	for _, bad := range []string{"a@x.test>\r\nX: y <", "a@x.test, b@y.test", "", "not an address"} {
+	// The last two are one address with a quoted local part; without its quotes
+	// it reads as two recipients, or as an SMTP parameter.
+	for _, bad := range []string{"a@x.test>\r\nX: y <", "a@x.test, b@y.test", "", "not an address", `"a@x.test, b"@y.test`, `"a> SIZE=1"@y.test`} {
 		if _, err := BuildMDN(mdnFixture("s", bad), "Me", "me@y.test", MDNDisplayed); err == nil {
 			t.Errorf("BuildMDN accepted receipt address %q", bad)
+		}
+		if got, err := ParseReceiptRecipient(bad); err == nil {
+			t.Errorf("ParseReceiptRecipient(%q) = %q", bad, got)
 		}
 	}
 

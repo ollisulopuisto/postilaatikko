@@ -98,6 +98,7 @@ The helper mounts provider-aware search and account-qualified thread/body reads:
   - `"includeContents": true` adds `contents`: the already downloaded messages with their text and its split (`extracted`), newest first, at most 512 KiB of text. Nothing is downloaded. Messages left out (not downloaded, encrypted, over the limit) are read with `/v1/messages/body`.
 - `POST /v1/messages/body` (Requires `mail.read`; explicit fetch requires `mail.body.fetch`)
   - Request body: `{ "ref": { "accountId": "acc-1", "messageId": "msg-1" }, "mode": "fetch", "includeOriginal": true }`
+  - `"includeMessage": true` adds `message`: the message's other fields as they are after the download, without its text.
 - Cached-only body reads never fetch provider content. Requesting `mode: "fetch"` is the only path that downloads an unfetched message body.
 
 ### 4. Contract routes not mounted by the helper yet

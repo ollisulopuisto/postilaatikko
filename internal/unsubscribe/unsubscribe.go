@@ -97,6 +97,11 @@ func parseMail(u *url.URL) Way {
 	if err != nil {
 		return Way{}
 	}
+	// A quoted name has lost its quotes here: `"a@x, b"@y` would read as two
+	// recipients. No list uses one.
+	if (&mail.Address{Address: address.Address}).String() != "<"+address.Address+">" {
+		return Way{}
+	}
 	q := u.Query()
 	way := Way{Kind: Mail, Address: address.Address, Subject: strings.Join(strings.Fields(q.Get("subject")), " "), Body: q.Get("body")}
 	if way.Subject == "" {
