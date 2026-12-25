@@ -12,12 +12,14 @@
     children?: Snippet
     /** Prevent focus from returning to trigger element on close */
     preventCloseAutoFocus?: boolean
+    /** Runs as the dialog opens. Call e.preventDefault() to choose the focus yourself. */
+    onOpenAutoFocus?: (e: Event) => void
     /** Handler for clicks/touches outside the dialog. Call e.preventDefault()
      *  to prevent the dialog from closing on outside interaction. */
     onInteractOutside?: (e: Event) => void
   }
 
-  let { class: className, style, children, preventCloseAutoFocus = false, onInteractOutside }: Props = $props()
+  let { class: className, style, children, preventCloseAutoFocus = false, onOpenAutoFocus, onInteractOutside }: Props = $props()
 
   function handleCloseAutoFocus(e: Event) {
     if (preventCloseAutoFocus) {
@@ -31,6 +33,7 @@
   <div class="fixed inset-0 z-50 flex items-center justify-center pointer-events-none">
     <DialogPrimitive.Content
       {style}
+      {onOpenAutoFocus}
       onCloseAutoFocus={handleCloseAutoFocus}
       onInteractOutside={onInteractOutside}
       class={cn(

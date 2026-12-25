@@ -57,20 +57,12 @@
     deletingAccount = null
   }
 
-  async function moveUp(index: number) {
-    if (index <= 0) return
-    const ids = accountStore.accounts.map(a => a.account.id)
-    // Swap with previous
-    ;[ids[index - 1], ids[index]] = [ids[index], ids[index - 1]]
-    await accountStore.reorderAccounts(ids)
-  }
-
-  async function moveDown(index: number) {
-    if (index >= accountStore.accounts.length - 1) return
-    const ids = accountStore.accounts.map(a => a.account.id)
-    // Swap with next
-    ;[ids[index], ids[index + 1]] = [ids[index + 1], ids[index]]
-    await accountStore.reorderAccounts(ids)
+  // Swaps two rows. Shared mailboxes have no row, so a row's number is not its
+  // place among all the accounts.
+  async function move(index: number, step: 1 | -1) {
+    const [one, other] = [regularAccounts[index], regularAccounts[index + step]].map(item => item?.account.id)
+    if (!one || !other) return
+    await accountStore.reorderAccounts(accountStore.accounts.map(({ account: { id } }) => id === one ? other : id === other ? one : id))
   }
 </script>
 
@@ -91,9 +83,9 @@
           ></div>
 
           <!-- Account info -->
-          <div class="flex-1 min-w-0">
-            <div class="font-medium text-sm truncate">{acc.name}</div>
-            <div class="text-xs text-muted-foreground truncate">{acc.email}</div>
+          <div class="flex min-w-0 flex-1 items-baseline gap-2">
+            <span class="max-w-[60%] shrink-0 truncate text-sm font-medium">{acc.name}</span>
+            <span class="truncate text-xs text-muted-foreground">{acc.email}</span>
           </div>
 
           <!-- Up/Down buttons -->
@@ -102,7 +94,7 @@
               size="icon"
               variant="ghost"
               class="h-7 w-7"
-              onclick={() => moveUp(index)}
+              onclick={() => move(index, -1)}
               disabled={index === 0}
               title={$_('settingsAccounts.moveUp')}
             >
@@ -112,8 +104,8 @@
               size="icon"
               variant="ghost"
               class="h-7 w-7"
-              onclick={() => moveDown(index)}
-              disabled={index === accountStore.accounts.length - 1}
+              onclick={() => move(index, 1)}
+              disabled={index === regularAccounts.length - 1}
               title={$_('settingsAccounts.moveDown')}
             >
               <Icon icon="lucide:chevron-down" class="w-4 h-4" />
@@ -156,9 +148,11 @@
 </SettingsRow>
 <hr />
 <SettingsRow id="mailService" label={$_('settingsPanes.mailFrom')}>
-  <!-- Asked anew after the sheet closes: the answer may have changed there. -->
-  {#key serviceOpen}<MailboxServiceSummary />{/key}
-  <Button variant="outline" size="sm" onclick={() => { serviceOpen = true }}>{$_('settingsPanes.changeService')}</Button>
+  <div class="settings-line">
+    <!-- Asked anew after the sheet closes: the answer may have changed there. -->
+    {#key serviceOpen}<MailboxServiceSummary short />{/key}
+    <Button variant="outline" size="sm" onclick={() => { serviceOpen = true }}>{$_('settingsPanes.changeService')}</Button>
+  </div>
 </SettingsRow>
 
 <SettingsSheet bind:open={credentialsOpen} title={$_('oauthCreds.title')}>

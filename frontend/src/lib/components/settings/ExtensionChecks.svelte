@@ -69,7 +69,7 @@
   <div class="flex items-center gap-3">
     <SettingsCheck label={$_(`settingsPanes.app_${ext.id}`, { default: ext.name })} checked={ext.enabled} disabled={togglingId !== null} onchange={() => void toggle(ext)} />
     {#if ext.enabled}
-      <Button variant="outline" size="sm" class="h-7" aria-label={`${$_('settings.extensionsEditSettings')}: ${ext.name}`} onclick={() => openExtensionSettings(ext.id)}>{$_('settingsPanes.appSettings')}</Button>
+      <Button variant="outline" size="sm" class="h-7 px-2.5 text-[13px]" aria-label={`${$_('settings.extensionsEditSettings')}: ${ext.name}`} onclick={() => openExtensionSettings(ext.id)}>{$_('settingsPanes.appSettings')}</Button>
     {/if}
   </div>
 {/each}

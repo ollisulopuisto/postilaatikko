@@ -82,7 +82,7 @@
     <div class="settings-table">
       {#each preferences.rules as rule (rule.id)}
         <div class="flex flex-wrap items-center gap-2">
-          <select class="min-w-24 rounded-md border border-input bg-background px-2 py-1.5 text-sm" value={rule.action} onchange={(event) => updateRule(rule.id, { action: (event.currentTarget as HTMLSelectElement).value as Rule['action'] })} disabled={saving} aria-label={$_('settingsGeneral.notificationAction')}>
+          <select class="settings-select" value={rule.action} onchange={(event) => updateRule(rule.id, { action: (event.currentTarget as HTMLSelectElement).value as Rule['action'] })} disabled={saving} aria-label={$_('settingsGeneral.notificationAction')}>
             <option value="mute">{$_('settingsGeneral.notificationMute')}</option>
             <option value="notify">{$_('settingsGeneral.notificationAllow')}</option>
           </select>
@@ -98,15 +98,15 @@
   {/if}
   {#if adding}
     <form class="mt-2 flex flex-wrap gap-2" onsubmit={addRule}>
-      <select class="rounded-md border border-input bg-background px-2 py-1.5 text-sm" bind:value={action} aria-label={$_('settingsGeneral.notificationAction')} disabled={!loaded || saving}>
+      <select class="settings-select" bind:value={action} aria-label={$_('settingsGeneral.notificationAction')} disabled={!loaded || saving}>
         <option value="mute">{$_('settingsGeneral.notificationMute')}</option>
         <option value="notify">{$_('settingsGeneral.notificationAllow')}</option>
       </select>
-      <select class="rounded-md border border-input bg-background px-2 py-1.5 text-sm" bind:value={scope} aria-label={$_('settingsGeneral.notificationMatchType')} disabled={!loaded || saving}>
+      <select class="settings-select" bind:value={scope} aria-label={$_('settingsGeneral.notificationMatchType')} disabled={!loaded || saving}>
         <option value="sender">{$_('settingsGeneral.notificationSender')}</option>
         <option value="domain">{$_('settingsGeneral.notificationDomain')}</option>
       </select>
-      <input class="min-w-40 flex-1 rounded-md border border-input bg-background px-3 py-1.5 text-sm" bind:value={match} aria-label={$_('settingsGeneral.notificationMatchValue')} placeholder={scope === 'sender' ? $_('settingsGeneral.notificationEmailPlaceholder') : $_('settingsGeneral.notificationDomainPlaceholder')} disabled={!loaded || saving} />
+      <input class="settings-search min-w-40 flex-1" bind:value={match} aria-label={$_('settingsGeneral.notificationMatchValue')} placeholder={scope === 'sender' ? $_('settingsGeneral.notificationEmailPlaceholder') : $_('settingsGeneral.notificationDomainPlaceholder')} disabled={!loaded || saving} />
       <button type="submit" class="inline-flex items-center gap-1 rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground disabled:opacity-50" disabled={!loaded || saving || !match.trim()}>
         <Icon icon="lucide:plus" class="h-4 w-4" />{$_('settingsGeneral.notificationAddRule')}
       </button>

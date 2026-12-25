@@ -3041,7 +3041,7 @@
 <!-- Spellcheck right-click suggestion menu (composer) -->
 <SpellSuggestionMenu />
 
-<!-- Per-extension settings dialog dispatcher (Settings → Extensions → Edit) -->
+<!-- Per-extension settings dialog dispatcher (Settings → General, Settings… beside the extension) -->
 <ExtensionSettingsDialog />
 
 <!-- Keyboard shortcuts overlay (`?`, sidebar entry). Mounted only while open

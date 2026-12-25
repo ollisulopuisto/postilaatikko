@@ -98,7 +98,7 @@ type ExtensionInfo struct {
 // Iterates all known first-party extensions (a.knownExtensions, populated at
 // Startup), pulls each manifest, and pairs it with the current enable state.
 //
-// Used by Settings → Extensions tab to render the "Core extensions" list with
+// Used by Settings → General to render the "Core extensions" list with
 // a per-row toggle. Order matches a.knownExtensions slice order.
 func (a *App) ListExtensions() ([]ExtensionInfo, error) {
 	out := make([]ExtensionInfo, 0, len(a.knownExtensions))

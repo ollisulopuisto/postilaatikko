@@ -128,5 +128,5 @@ uv tool install git+https://github.com/ollisulopuisto/punakyna</code>
   {/each}
 </SettingsSheet>
 <SettingsSheet bind:open={wordsOpen} title={$_('spellcheck.addedWords')}>
-  <SpellWordList title={$_('spellcheck.addedWords')} words={getSpellcheckCustomWords()} emptyText={$_('spellcheck.noAddedWords')} removeLabel={$_('spellcheck.removeWord')} onRemove={removeCustomWord} />
+  <SpellWordList words={getSpellcheckCustomWords()} emptyText={$_('spellcheck.noAddedWords')} removeLabel={$_('spellcheck.removeWord')} onRemove={removeCustomWord} />
 </SettingsSheet>

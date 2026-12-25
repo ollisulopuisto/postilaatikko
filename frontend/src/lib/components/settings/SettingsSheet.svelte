@@ -15,7 +15,7 @@
 </script>
 
 <Dialog.Root bind:open>
-  <Dialog.Content class="settings-sheet max-w-xl" onInteractOutside={event => event.preventDefault()}>
+  <Dialog.Content class="settings-sheet max-w-xl bg-[var(--surface-panel)]" onInteractOutside={event => event.preventDefault()}>
     <Dialog.Header>
       <Dialog.Title>{title}</Dialog.Title>
       <Dialog.Description class="sr-only">{title}</Dialog.Description>

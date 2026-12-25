@@ -1649,7 +1649,7 @@
       "providerMicrosoft": "Microsoft",
       "loadFailed": "Failed to load accounts: {message}",
       "emptyHeading": "No {provider} accounts found.",
-      "emptyHint": "Add a {provider} account in Mail (Settings → Accounts) or Contacts (Settings → Contacts → Add source) first, then return here.",
+      "emptyHint": "Add a {provider} account in Mail (Settings → Accounts) or Contacts (Settings → Accounts → Contact sources) first, then return here.",
       "cancel": "Cancel",
       "continue": "Continue",
       "successToast": "Write access enabled for {name}",
@@ -2024,7 +2024,7 @@
     "suggestionReview": "Review filter",
     "suggestionDismiss": "Not now",
     "listDescription": "Rules run in this order. The first matching rule wins.",
-    "newFilter": "New filter",
+    "newFilter": "New filter…",
     "empty": "No filters yet. Create one from a message or start here.",
     "loadFailed": "Could not load filters",
     "moveUp": "Move up",
@@ -2173,7 +2173,8 @@
     "remoteHelp": "Accounts, sync and sending run on that machine. This desktop is a window onto it.",
     "localHelp": "Accounts, sync and sending run on this computer.",
     "connected": "Connected",
-    "disconnected": "Not connected"
+    "disconnected": "Not connected",
+    "thisComputer": "This computer"
   },
   "settingsPanes": {
     "general": "General",

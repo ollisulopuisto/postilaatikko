@@ -1649,7 +1649,7 @@
       "providerMicrosoft": "Microsoft",
       "loadFailed": "Tilien lataaminen epäonnistui: {message}",
       "emptyHeading": "Ei {provider}-tilejä löytynyt.",
-      "emptyHint": "Lisää ensin {provider}-tili sähköpostissa (Asetukset → Tilit) tai yhteystiedoissa (Asetukset → Yhteystiedot → Lisää lähde) ja palaa sitten tähän.",
+      "emptyHint": "Lisää ensin {provider}-tili sähköpostissa (Asetukset → Tilit) tai yhteystiedoissa (Asetukset → Tilit → Yhteystietojen lähteet) ja palaa sitten tähän.",
       "cancel": "Peruuta",
       "continue": "Jatka",
       "successToast": "Kirjoitusoikeus otettu käyttöön kohteelle {name}",
@@ -2024,7 +2024,7 @@
     "suggestionReview": "Tarkista suodatin",
     "suggestionDismiss": "Ei nyt",
     "listDescription": "Säännöt suoritetaan tässä järjestyksessä. Ensimmäinen täsmäävä sääntö suoritetaan.",
-    "newFilter": "Uusi suodatin",
+    "newFilter": "Uusi suodatin…",
     "empty": "Ei suodattimia. Luo suodatin viestistä tai aloita tästä.",
     "loadFailed": "Suodattimien lataaminen epäonnistui",
     "moveUp": "Siirrä ylemmäs",
@@ -2173,7 +2173,8 @@
     "remoteHelp": "Tilit, synkronointi ja lähetys hoidetaan sillä koneella. Tämä työpöytä on vain näkymä.",
     "localHelp": "Tilit, synkronointi ja lähetys hoidetaan tällä koneella.",
     "connected": "Yhdistetty",
-    "disconnected": "Ei yhteyttä"
+    "disconnected": "Ei yhteyttä",
+    "thisComputer": "Tämä tietokone"
   },
   "settingsPanes": {
     "general": "Yleiset",

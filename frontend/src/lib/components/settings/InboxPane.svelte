@@ -44,8 +44,8 @@
   <SettingsSelect id="settings-mark-as-read" value={String(settings.values.markAsReadDelay)} options={markAsReadOptions} onchange={value => void settings.change('markAsReadDelay', Number(value))} />
 </SettingsRow>
 <hr />
-<SettingsRow id="cards" label={$_('settingsPanes.cards')} help={$_('settingsPanes.cardsHelp')}>
-  <Button variant="outline" size="sm" onclick={() => { cardsOpen = true }}>{$_('settingsPanes.cardsButton')}</Button>
+<SettingsRow id="cards" label={$_('settingsPanes.cards')}>
+  <Button variant="outline" size="sm" title={$_('settingsPanes.cardsHelp')} onclick={() => { cardsOpen = true }}>{$_('settingsPanes.cardsButton')}</Button>
 </SettingsRow>
 <hr />
 <SettingsRow id="filters" label={$_('filters.title')} wide>

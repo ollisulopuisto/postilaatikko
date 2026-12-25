@@ -46,7 +46,7 @@
       "edit": "Muokkaa",
       "copyTooltip": "Kopioi napsauttamalla",
       "readonlyHint": "Vain luku",
-      "cardDAVReadOnlyNote": "Tämä lähde on vain luku -tilassa. Voit ottaa muokkauksen käyttöön valitsemalla Asetukset → Yhteystietolähteet, muokkaamalla tätä lähdettä ja ottamalla asetuksen ”Ota kirjoitusoikeus käyttöön” käyttöön.",
+      "cardDAVReadOnlyNote": "Tämä lähde on vain luku -tilassa. Voit ottaa muokkauksen käyttöön valitsemalla Asetukset → Tilit → Yhteystietojen lähteet, muokkaamalla tätä lähdettä ja ottamalla asetuksen ”Ota kirjoitusoikeus käyttöön” käyttöön.",
       "oauthReadOnlyNote": "Vain luku — kirjoitustuki Google- ja Microsoft-yhteystiedoille tulee tulevassa versiossa.",
       "labels": {
         "email": "Sähköposti",

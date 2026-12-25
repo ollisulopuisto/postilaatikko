@@ -93,6 +93,12 @@
     event.preventDefault()
     event.stopPropagation()
     choose(next.id)
+    void tick().then(focusPane)
+  }
+
+  // The arrow keys move between the panes from the start.
+  function focusPane() {
+    content?.querySelector<HTMLElement>('[role="tab"][data-state="active"]')?.focus()
   }
 
   function handleOpenChange(isOpen: boolean) {
@@ -106,7 +112,7 @@
 <svelte:window onkeydowncapture={windowKeys} />
 
 <Dialog.Root bind:open onOpenChange={handleOpenChange}>
-  <Dialog.Content class="settings-window" preventCloseAutoFocus onInteractOutside={event => event.preventDefault()}>
+  <Dialog.Content class="settings-window bg-[var(--surface-panel)]" onOpenAutoFocus={event => { event.preventDefault(); focusPane() }} preventCloseAutoFocus onInteractOutside={event => event.preventDefault()}>
     <div bind:this={content} class="contents">
       <div class="settings-title">
         <Dialog.Title>{$_(`settingsPanes.${pane}`)}</Dialog.Title>
@@ -114,9 +120,9 @@
         <input type="search" class="settings-search" value={query} placeholder={$_('settingsPanes.search')} aria-label={$_('settingsPanes.search')} oninput={event => search(event.currentTarget.value)} onkeydown={searchKeys} />
       </div>
       <Tabs.Root value={pane} onValueChange={value => choose(value as PaneID)} class="settings-body">
-        <Tabs.List class="settings-panes">
+        <Tabs.List class="settings-panes bg-transparent">
           {#each PANES as item (item.id)}
-            <Tabs.Trigger value={item.id} class="settings-pane-button">
+            <Tabs.Trigger value={item.id} class="settings-pane-button data-[state=active]:bg-[var(--surface-active)]">
               <Icon icon={item.icon} width="26" height="26" />
               <span>{$_(`settingsPanes.${item.id}`)}</span>
             </Tabs.Trigger>
