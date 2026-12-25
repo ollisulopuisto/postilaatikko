@@ -25,6 +25,7 @@ import (
 	automationclient "github.com/ollisulopuisto/postilaatikko/internal/automation/client"
 	v1 "github.com/ollisulopuisto/postilaatikko/internal/automation/v1"
 	"github.com/ollisulopuisto/postilaatikko/internal/database"
+	"github.com/ollisulopuisto/postilaatikko/internal/email/replycontent"
 	"github.com/ollisulopuisto/postilaatikko/internal/folder"
 	"github.com/ollisulopuisto/postilaatikko/internal/keyring"
 	"github.com/ollisulopuisto/postilaatikko/internal/mailfilter"
@@ -525,33 +526,39 @@ func (c *mailboxServiceConnector) fetchMessageBody(ctx context.Context, accountI
 	return err
 }
 
-func (c *mailboxServiceConnector) readMessageBody(ctx context.Context, accountID, messageID string) (*message.Message, error) {
+// readMessageBody downloads a text if the helper does not have it, and returns
+// the message with its text and the split of the text.
+func (c *mailboxServiceConnector) readMessageBody(ctx context.Context, accountID, messageID string) (*message.Message, *replycontent.Result, error) {
 	client, err := c.getClient()
 	if err != nil {
-		return nil, err
-	}
-	msg, err := client.GetMessage(ctx, accountID, messageID)
-	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	body, err := client.ReadBody(ctx, v1.BodyReadRequest{
 		Ref:             v1.MessageRef{AccountID: accountID, MessageID: messageID},
 		Mode:            v1.FetchExplicit,
 		IncludeOriginal: true,
+		IncludeMessage:  true,
 	})
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	if msg == nil || body == nil || body.Original == nil {
-		return nil, errors.New("mailbox service returned no original message body")
+	if body == nil {
+		return nil, nil, errors.New("mailbox service returned no original message body")
 	}
-	msg.BodyText = body.Original.Text
-	msg.BodyHTML = body.Original.HTML
-	msg.BodyFetched = body.ContentState == views.ContentCached
-	if !msg.BodyFetched {
-		return nil, fmt.Errorf("mailbox service body state is %s", body.ContentState)
+	if body.ContentState != views.ContentCached {
+		return nil, nil, fmt.Errorf("mailbox service body state is %s", body.ContentState)
 	}
-	return msg, nil
+	msg := body.Message
+	if msg == nil { // an older helper
+		if msg, err = client.GetMessage(ctx, accountID, messageID); err != nil {
+			return nil, nil, err
+		}
+	}
+	if msg == nil || body.Original == nil {
+		return nil, nil, errors.New("mailbox service returned no original message body")
+	}
+	msg.BodyText, msg.BodyHTML, msg.BodyFetched = body.Original.Text, body.Original.HTML, true
+	return msg, body.Extracted, nil
 }
 
 func (c *mailboxServiceConnector) listConversations(ctx context.Context, req v1.ConversationListRequest) (*v1.ConversationListPage, error) {

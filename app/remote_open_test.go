@@ -22,6 +22,7 @@ type openHelper struct {
 	mu         sync.Mutex
 	trips      []string
 	oldVersion bool
+	stored     bool // the helper has downloaded the text
 	text       string
 }
 
@@ -55,12 +56,19 @@ func (h *openHelper) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		data := v1.ThreadWithContents{ThreadView: views.ThreadView{Ref: req.Ref, MessageCount: 1, Messages: []views.ThreadMessage{{Ref: ref, FolderID: "folder-a", Matched: true, ContentState: views.ContentCached}}}}
-		if req.IncludeContents && !h.oldVersion {
+		if req.IncludeContents && !h.oldVersion && h.stored {
 			data.Contents = []v1.ThreadContent{{Message: &message.Message{ID: "message-a", AccountID: "account-a", FolderID: "elsewhere", BodyFetched: true, BodyText: h.text, ReadReceiptTo: "ask@example.test"}, Extracted: extracted}}
 		}
 		_ = json.NewEncoder(w).Encode(v1.Response[v1.ThreadWithContents]{Data: data})
 	case "/v1/messages/body":
-		_ = json.NewEncoder(w).Encode(v1.Response[v1.MessageBody]{Data: v1.MessageBody{Ref: ref, ContentState: views.ContentCached, Extracted: extracted, Original: &v1.OriginalBody{Text: h.text}}})
+		var req v1.BodyReadRequest
+		_ = json.NewDecoder(r.Body).Decode(&req)
+		data := v1.MessageBody{Ref: ref, ContentState: views.ContentCached, Extracted: extracted, Original: &v1.OriginalBody{Text: h.text}}
+		if req.IncludeMessage && !h.oldVersion {
+			data.Message = &message.Message{ID: "message-a", AccountID: "account-a", BodyFetched: true, HasAttachments: true}
+		}
+		h.stored = true
+		_ = json.NewEncoder(w).Encode(v1.Response[v1.MessageBody]{Data: data})
 	case "/v1/messages/message-a/header":
 		_ = json.NewEncoder(w).Encode(v1.Response[message.Message]{Data: message.Message{ID: "message-a", AccountID: "account-a"}})
 	default:
@@ -91,7 +99,7 @@ func openTestApp(t *testing.T, helper *openHelper) *App {
 // accounts, the folders, the thread, the connection again, the header, the
 // text and its split. Over the network every one of them is a wait.
 func TestRemoteOpenIsOneTrip(t *testing.T) {
-	helper := &openHelper{text: "Hei"}
+	helper := &openHelper{text: "Hei", stored: true}
 	app := openTestApp(t, helper)
 	if _, err := app.GetFolders("account-a"); err != nil { // the sidebar has the folders
 		t.Fatal(err)
@@ -118,9 +126,41 @@ func TestRemoteOpenIsOneTrip(t *testing.T) {
 	}
 }
 
+// A mail the helper has not downloaded took three trips more: its header, its
+// text and the split of the text. The download now brings all three.
+func TestRemoteDownloadIsOneTrip(t *testing.T) {
+	for _, oldVersion := range []bool{false, true} {
+		helper := &openHelper{text: "Hei", oldVersion: oldVersion}
+		app := openTestApp(t, helper)
+		if _, err := app.GetFolders("account-a"); err != nil {
+			t.Fatal(err)
+		}
+		conversation, err := app.GetConversation("thread-a", "folder-a")
+		if err != nil || conversation.Messages[0].BodyFetched {
+			t.Fatalf("conversation = %#v, %v", conversation, err)
+		}
+		helper.take()
+		body, err := app.FetchMessageBodyForAccount("account-a", "message-a")
+		if err != nil || !body.BodyFetched || body.BodyText != "Hei" || body.HasAttachments == oldVersion {
+			t.Fatalf("body = %#v, %v", body, err)
+		}
+		reply, err := app.GetReplyContent("account-a", "message-a", "", false)
+		if err != nil || len(reply.Result.Blocks) != 1 || reply.Result.Blocks[0].Content != "split Hei" || reply.State != views.ContentCached {
+			t.Fatalf("reply = %#v, %v", reply, err)
+		}
+		want := []string{"/v1/messages/body"}
+		if oldVersion {
+			want = append(want, "/v1/messages/message-a/header")
+		}
+		if trips := helper.take(); !slices.Equal(trips, want) {
+			t.Fatalf("old helper %v: trips = %v, want %v", oldVersion, trips, want)
+		}
+	}
+}
+
 // A split belongs to the text it was read with, never to a later one.
 func TestRemoteSplitFollowsTheText(t *testing.T) {
-	helper := &openHelper{text: "eka"}
+	helper := &openHelper{text: "eka", stored: true}
 	app := openTestApp(t, helper)
 	split := func() string {
 		t.Helper()
