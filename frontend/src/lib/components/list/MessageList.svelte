@@ -1212,8 +1212,7 @@
       return
     }
     // An explicit action is never a toggle and never a no-op for a same
-    // query. It either shows the current server cache while the request runs
-    // or replaces it with the authoritative reply.
+    // query: the server is asked again, and its answer replaces the last one.
     if (searchSource !== 'server') {
       searchSource = 'server'
       local.stop()
