@@ -202,11 +202,8 @@
   })
 </script>
 
-<section class="space-y-3 rounded-lg border border-border p-4">
-  <div class="space-y-1">
-    <h3 class="text-sm font-medium">{$_('settingsGeneral.mailboxService')}</h3>
-    <p class="text-xs text-muted-foreground">{$_('settingsGeneral.mailboxServiceHelp')}</p>
-  </div>
+<section class="space-y-3">
+  <p class="text-xs text-muted-foreground">{$_('settingsGeneral.mailboxServiceHelp')}</p>
 
   <MailboxServiceSummary />
 

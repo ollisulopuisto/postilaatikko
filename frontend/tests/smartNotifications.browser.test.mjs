@@ -17,10 +17,10 @@ test('smart notification controls load, save rules and preserve failed-load stat
       await import('/src/app.css');await import('/src/lib/iconify-offline.ts');window.prefs={enabled:true,rules:[]};window.saves=[];window.failLoad=false;window.failSave=false
       window.go={app:{App:{GetSmartNotificationSettings:async()=>{if(window.failLoad)throw Error('fixture unavailable');return structuredClone(window.prefs)},SaveSmartNotificationSettings:async p=>{if(window.failSave)throw Error('fixture write failed');window.prefs=structuredClone(p);window.saves.push(p)}}}}
       await(await import('/src/lib/i18n/index.ts')).initI18n('en')
-      const{mount,unmount}=await import('/rescue-mount.js');const Component=(await import('/src/lib/components/settings/SmartNotifications.svelte')).default
+      const{mount,unmount}=await import('/rescue-mount.js');const Component=(await import('/src/lib/components/settings/NotificationsPane.svelte')).default
       window.show=async()=>{if(window.component)await unmount(window.component);window.component=mount(Component,{target:document.querySelector('#fixture')})};await window.show()
     })
-    const input=page.locator('input:not([type=checkbox])');await input.waitFor();await input.fill('muted@example.com');await page.locator('button[type=submit]').click();await page.waitForTimeout(100)
+    const input=page.locator('input:not([type=checkbox])'),add=page.getByRole('button',{name:'Add an exception…',exact:true}),notify=page.getByRole('checkbox',{name:'Show a notification',exact:true});await add.click();await input.waitFor();await input.fill('muted@example.com');await page.locator('button[type=submit]').click();await page.waitForTimeout(100)
     assert.equal(await page.evaluate(()=>window.saves.at(-1).rules[0].match),'muted@example.com')
     assert.equal(await page.getByText('muted@example.com',{exact:true}).locator('..').getByRole('combobox').count(),1,'saved rule scope is fixed; only the action is editable')
     await page.screenshot({path:join(captures,'notifications-en.png'),fullPage:true})
@@ -28,8 +28,8 @@ test('smart notification controls load, save rules and preserve failed-load stat
     await page.waitForTimeout(100);await page.screenshot({path:join(captures,'notifications-fi-dark.png'),fullPage:true})
     await page.evaluate(async()=>{document.documentElement.dataset.theme='light';await(await import('/src/lib/i18n/index.ts')).initI18n('en')})
 
-    await page.evaluate(()=>window.failSave=true);await page.getByRole('switch').click();await page.waitForTimeout(100);assert.equal(await page.getByRole('switch').getAttribute('aria-checked'),'true')
-    await page.evaluate(async()=>{window.failLoad=true;await window.show()});await page.waitForTimeout(150);assert.equal(await page.locator('button[type=submit]').isDisabled(),true);assert.equal(await page.getByRole('switch').isDisabled(),true)
+    await page.evaluate(()=>window.failSave=true);await notify.click();await page.waitForTimeout(100);assert.equal(await notify.isChecked(),true,'a failed save is not shown as made')
+    await page.evaluate(async()=>{window.failLoad=true;await window.show()});await page.waitForTimeout(150);assert.equal(await add.isDisabled(),true);assert.equal(await notify.isDisabled(),true)
     assert.deepEqual(errors,[])
   }finally{await browser.close();await server.close()}
 })

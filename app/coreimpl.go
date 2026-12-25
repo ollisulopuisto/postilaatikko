@@ -274,7 +274,7 @@ func (a *extensionAuth) StartIncrementalConsent(req coreapi.StartIncrementalCons
 	// ldflags via the legacy GetProvider fallback).
 	slotCreds, slotOK := oauth2.ClientConfigForID(string(req.ClientConfigID))
 	if !slotOK || slotCreds.ClientID == "" {
-		return fmt.Errorf("incremental consent: no OAuth credentials configured for %q — set them up in Settings → Extensions → Contacts → OAuth Credentials", req.ClientConfigID)
+		return fmt.Errorf("incremental consent: no OAuth credentials configured for %q — set them up in Settings → General → Contacts → OAuth Credentials", req.ClientConfigID)
 	}
 
 	// Pull the provider's URLs + default scope set. We override ClientID/

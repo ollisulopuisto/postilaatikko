@@ -50,7 +50,7 @@
           aria-label={label}
         />
         <label for={`sidebar-card-${card.id}`} class="min-w-0 flex-1 truncate text-sm">{label}</label>
-        <span class="ml-auto text-xs text-muted-foreground">{card.entries.length} entry{card.entries.length === 1 ? '' : 's'}</span>
+        <span class="ml-auto text-xs text-muted-foreground">{$_('navigation.cardEntries', { values: { count: card.entries.length } })}</span>
         <button
           type="button"
           class={moveButtonClass}

@@ -1098,6 +1098,11 @@
         "label": "Check for Updates…",
         "id": "app.checkForUpdates",
         "labelKey": "menu.app_checkForUpdates"
+      },
+      {
+        "label": "About Postilaatikko",
+        "id": "app.about",
+        "labelKey": "menu.system_about"
       }
     ],
     "labelKey": "menu.help"

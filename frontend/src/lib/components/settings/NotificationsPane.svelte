@@ -1,7 +1,9 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import Icon from '@iconify/svelte'
-  import Switch from '$lib/components/ui/switch/Switch.svelte'
+  import { Button } from '$lib/components/ui/button'
+  import SettingsRow from './SettingsRow.svelte'
+  import SettingsCheck from './SettingsCheck.svelte'
   import { _ } from '$lib/i18n'
   import { addToast } from '$lib/stores/toast'
   import { GetSmartNotificationSettings, SaveSmartNotificationSettings } from '../../../../wailsjs/go/app/App.js'
@@ -13,6 +15,7 @@
 
   let preferences = $state<Preferences>({ enabled: true, rules: [] })
   let loaded = $state(false)
+  let adding = $state(false)
   let saving = $state(false)
   let scope = $state<'sender' | 'domain'>('sender')
   let match = $state('')
@@ -58,7 +61,7 @@
       ...preferences,
       rules: [...preferences.rules, { id: crypto.randomUUID(), scope, match: value, action }],
     })
-    if (saved) match = ''
+    if (saved) { match = ''; adding = false }
   }
 
   function updateRule(id: string, changes: Partial<Rule>) {
@@ -70,21 +73,16 @@
   }
 </script>
 
-<section class="mt-7 border-t border-border pt-5" aria-labelledby="smart-notifications-title">
-  <div class="mb-4 flex items-start gap-3">
-    <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary"><Icon icon="lucide:bell" class="h-5 w-5" /></span>
-    <div class="min-w-0 flex-1">
-      <h3 id="smart-notifications-title" class="text-sm font-semibold text-foreground">{$_('settingsGeneral.smartNotifications')}</h3>
-      <p class="mt-1 text-xs text-muted-foreground">{$_('settingsGeneral.smartNotificationsHelp')}</p>
-    </div>
-    <Switch checked={preferences.enabled} onCheckedChange={toggleEnabled} disabled={!loaded || saving} aria-label={$_('settingsGeneral.smartNotifications')} />
-  </div>
-
-  {#if preferences.enabled}
-    <div class="space-y-2">
+<SettingsRow id="enabled" label={$_('settingsPanes.newMail')}>
+  <SettingsCheck label={$_('settingsPanes.notify')} checked={preferences.enabled} disabled={!loaded || saving} onchange={toggleEnabled} />
+</SettingsRow>
+<hr />
+<SettingsRow id="exceptions" label={$_('settingsPanes.exceptions')} help={$_('settingsPanes.exceptionsHelp')} wide>
+  {#if preferences.rules.length > 0}
+    <div class="settings-table">
       {#each preferences.rules as rule (rule.id)}
-        <div class="flex flex-wrap items-center gap-2 rounded-lg border border-border p-2">
-          <select class="min-w-24 rounded-md border border-input bg-background px-2 py-1.5 text-sm" value={rule.action} onchange={(event) => updateRule(rule.id, { action: (event.currentTarget as HTMLSelectElement).value as Rule['action'] })} disabled={saving} aria-label={$_('settingsGeneral.notificationAction')}>
+        <div class="flex flex-wrap items-center gap-2">
+          <select class="settings-select" value={rule.action} onchange={(event) => updateRule(rule.id, { action: (event.currentTarget as HTMLSelectElement).value as Rule['action'] })} disabled={saving} aria-label={$_('settingsGeneral.notificationAction')}>
             <option value="mute">{$_('settingsGeneral.notificationMute')}</option>
             <option value="notify">{$_('settingsGeneral.notificationAllow')}</option>
           </select>
@@ -97,21 +95,23 @@
         </div>
       {/each}
     </div>
-
-    <form class="mt-3 flex flex-wrap gap-2" onsubmit={addRule}>
-      <select class="rounded-md border border-input bg-background px-2 py-1.5 text-sm" bind:value={action} aria-label={$_('settingsGeneral.notificationAction')} disabled={!loaded || saving}>
+  {/if}
+  {#if adding}
+    <form class="mt-2 flex flex-wrap gap-2" onsubmit={addRule}>
+      <select class="settings-select" bind:value={action} aria-label={$_('settingsGeneral.notificationAction')} disabled={!loaded || saving}>
         <option value="mute">{$_('settingsGeneral.notificationMute')}</option>
         <option value="notify">{$_('settingsGeneral.notificationAllow')}</option>
       </select>
-      <select class="rounded-md border border-input bg-background px-2 py-1.5 text-sm" bind:value={scope} aria-label={$_('settingsGeneral.notificationMatchType')} disabled={!loaded || saving}>
+      <select class="settings-select" bind:value={scope} aria-label={$_('settingsGeneral.notificationMatchType')} disabled={!loaded || saving}>
         <option value="sender">{$_('settingsGeneral.notificationSender')}</option>
         <option value="domain">{$_('settingsGeneral.notificationDomain')}</option>
       </select>
-      <input class="min-w-40 flex-1 rounded-md border border-input bg-background px-3 py-1.5 text-sm" bind:value={match} aria-label={$_('settingsGeneral.notificationMatchValue')} placeholder={scope === 'sender' ? $_('settingsGeneral.notificationEmailPlaceholder') : $_('settingsGeneral.notificationDomainPlaceholder')} disabled={!loaded || saving} />
+      <input class="settings-search min-w-40 flex-1" bind:value={match} aria-label={$_('settingsGeneral.notificationMatchValue')} placeholder={scope === 'sender' ? $_('settingsGeneral.notificationEmailPlaceholder') : $_('settingsGeneral.notificationDomainPlaceholder')} disabled={!loaded || saving} />
       <button type="submit" class="inline-flex items-center gap-1 rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground disabled:opacity-50" disabled={!loaded || saving || !match.trim()}>
         <Icon icon="lucide:plus" class="h-4 w-4" />{$_('settingsGeneral.notificationAddRule')}
       </button>
     </form>
-    <p class="mt-2 text-xs text-muted-foreground">{$_('settingsGeneral.notificationRuleHelp')}</p>
+  {:else}
+    <Button variant="outline" size="sm" class="mt-2" disabled={!loaded || !preferences.enabled} onclick={() => { adding = true }}>{$_('settingsPanes.addException')}</Button>
   {/if}
-</section>
+</SettingsRow>

@@ -13,6 +13,7 @@ const NOT_THE_COMMAND = new Set([
   'common.delete', 'common.remove', 'viewer.delete', 'contextMenu.delete', 'security.removeButton', // generic delete buttons
   'common.search', 'attachment.open', 'messageList.markSectionRead', 'filters.actionMarkRead', 'filters.actionMove',
   'dialog.confirmDeletePermanently', 'pendingSend.replyAll',
+  'settingsPanes.newMail', 'settingsPanes.markAsRead', // rows in Settings: mail that arrives, and when it counts as read
 ])
 const root = new URL('../src/', import.meta.url).pathname
 const flat = (d, p = '') => Object.entries(d).flatMap(([k, v]) => typeof v === 'object' ? flat(v, `${p}${k}.`) : [[p + k, v]])

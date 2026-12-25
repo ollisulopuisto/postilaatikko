@@ -69,7 +69,7 @@ test('deleting a virtual folder or a filter rule happens at once and can be undo
       await import('/src/app.css')
       await (await import('/src/lib/i18n/index.ts')).initI18n('fi')
       const {mount}=await import('/undo-mount.js')
-      mount((await import('/src/lib/components/settings/FiltersTab.svelte')).default,{target:document.querySelector('#fixture')})
+      mount((await import('/src/lib/components/settings/FilterList.svelte')).default,{target:document.querySelector('#fixture')})
     })
     const order=()=>page.evaluate(()=>[...window.rules].sort((a,b)=>a.orderIndex-b.orderIndex).map(r=>`${r.id}:${r.enabled}`))
     const drop=page.getByRole('button',{name:'Poista suodatin',exact:true})

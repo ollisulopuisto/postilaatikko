@@ -54,7 +54,7 @@ export async function refreshExtensionRegistry(): Promise<void> {
 }
 
 // Per-extension settings dialog control. Two callers:
-//  1. ExtensionsTab.svelte's "Edit" button on each row (explicit user action)
+//  1. ExtensionChecks.svelte's "Settings…" button on each row (explicit user action)
 //  2. The extension's own pane auto-detect on mount (e.g., ContactsPane checks
 //     if write-capable but missing creds and opens the dialog).
 //
