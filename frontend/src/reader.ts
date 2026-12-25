@@ -5,6 +5,8 @@ import './lib/iconify-offline'
 import { mount } from 'svelte'
 import { initI18n } from './lib/i18n'
 import ReaderApp from './ReaderApp.svelte'
+import { bringLater } from './lib/late/latePart.svelte'
+import { composerPart } from './lib/late/parts'
 import { loadSettings } from './lib/stores/settings.svelte'
 import { loadUIState } from './lib/stores/uiState.svelte'
 import { initTheme } from './lib/stores/theme.svelte'
@@ -46,6 +48,8 @@ async function bootstrap() {
   installNativeMenu()
   mount(ReaderApp, { target: document.getElementById('app')!, props: { config } })
   document.getElementById('boot-status')?.remove()
+  // The window opens with the mail; the inline reply's editor comes after it.
+  void bringLater([composerPart], 1500)
 }
 bootstrap().catch(error => {
   console.error('[reader]', error)

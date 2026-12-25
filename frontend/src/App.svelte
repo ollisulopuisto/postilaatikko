@@ -65,10 +65,8 @@
     viewerRef?.revealMessage(item.messageId)
   }
   let showUndoHistory = $state(false)
-  import ScheduledPane from './lib/components/scheduled/ScheduledPane.svelte'
   import MessageList from './lib/components/list/MessageList.svelte'
   import ConversationViewer from './lib/components/viewer/ConversationViewer.svelte'
-  import Composer from './lib/components/composer/Composer.svelte'
   import ComposerDock from './lib/components/composer/ComposerDock.svelte'
   import FilterDialog from './lib/components/common/FilterDialog.svelte'
   import type { FilterSuggestion } from './lib/components/common/filterSuggestion'
@@ -76,19 +74,18 @@
   import SpellSuggestionMenu from './lib/spellcheck/SpellSuggestionMenu.svelte'
   import TermsDialog from './lib/components/TermsDialog.svelte'
   import OAuthMissingDialog from './lib/components/OAuthMissingDialog.svelte'
-  import WhatsNewDialog from './lib/components/WhatsNewDialog.svelte'
   import AboutDialog from './lib/components/settings/AboutDialog.svelte'
   import { shouldShowAfterLaunch } from './lib/utils/whatsNew'
   import UpdateAvailableNotice from './lib/components/UpdateAvailableNotice.svelte'
   import CertificateDialog from './lib/components/settings/CertificateDialog.svelte'
-  import ExtensionSettingsDialog from './lib/components/settings/ExtensionSettingsDialog.svelte'
   import ExtensionRail from './lib/components/rail/ExtensionRail.svelte'
   import ShortcutsDialog from './lib/components/shortcuts/ShortcutsDialog.svelte'
   import UndoHistoryPanel from './lib/components/common/UndoHistoryPanel.svelte'
   import CommandPalette from './lib/components/command/CommandPalette.svelte'
-  import ContactsPane from '$extensions/contacts/frontend/components/ContactsPane.svelte'
-  import CalendarPane from '$extensions/calendar/frontend/components/CalendarPane.svelte'
-  import { refreshExtensionRegistry, getRailTabs } from '$lib/stores/extensionRegistry.svelte'
+  import Late from '$lib/late/Late.svelte'
+  import { bringLater, firstListDrawn } from '$lib/late/latePart.svelte'
+  import { accountPart, calendarPart, composerPart, contactsPart, extensionSettingsPart, scheduledPart, settingsPart, whatsNewPart } from '$lib/late/parts'
+  import { refreshExtensionRegistry, getRailTabs, getOpenSettingsExtension, closeExtensionSettings, isExtensionEnabled } from '$lib/stores/extensionRegistry.svelte'
   import { KEY, PANE_KEY } from '$lib/keyboard/shortcuts'
   import * as AlertDialog from '$lib/components/ui/alert-dialog'
   import { accountStore } from '$lib/stores/accounts.svelte'
@@ -1243,6 +1240,10 @@
       splash.hidden = true
       setTimeout(() => splash.remove(), 250)
     }
+
+    // The rest of the app, most used first.
+    void firstListDrawn().then(() => bringLater([composerPart, settingsPart, accountPart, scheduledPart,
+      ...(isExtensionEnabled('calendar') ? [calendarPart] : []), ...(isExtensionEnabled('contacts') ? [contactsPart] : [])]))
 
     // Clear the desktop-environment startup indicator. Called after WindowShow()
     // so KDE/Plasma sees the placeholder → real window handoff cleanly (#154).
@@ -2819,15 +2820,15 @@
     <ExtensionRail onSearch={() => openAllMail()} onAddVirtualFolder={() => sidebarRef?.openVirtualFolderDialog()} onEditVirtualFolder={id => { const vf = virtualFoldersStore.folders.find(item => item.id === id); if (vf) sidebarRef?.openVirtualFolderDialog(vf) }} currentAccountId={selectedAccountId} currentFolderId={selectedFolderId} onRevealContext={revealContextPane} onHideContext={scheduleContextPaneHide} foldersOpen={contextPaneMode === 'folders' && getActiveExtension() === 'mail'} />
 
     {#if getActiveExtension() === 'scheduled'}
-      <ScheduledPane />
+      <Late part={scheduledPart}>{#snippet children(ScheduledPane)}<ScheduledPane />{/snippet}</Late>
     {/if}
 
     {#if getActiveExtension() === 'contacts'}
-      <ContactsPane />
+      <Late part={contactsPart}>{#snippet children(ContactsPane)}<ContactsPane />{/snippet}</Late>
     {/if}
 
     {#if getActiveExtension() === 'calendar'}
-      <CalendarPane />
+      <Late part={calendarPart}>{#snippet children(CalendarPane)}<CalendarPane />{/snippet}</Late>
     {/if}
 
     <!-- Mail layout is ALWAYS mounted; only its visibility is toggled when an
@@ -3008,9 +3009,10 @@
     </main>
     </div>
     {#if showComposer && composerAccountId}
+      <Late part={composerPart} onFail={closeComposer}>{#snippet children(Composer)}
       <ComposerDock collapsed={composerCollapsed} leftClearance={getLayoutMode() === 'full' ? `${(contextPaneVisible ? listWidth : 0) + 64}px` : '16px'}>
         <Composer
-          accountId={composerAccountId}
+          accountId={composerAccountId!}
           initialMessage={composerInitialMessage}
           draftId={composerDraftId}
           focusRecipients={composerFocusRecipients}
@@ -3022,6 +3024,7 @@
           onCollapsedChange={value => { composerCollapsed = value }}
         />
       </ComposerDock>
+      {/snippet}</Late>
     {/if}
   </div>
 </div>
@@ -3042,7 +3045,7 @@
 <SpellSuggestionMenu />
 
 <!-- Per-extension settings dialog dispatcher (Settings → General, Settings… beside the extension) -->
-<ExtensionSettingsDialog />
+<Late part={extensionSettingsPart} wanted={getOpenSettingsExtension() !== null} onFail={closeExtensionSettings}>{#snippet children(ExtensionSettingsDialog)}<ExtensionSettingsDialog />{/snippet}</Late>
 
 <!-- Keyboard shortcuts overlay (`?`, sidebar entry). Mounted only while open
      so no inactive focus-trap root lingers in the DOM. -->
@@ -3109,6 +3112,7 @@
 <AboutDialog bind:open={showAboutDialog} onCheckForUpdates={checkForUpdatesNow} onWhatsNew={openWhatsNew} />
 
 {#if showWhatsNewDialog}
+  <Late part={whatsNewPart} onFail={closeWhatsNewHistory}>{#snippet children(WhatsNewDialog)}
   <WhatsNewDialog
     bind:open={showWhatsNewDialog}
     version={whatsNewVersion}
@@ -3117,6 +3121,7 @@
     onAcknowledge={acknowledgeWhatsNew}
     onClose={closeWhatsNewHistory}
   />
+  {/snippet}</Late>
 {/if}
 
 <!-- Certificate TOFU Dialog (for background sync cert errors) -->

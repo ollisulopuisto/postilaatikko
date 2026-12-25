@@ -34,6 +34,7 @@
 - With a remote helper and several accounts, opening a draft for editing asks about all accounts at once instead of one after another.
 - Contacts work again with a helper paired by code over its own certificate. They used a connection that did not trust it.
 - Address suggestions come faster in a large mailbox. A common word, such as your own name, no longer reads all mail that has it (in a test with 200,000 mails 0.16 s instead of 0.58 s, other names 0.01 s instead of 0.06 s).
+- The app opens faster. It now reads only what the mail list and the reader need before it shows them; the composer, the settings, the calendar and the contacts come right after, in the background.
 
 ## Postilaatikko 2026.12.24.3
 

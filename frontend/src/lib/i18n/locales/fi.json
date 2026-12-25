@@ -155,6 +155,7 @@
     "close": "Sulje",
     "delete": "Poista",
     "undo": "Kumoa",
+    "partFailed": "Tämä osa sovellusta ei auennut. Yritä uudelleen.",
     "retry": "Yritä uudelleen",
     "loading": "Ladataan...",
     "add": "Lisää",

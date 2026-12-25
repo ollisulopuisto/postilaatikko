@@ -155,6 +155,7 @@
     "close": "Close",
     "delete": "Delete",
     "undo": "Undo",
+    "partFailed": "This part of the app did not open. Try again.",
     "retry": "Retry",
     "loading": "Loading...",
     "add": "Add",
