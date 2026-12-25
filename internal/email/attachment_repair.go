@@ -2,7 +2,6 @@ package email
 
 import (
 	"bytes"
-	"crypto/sha256"
 	"fmt"
 	"io"
 	"mime"
@@ -124,6 +123,3 @@ func ParseAttachmentsForRepair(messageID string, raw []byte) ([]*AttachmentData,
 	message.AssignSnapshotAttachmentIDs(metadata, messageID, raw, "strict-repair-v1")
 	return result, nil
 }
-
-// AttachmentContentDigest binds a cache payload to the exact MIME occurrence.
-func AttachmentContentDigest(content []byte) string { return fmt.Sprintf("%x", sha256.Sum256(content)) }

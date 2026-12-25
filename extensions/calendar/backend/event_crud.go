@@ -807,29 +807,6 @@ func setAltDescHTML(props ical.Props, html string) {
 	props.Set(prop)
 }
 
-// extractAltDescHTML returns the master VEVENT's X-ALT-DESC HTML (unescaped),
-// or "" if absent/unparseable.
-func extractAltDescHTML(blob string) string {
-	ev := masterEvent(blob)
-	if ev == nil {
-		return ""
-	}
-	return propTextDecoded(ev, icsPropAltDesc)
-}
-
-// masterEvent decodes a single-event blob and returns the first VEVENT, or nil.
-func masterEvent(blob string) *ical.Event {
-	if strings.TrimSpace(blob) == "" {
-		return nil
-	}
-	cal, err := ical.NewDecoder(strings.NewReader(blob)).Decode()
-	if err != nil || len(cal.Events()) == 0 {
-		return nil
-	}
-	ev := cal.Events()[0]
-	return &ev
-}
-
 // serializeVEVENT builds a single-event VCALENDAR for events.ics_blob.
 func serializeVEVENT(uid string, in EventInput) (string, error) {
 	event := ical.NewEvent()

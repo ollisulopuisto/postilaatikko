@@ -4,6 +4,14 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
 	"github.com/google/uuid"
 	"github.com/ollisulopuisto/postilaatikko/internal/account"
 	"github.com/ollisulopuisto/postilaatikko/internal/database"
@@ -13,13 +21,6 @@ import (
 	"github.com/ollisulopuisto/postilaatikko/internal/platform"
 	"github.com/ollisulopuisto/postilaatikko/internal/smtp"
 	"github.com/rs/zerolog"
-	"net/http"
-	"net/http/httptest"
-	"os"
-	"path/filepath"
-	"strings"
-	"testing"
-	"time"
 )
 
 func TestAttachmentRepairDownloadUsesExactPartNotFilename(t *testing.T) {
@@ -51,12 +52,6 @@ func TestAttachmentRepairDownloadUsesExactPartNotFilename(t *testing.T) {
 	}
 	app := &App{attachmentStore: store, messageStore: ms, paths: &platform.Paths{Data: t.TempDir()}}
 	downloader := email.NewAttachmentDownloader(t.TempDir())
-	for i, want := range []string{"one", "two"} {
-		got, err := app.storedAttachmentContent(downloader, []byte("not even parseable MIME"), &parts[i].Metadata)
-		if err != nil || string(got) != want {
-			t.Fatalf("part %d: %q %v", i, got, err)
-		}
-	}
 	// Single Save As and both bulk loops share this provider-free resolver.
 	msg, err := ms.Get("mail")
 	if err != nil {

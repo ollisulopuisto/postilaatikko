@@ -1,6 +1,7 @@
 package email
 
 import (
+	"bytes"
 	"strings"
 	"testing"
 )
@@ -24,7 +25,7 @@ func TestRepairParseRequiresCompleteMIMEAndKeepsRealParts(t *testing.T) {
 	if err != nil || repeated[0].Attachment.ID != parts[0].Attachment.ID {
 		t.Fatal("repair identity unstable")
 	}
-	if AttachmentContentDigest(parts[0].Content) == AttachmentContentDigest(parts[1].Content) {
+	if bytes.Equal(parts[0].Content, parts[1].Content) {
 		t.Fatal("distinct content conflated")
 	}
 	for name, bad := range map[string]string{
