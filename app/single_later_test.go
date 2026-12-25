@@ -12,7 +12,7 @@ import (
 )
 
 func TestRemoteLaterFolderGuard(t *testing.T) {
-	for _, folderType := range []string{"readLater", "replyLater"} {
+	for _, folderType := range []string{"readLater", "replyLater", "snoozed"} {
 		if !isRemoteUnifiedFolderType(folderType) {
 			t.Errorf("remote guard rejects %s", folderType)
 		}

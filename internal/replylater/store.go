@@ -69,19 +69,19 @@ func (s *Store) Contains(ref Ref) (bool, error) {
 	return exists == 1, nil
 }
 
+// The + lets SQLite look the conversation up in idx_messages_account_conv.
+const marksQuery = `
+		SELECT rl.account_id, rl.conversation_id,
+			EXISTS (SELECT 1 FROM messages m WHERE m.account_id = rl.account_id AND COALESCE(m.thread_id, m.id) = +rl.conversation_id)
+			OR EXISTS (SELECT 1 FROM messages m WHERE m.id = rl.conversation_id AND m.account_id = rl.account_id) AS indexed
+		FROM reply_later_queue rl
+		ORDER BY rl.added_at DESC, rl.account_id, rl.conversation_id`
+
 // List returns all queue references, including stale ones whose local message
 // rows are currently missing. The UI can report those instead of silently
 // dropping a user's triage item.
 func (s *Store) List() ([]Ref, error) {
-	rows, err := s.db.QueryContext(context.Background(), `
-		SELECT rl.account_id, rl.conversation_id,
-			EXISTS (
-				SELECT 1 FROM messages m
-				WHERE m.account_id = rl.account_id
-				  AND (COALESCE(m.thread_id, m.id) = rl.conversation_id OR m.id = rl.conversation_id)
-			) AS indexed
-		FROM reply_later_queue rl
-		ORDER BY rl.added_at DESC, rl.account_id, rl.conversation_id`)
+	rows, err := s.db.QueryContext(context.Background(), marksQuery)
 	if err != nil {
 		return nil, fmt.Errorf("list Reply Later conversations: %w", err)
 	}
