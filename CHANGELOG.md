@@ -15,7 +15,7 @@
 - Read receipts: the sender of a mail can no longer add their own headers or recipients to the receipt you send. An account with a separate login for its sending server now uses it for receipts too. From Aerion v0.3.7.
 - Signing in to an account: a request that does not belong to the sign-in no longer interrupts it. Idea from Aerion v0.3.7.
 - Work taken from other projects is now listed in docs/CREDITS.md.
-- Mac: the download is about a fifth smaller (31 MB is now 24 MB on Apple silicon), so updates arrive faster too.
+- Mac: the download is about half the size (31 MB is now about 17 MB on Apple silicon), so updates arrive faster too. The app now contains the helper instead of a second copy of the same code. A helper that is already installed keeps working. If you use a copy of `postilaatikko-helper` taken out of the app, use the one inside the app instead.
 - Read receipts and unsubscribe mails go to one address only, also when the address in the mail is written in an unusual way.
 - Answering or forwarding a mail does not load pictures from the internet that its tables or colours point to, and the quoted mail cannot be drawn over the rest of the window.
 - Printing a conversation where you load images for only some of the senders no longer loads pictures from the others when their address is written in an unusual way. The offer to load images now appears for such mail too.
@@ -28,7 +28,6 @@
 - With a remote helper and several accounts, opening a draft for editing asks about all accounts at once instead of one after another.
 - Contacts work again with a helper paired by code over its own certificate. They used a connection that did not trust it.
 - Address suggestions come faster in a large mailbox. A common word, such as your own name, no longer reads all mail that has it (in a test with 200,000 mails 0.16 s instead of 0.58 s, other names 0.01 s instead of 0.06 s).
-- Mac: the download is a third smaller again (about 17 MB on Apple silicon), because the app now contains the helper instead of a second copy of the same code. A helper that is already installed keeps working. If you use a copy of `postilaatikko-helper` taken out of the app, use the one inside the app instead.
 
 ## Postilaatikko 2026.12.24.3
 
