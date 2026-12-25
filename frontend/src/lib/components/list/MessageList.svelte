@@ -3,10 +3,11 @@
 </script>
 
 <script lang="ts">
-  import { isTransientLoadError, MAX_TRANSIENT_LOAD_RETRIES, TRANSIENT_LOAD_RETRY_DELAY_MS, loadFailureKind, autoRetryDelaySeconds, type LoadFailureKind } from '$lib/list/loadFailure'
+  import { isTransientLoadError, MAX_TRANSIENT_LOAD_RETRIES, TRANSIENT_LOAD_RETRY_DELAY_MS, loadFailureKind, withLoadTimeout, type LoadFailureKind } from '$lib/list/loadFailure'
   import { ARCHIVE_DISPLAY_EVENT, type ArchiveDisplayDetail } from './mutationInFlight'
   import { refreshVirtualView, isExpectedSearchCancellation } from './virtualFolderRefresh'
   import ListLoadError from './ListLoadError.svelte'
+  import { AutoRetry } from './autoRetry.svelte'
   import { freezeOrder, updateFrozenOrder, frozenRows, appendFrozenRows, dropFrozenRows, restoreFrozenRows, type FrozenOrder, type FrozenRules } from './frozenOrder'
   import { focusedRowKey, findFocusedRow } from './focusedRow'
   import { selectionAfterFolderSwitch, selectionSurvivesRefresh } from './selectionReconcile'
@@ -157,10 +158,7 @@
   let serverSearchError = $state<string | null>(null)
   let listErrorKind = $state<LoadFailureKind>('other')
   let searchErrorKind = $state<LoadFailureKind>('other')
-  // Automatic retry after a failed list load: counts down in the fail state.
-  let autoRetryIn = $state<number | null>(null)
-  let autoRetryAttempt = 0
-  let autoRetryTimer: ReturnType<typeof setInterval> | undefined
+  const autoRetry = new AutoRetry()
   // Immediate UI lock for manual syncs. Backend progress events may arrive
   // slightly later, especially for unified folders.
   let manualSyncing = $state(false)
@@ -728,7 +726,7 @@
   let stopDialogGuardListener: (() => void) | null = null
 
   onDestroy(() => {
-    stopAutoRetry()
+    autoRetry.stop()
     void CancelMailSearch(virtualSearchSession)
     events.stop()
     window.removeEventListener(UNDO_OPERATION_CREATED_EVENT, handleUndoOperationCreated as (e: Event) => void)
@@ -911,9 +909,6 @@
     manualSyncing || syncing || (isUnifiedView && accountStore.isAnySyncing)
   )
 
-  // A bound backend call can occasionally stall while SQLite is recovering a
-  // lock after a hot reload. Never leave the message pane in a permanent
-  // loading state: surface a retryable error instead.
   // Surface the underlying cause next to the generic text: a wedged backend,
   // a timeout and a bad query used to be indistinguishable in the banner.
   // The banner never shows raw internal error chains (#392); the full error is
@@ -926,51 +921,20 @@
     return loadFailureText(err)
   }
 
-  function stopAutoRetry() {
-    if (autoRetryTimer !== undefined) clearInterval(autoRetryTimer)
-    autoRetryTimer = undefined
-    autoRetryIn = null
-  }
-
-  // The list keeps trying on its own after a failure (10 s, 30 s, then every
-  // minute). A folder switch, search or manual retry cancels the countdown.
+  // A folder switch, search or manual retry cancels the countdown.
   function scheduleAutoRetry(customLimit: number | undefined, mode: LoadMode) {
-    stopAutoRetry()
     const generation = loadGeneration
-    autoRetryIn = autoRetryDelaySeconds(autoRetryAttempt)
-    autoRetryAttempt += 1
-    autoRetryTimer = setInterval(() => {
-      if (generation !== loadGeneration || isSearchMode || !listError) {
-        stopAutoRetry()
-        return
-      }
-      autoRetryIn = (autoRetryIn ?? 1) - 1
-      if (autoRetryIn <= 0) {
-        stopAutoRetry()
-        void loadConversations(customLimit, mode === 'replace' ? 'passive' : mode)
-      }
-    }, 1000)
+    autoRetry.start(
+      () => generation === loadGeneration && !isSearchMode && !!listError,
+      () => void loadConversations(customLimit, mode === 'replace' ? 'passive' : mode),
+    )
   }
 
   function retryListNow() {
-    stopAutoRetry()
+    autoRetry.stop()
     void loadConversations(undefined, 'replace')
   }
   let transientLoadRetries = 0
-
-  async function withLoadTimeout<T>(operation: Promise<T>, label: string, timeoutMs = 12_000): Promise<T> {
-    let timeoutID: ReturnType<typeof setTimeout> | undefined
-    try {
-      return await Promise.race([
-        operation,
-        new Promise<T>((_resolve, reject) => {
-          timeoutID = setTimeout(() => reject(new Error(`${label} timed out`)), timeoutMs)
-        }),
-      ])
-    } finally {
-      if (timeoutID !== undefined) clearTimeout(timeoutID)
-    }
-  }
 
   async function loadConversations(customLimit?: number, mode: LoadMode = 'passive', isTransientRetry = false) {
     if (!isTransientRetry) transientLoadRetries = 0
@@ -1178,8 +1142,7 @@
       }
     } finally {
       if (generation === loadGeneration && listError === null && !keepLoadingForRetry) {
-        autoRetryAttempt = 0
-        stopAutoRetry()
+        autoRetry.succeeded()
       }
       if (!keepLoadingForRetry) loading = false
       if (deferredLoad) {
@@ -3110,7 +3073,7 @@
       <ListLoadError
         compact
         kind={visibleErrorKind}
-        retryInSeconds={autoRetryIn}
+        retryInSeconds={autoRetry.secondsLeft}
         retrying={loading}
         onRetry={retryListNow}
       />
@@ -3130,7 +3093,7 @@
       <ListLoadError
         kind={visibleErrorKind}
         context={isSearchMode ? 'search' : 'list'}
-        retryInSeconds={isSearchMode ? null : autoRetryIn}
+        retryInSeconds={isSearchMode ? null : autoRetry.secondsLeft}
         retrying={loading || isSearching || isServerSearching}
         onRetry={() => isSearchMode ? refreshActiveSearch() : retryListNow()}
       />

@@ -29,3 +29,20 @@ export function loadFailureKind(error: unknown): LoadFailureKind {
 export function autoRetryDelaySeconds(attempt: number): number {
   return [10, 30][attempt] ?? 60
 }
+
+// A bound backend call can occasionally stall while SQLite is recovering a
+// lock after a hot reload. Never leave the message pane in a permanent loading
+// state: fail instead, as a timeout the rules above recognise.
+export async function withLoadTimeout<T>(operation: Promise<T>, label: string, timeoutMs = 12_000): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    return await Promise.race([
+      operation,
+      new Promise<T>((_resolve, reject) => {
+        timer = setTimeout(() => reject(new Error(`${label} timed out`)), timeoutMs)
+      }),
+    ])
+  } finally {
+    clearTimeout(timer)
+  }
+}
