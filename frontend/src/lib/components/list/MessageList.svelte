@@ -181,6 +181,8 @@
   function openRowThreadId(): string | null {
     return activeList.find(row => isOpenRow(row))?.threadId ?? null
   }
+  const focusedRow = (): any => findFocusedRow(activeList, focusedRowIdentity, selectedThreadId, accountId || '', folderId || '')
+
   // Reader/history restoration must also move the list's keyboard-action target.
   // Reapply after a folder load, which itself leaves nothing selected.
   function serverRowForReaderSelection(rows: any[], selection: { accountId: string; folderId: string; threadId: string }, currentRowId: string | null) {
@@ -1759,7 +1761,7 @@
 
   function getSelectedIndex(): number {
     if (!selectedThreadId) return -1
-    const row = findFocusedRow(activeList, focusedRowIdentity, selectedThreadId, accountId || '', folderId || '')
+    const row = focusedRow()
     return row ? activeList.indexOf(row) : -1
   }
 
@@ -1951,14 +1953,14 @@
 
   // Get the currently selected thread ID (exposed for parent access)
   export function getSelectedThreadId(): string | null {
-    const conversation = findFocusedRow(activeList, focusedRowIdentity, selectedThreadId, accountId || '', folderId || '') as any
+    const conversation = focusedRow()
     return conversation?._canonicalConversationId || (conversation?._queueCanonical === false ? null : conversation?.threadId || null)
   }
 
   // Get message IDs for the keyboard-focused thread (for delete without checking)
   export function getSelectedMessageIds(): string[] {
     if (!selectedThreadId) return []
-    const conv = findFocusedRow(activeList, focusedRowIdentity, selectedThreadId, accountId || '', folderId || '') as any
+    const conv = focusedRow()
     if (!conv) return []
     return mailIds(conv)
   }
@@ -1969,7 +1971,7 @@
 
   export function getSelectedMessageRefs(): { accountId: string; messageId: string }[] {
     if (!selectedThreadId) return []
-    const conversation = findFocusedRow(activeList, focusedRowIdentity, selectedThreadId, accountId || '', folderId || '') as any
+    const conversation = focusedRow()
     return conversation ? mailRefs(conversation, accountId) : []
   }
 
@@ -1980,7 +1982,7 @@
   // Get account and folder info for the keyboard-focused thread (for unified inbox)
   export function getSelectedConversationInfo(): { accountId: string; folderId: string } | null {
     if (!selectedThreadId) return null
-    const conv = findFocusedRow(activeList, focusedRowIdentity, selectedThreadId, accountId || '', folderId || '') as any
+    const conv = focusedRow()
     if (!conv) return null
 
     const realAccountId = (isUnifiedView || isSearchMode) && conv.accountId ? conv.accountId : accountId
@@ -1993,14 +1995,14 @@
   // Check if the keyboard-focused thread is starred
   export function isSelectedStarred(): boolean {
     if (!selectedThreadId) return false
-    const conv = findFocusedRow(activeList, focusedRowIdentity, selectedThreadId, accountId || '', folderId || '') as any
+    const conv = focusedRow()
     return conv?.isStarred ?? false
   }
 
   // True when the keyboard-focused conversation has unread messages
   export function isSelectedUnread(): boolean {
     if (!selectedThreadId) return false
-    const conv = findFocusedRow(activeList, focusedRowIdentity, selectedThreadId, accountId || '', folderId || '')
+    const conv = focusedRow()
     return (conv?.unreadCount ?? 0) > 0
   }
 
