@@ -431,22 +431,6 @@ func (a *App) getSyncFolders(accountID string) ([]*folder.Folder, error) {
 	return folder.WithoutHidden(items), err
 }
 
-// getCoreOnlyFolders returns core folders (Inbox, Drafts, Sent, Trash) — the default sync behavior.
-func (a *App) getCoreOnlyFolders(accountID string) ([]*folder.Folder, error) {
-	coreTypes := []folder.Type{folder.TypeInbox, folder.TypeDrafts, folder.TypeSent, folder.TypeTrash}
-	var folders []*folder.Folder
-	for _, ft := range coreTypes {
-		f, err := a.folderStore.GetByType(accountID, ft)
-		if err != nil {
-			continue
-		}
-		if f != nil && !f.Hidden {
-			folders = append(folders, f)
-		}
-	}
-	return folders, nil
-}
-
 // SyncAllComplete syncs all accounts completely, then syncs CardDAV sources.
 // Email sync runs first (most important), then CardDAV sync runs after to avoid
 // database contention (SQLITE_BUSY errors).

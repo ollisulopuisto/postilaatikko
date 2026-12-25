@@ -198,11 +198,6 @@ func SupportedProviders() []string {
 	return []string{"google", "microsoft"}
 }
 
-// SupportedContactProviders returns the list of supported OAuth provider names for contacts-only sources
-func SupportedContactProviders() []string {
-	return []string{"google-contacts", "microsoft-contacts"}
-}
-
 // CustomProviderConfig builds a ProviderConfig for a user-supplied ("bring your own app")
 // custom OIDC provider from its discovered/stored fields. Shared by the mail token-refresh
 // path (app/compose.go) and the extension Auth Broker (internal/extensions/auth) so both

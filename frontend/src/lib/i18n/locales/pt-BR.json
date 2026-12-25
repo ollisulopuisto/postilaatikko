@@ -6,8 +6,6 @@
   },
   "spellcheck": {
     "title": "Verificacao ortografica",
-    "enable": "Verificar ortografia",
-    "enableHelp": "Sublinhar palavras com erros durante a composicao.",
     "languages": "Dicionarios",
     "languagesHelp": "Uma palavra e aceita se for valida em qualquer idioma habilitado.",
     "addToDictionary": "Adicionar ao dicionario",
@@ -30,16 +28,12 @@
     "remove": "Remover",
     "search": "Pesquisar",
     "sync": "Sincronizar",
-    "seconds": "segundos",
     "ok": "OK",
-    "yes": "Sim",
     "no": "Nao",
     "back": "Voltar",
-    "next": "Avancar",
     "done": "Concluir",
     "confirm": "Confirmar",
-    "saveChanges": "Salvar alteracoes",
-    "none": "Nenhum"
+    "saveChanges": "Salvar alteracoes"
   },
   "sidebar": {
     "inbox": "Caixa de entrada",
@@ -81,7 +75,6 @@
     "returnToMail": "Voltar ao e-mail"
   },
   "messageList": {
-    "searchMessages": "Pesquisar mensagens...",
     "noMessages": "Nenhuma mensagem nesta pasta",
     "selectFolder": "Selecione uma pasta para ver as mensagens",
     "emptyTrash": "Esvaziar lixeira",
@@ -98,7 +91,6 @@
     "encryptedContent": "(Conteudo criptografado)",
     "noContent": "(Sem conteudo)",
     "filter": "Filtro",
-    "filterLabel": "Filtro",
     "filterAll": "Todas as mensagens",
     "filterUnread": "Nao lidas",
     "filterStarred": "Com estrela",
@@ -109,16 +101,12 @@
     "selectedCount": "{count} selecionada(s)"
   },
   "inbox": {
-    "priority": "Prioritários",
-    "priorityDescription": "Primeiro o que precisa da sua atenção",
     "categories": "Categorias",
     "categoriesDescription": "Organize por pessoas, notificações, notícias e lidos",
     "chronological": "Cronológica",
     "chronologicalDescription": "Todos os e-mails em ordem de chegada",
     "today": "Hoje",
     "yesterday": "Ontem",
-    "displayTitle": "Exibição da Caixa de Entrada",
-    "displayDescription": "Escolha como os seus e-mails serão organizados.",
     "showAll": "Mostrar todos ({count})",
     "people": "Pessoas",
     "peopleDescription": "Conversas pessoais",
@@ -128,7 +116,6 @@
     "newsDescription": "Newsletters e novidades",
     "read": "Lidos",
     "readDescription": "Conversas já visualizadas",
-    "settingsDescription": "Personalize a forma como os seus cartões organizam as conversas.",
     "cardSettings": "Ajustes de cartões",
     "backToCardSettings": "Voltar para ajustes de cartões",
     "grouping": "Agrupamento de e-mails",
@@ -140,14 +127,9 @@
     "unlimited": "Sem limite",
     "emailCount": "{count} e-mails",
     "showAccounts": "Mostrar e-mails de contas",
-    "commercial": "Comercial",
-    "other": "Outros e-mails",
-    "mostUsed": "Mais usado",
-    "chooseDisplay": "Escolher exibição da caixa de entrada"
+    "commercial": "Comercial"
   },
   "updates": {
-    "sectionTitle": "Atualizações",
-    "sectionDescription": "Receba um aviso quando uma nova versão do Postilaatikko for publicada.",
     "availableTitle": "Atualização disponível",
     "availableDescription": "O Postilaatikko {version} já está disponível.",
     "versionTransition": "{current} → {latest}",
@@ -188,12 +170,8 @@
     "back": "Voltar",
     "folders": "Pastas"
   },
-  "settings": {
-    "inbox": "Caixa de entrada"
-  },
   "settingsGeneral": {
     "markAsRead": "Marcar mensagens como lidas",
-    "markAsReadHelp": "Escolha quando as mensagens abertas devem ser marcadas automaticamente como lidas",
     "markAsReadImmediately": "Imediatamente ao abrir",
     "markAsReadAfter1s": "Após 1 segundo",
     "markAsReadAfter2s": "Após 2 segundos",
@@ -202,10 +180,8 @@
     "markAsReadOnLeave": "Ao sair da conversa",
     "markAsReadManual": "Apenas manualmente",
     "titleBarPostilaatikko": "Postilaatikko",
-    "titleBarPostilaatikkoDesc": "Usar a barra de título do aplicativo",
     "titleBarCompatibilityWayland": "As decorações personalizadas da janela não são compatíveis com a sessão KDE Wayland atual. A barra de título do sistema será usada.",
     "sidebarSize": "Tamanho da lateral",
-    "sidebarSizeHelp": "Escolha a largura, textos, ícones e espaçamentos da lateral expandida. A alteração é aplicada imediatamente.",
     "sidebarCompact": "Compacta",
     "sidebarMedium": "Média",
     "sidebarLarge": "Grande"
@@ -243,7 +219,6 @@
     "attachmentsNotRestored": "{count} attachment(s) could not be restored"
   },
   "pendingSend": {
-    "countdown": "Sending in {seconds}s",
     "cancel": "Cancel",
     "cancelled": "Send cancelled - draft restored",
     "alreadySending": "Too late - the send already started",

@@ -1267,19 +1267,6 @@ func draftFromHelperDocument(document *v1.DraftDocument) *draft.Draft {
 		AttachmentsData: document.AttachmentsData, SyncStatus: draft.SyncStatusPending}
 }
 
-// messageToComposeMessage converts a message (from Drafts folder) to a ComposeMessage
-func (a *App) messageToComposeMessage(msg *message.Message) *smtp.ComposeMessage {
-	return &smtp.ComposeMessage{
-		To:        parseAddressList(msg.ToList),
-		Cc:        parseAddressList(msg.CcList),
-		Bcc:       parseAddressList(msg.BccList),
-		Subject:   msg.Subject,
-		HTMLBody:  msg.BodyHTML,
-		TextBody:  msg.BodyText,
-		InReplyTo: msg.InReplyTo,
-	}
-}
-
 // ListDrafts returns all drafts for an account
 func (a *App) ListDrafts(accountID string) ([]*draft.Draft, error) {
 	if a.remoteServiceMode {

@@ -62,13 +62,3 @@ func (tm *TokenManager) Validate(provided string) bool {
 	}
 	return subtle.ConstantTimeCompare([]byte(expected), []byte(provided)) == 1
 }
-
-// GenerateToken creates a new random token without storing it.
-// This is useful for one-off token generation.
-func GenerateToken() (string, error) {
-	bytes := make([]byte, TokenSize)
-	if _, err := rand.Read(bytes); err != nil {
-		return "", err
-	}
-	return hex.EncodeToString(bytes), nil
-}

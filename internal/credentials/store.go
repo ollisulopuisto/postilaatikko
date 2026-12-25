@@ -435,11 +435,6 @@ func (s *Store) DeleteSMTPPassword(accountID string) error {
 	return nil
 }
 
-// clearDBSMTPPassword clears the encrypted SMTP password from the database.
-func (s *Store) clearDBSMTPPassword(accountID string) {
-	s.execCleanup("UPDATE accounts SET encrypted_smtp_password = NULL WHERE id = ?", accountID)
-}
-
 // IsKeyringEnabled returns whether the OS keyring is being used
 func (s *Store) IsKeyringEnabled() bool {
 	return s.keyringEnabled
@@ -908,11 +903,6 @@ func (s *Store) DeleteCardDAVPassword(sourceID string) error {
 		s.deleteKeyringEntry("carddav:" + sourceID)
 	}
 	return nil
-}
-
-// clearCardDAVDBPassword clears the encrypted password from the contact_sources table
-func (s *Store) clearCardDAVDBPassword(sourceID string) {
-	s.execCleanup("UPDATE contact_sources SET encrypted_password = NULL WHERE id = ?", sourceID)
 }
 
 // execCleanup makes best-effort credential cleanup failures observable.

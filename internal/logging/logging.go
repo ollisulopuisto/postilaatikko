@@ -143,8 +143,3 @@ func Warn() *zerolog.Event {
 func Error() *zerolog.Event {
 	return Logger.Error()
 }
-
-// Fatal logs a fatal message and exits
-func Fatal() *zerolog.Event {
-	return Logger.Fatal()
-}
