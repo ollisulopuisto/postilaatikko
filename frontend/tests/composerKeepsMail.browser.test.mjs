@@ -531,6 +531,44 @@ test('the composer keeps what is written, attached and marked', { skip: !browser
       assert.deepEqual(saves.at(-1)[1].attachments.map(a => [a.filename, a.content_type, a.content_base64]), [['b.txt', 'text/plain', Buffer.from('bbb').toString('base64')]])
     })
 
+    await check('undo keeps the files that were there, and only takes back the attaching itself', async open => {
+      const page = await open({ props: { initialMessage: newTo() } })
+      const attach = async (...names) => { const chooser = page.waitForEvent('filechooser'); await button(page, 'Attach files').click(); await (await chooser).setFiles(names.map(name => ({ name, mimeType: 'text/plain', buffer: Buffer.from(`text of ${name}`) }))); await page.getByText(names.at(-1)).waitFor() }
+      const files = async () => { await page.waitForTimeout(100); return page.locator('[data-native-context] [data-native-row]').evaluateAll(els => els.map(e => e.innerText.replace(/\s+/g, ' ').trim())) }
+      const A = 'a.txt (13 B)', B = 'b.txt (13 B)', C = 'c.txt (13 B)'
+      // The first copy is never stored; the others are, a little later.
+      await page.evaluate(() => { window.be.fail('putDraftAttachmentBlob', 'the store is busy') })
+      await attach('a.txt', 'b.txt')
+      await write(page, 'x')
+      await attach('c.txt')
+      await page.waitForTimeout(100)
+      await write(page, 'y')
+      assert.deepEqual(await files(), [A, B, C])
+      const undo = () => button(page, 'Undo').click(), redo = () => button(page, 'Redo').click()
+      await undo(); assert.deepEqual(await files(), [A, B, C]); assert.equal((await body(page).innerText()).trim(), 'x')
+      await undo(); assert.deepEqual(await files(), [A, B])
+      await undo(); assert.deepEqual(await files(), [A, B]); assert.equal((await body(page).innerText()).trim(), '')
+      await undo(); assert.deepEqual(await files(), [])
+      await redo(); await page.waitForTimeout(60); await redo(); await page.waitForTimeout(60); await redo()
+      assert.deepEqual(await files(), [A, B, C])
+      assert.deepEqual(await page.evaluate(() => window.toasts.filter(x => x.type === 'warning')), [])
+      await button(page, 'Send').click()
+      const [[, , payload]] = await count(page, 'queuePendingSend', 1)
+      assert.deepEqual(JSON.parse(payload).attachments.map(a => [a.filename, Buffer.from(a.content_base64, 'base64').toString()]), ['a.txt', 'b.txt', 'c.txt'].map(name => [name, `text of ${name}`]))
+    })
+
+    await check('a reopened draft has each of its files once, and undo there can use the stored copies', async open => {
+      const file = name => ({ filename: name, content_type: 'text/plain', content_base64: Buffer.from(name).toString('base64'), content_id: '', inline: false })
+      const draft = { ...newTo(), subject: 'Files', html_body: '<p>Hi</p>', text_body: 'Hi', attachments: [file('one.txt'), file('two.txt')] }
+      const node = (nodeId, parentId, preferredChildId, atts) => ({ nodeId, parentId, preferredChildId, label: 'typing', createdAt: '2026-12-25T10:00:00Z', payload: JSON.stringify({ v: 1, html: '<p>Hi</p>', plain: null, subject: 'Files', to: draft.to, cc: [], bcc: [], atts }) })
+      const page = await open({ props: { draftId: 'd1', initialMessage: draft }, backend: { drafts: { d1: draft }, currentNodeId: 'n2', nodes: [node('n1', '', 'n2', [{ h: 'h1', name: 'one.txt', type: 'text/plain' }]), node('n2', 'n1', '', [{ h: 'h1', name: 'one.txt', type: 'text/plain' }, { h: null, name: 'two.txt', type: 'text/plain' }])], answers: { getDraftAttachmentBlob: { name: 'one.txt', mime: 'text/plain', size: 7, content: file('one.txt').content_base64 } } } })
+      const files = () => page.locator('[data-native-context] [data-native-row]').evaluateAll(els => els.map(e => e.innerText.replace(/\s+/g, ' ').trim()))
+      assert.deepEqual((await files()).map(f => f.split(' ')[0]), ['one.txt', 'two.txt'])
+      assert.deepEqual(await page.evaluate(() => window.toasts), [])
+      for (let i = 0; i < 6 && await button(page, 'Undo').isEnabled(); i++) { await button(page, 'Undo').click(); await page.waitForTimeout(100) }
+      assert.deepEqual(await files(), ['one.txt (7 B)'], 'the oldest state')
+    })
+
     await check('a dropped path is attached, a picture goes into the text, and Flatpak explains a refusal', async open => {
       const page = await open({ props: { initialMessage: newTo() } })
       const drop = (selector, list) => page.locator(selector).evaluate((target, list) => {

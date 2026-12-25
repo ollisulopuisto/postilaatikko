@@ -31,7 +31,7 @@ export function composerBackend({ groups, drafts = {}, nodes = [], currentNodeId
     clearDraftHistory: () => { store.nodes = []; store.currentNodeId = '' },
     putDraftAttachmentBlob: (name, mime, content) => {
       const hash = `h-${name}`
-      blobs[hash] = { name, mime, content }
+      blobs[hash] = { hash, name, mime, content, size: atob(content).length }
       return hash
     },
     getDraftAttachmentBlob: hash => {

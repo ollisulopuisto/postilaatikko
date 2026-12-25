@@ -22,6 +22,7 @@
     contentType: string
     size: number
     data: string // base64 encoded
+    key?: string // names the file in the undo history
   }
 
   // Inline image type - for images pasted/dropped into the editor
@@ -205,6 +206,11 @@
   // Increment on every regular-attachment set change. This keeps the draft
   // fingerprint small while distinguishing replacement files with the same name.
   let attachmentRevision = 0
+  // Every file this composer has held, by key, and the hash of its stored copy
+  // once there is one. Undo takes a file from here, or else from that copy, so
+  // no step loses a file whose copy was late or failed.
+  const heldFiles = new Map<string, ComposerAttachment>()
+  const storedFiles = new Map<string, string>()
   let isDraggingOver = $state(false)
 
   // Inline images (embedded in HTML body)
@@ -443,7 +449,7 @@
       to: toRecipients.map(a => ({ name: a.name, address: a.address })),
       cc: ccRecipients.map(a => ({ name: a.name, address: a.address })),
       bcc: bccRecipients.map(a => ({ name: a.name, address: a.address })),
-      atts: attachments.map(a => ({ h: (a as { h?: string }).h || null, name: a.filename, type: a.contentType })),
+      atts: attachments.map(a => ({ h: storedFiles.get(a.key!) || null, k: a.key, name: a.filename, type: a.contentType })),
     })
   }
 
@@ -456,20 +462,29 @@
     }
   }
 
-  async function historyApply(payload: string) {
+  type HistoryFile = { h?: string | null; k?: string; name: string; type: string }
+
+  async function fileFromHistory(d: HistoryFile): Promise<ComposerAttachment | null> {
+    const held = d.k && heldFiles.get(d.k)
+    if (held) return held
+    if (!d.h) return null
+    try {
+      const blob = await api.getDraftAttachmentBlob(d.h)
+      const file = { filename: blob.name || d.name, contentType: blob.mime || d.type, size: blob.size, data: blob.content, key: d.k || crypto.randomUUID() }
+      heldFiles.set(file.key, file)
+      storedFiles.set(file.key, d.h)
+      return file
+    } catch {
+      return null
+    }
+  }
+
+  async function historyApply(payload: string, withFiles = true) {
     const st = JSON.parse(payload)
-    if (Array.isArray(st.atts)) {
-      const restored: ComposerAttachment[] = []
-      let dropped = 0
-      for (const d of st.atts as { h?: string | null; name: string; type: string }[]) {
-        if (!d.h) { dropped++; continue }
-        try {
-          const blob = await api.getDraftAttachmentBlob(d.h)
-          restored.push({ filename: blob.name || d.name, contentType: blob.mime || d.type, data: blob.content } as ComposerAttachment)
-        } catch {
-          dropped++
-        }
-      }
+    if (withFiles && Array.isArray(st.atts)) {
+      const files = await Promise.all((st.atts as HistoryFile[]).map(fileFromHistory))
+      const restored = files.filter(file => file !== null)
+      const dropped = files.length - restored.length
       attachments = restored
       attachmentRevision += 1
       if (dropped > 0) addToast({ type: 'warning', message: $_('composer.attachmentsNotRestored', { values: { count: dropped } }) })
@@ -866,20 +881,20 @@
   }
 
   function updateAttachments(nextAttachments: ComposerAttachment[]) {
-    attachments = nextAttachments
-    attachmentRevision += 1
     // Store each new attachment's content as a content-addressed blob so
-    // undo history can reference it by hash. The hash lands on the object
-    // only after the backend ack, which keeps the commit path race-free:
-    // a snapshot can only carry hashes whose blobs are already stored.
-    for (const att of nextAttachments) {
-      const a = att as ComposerAttachment & { h?: string }
-      if (a.h || !a.data) continue
-      const target = a
-      api.putDraftAttachmentBlob(a.filename, a.contentType, a.data)
-        .then((hash) => { target.h = hash })
+    // undo history can reference it by hash. The hash is noted only after the
+    // backend ack, which keeps the commit path race-free: a snapshot can only
+    // carry hashes whose blobs are already stored.
+    for (const file of nextAttachments) {
+      const key = file.key ??= crypto.randomUUID()
+      heldFiles.set(key, file)
+      if (storedFiles.has(key) || !file.data) continue
+      api.putDraftAttachmentBlob(file.filename, file.contentType, file.data)
+        .then((hash) => { storedFiles.set(key, hash) })
         .catch((err) => console.error('Failed to store attachment blob:', err))
     }
+    attachments = nextAttachments
+    attachmentRevision += 1
   }
 
   // Schedule a draft save (debounced)
@@ -1157,7 +1172,8 @@
       await historyCtl.restore()
       if (historyCtl.currentNode) {
         const head = await api.draftHistoryState(historyCtl!.currentNode)
-        await historyApply(head)
+        // The draft itself brings its files, below.
+        await historyApply(head, !initialMessage)
         historyHeadNode = historyCtl.currentNode
       }
       await historyRefreshNav()
