@@ -36,6 +36,14 @@ import (
 	"github.com/ollisulopuisto/postilaatikko/internal/platform"
 )
 
+// What a user sees of the running service; these tests know the helper only
+// from outside.
+const (
+	systemdServiceName = "postilaatikko-helper.service"
+	lockedMessage      = "The helper is locked to its own files."
+	mailReaderMessage  = "Mail is read in a separate process without files or network."
+)
+
 // TestLinuxSetupPairAndAddAccount drives a built helper binary on a real
 // Linux systemd user manager: one `setup` command installs and starts the
 // service with a self-signed API certificate, `pair-code` issues a code, a
@@ -80,7 +88,7 @@ func TestLinuxSetupPairAndAddAccount(t *testing.T) {
 	}
 	assertServiceLocked(t)
 	// Re-running setup is safe: same certificate, service reinstalled.
-	certPath, _ := pairing.SelfSignedPaths(apiTLSDirectory(data))
+	certPath, _ := pairing.SelfSignedPaths(filepath.Join(data, "api-tls"))
 	before, err := pairing.CertificateFileFingerprint(certPath)
 	if err != nil {
 		t.Fatal(err)
