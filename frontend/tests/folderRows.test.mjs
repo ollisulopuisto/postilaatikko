@@ -146,7 +146,7 @@ test('a virtual folder hides the row until the provider agrees, and 30 seconds a
 })
 
 test('in a virtual folder one message decides, and the rest of the conversation can stay', () => {
-  const { list, answer, remove, shown } = open([1], { isVirtual: true })
+  const { answer, remove, shown } = open([1], { isVirtual: true })
   answer([mail(1, { messageIds: ['m1', 'own-reply'] }), mail(2)], 'replace')
   remove(['m1'])
   assert.deepEqual(shown(), [2])
