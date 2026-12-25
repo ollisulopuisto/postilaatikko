@@ -2,8 +2,8 @@
   import { registerMenuAction } from '$lib/nativeMenu'
   import { onMount, onDestroy, getContext, setContext, untrack, tick } from 'svelte'
   import Icon from '@iconify/svelte'
-  import type { Editor } from '@tiptap/core'
   import { createComposerEditor } from './composerEditor'
+  import { ComposerBody } from './composerBody.svelte'
   import MarkdownEditor from '$lib/composer/markdownEditor/MarkdownEditor.svelte'
   import { renderMarkdownEmail, styleMarkdownEmail } from '$lib/composer/markdown'
   import { effectiveComposerFormat, htmlToMarkdown } from '$lib/composer/htmlToMarkdown'
@@ -117,8 +117,8 @@
   $effect.pre(() => {
     if (isCollapsed && !wasCollapsed) {
       const active = untrack(() => document.activeElement)
-      const body = untrack(() => composerRoot)?.querySelector('[data-composer-form]')
-      collapseReturn = active instanceof HTMLElement && body?.contains(active) ? active : null
+      const form = untrack(() => composerRoot)?.querySelector('[data-composer-form]')
+      collapseReturn = active instanceof HTMLElement && form?.contains(active) ? active : null
     }
   })
   $effect(() => {
@@ -127,7 +127,7 @@
     untrack(() => {
       if (isCollapsed) { historyPanelOpen = false; collapsedTitle?.focus() }
       else if (collapseReturn?.isConnected) collapseReturn.focus()
-      else editor?.commands.focus()
+      else body.editor?.commands.focus()
     })
   })
 
@@ -188,7 +188,6 @@
   const ccVisible = $derived(showCc || ccRecipients.length > 0 || draggingRecipient)
   const bccVisible = $derived(showBcc || bccRecipients.length > 0 || draggingRecipient)
   let editorElement = $state<HTMLElement | null>(null)
-  let editor = $state<Editor | null>(null)
 
   // Track In-Reply-To and References for threading
   let inReplyTo = $state<string | undefined>(undefined)
@@ -260,10 +259,8 @@
   // Owner 2026-12-05: the Markdown composer by default; HTML only when chosen
   // in Settings (the old plain-text choice is Markdown). Markdown is sent as
   // the text part, with an HTML part rendered from it.
-  const isMarkdownMode = effectiveComposerFormat(getComposerFormat()) === 'markdown'
+  const body = new ComposerBody(effectiveComposerFormat(getComposerFormat()) === 'markdown')
   let markdownPreview = $state(false) // the Markdown source instead of the live view
-  let markdownText = $state('')
-  let markdownRef = $state<{ focus: () => void; insertText: (text: string) => void } | null>(null)
 
   // Component refs
   let toolbarRef = $state<{ focus: () => void } | null>(null)
@@ -299,7 +296,7 @@
       ...[...toRecipients, ...ccRecipients, ...bccRecipients].map(item => item.address || ''),
     ]
     void signatureInputs
-    if (!signatureSelectionReady || (!editor && !isMarkdownMode)) return
+    if (!signatureSelectionReady || !body.isReady) return
     untrack(() => syncContextualSignature())
   })
   let saveStatus = $state<'idle' | 'saving' | 'saved' | 'error'>('idle')
@@ -433,8 +430,7 @@
     // Key order fixed by construction = canonical JSON for hashing.
     return JSON.stringify({
       v: 1,
-      html: isMarkdownMode ? null : (editor?.getJSON() ?? null),
-      plain: isMarkdownMode ? markdownText : null,
+      ...body.snapshot,
       subject,
       to: toRecipients.map(a => ({ name: a.name, address: a.address })),
       cc: ccRecipients.map(a => ({ name: a.name, address: a.address })),
@@ -486,10 +482,10 @@
     if (ccRecipients.length > 0) showCc = true
     if (bccRecipients.length > 0) showBcc = true
     if (st.plain != null) {
-      markdownText = st.plain
+      body.markdown = st.plain
     } else if (st.html != null) {
       ensureEditor()
-      editor?.commands.setContent(holdDraftImages(st.html), { emitUpdate: false })
+      body.editor?.commands.setContent(holdDraftImages(st.html), { emitUpdate: false })
       offerHeldImages()
     }
     await tick()
@@ -624,41 +620,17 @@
   let showCloseConfirm = $state(false)
   let closeLoading = $state<'discard' | 'save' | null>(null)
 
-  // Get only the user-composed text, excluding quoted/forwarded content
-  function getUserComposedText(): string {
-    const FWD_SEPARATOR = '---------- Forwarded message ----------'
-    if (isMarkdownMode) {
-      // Reply: citation line ending in "wrote:"
-      const wroteIndex = markdownText.search(/^.*wrote:\s*$/m)
-      // Forward: separator line
-      const fwdIndex = markdownText.indexOf(FWD_SEPARATOR)
-      // Take the earliest match
-      const cutoff = [wroteIndex, fwdIndex].filter(i => i > -1)
-      if (cutoff.length > 0) return markdownText.substring(0, Math.min(...cutoff))
-      return markdownText
-    }
-    // In rich text, find the earliest of <blockquote (reply) or the forwarded message separator
-    const html = editor?.getHTML() || ''
-    const blockquoteIndex = html.indexOf('<blockquote')
-    const fwdIndex = html.indexOf(FWD_SEPARATOR)
-    const cutoffs = [blockquoteIndex, fwdIndex].filter(i => i > -1)
-    const userHtml = cutoffs.length > 0 ? html.substring(0, Math.min(...cutoffs)) : html
-    return plainTextOf(userHtml)
-  }
-
   // Check if the email body contains keywords that suggest an attachment should be present
   function bodyMentionsAttachment(): boolean {
-    const combinedText = getUserComposedText() + ' ' + subject
-    return textMentionsAttachment(combinedText)
+    return textMentionsAttachment(body.writtenText + ' ' + subject)
   }
 
   const displayMode = $derived(composeMode(initialMessage))
 
   // Check if the composer has any meaningful content worth saving
   function hasContent(): boolean {
-    const bodyText = isMarkdownMode ? markdownText.trim() : (editor?.getText()?.trim() || '')
     return toRecipients.length > 0 || ccRecipients.length > 0 || bccRecipients.length > 0 ||
-           subject.trim() !== '' || bodyText !== '' || attachments.length > 0
+           subject.trim() !== '' || body.text.trim() !== '' || attachments.length > 0
   }
 
   // Collect any images in the editor DOM that aren't tracked in inlineImages.
@@ -666,7 +638,7 @@
   // default handler inserts them with a webkit-fake-url:// src. This function
   // extracts the pixel data via canvas and registers them for CID conversion.
   function collectUnregisteredInlineImages(html: string): string {
-    const editorEl = editor?.view?.dom
+    const editorEl = body.editor?.view?.dom
     if (!editorEl) return html
 
     const imgs = editorEl.querySelectorAll('img')
@@ -758,32 +730,25 @@
 
   // Build message object from current composer state
   function buildMessage(): smtp.ComposeMessage {
-    let htmlContent: string
-    let textContent: string
-
-    if (isMarkdownMode) {
+    let html: string
+    if (body.isMarkdown) {
       // The source is the text part and the HTML part is rendered from it.
-      textContent = markdownText
-      htmlContent = styleMarkdownEmail(renderMarkdownEmail(markdownText))
+      html = styleMarkdownEmail(renderMarkdownEmail(body.markdown))
     } else {
-      // In rich text mode, we have both
       // Collect any untracked pasted images (WebKitGTK webkit-fake-url, etc.),
       // add paragraph styles for email clients, then convert data URLs to CID references
-      const rawHtml = collectUnregisteredInlineImages(editor?.getHTML() || '')
-      htmlContent = convertDataUrlsToCid(addParagraphStyles(rawHtml))
-      textContent = editor?.getText() || ''
+      html = convertDataUrlsToCid(addParagraphStyles(collectUnregisteredInlineImages(body.html)))
     }
 
     // Restore blocked remote images for sending — replace placeholder with original URL
-    htmlContent = releaseImages(htmlContent)
+    html = releaseImages(html)
 
-    return buildComposeMessage(composerFields(), { html: htmlContent, text: textContent, files: attachments, images: inlineImages }, initialMessage?.reply_mode)
+    return buildComposeMessage(composerFields(), { html, text: body.text, files: attachments, images: inlineImages }, initialMessage?.reply_mode)
   }
 
   // Get a content hash to detect meaningful changes
   function getContentHash(): string {
-    const body = isMarkdownMode ? markdownText : (editor?.getHTML() || '')
-    return contentHash(composerFields(), { body, isMarkdown: isMarkdownMode, attachmentRevision })
+    return contentHash(composerFields(), { body: body.source, isMarkdown: body.isMarkdown, attachmentRevision })
   }
 
   function updateAttachments(nextAttachments: ComposerAttachment[]) {
@@ -943,8 +908,8 @@
 
   // Load blocked remote images in the composer editor
   function loadComposerImages() {
-    if (!editor) return
-    const imgs = editor.view.dom.querySelectorAll('img[data-original-src]')
+    if (!body.editor) return
+    const imgs = body.editor.view.dom.querySelectorAll('img[data-original-src]')
     imgs.forEach(img => {
       const originalSrc = img.getAttribute('data-original-src')
       if (originalSrc) {
@@ -967,7 +932,7 @@
   // Pictures wait in the text: offer to load them, or load them if the user has
   // already chosen that.
   function offerHeldImages(senderEmail = '') {
-    if (!editor?.getHTML().includes('data-original-src')) {
+    if (!body.html.includes('data-original-src')) {
       composerImagesBlocked = false
       return
     }
@@ -1127,9 +1092,8 @@
     setTimeout(() => {
       const identity = identities.find(i => i.id === selectedIdentityId)
       if (identity) {
-        const content = isMarkdownMode ? markdownText : (editor?.getHTML() || '')
         // The writer's own signature stays as it was saved.
-        signatureByHand = hasOwnSignature(content, !!draftId)
+        signatureByHand = hasOwnSignature(body.source, !!draftId)
         if (!signatureByHand) appendSignatureForIdentity(identity)
       }
       signatureSelectionReady = true
@@ -1149,13 +1113,7 @@
       switch (mode) {
         case 'reply':
         case 'reply-all':
-          // Plain text mode shows its own editor (the rich editor is hidden),
-          // so focus that — cursor at the top, above the quoted original.
-          if (isMarkdownMode) {
-            markdownRef?.focus()
-            break
-          }
-          editor?.commands.focus('start')
+          body.focusStart()
           break
         default:
           toInputRef?.focus()
@@ -1195,11 +1153,7 @@
 
   // Insert a quick reply at the cursor in whichever surface is active.
   function insertQuickReply(text: string) {
-    if (isMarkdownMode) {
-      markdownRef?.insertText(text)
-    } else {
-      editor?.chain().focus().insertContent(plainTextToHtml(text)).run()
-    }
+    body.insertText(text)
     scheduleDraftSave()
   }
 
@@ -1276,14 +1230,14 @@
       return
     }
 
-    if (isMarkdownMode) {
+    if (body.isMarkdown) {
       const signatureText = (profile.signatureText || (profile.signatureHtml ? htmlToMarkdown(profile.signatureHtml) : '')).trim()
       if (!signatureText) {
         lastAppliedSignatureKey = choiceKey
         lastAutoPlainSignatureText = ''
         return
       }
-      const content = markdownText
+      const content = body.markdown
       const signature = `\u200B\u200B\u200B${signatureText}`
       const wroteIndex = content.search(/^.*wrote:\s*$/m)
       const forwardedIndex = content.indexOf('---------- Forwarded message ----------')
@@ -1295,14 +1249,14 @@
       } else {
         nextContent = `${content.replace(/\s*$/, '')}\n\n${signature}`
       }
-      markdownText = nextContent
+      body.markdown = nextContent
       lastAppliedSignatureKey = choiceKey
       lastAutoPlainSignatureText = signatureText
       lastAutoSignatureText = signatureText
       return
     }
 
-    if (!editor) return
+    if (!body.editor) return
 
     const signatureHtml = buildSignatureHtml(profile)
     if (!signatureHtml) {
@@ -1311,7 +1265,7 @@
       return
     }
 
-    const content = editor.getHTML()
+    const content = body.editor.getHTML()
     const newContent = insertSignatureIntoContent(
       content,
       signatureHtml,
@@ -1319,16 +1273,16 @@
       profile.signaturePlacement || 'above'
     )
 
-    editor.commands.setContent(newContent)
+    body.editor.commands.setContent(newContent)
     lastAppliedSignatureKey = choiceKey
     lastAutoSignatureText = signaturePlainText(profile.signatureHtml || '')
     lastAutoPlainSignatureText = ''
   }
 
   function syncContextualSignature() {
-    const activeEditor = editor
+    const activeEditor = body.editor
     const identity = identities.find(item => item.id === selectedIdentityId)
-    if (!identity || (!activeEditor && !isMarkdownMode)) return
+    if (!identity || (!activeEditor && !body.isMarkdown)) return
     const { ruleId } = currentSignatureProfile(identity)
     const choiceKey = signatureChoiceKey(identity, ruleId)
     if (choiceKey === lastAppliedSignatureKey) return
@@ -1337,9 +1291,9 @@
       return
     }
 
-    if (isMarkdownMode) {
+    if (body.isMarkdown) {
       const marker = '\u200B\u200B\u200B'
-      const content = markdownText
+      const content = body.markdown
       if (lastAutoPlainSignatureText) {
         if (!generatedPlainSignatureIsUntouched(content, lastAutoPlainSignatureText)) {
           // The user edited or removed the generated plain-text signature.
@@ -1350,8 +1304,8 @@
         }
         const signatureStart = content.indexOf(marker)
         const signatureEnd = signatureStart + marker.length + lastAutoPlainSignatureText.length
-        markdownText = content.slice(0, signatureStart) + content.slice(signatureEnd)
-        markdownText = markdownText.replace(/\n{3,}/g, '\n\n')
+        body.markdown = content.slice(0, signatureStart) + content.slice(signatureEnd)
+        body.markdown = body.markdown.replace(/\n{3,}/g, '\n\n')
       }
       appendSignatureForIdentity(identity)
       return
@@ -1512,13 +1466,13 @@
       scheduleDraftSave()
       return
     }
-    if (isMarkdownMode) {
+    if (body.isMarkdown) {
       const oldSignature = `\u200B\u200B\u200B${lastAutoPlainSignatureText}`
-      if (lastAutoPlainSignatureText && generatedPlainSignatureIsUntouched(markdownText, lastAutoPlainSignatureText)) {
-        const signatureStart = markdownText.indexOf('\u200B\u200B\u200B')
+      if (lastAutoPlainSignatureText && generatedPlainSignatureIsUntouched(body.markdown, lastAutoPlainSignatureText)) {
+        const signatureStart = body.markdown.indexOf('\u200B\u200B\u200B')
         const signatureEnd = signatureStart + oldSignature.length
-        markdownText = markdownText.slice(0, signatureStart) + markdownText.slice(signatureEnd)
-        markdownText = markdownText.replace(/\n{3,}/g, '\n\n')
+        body.markdown = body.markdown.slice(0, signatureStart) + body.markdown.slice(signatureEnd)
+        body.markdown = body.markdown.replace(/\n{3,}/g, '\n\n')
       } else if (lastAutoPlainSignatureText) {
         signatureByHand = true
         lastAppliedSignatureKey = signatureChoiceKey(newIdentity, currentSignatureProfile(newIdentity).ruleId)
@@ -1530,10 +1484,10 @@
       lastAutoPlainSignatureText = ''
       lastAutoSignatureText = ''
       appendSignatureForIdentity(newIdentity)
-    } else if (editor) {
-      const content = editor.getHTML()
+    } else if (body.editor) {
+      const content = body.editor.getHTML()
       if (hasSignatureMarker(content) && generatedRichSignatureIsUntouched(content)) {
-        editor.commands.setContent(removeSignatureFromContent(content))
+        body.editor.commands.setContent(removeSignatureFromContent(content))
       } else if (lastAutoSignatureText || hasSignatureMarker(content)) {
         signatureByHand = true
         lastAppliedSignatureKey = signatureChoiceKey(newIdentity, currentSignatureProfile(newIdentity).ruleId)
@@ -1555,7 +1509,7 @@
     if (saveTimeoutId) {
       clearTimeout(saveTimeoutId)
     }
-    editor?.destroy()
+    body.editor?.destroy()
   })
 
   // Initialize composer fields from the pre-built message (from backend)
@@ -1583,13 +1537,13 @@
 
     // Set editor content (with restored data URLs for inline images)
     // Strip email-client paragraph styles so TipTap doesn't double-space empty lines
-    if (editor && htmlBody) {
-      editor.commands.setContent(stripParagraphStyles(holdDraftImages(htmlBody)))
+    if (body.editor && htmlBody) {
+      body.editor.commands.setContent(stripParagraphStyles(holdDraftImages(htmlBody)))
       // Move cursor to beginning (before the quoted content)
-      editor.commands.focus('start')
+      body.editor.commands.focus('start')
     }
 
-    if (isMarkdownMode) markdownText = openedMarkdown(initialMessage, !!draftId)
+    if (body.isMarkdown) body.markdown = openedMarkdown(initialMessage, !!draftId)
 
     // Check for blocked remote images in quoted content.
     // If the sender is allowlisted or always-load is enabled, unblock immediately.
@@ -2031,13 +1985,13 @@
   // Create the HTML editor on demand. No-op if it already exists. It is there in
   // Markdown mode too, out of sight.
   function ensureEditor() {
-    if (editor || !editorElement) return
+    if (body.editor || !editorElement) return
     editorElement.addEventListener('compositionstart', () => { isComposing = true })
     editorElement.addEventListener('compositionend', () => {
       isComposing = false
       if (composeDirty) { composeDirty = false; historyCommit('typing') }
     })
-    editor = createComposerEditor(editorElement, {
+    body.editor = createComposerEditor(editorElement, {
       onUpdate: () => historyEdit('typing'),
       onPasteImage: handleInlineImageFile,
       onDropImage: handleInlineImageFile,
@@ -2174,7 +2128,7 @@
       // side is what handles same-cid resolution (see EmailBody.svelte).
       const existing = inlineImages.find(i => i.dataUrl === dataUrl)
       if (existing) {
-        editor?.chain().focus().setImage({ src: existing.dataUrl, alt: existing.filename }).run()
+        body.insertImage(existing.dataUrl, existing.filename)
         scheduleDraftSave()
         return
       }
@@ -2203,7 +2157,7 @@
 
       // Insert the image into the editor with the data URL (for display)
       // When sending, we'll convert data URLs to cid: references
-      editor?.chain().focus().setImage({ src: dataUrl, alt: inlineImage.filename }).run()
+      body.insertImage(dataUrl, inlineImage.filename)
 
       scheduleDraftSave()
     } catch (err) {
@@ -2261,7 +2215,7 @@
           // dropped twice ⇒ one inline attachment (no orphan cid in MIME).
           const existing = inlineImages.find(i => i.dataUrl === dataUrl)
           if (existing) {
-            editor?.chain().focus().setImage({ src: existing.dataUrl, alt: existing.filename }).run()
+            body.insertImage(existing.dataUrl, existing.filename)
             continue
           }
 
@@ -2273,7 +2227,7 @@
             data: att.data,
             filename: att.filename,
           }]
-          editor?.chain().focus().setImage({ src: dataUrl, alt: att.filename }).run()
+          body.insertImage(dataUrl, att.filename)
           continue
         }
         // Add as regular attachment
@@ -2754,7 +2708,7 @@
           // Tab skips security rows + toolbar and goes directly to body
           if (e.key === 'Tab' && !e.shiftKey) {
             e.preventDefault()
-            editor?.commands.focus('start')
+            body.editor?.commands.focus('start')
           }
         }}
       />
@@ -2827,8 +2781,8 @@
       <div class={isCompact ? 'composer-formatting-panel' : ''}>
         <EditorToolbar
           bind:this={toolbarRef}
-          {editor}
-          {isMarkdownMode}
+          editor={body.editor}
+          isMarkdownMode={body.isMarkdown}
           {markdownPreview}
           onTogglePreview={() => (markdownPreview = !markdownPreview)}
           onInsertImage={insertImage}
@@ -2852,20 +2806,20 @@
 
     <!-- Editor -->
     <div class="flex-1 min-h-0 overflow-auto {forceLightComposer ? 'composer-body--light' : isCompact ? 'bg-background text-foreground' : 'bg-white dark:bg-zinc-900'} {isCompact ? 'composer-compact-editor' : ''}">
-      {#if isMarkdownMode}
+      {#if body.isMarkdown}
         <!-- Markdown composer (owner 2026-12-05): live preview renders as you
              write; the toolbar's Source toggle shows the Markdown as written. -->
         <div class="h-full">
           <MarkdownEditor
-            bind:this={markdownRef}
-            bind:value={markdownText}
+            bind:this={body.markdownRef}
+            bind:value={body.markdown}
             mode={markdownPreview ? 'source' : 'live'}
             placeholder={$_('composer.writePlaceholder')}
             onInput={scheduleDraftSave}
           />
         </div>
       {/if}
-      <div bind:this={editorElement} class="h-full {isMarkdownMode ? 'hidden' : ''}"></div>
+      <div bind:this={editorElement} class="h-full {body.isMarkdown ? 'hidden' : ''}"></div>
     </div>
 
     <!-- Attachments List -->
@@ -2895,8 +2849,8 @@
       <div class={isCompact ? 'composer-formatting-panel' : ''}>
         <EditorToolbar
           bind:this={toolbarRef}
-          {editor}
-          {isMarkdownMode}
+          editor={body.editor}
+          isMarkdownMode={body.isMarkdown}
           {markdownPreview}
           onTogglePreview={() => (markdownPreview = !markdownPreview)}
           onInsertImage={insertImage}

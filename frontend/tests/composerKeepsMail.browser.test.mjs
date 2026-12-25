@@ -504,6 +504,19 @@ test('the composer keeps what is written, attached and marked', { skip: !browser
       })
     }
 
+    for (const format of ['rich', 'markdown']) await check(`only the writer's own words can miss an attachment (${format})`, async open => {
+      for (const [subject, quoted] of [['Re: Plan', '<p>On Monday, Anna wrote:</p><blockquote><p>See attached</p></blockquote>'], ['Fwd: Plan', '<p>---------- Forwarded message ----------</p><p>See attached</p>']]) {
+        const page = await open({ format, props: { initialMessage: { ...newTo(), subject, html_body: `<p></p>${quoted}`, text_body: '' } } })
+        await write(page, 'Thanks\n')
+        await button(page, 'Send').click()
+        await count(page, 'queuePendingSend', 1)
+        const asked = await open({ format, props: { initialMessage: { ...newTo(), subject, html_body: `<p></p>${quoted}`, text_body: '' } } })
+        await write(asked, 'I have attached it\n')
+        await button(asked, 'Send').click()
+        await asked.getByText('Attachment missing?').waitFor()
+      }
+    })
+
     for (const format of ['rich', 'markdown']) {
       const text = page => format === 'rich' ? body(page).innerText() : page.locator('.cm-content').innerText()
       const reply = { ...newTo(), subject: 'Re: Hello', in_reply_to: '<m@example.test>', reply_mode: 'reply', html_body: '<p></p><p>On Monday, Anna wrote:</p><blockquote><p>Hello</p></blockquote>', text_body: '\n\nOn Monday, Anna wrote:\n> Hello' }
