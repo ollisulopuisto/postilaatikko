@@ -393,6 +393,10 @@
   const composerInstanceId = crypto.randomUUID()
   let historyCtl: DraftHistoryController | null = null
   let historyHeadNode = $state('')
+  // A reopened draft goes on from its last step, so none is added before that
+  // step is known.
+  // svelte-ignore state_referenced_locally
+  let historyRestored = !draftId
   let isComposing = false
   let composeDirty = false
 
@@ -413,9 +417,9 @@
     })
   }
 
-  async function historyApply(payload: string, withFiles = true) {
+  async function historyApply(payload: string) {
     const st = JSON.parse(payload)
-    if (withFiles && Array.isArray(st.atts)) {
+    if (Array.isArray(st.atts)) {
       const dropped = await attachments.restore(st.atts)
       if (dropped > 0) addToast({ type: 'warning', message: $_('composer.attachmentsNotRestored', { values: { count: dropped } }) })
     }
@@ -436,7 +440,7 @@
   }
 
   function historyCommit(label: string) {
-    if (!historyCtl || historyCtl.isApplying) return
+    if (!historyCtl || !historyRestored || historyCtl.isApplying) return
     historyCtl.commit(label)
     historyHeadNode = historyCtl.currentNode || historyHeadNode
     void historyRefreshNav()
@@ -844,12 +848,11 @@
     // every call below is an IPC round trip to the main app (and, in remote
     // mode, to the helper); if one stalls, the body must still be usable.
     ensureEditor()
-    // A prepared reply/forward already holds its recipients, subject and quote.
-    // Show them before any awaited startup call so a slow or stalled helper
-    // never leaves the reply composer blank. A reopened draft (draftId) still
-    // takes its restored history state first, below.
-    const prefilledEarly = Boolean(initialMessage) && !draftId
-    if (prefilledEarly) initializeFromMessage()
+    // A prepared reply/forward already holds its recipients, subject and quote,
+    // and a reopened draft its whole text. Show them before any awaited startup
+    // call so a slow or stalled helper never leaves the composer blank, and
+    // nothing written meanwhile is overwritten.
+    initializeFromMessage()
     // Fetch the senders now, in parallel with draft history: a slow or
     // stalled history call must not hold back the From field (owner
     // 2026-12-16: aliases loaded late or never). A new message shows its
@@ -858,24 +861,30 @@
     const identitiesFetched = fetchIdentities()
     identitiesFetched.catch(() => {})
     if (!draftId) void identitiesFetched.then(selectLoadedIdentity, () => {})
-    // Reopened draft: resume at the last committed node (survives restarts).
-    // Its state is at least as fresh as the drafts-folder row, so it wins.
+    // Reopened draft: its last step (survives restarts) comes before what is on
+    // screen now, so Undo can go back to it. Without the draft itself, that step
+    // is the mail. A new mail has no earlier steps.
     try {
-      await historyCtl.restore()
-      if (historyCtl.currentNode) {
-        const head = await api.draftHistoryState(historyCtl!.currentNode)
-        // The draft itself brings its files, below.
-        await historyApply(head, !initialMessage)
-        historyHeadNode = historyCtl.currentNode
+      if (draftId) {
+        await historyCtl.restore()
+        historyRestored = true
+        if (initialMessage) historyCommit('typing')
+        else if (historyCtl.currentNode) {
+          await historyApply(await api.draftHistoryState(historyCtl.currentNode))
+          historyHeadNode = historyCtl.currentNode
+        }
       }
-      await historyRefreshNav()
     } catch (err) {
       console.error('Draft history restore failed:', err)
+    } finally {
+      historyRestored = true
     }
+    historyRefreshNav().catch(err => console.error('Failed to list the draft history:', err))
     // Load identities — try cross-account first (main window), fall back to single-account (detached)
     try {
       await identitiesFetched
       selectLoadedIdentity()
+      pictures.sendersKnown()
     } catch (err) {
       console.error('Failed to load identities:', err)
       // Without this the first Send only says "select a sender identity" and
@@ -897,13 +906,7 @@
       if (selectedIdentity) {
         await updateSecurityForIdentity(selectedIdentity.email)
       }
-    }
-
-    ensureEditor()
-
-    // Initialize from initialMessage if provided (reply/forward)
-    if (initialMessage && !prefilledEarly) {
-      initializeFromMessage()
+      restoreSecurityChoices()
     }
 
     // Append signature for the selected identity (after editor is ready)

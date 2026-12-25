@@ -55,7 +55,11 @@ export function composerBackend({ groups, drafts = {}, nodes = [], currentNodeId
       if (typeof name !== 'string' || name === 'then' || omit.includes(name)) return undefined
       return async (...args) => {
         calls.push([name, ...copy(args)])
-        if (held.has(name)) await new Promise(done => held.get(name).push(done))
+        const waits = held.get(name)
+        // A reply that is late says how things were when it was asked for.
+        const early = waits?.reply && does[name](...args)
+        if (waits) await new Promise(done => waits.push(done))
+        if (early) return early
         if (failing.has(name)) {
           const message = failing.get(name)
           failing.delete(name)
@@ -72,6 +76,7 @@ export function composerBackend({ groups, drafts = {}, nodes = [], currentNodeId
     api, calls, store,
     of: name => calls.filter(call => call[0] === name).map(call => call.slice(1)),
     hold: name => { if (!held.has(name)) held.set(name, []) },
+    holdReply: name => { held.set(name, Object.assign([], { reply: true })) },
     release: name => { const waiting = held.get(name) || []; held.delete(name); waiting.forEach(done => done()) },
     waiting: name => (held.get(name) || []).length,
     fail: (name, message) => failing.set(name, message),

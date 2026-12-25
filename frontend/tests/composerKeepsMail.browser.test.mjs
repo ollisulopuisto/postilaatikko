@@ -33,14 +33,14 @@ test('the composer keeps what is written, attached and marked', { skip: !browser
   const { chromium } = await import(browserModule)
   const browser = await chromium.launch({ executablePath: process.env.POSTI_CHROMIUM_BUNDLED ? undefined : '/usr/bin/google-chrome', args: ['--no-sandbox'] })
 
-  const open = async ({ format = 'rich', props = {}, backend = {}, before = '', settled = true } = {}) => {
+  const open = async ({ format = 'rich', props = {}, backend = {}, before = '', late = '', settled = true } = {}) => {
     const page = await browser.newPage({ viewport: { width: 1100, height: 900 } })
     page.setDefaultTimeout(5000)
     page.errors = []; page.on('pageerror', err => page.errors.push(err.message))
     await page.clock.install()
     await page.route('**/keeps-fixture', r => r.fulfill({ contentType: 'text/html', body: '<html><body class="bg-background text-foreground"><div id="fixture" style="height:850px"></div></body></html>' }))
     await page.goto('http://127.0.0.1:5521/keeps-fixture')
-    await page.evaluate(async ({ format, props, backend, before }) => {
+    await page.evaluate(async ({ format, props, backend, before, late }) => {
       window.runtime = { EventsOnMultiple: (name, fn) => { (window.events ??= {})[name] = fn; return () => {} }, EventsOff: () => {} }
       window.go = { app: { App: new Proxy({}, { get: () => async () => [] }) } }
       await import('/src/app.css')
@@ -50,11 +50,12 @@ test('the composer keeps what is written, attached and marked', { skip: !browser
       ;(await import('/src/lib/stores/toast.ts')).toasts.subscribe(list => { for (const item of list) if (!window.toasts.some(x => x.id === item.id)) window.toasts.push({ id: item.id, type: item.type, message: item.message }) })
       window.be = (await import('/tests/fixtures/composerBackend.js')).composerBackend(backend)
       if (before) window.be.hold(before)
+      if (late) window.be.holdReply(late)
       window.done = []
       const { mount } = await import('/test-mount.js')
       const Composer = (await import('/src/lib/components/composer/Composer.svelte')).default
       mount(Composer, { target: document.querySelector('#fixture'), props: { accountId: 'one', api: window.be.api, onClose: () => window.done.push('close'), onSent: () => window.done.push('sent'), onCloseHandled: () => window.done.push('handled'), onTitleChange: (...title) => { window.title = title }, ...props } })
-    }, { format, props, backend: { groups: plainGroups, ...backend }, before })
+    }, { format, props, backend: { groups: plainGroups, ...backend }, before, late })
     await page.locator('[data-composer-root]').waitFor()
     if (settled) {
       await page.locator('[data-native-action="composer.identity"]').filter({ hasText: /@(one|two)\.test/ }).waitFor()
@@ -424,6 +425,49 @@ test('the composer keeps what is written, attached and marked', { skip: !browser
         assert.equal(saves.length, 1); whole(saves[0][1])
       })
     }
+
+    for (const format of ['rich', 'markdown']) for (const history of [false, true]) await check(`a reopened draft shows at once, and what is written while it opens stays (${format}${history ? ', with history' : ''})`, async open => {
+      const text = page => format === 'rich' ? body(page).innerText() : page.locator('.cm-content').innerText()
+      const own = 'https://pictures.example.test/logo.png'
+      const draft = { ...full, html_body: `${full.html_body}<p>${M}Me <img src="${own}"></p><blockquote><p>Quoted <img src="https://t.example.test/1.png"></p></blockquote>`, text_body: `Written text\n\n${M}Me` }
+      const older = { v: 1, html: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Older text' }] }] }, plain: 'Older text', subject: 'Older', to: full.to, cc: [], bcc: [], atts: [] }
+      const nodes = history ? [{ nodeId: 'n1', parentId: '', preferredChildId: '', label: 'typing', createdAt: '2026-12-25T10:00:00Z', payload: JSON.stringify({ ...older, [format === 'rich' ? 'plain' : 'html']: null }) }] : []
+      const signed = groups.map(g => ({ ...g, identities: g.identities.map(i => ({ ...i, signatureHtml: `<p>Me <img src="${own}"></p>` })) }))
+      const page = await open({ format, props: { draftId: 'd1', initialMessage: draft }, backend: { groups: signed, drafts: { d1: draft }, answers: certs, nodes, currentNodeId: history ? 'n1' : '' }, before: 'getAllAccountIdentities', settled: false })
+      await page.waitForTimeout(200)
+      assert.match(await text(page), /Written text/); assert.equal(await page.locator('#composer-subject').inputValue(), 'Re: Everything')
+      await write(page, 'Early. '); await page.locator('#composer-subject').fill('Changed early')
+      await page.evaluate(() => window.be.release('getAllAccountIdentities'))
+      await page.waitForTimeout(400)
+      assert.match(await text(page), /Early\. Written text/); assert.equal(await page.locator('#composer-subject').inputValue(), 'Changed early')
+      if (format === 'rich') assert.deepEqual(await page.locator('.composer-editor img:not(.ProseMirror-separator)').evaluateAll(els => els.map(el => el.hasAttribute('data-original-src'))), [false, false, true], 'own signature shows, the quote waits')
+      await debounce(page)
+      const saves = await count(page, 'saveDraft', 1)
+      const { text: _text, picture: _picture, subject: _subject, ...rest } = wanted
+      const { text: got, picture, subject, ...mail } = kept(saves.at(-1)[1])
+      assert.deepEqual(mail, rest); assert.match(got, /^Early\. Written text/); assert.equal(subject, 'Changed early')
+      if (format === 'rich') assert.ok(picture)
+      if (history) {
+        for (let i = 0; i < 12 && await button(page, 'Undo').isEnabled(); i++) { await button(page, 'Undo').click(); await page.waitForTimeout(60) }
+        assert.match(await text(page), /Older text/)
+      }
+    })
+
+    await check('in a new mail too, when the history answers late, and Undo takes it back', async open => {
+      for (const late of ['draftHistoryTree', 'draftHistoryState']) {
+        const page = await open({ props: { initialMessage: newTo() }, late, settled: false })
+        await page.waitForTimeout(200)
+        await write(page, 'Early')
+        await page.waitForTimeout(100)
+        await page.evaluate(name => window.be.release(name), late)
+        await page.waitForTimeout(300)
+        assert.equal((await body(page).innerText()).trim(), 'Early')
+        for (let i = 0; i < 8 && await button(page, 'Undo').isEnabled(); i++) { await button(page, 'Undo').click(); await page.waitForTimeout(60) }
+        assert.equal((await body(page).innerText()).trim(), '')
+        const parents = await page.evaluate(() => window.be.store.nodes.map(node => node.parentId))
+        assert.equal(parents.filter(parent => !parent).length, 1, 'one chain of steps')
+      }
+    })
 
     const always = { ...certs, getSMIMESignPolicy: 'always', getSMIMEEncryptPolicy: 'always' }
     await check('a mail saved before its encryption is known waits for that', async open => {

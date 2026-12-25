@@ -39,6 +39,8 @@
 - Undo in the composer no longer drops the files you had attached. A draft opened again no longer shows the same file twice, or says that files could not be restored when they are there.
 - When the list of senders was slow to load, closing a mail could leave two drafts of it, and a mail you had discarded could come back as a draft.
 - A draft that was saved, sent or moved to its own window in the first moments after it was opened could lose its files, its text and its encryption, when the helper was slow to answer. The composer now waits until the whole mail and its encryption settings are there. The same goes for a mail saved right after a change of sender.
+- A draft you open again shows its text at once, also when the helper is slow. What you write or change before the composer has finished opening now stays; it was overwritten before.
+- Undo pressed right after typing in the composer takes back one edit, not two.
 
 ## Postilaatikko 2026.12.24.3
 

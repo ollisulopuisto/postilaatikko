@@ -46,13 +46,29 @@ export class QuotedPictures {
   /** Load the pictures that wait. */
   load(): void {
     if (!this.body.editor) return
-    for (const img of this.body.editor.view.dom.querySelectorAll('img[data-original-src]')) {
-      const original = img.getAttribute('data-original-src')
-      if (!original) continue
-      img.setAttribute('src', original)
-      img.removeAttribute('data-original-src')
-    }
+    this.show(() => true)
     this.waiting = false
     this.shown = true
+  }
+
+  /** The user's senders are known only now: the pictures in their own
+   * signatures do not wait. */
+  sendersKnown(): void {
+    if (!this.waiting) return
+    const own = signatureImages(this.mail.signatures())
+    this.waiting = this.show(original => own.has(original)) > 0
+  }
+
+  /** Load those of the waiting pictures; answers how many still wait. */
+  private show(which: (original: string) => boolean): number {
+    const waiting = [...this.body.editor?.view.dom.querySelectorAll('img[data-original-src]') ?? []]
+    const shown = waiting.filter(img => {
+      const original = img.getAttribute('data-original-src')
+      if (!original || !which(original)) return false
+      img.setAttribute('src', original)
+      img.removeAttribute('data-original-src')
+      return true
+    })
+    return waiting.length - shown.length
   }
 }
