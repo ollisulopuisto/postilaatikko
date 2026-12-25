@@ -50,6 +50,7 @@ test('queue buttons share existing APIs, labels, ready/busy guards, hints and op
   }
 })
 
+const { conversationsKnown, distinctConversations, distinctMailRefs } = await loadModule('components/list/rowMails.ts')
 const { selectionActions } = await loadModule('components/list/selectionActions.ts')
 const { serverResultRow } = await loadModule('components/list/searchRows.ts')
 
@@ -57,7 +58,7 @@ test('unresolved IMAP result queue actions are disabled and excluded from bulk t
   assert.match(list, /\.map\(serverResultRow\)/)
   assert.equal(serverResultRow({accountId:'A',folderId:'inbox',uid:42,isLocal:true,messageId:'msg-A'})._queueCanonical, false)
   assert.match(list, /queueActionsEnabled=\{result._queueCanonical === true\}/)
-  assert.match(list, /conversation._queueCanonical !== false/)
+  assert.deepEqual(distinctConversations([{accountId:'A',threadId:'t',_queueCanonical:false}],null),[])
   assert.match(row, /conversationId=\{queueActionsEnabled \? backendConversationId : ''\}/)
   assert.match(menu, /if \(!laterActionsEnabled \|\| laterBusy/)
   assert.match(list, /message\?\.accountId !== account \|\| !message.id/)
@@ -87,7 +88,8 @@ test('one failed selected conversation does not skip later targets or lose succe
 
 test('queue readiness never removes ordinary checked message refs and disables mixed selections', async () => {
   const ordinary = list.slice(list.indexOf('  const selectedMessageRefs'), list.indexOf('  const selectedQueueReady'))
-  assert.doesNotMatch(ordinary, /_queueCanonical/)
+  assert.doesNotMatch(ordinary, /_queueCanonical|conversationsKnown/)
+  assert.deepEqual(distinctMailRefs([{accountId:'A',threadId:'t',messageIds:['m'],_queueCanonical:false}],null),[{accountId:'A',messageId:'m'}])
   assert.match(list, /if \(!selectedQueueReady \|\| laterQueueMutationInFlight/)
   assert.equal((list.match(/queueReady: selectedQueueReady/g)||[]).length, 1)
   const later = queueReady => selectionActions({hasUnread:true,hasUnstarred:true,allReadLater:false,queueReady,queueCount:2,folderType:'inbox',allMailSearch:false},key=>key).filter(item=>item.disabled).map(item=>item.id)
@@ -113,7 +115,8 @@ test('queue readiness and targets use the active source rather than hidden unres
   const ts = (await import('typescript')).default
   const source = list.slice(list.indexOf('  const selectedQueueRows'), list.indexOf('  const selectedAllReadLater'))
   const { outputText } = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022 } })
-  const select = new Function('isSearchMode','serverSearchMode','serverSearchResults','searchResults','conversations','checkedThreadIds','accountId','$derived',outputText+'; return {selectedQueueReady,selectedQueueRefs};')
+  const queue = new Function('conversationsKnown','distinctConversations','isSearchMode','serverSearchMode','serverSearchResults','searchResults','conversations','checkedThreadIds','accountId','$derived',outputText+'; return {selectedQueueReady,selectedQueueRefs};')
+  const select = (...state) => queue(conversationsKnown, distinctConversations, ...state)
   const valid = {accountId:'one',threadId:'msg-no-thread',messageIds:['msg-no-thread']}
   const unresolved = {...valid,_queueCanonical:false}
   const checked=new Set(['msg-no-thread'])
@@ -269,7 +272,7 @@ test('same canonical RFC thread in two accounts never checks or queues the unsel
   const derived=list.slice(list.indexOf('  const selectedQueueRows'),list.indexOf('  const selectedAllReadLater'))
   const code=ts.transpileModule(resolution,{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText
   const queueCode=ts.transpileModule(derived,{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText
-  const factory=new Function('serverSearchResultIdentity',`
+  const factory=new Function('serverSearchResultIdentity','conversationsKnown','distinctConversations',`
     let serverResultFetchGeneration=0,searchQuery='q',searchSource='server',selectedThreadId='',serverSearchResults=[],checkedThreadIds=new Set();
     const FetchServerMessage=async(account)=>({accountId:account,id:'msg-'+account,threadId:'root@example.org'}),GetMessage=async()=>({accountId:'A',id:'msg-A',threadId:'root@example.org'}),onConversationSelect=()=>{},toasts={error:()=>{}};
     ${focusSupport}
@@ -279,7 +282,7 @@ test('same canonical RFC thread in two accounts never checks or queues the unsel
       checks:()=>checkedThreadIds,rows:()=>serverSearchResults,
       targets:()=>{const isSearchMode=true,serverSearchMode=true,conversations=[],searchResults=[],accountId='unified',$derived=x=>x;${queueCode};return selectedQueueRefs}};`)
   for(const kind of ['local','remote']) {
-    const state=factory(serverSearchResultIdentity)
+    const state=factory(serverSearchResultIdentity,conversationsKnown,distinctConversations)
     const a=serverResultRow({accountId:'A',folderId:'inbox-A',uid:42,isLocal:kind==='local',messageId:kind==='local'?'msg-A':undefined})
     const b={...serverResultRow({accountId:'B',folderId:'inbox-B',uid:42,isLocal:true,messageId:'msg-B'}),_canonicalConversationId:'root@example.org',_queueCanonical:true}
     state.setup([a,b]); await state[kind](a,'inbox-A','A')

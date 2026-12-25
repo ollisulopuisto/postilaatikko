@@ -54,6 +54,7 @@
   import { accountStore } from '$lib/stores/accounts.svelte'
   import PersonAttachments from './PersonAttachments.svelte'
   import { personRows, type Person } from './personRows'
+  import { conversationsKnown, distinctConversations, distinctMailIds, distinctMailRefs, mailIds, mailRefs, unreadAmong } from './rowMails'
   import { selectionActions } from './selectionActions'
   import { serverResultRow, sortSearchRows, type SearchOrder } from './searchRows'
   import { virtualFoldersStore } from '$lib/stores/virtualFolders.svelte'
@@ -492,9 +493,7 @@
 
   function markInboxGroupDone(group: InboxDisplayGroup, event: MouseEvent) {
     event.stopPropagation()
-    const messageIds = group.conversations.flatMap((conversation: any) =>
-      conversation.messageIds || conversation.messages?.map((item: any) => item.id) || []
-    )
+    const messageIds = group.conversations.flatMap(mailIds)
     if (messageIds.length) onBulkMarkRead?.(messageIds)
   }
 
@@ -892,35 +891,10 @@
   const filesShown = $derived(!!person && personTab === 'files')
   const isSearchMode = $derived(showSearch && (allMailSearch || searchQuery.trim().length > 0))
 
-  // Compute selected message IDs from all checked conversations (for multi-select context menu)
-  // Check normal, local-search and server-search result caches.
-  // Use Set to deduplicate in case same conversation appears in both arrays
-  const selectedMessageIds = $derived(
-    [...new Set(
-      [...conversations, ...searchResults, ...serverSearchResults]
-        .filter((c) => checkedThreadIds.has(c.threadId))
-        .flatMap((c: any) => c.messageIds || c.messages?.map((m: any) => m.id) || [])
-    )]
-  )
-
-  // Keep account identity attached to list targets. Message IDs are local DB
-  // keys, but the explicit operation contract must still prove which account
-  // each selected copy belongs to before a mutation runs.
-  function refsForConversation(conversation: any): { accountId: string; messageId: string }[] {
-    const owningAccountId = conversation.accountId || accountId || ''
-    if (!owningAccountId) return []
-    const ids: string[] = conversation.messageIds || conversation.messages?.map((message: any) => message.id) || []
-    return ids.map((messageId) => ({ accountId: owningAccountId, messageId }))
-  }
-
-  const selectedMessageRefs = $derived(
-    [...new Map(
-      [...conversations, ...searchResults, ...serverSearchResults]
-        .filter((conversation: any) => checkedThreadIds.has(conversation.threadId))
-        .flatMap((conversation: any) => refsForConversation(conversation))
-        .map((ref) => [`${ref.accountId}:${ref.messageId}`, ref] as const)
-    ).values()]
-  )
+  // Rows of every list count: a ticked search result can also be in the folder.
+  const tickedRows = $derived([...conversations, ...searchResults, ...serverSearchResults].filter((row: any) => checkedThreadIds.has(row.threadId)))
+  const selectedMessageIds = $derived(distinctMailIds(tickedRows))
+  const selectedMessageRefs = $derived(distinctMailRefs(tickedRows, accountId))
 
   // Queue decisions must use the active source, not hidden search caches that
   // can carry the same message ID with a different canonical-resolution state.
@@ -928,23 +902,8 @@
     (isSearchMode ? (serverSearchMode ? serverSearchResults : searchResults) : conversations)
       .filter((conversation: any) => checkedThreadIds.has(conversation.threadId))
   )
-  const selectedQueueReady = $derived(!selectedQueueRows.some(
-    (conversation: any) => conversation._queueCanonical === false
-  ))
-
-  const selectedQueueRefs = $derived(
-    [...new Map(
-      selectedQueueRows
-        .filter((conversation: any) => conversation._queueCanonical !== false)
-        .map((conversation: any) => {
-          const owningAccountId = conversation.accountId || accountId || ''
-          return owningAccountId && owningAccountId !== 'unified' && owningAccountId !== 'virtual'
-            ? [`${owningAccountId}:${conversation._canonicalConversationId || conversation.threadId}`, { accountId: owningAccountId, conversationId: conversation._canonicalConversationId || conversation.threadId }] as const
-            : null
-        })
-        .filter((ref) => ref !== null)
-    ).values()]
-  )
+  const selectedQueueReady = $derived(conversationsKnown(selectedQueueRows))
+  const selectedQueueRefs = $derived(distinctConversations(selectedQueueRows, accountId))
 
   const selectedAllReadLater = $derived(
     selectedQueueRefs.length > 0 && selectedQueueRefs.every(ref => readLaterQueue.has(ref.accountId, ref.conversationId))
@@ -952,16 +911,8 @@
 
   // Aggregated star/read state for multi-select context menu
   // Show "Star" if any selected is unstarred, show "Mark as Read" if any selected is unread
-  const selectedHasUnstarred = $derived(
-    [...conversations, ...searchResults, ...serverSearchResults]
-      .filter((c) => checkedThreadIds.has(c.threadId))
-      .some((c: any) => !c.isStarred)
-  )
-  const selectedHasUnread = $derived(
-    [...conversations, ...searchResults, ...serverSearchResults]
-      .filter((c) => checkedThreadIds.has(c.threadId))
-      .some((c: any) => (c.unreadCount || 0) > 0)
-  )
+  const selectedHasUnstarred = $derived(tickedRows.some((row: any) => !row.isStarred))
+  const selectedHasUnread = $derived(tickedRows.some((row: any) => (row.unreadCount || 0) > 0))
 
   // Clear multi-select (called when right-clicking on unchecked row)
   function clearSelection() {
@@ -2529,35 +2480,17 @@
     if (!selectedThreadId) return []
     const conv = findFocusedRow(activeList, focusedRowIdentity, selectedThreadId, accountId || '', folderId || '') as any
     if (!conv) return []
-    return conv.messageIds || conv.messages?.map((m: any) => m.id) || []
+    return mailIds(conv)
   }
 
-  // Which of these messages are unread, from the rows already loaded (works without a
-  // local store). Returns undefined when a row is mixed read/unread, since the row only
-  // carries a count: the caller then asks the backend per message.
   export function getUnreadSnapshot(ids: string[]): string[] | undefined {
-    const wanted = new Set(ids)
-    const unread: string[] = []
-    const covered = new Set<string>()
-    for (const conv of activeList as any[]) {
-      const msgIds: string[] = conv.messageIds || conv.messages?.map((m: any) => m.id) || []
-      if (msgIds.length === 0 || !msgIds.every(id => wanted.has(id))) continue
-      const count = conv.unreadCount || 0
-      if (count === 0) {
-        msgIds.forEach(id => covered.add(id))
-      } else if (count >= msgIds.length) {
-        msgIds.forEach(id => { covered.add(id); unread.push(id) })
-      } else {
-        return undefined
-      }
-    }
-    return ids.every(id => covered.has(id)) ? unread : undefined
+    return unreadAmong(activeList, ids)
   }
 
   export function getSelectedMessageRefs(): { accountId: string; messageId: string }[] {
     if (!selectedThreadId) return []
     const conversation = findFocusedRow(activeList, focusedRowIdentity, selectedThreadId, accountId || '', folderId || '') as any
-    return conversation ? refsForConversation(conversation) : []
+    return conversation ? mailRefs(conversation, accountId) : []
   }
 
   export function getCheckedMessageRefs(): { accountId: string; messageId: string }[] {
