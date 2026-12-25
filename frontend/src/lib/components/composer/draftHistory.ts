@@ -43,6 +43,8 @@ export class DraftHistoryController {
   private queue: Promise<unknown> = Promise.resolve()
   private lastPayload = ''
   private treeCache: HistoryTree | null = null
+  private treeAsked: Promise<HistoryTree> | null = null
+  private steps = 0
 
   constructor(
     private draftKey: string,
@@ -60,7 +62,7 @@ export class DraftHistoryController {
     this.draftKey = newKey
     this.currentNodeId = ''
     this.lastPayload = ''
-    this.treeCache = null
+    this.forgetTree()
   }
 
   /** Re-key the whole tree (unsaved draft got a real draft ID). */
@@ -110,16 +112,31 @@ export class DraftHistoryController {
       .then(() => this.backend.commitBlobs(this.draftKey, this.currentNodeId, label, payload, this.hashesFromPayload(payload)))
       .then((nodeId) => {
         this.currentNodeId = nodeId
-        this.treeCache = null
+        this.forgetTree()
       })
       .catch((err) => this.onError(err))
   }
 
+  /** The steps as they are once every edit so far has been saved. */
   async tree(): Promise<HistoryTree> {
-    if (!this.treeCache) {
-      this.treeCache = await this.backend.tree(this.draftKey)
+    await this.queue
+    if (this.treeCache) return this.treeCache
+    this.treeAsked ??= this.fetchTree().finally(() => { this.treeAsked = null })
+    return this.treeAsked
+  }
+
+  private async fetchTree(): Promise<HistoryTree> {
+    while (true) {
+      const asked = this.steps
+      const tree = await this.backend.tree(this.draftKey)
+      // A step taken meanwhile is not in this answer: ask again.
+      if (asked === this.steps) return this.treeCache = tree
     }
-    return this.treeCache
+  }
+
+  private forgetTree(): void {
+    this.treeCache = null
+    this.steps++
   }
 
   private async checkout(nodeId: string): Promise<void> {
@@ -130,7 +147,7 @@ export class DraftHistoryController {
       const payload = await this.backend.state(nodeId)
       this.currentNodeId = nodeId
       this.lastPayload = payload
-      this.treeCache = null
+      this.forgetTree()
       await this.apply(payload)
     } finally {
       this.applying = false
