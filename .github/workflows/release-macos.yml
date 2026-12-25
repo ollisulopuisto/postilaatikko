@@ -159,7 +159,7 @@ jobs:
           APP_BUNDLE="postilaatikko.app"
           ZIP_NAME="Postilaatikko-darwin-${GOARCH}.zip"
           DMG_NAME="Postilaatikko-${{ github.ref_name }}-darwin-${GOARCH}.dmg"
-          zip -r "$ZIP_NAME" "$APP_BUNDLE"
+          zip -ry "$ZIP_NAME" "$APP_BUNDLE"
           mkdir -p dmg-staging
           cp -R "$APP_BUNDLE" dmg-staging/Postilaatikko.app
           ln -s /Applications dmg-staging/Applications
