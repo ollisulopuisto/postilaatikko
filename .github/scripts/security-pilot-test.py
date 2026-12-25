@@ -119,5 +119,15 @@ class ClassificationTests(unittest.TestCase):
             )
 
 
+
+class WorkflowTests(unittest.TestCase):
+    def test_go_scans_use_the_version_the_project_needs(self):
+        # An older Go refuses go.mod, and then nothing written in Go is scanned.
+        root = Path(__file__).resolve().parents[2]
+        text = (root / ".github/workflows/security-pilot.yml").read_text()
+        self.assertEqual(  # noqa: PT009 - stdlib unittest, no pytest dependency.
+            re.findall(r"go-version[\w-]*: *(.+)", text), ["go.mod", "go.mod"]
+        )
+
 if __name__ == "__main__":
     unittest.main()
