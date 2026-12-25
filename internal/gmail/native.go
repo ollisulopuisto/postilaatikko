@@ -238,11 +238,13 @@ type HistoryPage struct {
 	NextPageToken string `json:"nextPageToken"`
 	History       []struct {
 		Messages []struct {
-			ID string `json:"id"`
+			ID       string `json:"id"`
+			ThreadID string `json:"threadId"`
 		} `json:"messages"`
 		Deleted []struct {
 			Message struct {
-				ID string `json:"id"`
+				ID       string `json:"id"`
+				ThreadID string `json:"threadId"`
 			} `json:"message"`
 		} `json:"messagesDeleted"`
 	} `json:"history"`
@@ -306,6 +308,35 @@ func (c *Client) History(ctx context.Context, start, page string) (*HistoryPage,
 	var r HistoryPage
 	err := c.do(ctx, http.MethodGet, "/history", q, nil, &r)
 	return &r, err
+}
+
+// ChangedThreads names the conversations that changed after a history id. It
+// reads at most maxPages of the change log; complete is false when there is
+// more, or when a change does not say which conversation it belongs to.
+func (c *Client) ChangedThreads(ctx context.Context, start string, maxPages int) (changed map[string]bool, complete bool, err error) {
+	changed = map[string]bool{}
+	page := ""
+	for range maxPages {
+		r, err := c.History(ctx, start, page)
+		if err != nil {
+			return nil, false, err
+		}
+		for _, h := range r.History {
+			for _, m := range h.Messages {
+				changed[m.ThreadID] = true
+			}
+			for _, m := range h.Deleted {
+				changed[m.Message.ThreadID] = true
+			}
+		}
+		if changed[""] {
+			return changed, false, nil
+		}
+		if page = r.NextPageToken; page == "" {
+			return changed, true, nil
+		}
+	}
+	return changed, false, nil
 }
 
 func (c *Client) DraftIDForMessage(ctx context.Context, messageID string) (string, error) {
