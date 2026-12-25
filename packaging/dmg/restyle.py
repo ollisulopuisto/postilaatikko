@@ -202,9 +202,9 @@ def restyle(image: Path, app_name: str, background: Path) -> None:
                     "convert",
                     str(writable),
                     "-format",
-                    "UDZO",
-                    "-imagekey",
-                    "zlib-level=9",
+                    # LZMA: about a fifth smaller than zlib. Needs macOS
+                    # 10.15, which the Go runtime in the app needs anyway.
+                    "ULMO",
                     "-o",
                     str(final),
                 ).decode()

@@ -121,6 +121,10 @@ class Contract(unittest.TestCase):
         self.assertTrue(any(c[:2] == ("hdiutil", "verify") for c in commands))
         self.assertTrue(any(c[-1] == "Test App.app" for c in commands))
 
+    def test_final_image_uses_the_smallest_format(self):
+        converts = [c for c in self._simulate() if c[:2] == ("hdiutil", "convert")]
+        self.assertEqual(converts[-1][converts[-1].index("-format") + 1], "ULMO")
+
     def test_detach_of_already_gone_mount_is_tolerated(self):
         commands = self._simulate(detach_missing="gone")
         self.assertTrue(any(c[:2] == ("hdiutil", "verify") for c in commands))
