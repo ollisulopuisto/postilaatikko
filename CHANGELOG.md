@@ -12,6 +12,7 @@
 - Signing in to an account: a request that does not belong to the sign-in no longer interrupts it. Idea from Aerion v0.3.7.
 - Work taken from other projects is now listed in docs/CREDITS.md.
 - Mac: the download is about a fifth smaller (31 MB is now 24 MB on Apple silicon), so updates arrive faster too.
+- Built with Go 1.26.12, which fixes five known weaknesses in how Go handles network traffic.
 
 ## Postilaatikko 2026.12.24.3
 
