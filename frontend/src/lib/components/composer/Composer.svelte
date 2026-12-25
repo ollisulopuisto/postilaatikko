@@ -16,23 +16,6 @@
   import { isImageAllowedSync } from '$lib/stores/imageAllowlist.svelte'
   import { getAlwaysLoadImages } from '$lib/stores/settings.svelte'
 
-  // Attachment type from backend
-  interface ComposerAttachment {
-    filename: string
-    contentType: string
-    size: number
-    data: string // base64 encoded
-    key?: string // names the file in the undo history
-  }
-
-  // Inline image type - for images pasted/dropped into the editor
-  interface InlineImage {
-    cid: string  // Content-ID (e.g., "image1@aerion")
-    dataUrl: string  // Full data URL for display in editor
-    contentType: string
-    data: string  // Base64 data only (without data URL prefix)
-    filename: string
-  }
   import RecipientInput from './RecipientInput.svelte'
   import { RECIPIENT_MIME, recipientDrag } from './recipientDrag.svelte'
   import { DraftHistoryController } from './draftHistory'
@@ -42,7 +25,7 @@
   import ComposerAttachmentList from './ComposerAttachmentList.svelte'
   import SendLaterDialog from './SendLaterDialog.svelte'
   import ReplyReminder from './ReplyReminder.svelte'
-  import { pendingReminder, reminderProblem } from '$lib/composer/replyReminder'
+  import { reminderProblem } from '$lib/composer/replyReminder'
   import { applyListMode, NO_REPEAT, type ListMode, type RepeatRule } from '$lib/scheduledRepeat'
   import {
     addParagraphStyles,
@@ -64,6 +47,19 @@
   } from './composerSignature'
   import { resolveSignatureRule } from './contextualSignature'
   import { holdImages, plainTextOf, releaseImages, signatureImages } from './heldImages'
+  import {
+    buildComposeMessage,
+    composeMode,
+    contentHash,
+    openedFields,
+    openedFrom,
+    openedMarkdown,
+    openedParts,
+    toSmtpAddress,
+    type ComposerAttachment,
+    type ComposerFields,
+    type InlineImage,
+  } from './composeMessage'
   import * as Select from '$lib/components/ui/select'
   import * as AlertDialog from '$lib/components/ui/alert-dialog'
   import Switch from '$lib/components/ui/switch/Switch.svelte'
@@ -305,7 +301,7 @@
   $effect(() => {
     const signatureInputs = [
       selectedIdentityId,
-      getDisplayMode(),
+      displayMode,
       ...[...toRecipients, ...ccRecipients, ...bccRecipients].map(item => item.address || ''),
     ]
     void signatureInputs
@@ -662,22 +658,7 @@
     return textMentionsAttachment(combinedText)
   }
 
-  // Determine display mode from initialMessage
-  function getDisplayMode(): 'new' | 'reply' | 'reply-all' | 'forward' {
-    if (!initialMessage) return 'new'
-    if (['reply', 'reply-all', 'forward'].includes(initialMessage.reply_mode || '')) {
-      return initialMessage.reply_mode as 'reply' | 'reply-all' | 'forward'
-    }
-    if (initialMessage.subject?.startsWith('Fwd:')) return 'forward'
-    if (initialMessage.in_reply_to) {
-      // reply-all if there are multiple To recipients or any Cc
-      if ((initialMessage.to?.length || 0) > 1 || (initialMessage.cc?.length || 0) > 0) {
-        return 'reply-all'
-      }
-      return 'reply'
-    }
-    return 'new'
-  }
+  const displayMode = $derived(composeMode(initialMessage))
 
   // Check if the composer has any meaningful content worth saving
   function hasContent(): boolean {
@@ -771,10 +752,18 @@
     return result
   }
 
+  function composerFields(): ComposerFields {
+    const identity = identities.find(i => i.id === selectedIdentityId)
+    return {
+      sender: { id: selectedIdentityId, name: identity?.name || '', email: identity?.email || '' },
+      to: toRecipients, cc: ccRecipients, bcc: bccRecipients, subject,
+      inReplyTo, references, gmailThreadId, remindAt, requestReadReceipt,
+      signMessage, encryptMessage, pgpSignMessage, pgpEncryptMessage,
+    }
+  }
+
   // Build message object from current composer state
   function buildMessage(): smtp.ComposeMessage {
-    const selectedIdentity = identities.find(i => i.id === selectedIdentityId)
-
     // Handle plain text vs rich text mode
     let htmlContent: string
     let textContent: string
@@ -796,88 +785,13 @@
     // Restore blocked remote images for sending — replace placeholder with original URL
     htmlContent = releaseImages(htmlContent)
 
-    // Convert ComposerAttachment to smtp.Attachment format (regular attachments)
-    // Use content_base64 (string) instead of content (number[]) to avoid
-    // pathologically slow JSON serialization of large byte arrays through Wails RPC.
-    const smtpAttachments: smtp.Attachment[] = attachments.map(att => new smtp.Attachment({
-      filename: att.filename,
-      content_type: att.contentType,
-      content_base64: att.data,
-      content_id: '',
-      inline: false,
-    }))
-
-    // Add inline images as inline attachments with Content-ID
-    for (const img of inlineImages) {
-      smtpAttachments.push(new smtp.Attachment({
-        filename: img.filename,
-        content_type: img.contentType,
-        content_base64: img.data,
-        content_id: img.cid,
-        inline: true,
-      }))
-    }
-
-    return new smtp.ComposeMessage({
-      from: new smtp.Address({
-        name: selectedIdentity?.name || '',
-        address: selectedIdentity?.email || '',
-      }),
-      identity_id: selectedIdentityId,
-      // Only an explicit mode is stored. A guessed one could label a plain reply
-      // to a many-recipient message as Reply All.
-      reply_mode: initialMessage?.reply_mode || '',
-      to: toRecipients,
-      cc: ccRecipients,
-      bcc: bccRecipients,
-      subject: subject,
-      html_body: htmlContent,
-      text_body: textContent,
-      attachments: smtpAttachments,
-      in_reply_to: inReplyTo,
-      references: references,
-      gmail_thread_id: gmailThreadId,
-      remind_at: remindAt || undefined,
-      request_read_receipt: requestReadReceipt,
-      sign_message: signMessage,
-      encrypt_message: encryptMessage,
-      pgp_sign_message: pgpSignMessage,
-      pgp_encrypt_message: pgpEncryptMessage,
-    })
+    return buildComposeMessage(composerFields(), { html: htmlContent, text: textContent, files: attachments, images: inlineImages }, initialMessage?.reply_mode)
   }
 
   // Get a content hash to detect meaningful changes
   function getContentHash(): string {
-    const bodyContent = isPlainTextMode ? plainTextContent : (editor?.getHTML() || '')
-    const selectedIdentity = identities.find(i => i.id === selectedIdentityId)
-    const normalizeAddress = (recipient: smtp.Address) => ({
-      name: (recipient.name || '').trim(),
-      address: (recipient.address || '').trim(),
-    })
-
-    return JSON.stringify({
-      from: {
-        identityId: selectedIdentityId,
-        name: selectedIdentity?.name || '',
-        address: selectedIdentity?.email || '',
-      },
-      to: toRecipients.map(normalizeAddress),
-      cc: ccRecipients.map(normalizeAddress),
-      bcc: bccRecipients.map(normalizeAddress),
-      subject,
-      body: bodyContent,
-      plainText: isPlainTextMode,
-      attachmentRevision,
-      requestReadReceipt,
-      signMessage,
-      encryptMessage,
-      pgpSignMessage,
-      pgpEncryptMessage,
-      inReplyTo: inReplyTo || '',
-      references,
-      gmailThreadId: gmailThreadId || '',
-      remindAt,
-    })
+    const body = isPlainTextMode ? plainTextContent : (editor?.getHTML() || '')
+    return contentHash(composerFields(), { body, isPlain: isPlainTextMode, attachmentRevision })
   }
 
   function updateAttachments(nextAttachments: ComposerAttachment[]) {
@@ -1237,7 +1151,7 @@
       }
       // Recipient repair always returns focus to To; otherwise replies focus
       // the body and new/forward messages focus the recipient field.
-      const mode = getDisplayMode()
+      const mode = displayMode
       if (focusRecipients) {
         toInputRef?.focus()
         return
@@ -1281,7 +1195,7 @@
 
     // PrepareReply already determines the correct From based on the account
     // that owns the message. Match it to a local identity.
-    const fromEmail = ((initialMessage.from as any)?.address || (initialMessage.from as any)?.email || '').toLowerCase()
+    const fromEmail = openedFrom(initialMessage)
     if (!fromEmail) return null
 
     return identities.find(identity =>
@@ -1309,7 +1223,7 @@
 
   // Append signature for the current identity based on compose mode
   function currentSignatureProfile(identity: account.Identity) {
-    const mode = getDisplayMode()
+    const mode = displayMode
     const recipients = [...toRecipients, ...ccRecipients, ...bccRecipients]
     const rule = resolveSignatureRule(identity.signatureRules as any, mode, recipients)
     if (!rule) return { profile: identity, ruleId: '' }
@@ -1332,7 +1246,7 @@
   function signatureChoiceKey(identity: account.Identity, ruleId: string) {
     const recipients = [...toRecipients, ...ccRecipients, ...bccRecipients]
       .map(item => (item.address || '').trim().toLowerCase()).filter(Boolean).sort()
-    return JSON.stringify([identity.id, ruleId, getDisplayMode(), recipients])
+    return JSON.stringify([identity.id, ruleId, displayMode, recipients])
   }
 
   function signaturePlainText(html: string): string {
@@ -1362,7 +1276,7 @@
   }
 
   function appendSignatureForIdentity(identity: account.Identity) {
-    const mode = getDisplayMode()
+    const mode = displayMode
     const { profile, ruleId } = currentSignatureProfile(identity)
     const choiceKey = signatureChoiceKey(identity, ruleId)
     if (!shouldAppendSignature(profile, mode)) {
@@ -1654,74 +1568,28 @@
     editor?.destroy()
   })
 
-  // Helper to ensure proper smtp.Address object (handles both 'address' and 'email' field names)
-  function toSmtpAddress(addr: any): smtp.Address {
-    if (!addr) return new smtp.Address({ name: '', address: '' })
-    return new smtp.Address({
-      name: addr.name || '',
-      address: addr.address || addr.email || ''
-    })
-  }
-
   // Initialize composer fields from the pre-built message (from backend)
   function initializeFromMessage() {
     if (!initialMessage) return
 
-    // Set recipients - ensure proper smtp.Address objects
-    // The backend returns smtp.Address with 'address' field, but we need to handle
-    // any edge cases where plain objects come through
-    toRecipients = (initialMessage.to || []).map(toSmtpAddress)
-    ccRecipients = (initialMessage.cc || []).map(toSmtpAddress)
-    bccRecipients = (initialMessage.bcc || []).map(toSmtpAddress)
+    const opened = openedFields(initialMessage)
+    toRecipients = opened.to
+    ccRecipients = opened.cc
+    bccRecipients = opened.bcc
     if (bccRecipients.length > 0) showBcc = true
-
-    // Show Cc field if there are Cc recipients
-    if (ccRecipients.length > 0) {
-      showCc = true
-    }
-
-    // Set subject
-    subject = initialMessage.subject || ''
-
-    // Set threading headers
-    inReplyTo = initialMessage.in_reply_to
-    references = initialMessage.references || []
-    gmailThreadId = initialMessage.gmail_thread_id
-    remindAt = pendingReminder(initialMessage.remind_at, new Date())
+    if (ccRecipients.length > 0) showCc = true
+    subject = opened.subject
+    inReplyTo = opened.inReplyTo
+    references = opened.references
+    gmailThreadId = opened.gmailThreadId
+    remindAt = opened.remindAt
 
     // Restore attachments and inline images from draft/reply/forward
-    // Go []byte is serialized as base64 string via JSON, but TS type says number[]
-    // content_base64 is used for efficient Wails RPC transfer (inline images in replies/forwards)
-    let htmlBody = initialMessage.html_body || plainTextToHtml(initialMessage.text_body || '')
-    if (initialMessage.attachments?.length > 0) {
-      for (const att of initialMessage.attachments) {
-        const base64Data = att.content_base64 || (att.content as unknown as string)
-        if (!base64Data) continue
-
-        if (att.inline && att.content_id) {
-          // Inline image - restore to inlineImages array and replace CID with data URL
-          const dataUrl = `data:${att.content_type};base64,${base64Data}`
-          inlineImages = [...inlineImages, {
-            cid: att.content_id,
-            dataUrl,
-            contentType: att.content_type,
-            data: base64Data,
-            filename: att.filename,
-          }]
-          htmlBody = htmlBody.replaceAll(`cid:${att.content_id}`, dataUrl)
-        } else if (!att.inline) {
-          // Regular attachment
-          updateAttachments([...attachments, {
-            filename: att.filename,
-            contentType: att.content_type,
-            size: base64Data.length,
-            data: base64Data,
-          }])
-        }
-      }
-      // Ensure new inline images get unique CIDs
-      inlineImageCounter = Math.max(inlineImageCounter, inlineImages.length)
-    }
+    const { html: htmlBody, files, images } = openedParts(initialMessage)
+    if (files.length > 0) updateAttachments([...attachments, ...files])
+    inlineImages = [...inlineImages, ...images]
+    // Ensure new inline images get unique CIDs
+    inlineImageCounter = Math.max(inlineImageCounter, inlineImages.length)
 
     // Set editor content (with restored data URLs for inline images)
     // Strip email-client paragraph styles so TipTap doesn't double-space empty lines
@@ -1731,17 +1599,11 @@
       editor.commands.focus('start')
     }
 
-    // The Markdown composer: a draft reopens with its saved Markdown; a reply or
-    // forward quotes the original converted from its HTML (links, emphasis and
-    // lists kept, images left out), falling back to the plain-text quote.
-    if (isPlainTextMode) {
-      const fromHtml = !draftId && initialMessage.html_body ? htmlToMarkdown(initialMessage.html_body) : ''
-      plainTextContent = fromHtml || initialMessage.text_body || ''
-    }
+    if (isPlainTextMode) plainTextContent = openedMarkdown(initialMessage, !!draftId)
 
     // Check for blocked remote images in quoted content.
     // If the sender is allowlisted or always-load is enabled, unblock immediately.
-    offerHeldImages(((initialMessage.from as any)?.address || (initialMessage.from as any)?.email || '').toLowerCase())
+    offerHeldImages(openedFrom(initialMessage))
 
     // Restore S/MIME toggles from draft
     if (initialMessage.sign_message) {
@@ -2140,7 +2002,7 @@
       // stays, locked; if the window fails, it is the editor again.
       await api.openComposerWindow(
         activeAccountId,
-        getDisplayMode(),
+        displayMode,
         messageId || '',
         savedDraftId
       )
@@ -2660,13 +2522,13 @@
       {/if}
       {#if !isCompact}
         <h2 class="text-lg font-semibold">
-          {#if getDisplayMode() === 'new'}
+          {#if displayMode === 'new'}
             {$_('shortcuts.action.compose')}
-          {:else if getDisplayMode() === 'reply'}
+          {:else if displayMode === 'reply'}
             {$_('shortcuts.action.reply')}
-          {:else if getDisplayMode() === 'reply-all'}
+          {:else if displayMode === 'reply-all'}
             {$_('shortcuts.action.replyAll')}
-          {:else if getDisplayMode() === 'forward'}
+          {:else if displayMode === 'forward'}
             {$_('shortcuts.action.forward')}
           {/if}
         </h2>

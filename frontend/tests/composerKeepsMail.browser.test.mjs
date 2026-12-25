@@ -109,6 +109,7 @@ test('the composer keeps what is written, attached and marked', { skip: !browser
   try {
     await check('a reopened draft is saved again with every field it had', async open => {
       const page = await open({ props: { draftId: 'd1', initialMessage: full }, backend: { drafts: { d1: full }, answers: certs } })
+      for (const row of ['cc', 'bcc']) assert.match(await page.locator(`[data-recipient-row="${row}"]`).innerText(), row === 'cc' ? /cc@example\.test/ : /Hidden/)
       await write(page, 'More. ')
       await debounce(page)
       const [[account, message, id]] = await count(page, 'saveDraft', 1)

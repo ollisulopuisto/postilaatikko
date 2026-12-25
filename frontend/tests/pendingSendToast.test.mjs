@@ -115,12 +115,12 @@ test('undo bar shows reply mode and recipients and can reopen the draft at the T
   assert.match(app, /summary=\{pendingSummary\(pendingSends\[0\]\)\}/)
   assert.match(app, /pendingCancel\(pendingSends\[0\], true\)/)
   assert.match(composer, /if \(focusRecipients\) \{\s+toInputRef\?\.focus\(\)/)
-  assert.match(composer, /initialMessage\.reply_mode/)
+  assert.match(composer, /const displayMode = \$derived\(composeMode\(initialMessage\)\)/) // the mode itself: composeMessage.test.mjs
   for (const k of ['reply', 'replyAll', 'to', 'cc', 'bcc', 'editRecipients']) assert.ok(en.pendingSend[k], k)
 })
 
 test('editing a draft without an explicit account keeps the conversation account fallback', async () => {
   assert.match(app, /const accountId = \(options\.accountId \? resolveAccountId\(options\.accountId\) : undefined\) \|\| resolveAccountId\(selectedConversationAccountId\) \|\| resolveAccountId\(selectedAccountId\)/)
   const composer = await read('../src/lib/components/composer/Composer.svelte')
-  assert.match(composer, /reply_mode: initialMessage\?\.reply_mode \|\| ''/)
+  assert.match(composer, /buildComposeMessage\(composerFields\(\), .*, initialMessage\?\.reply_mode\)/) // stored as given: composeMessage.test.mjs
 })
