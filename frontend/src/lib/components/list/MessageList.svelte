@@ -23,6 +23,8 @@
   import { selectionAfterFolderSwitch, selectionSurvivesRefresh } from './selectionReconcile'
   import { mailRowKey, captureScrollAnchor, anchoredScrollTop, extendAnchorWindow } from './scrollAnchor'
   import { folderDependencies } from '$lib/sidebar/folderVisibility'
+  import { BackendEvents } from './backendEvents'
+  import { SearchIndexStatus } from './searchIndexStatus.svelte'
   import { RowPrefetch } from './rowPrefetch'
   import { ensureSenderPictures, ownAddresses } from './senderPictures'
   import { InboxGrouping } from './inboxGrouping.svelte'
@@ -45,7 +47,7 @@
   import { cn } from '$lib/utils'
   import { Button } from '$lib/components/ui/button'
   // @ts-ignore - wailsjs bindings
-  import { GetMessage, GetPersonThreads, RefreshViewHeaders, SearchMail, CancelMailSearch, MoveToInboxWithUndo, GetConversations, GetConversationCount, SyncFolder, ForceSyncFolder, CancelFolderSync, SetMessageListSortOrder, GetUnifiedFolderConversations, GetUnifiedFolderCount, SearchConversations, SearchUnifiedFolder, GetSearchCount, GetSearchCountUnifiedFolder, SyncUnifiedFolder, SyncVirtualFolder, EmptyUnifiedTrash, GetFTSIndexStatus, IsFTSIndexing, TrashWithUndo, DeletePermanently, EmptyTrash, UndoOperation, IMAPSearchFolder, IMAPSearchUnifiedInbox, FetchServerMessage, GetVirtualFolderCachedView } from '../../../../wailsjs/go/app/App'
+  import { GetMessage, GetPersonThreads, RefreshViewHeaders, SearchMail, CancelMailSearch, MoveToInboxWithUndo, GetConversations, GetConversationCount, SyncFolder, ForceSyncFolder, CancelFolderSync, SetMessageListSortOrder, GetUnifiedFolderConversations, GetUnifiedFolderCount, SearchConversations, SearchUnifiedFolder, GetSearchCount, GetSearchCountUnifiedFolder, SyncUnifiedFolder, SyncVirtualFolder, EmptyUnifiedTrash, TrashWithUndo, DeletePermanently, EmptyTrash, UndoOperation, IMAPSearchFolder, IMAPSearchUnifiedInbox, FetchServerMessage, GetVirtualFolderCachedView } from '../../../../wailsjs/go/app/App'
   import { toasts } from '$lib/stores/toast'
   import { snoozeDialog } from '$lib/stores/snoozeDialog.svelte'
   import { withShortcut, ariaKeyshortcuts, formatShortcut } from '$lib/keyboard/format'
@@ -54,8 +56,6 @@
   import { ConfirmDialog } from '$lib/components/ui/confirm-dialog'
   // @ts-ignore - wailsjs path
   import { folder, message } from '../../../../wailsjs/go/models'
-  // @ts-ignore - wailsjs runtime
-  import { EventsOn } from '../../../../wailsjs/runtime/runtime'
   import { getLanguage, getMessageListDensity, getMessageListSortOrder, setMessageListSortOrder } from '$lib/stores/settings.svelte'
   import type { InboxDisplayMode } from '$lib/stores/inboxDisplay.svelte'
   import { accountStore } from '$lib/stores/accounts.svelte'
@@ -573,10 +573,7 @@
   const serverSearchRequestState = new ServerSearchRequestState()
   let serverResultFetchGeneration = 0
 
-  // FTS indexing state
-  let indexProgress = $state(0)
-  let indexComplete = $state(true)
-  let isIndexing = $state(false)
+  const searchIndex = new SearchIndexStatus(() => isVirtualFolderView ? null : folderId)
   let searchInputRef = $state<HTMLInputElement | null>(null)
 
   function isUnifiedSpecialFolder(acctId: string, fldId: string): boolean {
@@ -638,10 +635,7 @@
     }, 300)
   }
 
-  // Each list stops only its own listeners. EventsOff would silence every other
-  // part of the window that listens to the same event.
-  const stopListening: (() => void)[] = []
-  const on = (event: string, handle: (data: any) => void) => stopListening.push(EventsOn(event, handle))
+  const events = new BackendEvents()
 
   // Listen for folder sync events from backend
   onMount(() => {
@@ -652,14 +646,14 @@
       window.removeEventListener(ARCHIVE_DISPLAY_EVENT, handleArchiveDisplay as (e: Event) => void)
     })
     void virtualFoldersStore.load()
-    on('folder:synced', (data: { accountId: string; folderId: string }) => {
+    events.on('folder:synced', (data: { accountId: string; folderId: string }) => {
       // Reload if this is the current folder, or unified inbox when an inbox folder synced
       if ((isUnifiedView && isUnifiedSpecialFolder(data.accountId, data.folderId)) || (isVirtualFolderView && virtualFolderContains(data.folderId)) || (!isUnifiedView && !isVirtualFolderView && accountId && folderId && data.accountId === accountId && data.folderId === folderId)) {
         scheduleReload()
       }
     })
 
-    on('mail:reconciled', (data: {
+    events.on('mail:reconciled', (data: {
       operationId?: string
       state: string
       partial?: boolean
@@ -705,7 +699,7 @@
 
     // The backend refreshes cached virtual-folder indexes in the background;
     // reload an open view when its index changes.
-    on('virtualfolder:cacheUpdated', (data: { virtualFolderId: string }) => {
+    events.on('virtualfolder:cacheUpdated', (data: { virtualFolderId: string }) => {
       if (isVirtualFolderView && folderId === data.virtualFolderId) {
         if (!manualSyncing) {
           if (!searchQuery.trim()) scheduleReload()
@@ -713,44 +707,44 @@
       }
     })
 
-    on('virtualfolder:refreshComplete', (data: { virtualFolderId: string }) => {
+    events.on('virtualfolder:refreshComplete', (data: { virtualFolderId: string }) => {
       if (isVirtualFolderView && folderId === data.virtualFolderId) virtualIssues = ''
     })
 
-    on('virtualfolder:refreshError', (data: { virtualFolderId: string; error: string }) => {
+    events.on('virtualfolder:refreshError', (data: { virtualFolderId: string; error: string }) => {
       if (isVirtualFolderView && folderId === data.virtualFolderId) {
         virtualIssues = data.error
       }
     })
 
     // Listen for messages:updated events (e.g., from IDLE push notifications)
-    on('messages:updated', (data: { accountId: string; folderId: string }) => {
+    events.on('messages:updated', (data: { accountId: string; folderId: string }) => {
       // Reload if this is the current folder, or unified inbox when an inbox folder updated
       if ((isUnifiedView && isUnifiedSpecialFolder(data.accountId, data.folderId)) || (isVirtualFolderView && virtualFolderContains(data.folderId)) || (!isUnifiedView && !isVirtualFolderView && accountId && folderId && data.accountId === accountId && data.folderId === folderId)) {
         scheduleReload()
       }
     })
 
-    on('replyLater:changed', () => {
+    events.on('replyLater:changed', () => {
       if (['needsMe', 'readLater', 'replyLater'].includes(filterMode) || (isUnifiedView && ['readLater', 'replyLater'].includes(folderId || ''))) scheduleReload()
     })
-    on('replyLater:refresh', () => {
+    events.on('replyLater:refresh', () => {
       if (['needsMe', 'readLater', 'replyLater'].includes(filterMode) || (isUnifiedView && ['readLater', 'replyLater'].includes(folderId || ''))) scheduleReload()
     })
 
-    on('readLater:changed', () => {
+    events.on('readLater:changed', () => {
       if (['needsMe', 'readLater', 'replyLater'].includes(filterMode) || (isUnifiedView && ['readLater', 'replyLater'].includes(folderId || ''))) scheduleReload()
     })
-    on('readLater:refresh', () => {
+    events.on('readLater:refresh', () => {
       if (['needsMe', 'readLater', 'replyLater'].includes(filterMode) || (isUnifiedView && ['readLater', 'replyLater'].includes(folderId || ''))) scheduleReload()
     })
-    on('snooze:changed', () => scheduleReload())
-    on('snooze:refresh', () => scheduleReload())
-    on('snooze:expired', () => scheduleReload())
+    events.on('snooze:changed', () => scheduleReload())
+    events.on('snooze:refresh', () => scheduleReload())
+    events.on('snooze:expired', () => scheduleReload())
 
     // Listen for message read-state changes. Star changes ride their own
     // `messages:starredChanged` event and don't affect unread counts here.
-    on('messages:readChanged', (data: { messageIds: string[], isRead: boolean }) => {
+    events.on('messages:readChanged', (data: { messageIds: string[], isRead: boolean }) => {
       // Update conversations locally instead of reloading from DB
       let anyUpdated: boolean
       // Search rows are separate cached arrays with their own unread counts. Keep them in
@@ -776,11 +770,11 @@
     // A server-search result is scoped to its original mailbox. Moving or
     // deleting its local message makes that row invalid immediately; waiting
     // for another IMAP SEARCH leaves a stale, clickable result behind.
-    on('messages:moved', (data: { messageIds: string[] }) => {
+    events.on('messages:moved', (data: { messageIds: string[] }) => {
       finishRemovalAnimation(data.messageIds)
       invalidateActiveSearchResults(data.messageIds)
     })
-    on('messages:deleted', (messageIds: string[]) => {
+    events.on('messages:deleted', (messageIds: string[]) => {
       finishRemovalAnimation(messageIds)
       invalidateActiveSearchResults(messageIds)
     })
@@ -788,39 +782,8 @@
     window.addEventListener(UNDO_OPERATION_CREATED_EVENT, handleUndoOperationCreated as (e: Event) => void)
     window.addEventListener(UNDO_OPERATION_COMPLETED_EVENT, handleUndoOperationCompleted as (e: Event) => void)
 
-    // Listen for FTS indexing progress
-    on('fts:progress', (data: { folderId: string; indexed: number; total: number; percentage: number }) => {
-      if (folderId && data.folderId === folderId) {
-        indexProgress = data.percentage
-        indexComplete = false
-        isIndexing = true
-      }
-    })
-
-    // Listen for FTS indexing completion
-    on('fts:complete', (data: { folderId: string }) => {
-      if (folderId && data.folderId === folderId) {
-        indexComplete = true
-        isIndexing = false
-        indexProgress = 100
-      }
-    })
-
-    // Listen for FTS indexing status changes
-    on('fts:indexing', (data: { status: string }) => {
-      switch (data.status) {
-        case 'completed':
-          indexComplete = true
-          isIndexing = false
-          break
-        case 'started':
-          isIndexing = true
-          break
-      }
-    })
-
-    // Check initial FTS index status for current folder
-    checkFTSIndexStatus()
+    searchIndex.listen(events)
+    void searchIndex.check()
 
     // Flush deferred reloads as soon as the last blocking dialog closes.
     stopDialogGuardListener = onDialogGuardChange(active => {
@@ -836,30 +799,13 @@
   onDestroy(() => {
     stopAutoRetry()
     void CancelMailSearch(virtualSearchSession)
-    for (const stop of stopListening) stop()
+    events.stop()
     window.removeEventListener(UNDO_OPERATION_CREATED_EVENT, handleUndoOperationCreated as (e: Event) => void)
     window.removeEventListener(UNDO_OPERATION_COMPLETED_EVENT, handleUndoOperationCompleted as (e: Event) => void)
     if (syncReloadTimer) clearTimeout(syncReloadTimer)
     if (searchDebounceTimer) clearTimeout(searchDebounceTimer)
     stopDialogGuardListener?.()
   })
-
-  // Check FTS index status for current folder
-  async function checkFTSIndexStatus() {
-    if (!folderId || isVirtualFolderView) return
-    try {
-      const status = await GetFTSIndexStatus(folderId)
-      if (status) {
-        indexComplete = status.isComplete
-        if (status.totalCount > 0) {
-          indexProgress = Math.round((status.indexedCount / status.totalCount) * 100)
-        }
-      }
-      isIndexing = await IsFTSIndexing()
-    } catch (err) {
-      console.error('Failed to check FTS index status:', err)
-    }
-  }
 
   // Track previous folder to detect actual changes
   let prevAccountId: string | null = null
@@ -973,7 +919,7 @@
         })
       }
     })
-    checkFTSIndexStatus()
+    void searchIndex.check()
   })
 
   const filesShown = $derived(!!person && personTab === 'files')
@@ -3473,16 +3419,16 @@
   {/if}
 
   <!-- FTS Indexing indicator (only shown when searching and index is incomplete) -->
-  {#if showSearch && !indexComplete && isIndexing}
+  {#if showSearch && !searchIndex.complete && searchIndex.running}
     <div class="px-4 py-2 bg-muted/50 border-b border-border">
       <div class="flex items-center gap-2 text-sm text-muted-foreground">
         <Icon icon="lucide:database" class="w-4 h-4 animate-pulse" />
-        <span>{$_('messageList.ftsBuilding', { values: { percentage: indexProgress } })}</span>
+        <span>{$_('messageList.ftsBuilding', { values: { percentage: searchIndex.progress } })}</span>
       </div>
       <div class="h-1 bg-muted rounded-full mt-1.5 overflow-hidden">
         <div
           class="h-full bg-primary transition-all duration-300"
-          style="width: {indexProgress}%"
+          style="width: {searchIndex.progress}%"
         ></div>
       </div>
     </div>
@@ -3668,7 +3614,7 @@
               {isSearching ? $_('common.loading') : $_('messageList.loadMore', {values:{remaining:1}})}
             </button>
           {/if}
-          {#if !allMailSearch && !indexComplete}
+          {#if !allMailSearch && !searchIndex.complete}
             <p class="text-xs mt-1">{$_('messageList.indexBuilding')}</p>
           {/if}
           {#if !allMailSearch && !isVirtualFolderView && (isUnifiedView || (accountId && folderId))}
