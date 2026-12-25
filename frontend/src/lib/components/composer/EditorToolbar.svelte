@@ -6,7 +6,6 @@
 
   interface Props {
     editor: Editor | null
-    isPlainTextMode?: boolean
     // Owner 2026-12-05: Markdown (default) or HTML is chosen in Settings only;
     // in Markdown the toolbar only offers the Source toggle.
     isMarkdownMode?: boolean
@@ -15,7 +14,7 @@
     onInsertImage?: () => void
   }
 
-  let { editor, isPlainTextMode = false, isMarkdownMode = false, markdownPreview = false, onTogglePreview, onInsertImage }: Props = $props()
+  let { editor, isMarkdownMode = false, markdownPreview = false, onTogglePreview, onInsertImage }: Props = $props()
 
   // Hint mode state (Alt+T shows numbered hints on buttons)
   let hintMode = $state(false)
@@ -253,14 +252,14 @@
       onclick={toggleBold}
       class="p-1.5 rounded hover:bg-muted transition-colors"
       class:bg-muted={activeStates.bold}
-      class:opacity-50={isPlainTextMode}
-      disabled={isPlainTextMode}
+      class:opacity-50={isMarkdownMode}
+      disabled={isMarkdownMode}
       tabindex="-1"
       data-native-action="format.bold" title={withShortcut($_('shortcuts.action.bold'), 'composer.bold')}
     >
       <Icon icon="lucide:bold" class="w-5 h-5" />
     </button>
-    {#if hintMode && !isPlainTextMode}
+    {#if hintMode && !isMarkdownMode}
       <span class="absolute -top-1 -left-1 bg-primary text-primary-foreground text-[10px] font-bold w-4 h-4 flex items-center justify-center rounded z-20">1</span>
     {/if}
   </div>
@@ -269,14 +268,14 @@
       onclick={toggleItalic}
       class="p-1.5 rounded hover:bg-muted transition-colors"
       class:bg-muted={activeStates.italic}
-      class:opacity-50={isPlainTextMode}
-      disabled={isPlainTextMode}
+      class:opacity-50={isMarkdownMode}
+      disabled={isMarkdownMode}
       tabindex="-1"
       data-native-action="format.italic" title={withShortcut($_('shortcuts.action.italic'), 'composer.italic')}
     >
       <Icon icon="lucide:italic" class="w-5 h-5" />
     </button>
-    {#if hintMode && !isPlainTextMode}
+    {#if hintMode && !isMarkdownMode}
       <span class="absolute -top-1 -left-1 bg-primary text-primary-foreground text-[10px] font-bold w-4 h-4 flex items-center justify-center rounded z-20">2</span>
     {/if}
   </div>
@@ -285,14 +284,14 @@
       onclick={toggleUnderline}
       class="p-1.5 rounded hover:bg-muted transition-colors"
       class:bg-muted={activeStates.underline}
-      class:opacity-50={isPlainTextMode}
-      disabled={isPlainTextMode}
+      class:opacity-50={isMarkdownMode}
+      disabled={isMarkdownMode}
       tabindex="-1"
       data-native-action="format.underline" title={withShortcut($_('shortcuts.action.underline'), 'composer.underline')}
     >
       <Icon icon="lucide:underline" class="w-5 h-5" />
     </button>
-    {#if hintMode && !isPlainTextMode}
+    {#if hintMode && !isMarkdownMode}
       <span class="absolute -top-1 -left-1 bg-primary text-primary-foreground text-[10px] font-bold w-4 h-4 flex items-center justify-center rounded z-20">3</span>
     {/if}
   </div>
@@ -301,14 +300,14 @@
       onclick={toggleStrike}
       class="p-1.5 rounded hover:bg-muted transition-colors"
       class:bg-muted={activeStates.strike}
-      class:opacity-50={isPlainTextMode}
-      disabled={isPlainTextMode}
+      class:opacity-50={isMarkdownMode}
+      disabled={isMarkdownMode}
       tabindex="-1"
       data-native-action="format.strike" title={$_('editor.strikethrough')}
     >
       <Icon icon="lucide:strikethrough" class="w-5 h-5" />
     </button>
-    {#if hintMode && !isPlainTextMode}
+    {#if hintMode && !isMarkdownMode}
       <span class="absolute -top-1 -left-1 bg-primary text-primary-foreground text-[10px] font-bold w-4 h-4 flex items-center justify-center rounded z-20">4</span>
     {/if}
   </div>
@@ -321,8 +320,8 @@
       onclick={toggleColorPicker}
       class="p-1.5 rounded hover:bg-muted transition-colors flex items-center gap-0.5"
       class:bg-muted={showColorPicker}
-      class:opacity-50={isPlainTextMode}
-      disabled={isPlainTextMode}
+      class:opacity-50={isMarkdownMode}
+      disabled={isMarkdownMode}
       tabindex="-1"
       data-native-action="format.color" title={$_('editor.textColor')}
     >
@@ -332,11 +331,11 @@
         style="background-color: {currentColor || '#000000'}"
       ></div>
     </button>
-    {#if hintMode && !isPlainTextMode}
+    {#if hintMode && !isMarkdownMode}
       <span class="absolute -top-1 -left-1 bg-primary text-primary-foreground text-[10px] font-bold w-4 h-4 flex items-center justify-center rounded z-20">5</span>
     {/if}
 
-    {#if showColorPicker && !isPlainTextMode}
+    {#if showColorPicker && !isMarkdownMode}
       <div class="absolute top-full left-0 mt-1 p-2 bg-popover border border-border rounded-md shadow-lg z-50">
         <div class="grid grid-cols-4 gap-1 mb-2">
           {#each presetColors as color (color)}
@@ -373,18 +372,18 @@
       onclick={toggleFontSizePicker}
       class="p-1.5 rounded hover:bg-muted transition-colors flex items-center gap-0.5 text-xs min-w-[40px] justify-center"
       class:bg-muted={showFontSizePicker}
-      class:opacity-50={isPlainTextMode}
-      disabled={isPlainTextMode}
+      class:opacity-50={isMarkdownMode}
+      disabled={isMarkdownMode}
       tabindex="-1"
       data-native-action="format.size" title={$_('editor.fontSize')}
     >
       {currentFontSize || '14px'}
     </button>
-    {#if hintMode && !isPlainTextMode}
+    {#if hintMode && !isMarkdownMode}
       <span class="absolute -top-1 -left-1 bg-primary text-primary-foreground text-[10px] font-bold w-4 h-4 flex items-center justify-center rounded z-20">6</span>
     {/if}
 
-    {#if showFontSizePicker && !isPlainTextMode}
+    {#if showFontSizePicker && !isMarkdownMode}
       <div class="absolute top-full left-0 mt-1 py-1 bg-popover border border-border rounded-md shadow-lg z-50 min-w-[60px]">
         {#each fontSizes as size (size)}
           <button
@@ -407,14 +406,14 @@
       onclick={() => setAlign('left')}
       class="p-1.5 rounded hover:bg-muted transition-colors"
       class:bg-muted={currentAlign === 'left'}
-      class:opacity-50={isPlainTextMode}
-      disabled={isPlainTextMode}
+      class:opacity-50={isMarkdownMode}
+      disabled={isMarkdownMode}
       tabindex="-1"
       data-native-action="format.left" title={$_('editor.alignLeft')}
     >
       <Icon icon="lucide:align-left" class="w-5 h-5" />
     </button>
-    {#if hintMode && !isPlainTextMode}
+    {#if hintMode && !isMarkdownMode}
       <span class="absolute -top-1 -left-1 bg-primary text-primary-foreground text-[10px] font-bold w-4 h-4 flex items-center justify-center rounded z-20">7</span>
     {/if}
   </div>
@@ -423,14 +422,14 @@
       onclick={() => setAlign('center')}
       class="p-1.5 rounded hover:bg-muted transition-colors"
       class:bg-muted={currentAlign === 'center'}
-      class:opacity-50={isPlainTextMode}
-      disabled={isPlainTextMode}
+      class:opacity-50={isMarkdownMode}
+      disabled={isMarkdownMode}
       tabindex="-1"
       data-native-action="format.center" title={$_('editor.alignCenter')}
     >
       <Icon icon="lucide:align-center" class="w-5 h-5" />
     </button>
-    {#if hintMode && !isPlainTextMode}
+    {#if hintMode && !isMarkdownMode}
       <span class="absolute -top-1 -left-1 bg-primary text-primary-foreground text-[10px] font-bold w-4 h-4 flex items-center justify-center rounded z-20">8</span>
     {/if}
   </div>
@@ -439,14 +438,14 @@
       onclick={() => setAlign('right')}
       class="p-1.5 rounded hover:bg-muted transition-colors"
       class:bg-muted={currentAlign === 'right'}
-      class:opacity-50={isPlainTextMode}
-      disabled={isPlainTextMode}
+      class:opacity-50={isMarkdownMode}
+      disabled={isMarkdownMode}
       tabindex="-1"
       data-native-action="format.right" title={$_('editor.alignRight')}
     >
       <Icon icon="lucide:align-right" class="w-5 h-5" />
     </button>
-    {#if hintMode && !isPlainTextMode}
+    {#if hintMode && !isMarkdownMode}
       <span class="absolute -top-1 -left-1 bg-primary text-primary-foreground text-[10px] font-bold w-4 h-4 flex items-center justify-center rounded z-20">9</span>
     {/if}
   </div>
@@ -458,14 +457,14 @@
       onclick={toggleBulletList}
       class="p-1.5 rounded hover:bg-muted transition-colors"
       class:bg-muted={activeStates.bulletList}
-      class:opacity-50={isPlainTextMode}
-      disabled={isPlainTextMode}
+      class:opacity-50={isMarkdownMode}
+      disabled={isMarkdownMode}
       tabindex="-1"
       data-native-action="format.bullets" title={$_('editor.bulletList')}
     >
       <Icon icon="lucide:list" class="w-5 h-5" />
     </button>
-    {#if hintMode && !isPlainTextMode}
+    {#if hintMode && !isMarkdownMode}
       <span class="absolute -top-1 -left-1 bg-primary text-primary-foreground text-[10px] font-bold w-4 h-4 flex items-center justify-center rounded z-20">a</span>
     {/if}
   </div>
@@ -474,14 +473,14 @@
       onclick={toggleOrderedList}
       class="p-1.5 rounded hover:bg-muted transition-colors"
       class:bg-muted={activeStates.orderedList}
-      class:opacity-50={isPlainTextMode}
-      disabled={isPlainTextMode}
+      class:opacity-50={isMarkdownMode}
+      disabled={isMarkdownMode}
       tabindex="-1"
       data-native-action="format.numbers" title={$_('editor.numberedList')}
     >
       <Icon icon="lucide:list-ordered" class="w-5 h-5" />
     </button>
-    {#if hintMode && !isPlainTextMode}
+    {#if hintMode && !isMarkdownMode}
       <span class="absolute -top-1 -left-1 bg-primary text-primary-foreground text-[10px] font-bold w-4 h-4 flex items-center justify-center rounded z-20">b</span>
     {/if}
   </div>
@@ -491,14 +490,14 @@
       onclick={toggleBlockquote}
       class="p-1.5 rounded hover:bg-muted transition-colors"
       class:bg-muted={activeStates.blockquote}
-      class:opacity-50={isPlainTextMode}
-      disabled={isPlainTextMode}
+      class:opacity-50={isMarkdownMode}
+      disabled={isMarkdownMode}
       tabindex="-1"
       data-native-action="format.quote" title={$_('editor.quote')}
     >
       <Icon icon="lucide:quote" class="w-5 h-5" />
     </button>
-    {#if hintMode && !isPlainTextMode}
+    {#if hintMode && !isMarkdownMode}
       <span class="absolute -top-1 -left-1 bg-primary text-primary-foreground text-[10px] font-bold w-4 h-4 flex items-center justify-center rounded z-20">c</span>
     {/if}
   </div>
@@ -508,13 +507,13 @@
       class="p-1.5 rounded hover:bg-muted transition-colors"
       class:bg-muted={activeStates.link}
       data-native-action="format.link" title={$_('editor.insertLink')}
-      disabled={isPlainTextMode}
-      class:opacity-50={isPlainTextMode}
+      disabled={isMarkdownMode}
+      class:opacity-50={isMarkdownMode}
       tabindex="-1"
     >
       <Icon icon="lucide:link" class="w-5 h-5" />
     </button>
-    {#if hintMode && !isPlainTextMode}
+    {#if hintMode && !isMarkdownMode}
       <span class="absolute -top-1 -left-1 bg-primary text-primary-foreground text-[10px] font-bold w-4 h-4 flex items-center justify-center rounded z-20">d</span>
     {/if}
   </div>
@@ -523,13 +522,13 @@
       onclick={onInsertImage}
       class="p-1.5 rounded hover:bg-muted transition-colors"
       data-native-action="format.image" title={$_('editor.insertImage')}
-      disabled={isPlainTextMode}
-      class:opacity-50={isPlainTextMode}
+      disabled={isMarkdownMode}
+      class:opacity-50={isMarkdownMode}
       tabindex="-1"
     >
       <Icon icon="lucide:image" class="w-5 h-5" />
     </button>
-    {#if hintMode && !isPlainTextMode}
+    {#if hintMode && !isMarkdownMode}
       <span class="absolute -top-1 -left-1 bg-primary text-primary-foreground text-[10px] font-bold w-4 h-4 flex items-center justify-center rounded z-20">e</span>
     {/if}
   </div>

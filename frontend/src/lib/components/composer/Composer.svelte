@@ -4,7 +4,6 @@
   import Icon from '@iconify/svelte'
   import type { Editor } from '@tiptap/core'
   import { createComposerEditor } from './composerEditor'
-  import PlainTextEditor from './PlainTextEditor.svelte'
   import MarkdownEditor from '$lib/composer/markdownEditor/MarkdownEditor.svelte'
   import { renderMarkdownEmail, styleMarkdownEmail } from '$lib/composer/markdown'
   import { effectiveComposerFormat, htmlToMarkdown } from '$lib/composer/htmlToMarkdown'
@@ -30,7 +29,6 @@
   import {
     addParagraphStyles,
     stripParagraphStyles,
-    htmlToPlainText,
     parseFileUris,
     plainTextToHtml,
     readFileAsBase64,
@@ -259,17 +257,13 @@
   // Security mode for keyboard shortcuts (Alt+P / Alt+S activate, then s/e toggle sign/encrypt)
   let securityMode = $state<'pgp' | 'smime' | null>(null)
 
-  // Plain text mode toggle (default from user setting, can be toggled per-message)
   // Owner 2026-12-05: the Markdown composer by default; HTML only when chosen
-  // in Settings (the old plain-text choice is Markdown).
-  let isPlainTextMode = $state(effectiveComposerFormat(getComposerFormat()) === 'markdown')
-  // Markdown: the live-preview editor; sent with the Markdown as the text
-  // part and an HTML part rendered from it (owner 2026-12-05).
-  // markdownPreview = true shows the Markdown source instead of the live view.
-  let isMarkdownMode = $state(effectiveComposerFormat(getComposerFormat()) === 'markdown')
-  let markdownPreview = $state(false)
-  let plainTextContent = $state('')  // Store plain text when in plain text mode
-  let plainTextRef = $state<{ focus: () => void; insertText: (text: string) => void } | null>(null)  // PlainTextEditor instance (plain text mode)
+  // in Settings (the old plain-text choice is Markdown). Markdown is sent as
+  // the text part, with an HTML part rendered from it.
+  const isMarkdownMode = effectiveComposerFormat(getComposerFormat()) === 'markdown'
+  let markdownPreview = $state(false) // the Markdown source instead of the live view
+  let markdownText = $state('')
+  let markdownRef = $state<{ focus: () => void; insertText: (text: string) => void } | null>(null)
 
   // Component refs
   let toolbarRef = $state<{ focus: () => void } | null>(null)
@@ -305,7 +299,7 @@
       ...[...toRecipients, ...ccRecipients, ...bccRecipients].map(item => item.address || ''),
     ]
     void signatureInputs
-    if (!signatureSelectionReady || (!editor && !isPlainTextMode)) return
+    if (!signatureSelectionReady || (!editor && !isMarkdownMode)) return
     untrack(() => syncContextualSignature())
   })
   let saveStatus = $state<'idle' | 'saving' | 'saved' | 'error'>('idle')
@@ -439,8 +433,8 @@
     // Key order fixed by construction = canonical JSON for hashing.
     return JSON.stringify({
       v: 1,
-      html: isPlainTextMode ? null : (editor?.getJSON() ?? null),
-      plain: isPlainTextMode ? plainTextContent : null,
+      html: isMarkdownMode ? null : (editor?.getJSON() ?? null),
+      plain: isMarkdownMode ? markdownText : null,
       subject,
       to: toRecipients.map(a => ({ name: a.name, address: a.address })),
       cc: ccRecipients.map(a => ({ name: a.name, address: a.address })),
@@ -492,7 +486,7 @@
     if (ccRecipients.length > 0) showCc = true
     if (bccRecipients.length > 0) showBcc = true
     if (st.plain != null) {
-      plainTextContent = st.plain
+      markdownText = st.plain
     } else if (st.html != null) {
       ensureEditor()
       editor?.commands.setContent(holdDraftImages(st.html), { emitUpdate: false })
@@ -633,15 +627,15 @@
   // Get only the user-composed text, excluding quoted/forwarded content
   function getUserComposedText(): string {
     const FWD_SEPARATOR = '---------- Forwarded message ----------'
-    if (isPlainTextMode) {
+    if (isMarkdownMode) {
       // Reply: citation line ending in "wrote:"
-      const wroteIndex = plainTextContent.search(/^.*wrote:\s*$/m)
+      const wroteIndex = markdownText.search(/^.*wrote:\s*$/m)
       // Forward: separator line
-      const fwdIndex = plainTextContent.indexOf(FWD_SEPARATOR)
+      const fwdIndex = markdownText.indexOf(FWD_SEPARATOR)
       // Take the earliest match
       const cutoff = [wroteIndex, fwdIndex].filter(i => i > -1)
-      if (cutoff.length > 0) return plainTextContent.substring(0, Math.min(...cutoff))
-      return plainTextContent
+      if (cutoff.length > 0) return markdownText.substring(0, Math.min(...cutoff))
+      return markdownText
     }
     // In rich text, find the earliest of <blockquote (reply) or the forwarded message separator
     const html = editor?.getHTML() || ''
@@ -662,7 +656,7 @@
 
   // Check if the composer has any meaningful content worth saving
   function hasContent(): boolean {
-    const bodyText = isPlainTextMode ? plainTextContent.trim() : (editor?.getText()?.trim() || '')
+    const bodyText = isMarkdownMode ? markdownText.trim() : (editor?.getText()?.trim() || '')
     return toRecipients.length > 0 || ccRecipients.length > 0 || bccRecipients.length > 0 ||
            subject.trim() !== '' || bodyText !== '' || attachments.length > 0
   }
@@ -764,15 +758,13 @@
 
   // Build message object from current composer state
   function buildMessage(): smtp.ComposeMessage {
-    // Handle plain text vs rich text mode
     let htmlContent: string
     let textContent: string
 
-    if (isPlainTextMode) {
-      // Plain text: text part only. Markdown: the source is the text part and
-      // the HTML part is rendered from it.
-      textContent = plainTextContent
-      htmlContent = isMarkdownMode ? styleMarkdownEmail(renderMarkdownEmail(plainTextContent)) : ''
+    if (isMarkdownMode) {
+      // The source is the text part and the HTML part is rendered from it.
+      textContent = markdownText
+      htmlContent = styleMarkdownEmail(renderMarkdownEmail(markdownText))
     } else {
       // In rich text mode, we have both
       // Collect any untracked pasted images (WebKitGTK webkit-fake-url, etc.),
@@ -790,8 +782,8 @@
 
   // Get a content hash to detect meaningful changes
   function getContentHash(): string {
-    const body = isPlainTextMode ? plainTextContent : (editor?.getHTML() || '')
-    return contentHash(composerFields(), { body, isPlain: isPlainTextMode, attachmentRevision })
+    const body = isMarkdownMode ? markdownText : (editor?.getHTML() || '')
+    return contentHash(composerFields(), { body, isMarkdown: isMarkdownMode, attachmentRevision })
   }
 
   function updateAttachments(nextAttachments: ComposerAttachment[]) {
@@ -1122,8 +1114,6 @@
       }
     }
 
-    // Initialize TipTap editor (no-op in plain text mode — its element isn't
-    // mounted yet; created lazily when the user switches to rich text).
     ensureEditor()
 
     // Initialize from initialMessage if provided (reply/forward)
@@ -1137,7 +1127,7 @@
     setTimeout(() => {
       const identity = identities.find(i => i.id === selectedIdentityId)
       if (identity) {
-        const content = isPlainTextMode ? plainTextContent : (editor?.getHTML() || '')
+        const content = isMarkdownMode ? markdownText : (editor?.getHTML() || '')
         // The writer's own signature stays as it was saved.
         signatureByHand = hasOwnSignature(content, !!draftId)
         if (!signatureByHand) appendSignatureForIdentity(identity)
@@ -1161,8 +1151,8 @@
         case 'reply-all':
           // Plain text mode shows its own editor (the rich editor is hidden),
           // so focus that — cursor at the top, above the quoted original.
-          if (isPlainTextMode) {
-            plainTextRef?.focus()
+          if (isMarkdownMode) {
+            markdownRef?.focus()
             break
           }
           editor?.commands.focus('start')
@@ -1205,8 +1195,8 @@
 
   // Insert a quick reply at the cursor in whichever surface is active.
   function insertQuickReply(text: string) {
-    if (isPlainTextMode) {
-      plainTextRef?.insertText(text)
+    if (isMarkdownMode) {
+      markdownRef?.insertText(text)
     } else {
       editor?.chain().focus().insertContent(plainTextToHtml(text)).run()
     }
@@ -1286,14 +1276,14 @@
       return
     }
 
-    if (isPlainTextMode) {
-      const signatureText = (profile.signatureText || (isMarkdownMode && profile.signatureHtml ? htmlToMarkdown(profile.signatureHtml) : htmlToPlainText(profile.signatureHtml || ''))).trim()
+    if (isMarkdownMode) {
+      const signatureText = (profile.signatureText || (profile.signatureHtml ? htmlToMarkdown(profile.signatureHtml) : '')).trim()
       if (!signatureText) {
         lastAppliedSignatureKey = choiceKey
         lastAutoPlainSignatureText = ''
         return
       }
-      const content = plainTextContent
+      const content = markdownText
       const signature = `\u200B\u200B\u200B${signatureText}`
       const wroteIndex = content.search(/^.*wrote:\s*$/m)
       const forwardedIndex = content.indexOf('---------- Forwarded message ----------')
@@ -1305,7 +1295,7 @@
       } else {
         nextContent = `${content.replace(/\s*$/, '')}\n\n${signature}`
       }
-      plainTextContent = nextContent
+      markdownText = nextContent
       lastAppliedSignatureKey = choiceKey
       lastAutoPlainSignatureText = signatureText
       lastAutoSignatureText = signatureText
@@ -1338,7 +1328,7 @@
   function syncContextualSignature() {
     const activeEditor = editor
     const identity = identities.find(item => item.id === selectedIdentityId)
-    if (!identity || (!activeEditor && !isPlainTextMode)) return
+    if (!identity || (!activeEditor && !isMarkdownMode)) return
     const { ruleId } = currentSignatureProfile(identity)
     const choiceKey = signatureChoiceKey(identity, ruleId)
     if (choiceKey === lastAppliedSignatureKey) return
@@ -1347,9 +1337,9 @@
       return
     }
 
-    if (isPlainTextMode) {
+    if (isMarkdownMode) {
       const marker = '\u200B\u200B\u200B'
-      const content = plainTextContent
+      const content = markdownText
       if (lastAutoPlainSignatureText) {
         if (!generatedPlainSignatureIsUntouched(content, lastAutoPlainSignatureText)) {
           // The user edited or removed the generated plain-text signature.
@@ -1360,8 +1350,8 @@
         }
         const signatureStart = content.indexOf(marker)
         const signatureEnd = signatureStart + marker.length + lastAutoPlainSignatureText.length
-        plainTextContent = content.slice(0, signatureStart) + content.slice(signatureEnd)
-        plainTextContent = plainTextContent.replace(/\n{3,}/g, '\n\n')
+        markdownText = content.slice(0, signatureStart) + content.slice(signatureEnd)
+        markdownText = markdownText.replace(/\n{3,}/g, '\n\n')
       }
       appendSignatureForIdentity(identity)
       return
@@ -1522,13 +1512,13 @@
       scheduleDraftSave()
       return
     }
-    if (isPlainTextMode) {
+    if (isMarkdownMode) {
       const oldSignature = `\u200B\u200B\u200B${lastAutoPlainSignatureText}`
-      if (lastAutoPlainSignatureText && generatedPlainSignatureIsUntouched(plainTextContent, lastAutoPlainSignatureText)) {
-        const signatureStart = plainTextContent.indexOf('\u200B\u200B\u200B')
+      if (lastAutoPlainSignatureText && generatedPlainSignatureIsUntouched(markdownText, lastAutoPlainSignatureText)) {
+        const signatureStart = markdownText.indexOf('\u200B\u200B\u200B')
         const signatureEnd = signatureStart + oldSignature.length
-        plainTextContent = plainTextContent.slice(0, signatureStart) + plainTextContent.slice(signatureEnd)
-        plainTextContent = plainTextContent.replace(/\n{3,}/g, '\n\n')
+        markdownText = markdownText.slice(0, signatureStart) + markdownText.slice(signatureEnd)
+        markdownText = markdownText.replace(/\n{3,}/g, '\n\n')
       } else if (lastAutoPlainSignatureText) {
         signatureByHand = true
         lastAppliedSignatureKey = signatureChoiceKey(newIdentity, currentSignatureProfile(newIdentity).ruleId)
@@ -1599,7 +1589,7 @@
       editor.commands.focus('start')
     }
 
-    if (isPlainTextMode) plainTextContent = openedMarkdown(initialMessage, !!draftId)
+    if (isMarkdownMode) markdownText = openedMarkdown(initialMessage, !!draftId)
 
     // Check for blocked remote images in quoted content.
     // If the sender is allowlisted or always-load is enabled, unblock immediately.
@@ -2038,9 +2028,8 @@
     input.click()
   }
 
-  // Create the TipTap editor on demand. No-op if it already exists or its
-  // element isn't mounted yet — it isn't while the composer is in plain text
-  // mode, since the editor <div> lives in the {:else} branch.
+  // Create the HTML editor on demand. No-op if it already exists. It is there in
+  // Markdown mode too, out of sight.
   function ensureEditor() {
     if (editor || !editorElement) return
     editorElement.addEventListener('compositionstart', () => { isComposing = true })
@@ -2839,7 +2828,6 @@
         <EditorToolbar
           bind:this={toolbarRef}
           {editor}
-          {isPlainTextMode}
           {isMarkdownMode}
           {markdownPreview}
           onTogglePreview={() => (markdownPreview = !markdownPreview)}
@@ -2864,33 +2852,20 @@
 
     <!-- Editor -->
     <div class="flex-1 min-h-0 overflow-auto {forceLightComposer ? 'composer-body--light' : isCompact ? 'bg-background text-foreground' : 'bg-white dark:bg-zinc-900'} {isCompact ? 'composer-compact-editor' : ''}">
-      <!-- Both surfaces stay mounted; we toggle visibility instead of using
-           {#if}/{:else}. Unmounting the editor <div> orphaned the TipTap
-           instance, so a later switch back to rich text wrote into a dead
-           editor and the body vanished. -->
       {#if isMarkdownMode}
         <!-- Markdown composer (owner 2026-12-05): live preview renders as you
              write; the toolbar's Source toggle shows the Markdown as written. -->
         <div class="h-full">
           <MarkdownEditor
-            bind:this={plainTextRef}
-            bind:value={plainTextContent}
+            bind:this={markdownRef}
+            bind:value={markdownText}
             mode={markdownPreview ? 'source' : 'live'}
             placeholder={$_('composer.writePlaceholder')}
             onInput={scheduleDraftSave}
           />
         </div>
-      {:else}
-        <div class="h-full {isPlainTextMode ? '' : 'hidden'}">
-          <PlainTextEditor
-            bind:this={plainTextRef}
-            bind:value={plainTextContent}
-            placeholder={$_('composer.writePlaceholder')}
-            onInput={scheduleDraftSave}
-          />
-        </div>
       {/if}
-      <div bind:this={editorElement} class="h-full {isPlainTextMode ? 'hidden' : ''}"></div>
+      <div bind:this={editorElement} class="h-full {isMarkdownMode ? 'hidden' : ''}"></div>
     </div>
 
     <!-- Attachments List -->
@@ -2921,7 +2896,6 @@
         <EditorToolbar
           bind:this={toolbarRef}
           {editor}
-          {isPlainTextMode}
           {isMarkdownMode}
           {markdownPreview}
           onTogglePreview={() => (markdownPreview = !markdownPreview)}

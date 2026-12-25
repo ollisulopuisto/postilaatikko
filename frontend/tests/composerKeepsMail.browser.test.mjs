@@ -548,6 +548,18 @@ test('the composer keeps what is written, attached and marked', { skip: !browser
       assert.deepEqual(await seen(), ['a', 'Changed', true])
     })
 
+    await check('undo and redo work on Markdown text too', async open => {
+      const page = await open({ format: 'markdown', props: { initialMessage: newTo() } })
+      const seen = async () => { await page.waitForTimeout(100); return page.locator('.cm-content').evaluate(el => el.querySelector('.cm-placeholder') ? '' : el.innerText.trim()) }
+      await write(page, 'one'); await page.waitForTimeout(50)
+      await page.locator('#composer-subject').fill('Changed')
+      assert.equal(await seen(), 'one')
+      for (let i = 0; i < 8 && await seen() !== ''; i++) await button(page, 'Undo').click()
+      assert.equal(await seen(), ''); assert.equal(await page.locator('#composer-subject').inputValue(), 'Hello')
+      for (let i = 0; i < 8 && await button(page, 'Redo').isEnabled(); i++) { await button(page, 'Redo').click(); await page.waitForTimeout(60) }
+      assert.equal(await seen(), 'one'); assert.equal(await page.locator('#composer-subject').inputValue(), 'Changed')
+    })
+
     await check('files are added and removed', async open => {
       const page = await open({ props: { initialMessage: newTo() } })
       const attach = async files => { const chooser = page.waitForEvent('filechooser'); await button(page, 'Attach files').click(); await (await chooser).setFiles(files) }

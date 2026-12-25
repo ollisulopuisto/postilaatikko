@@ -175,7 +175,7 @@ export function buildComposeMessage(fields: ComposerFields, parts: ComposerParts
 }
 
 /** Changes when, and only when, something worth saving has changed. */
-export function contentHash(fields: ComposerFields, text: { body: string; isPlain: boolean; attachmentRevision: number }): string {
+export function contentHash(fields: ComposerFields, text: { body: string; isMarkdown: boolean; attachmentRevision: number }): string {
   const address = (recipient: smtp.Address) => ({
     name: (recipient.name || '').trim(),
     address: (recipient.address || '').trim(),

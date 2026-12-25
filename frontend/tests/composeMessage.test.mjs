@@ -80,7 +80,7 @@ test('an address may be called email, and a past reminder is dropped', () => {
 })
 
 test('the hash changes with everything that is saved, and with nothing else', () => {
-  const fields = fieldsOf(mail), text = { body: '<p>Hi</p>', isPlain: false, attachmentRevision: 1 }
+  const fields = fieldsOf(mail), text = { body: '<p>Hi</p>', isMarkdown: false, attachmentRevision: 1 }
   const hash = contentHash(fields, text)
   assert.equal(contentHash(fieldsOf(mail), { ...text }), hash)
   assert.equal(contentHash({ ...fields, to: [{ name: ' Anna', address: 'anna@example.test ' }] }, text), hash, 'spaces around an address')
@@ -90,5 +90,5 @@ test('the hash changes with everything that is saved, and with nothing else', ()
   }
   assert.deepEqual(Object.keys(changes).sort(), Object.keys(fields).sort(), 'a new field needs a line here')
   for (const [name, value] of Object.entries(changes)) assert.notEqual(contentHash({ ...fields, [name]: value }, text), hash, name)
-  for (const change of [{ body: '' }, { isPlain: true }, { attachmentRevision: 2 }]) assert.notEqual(contentHash(fields, { ...text, ...change }), hash, JSON.stringify(change))
+  for (const change of [{ body: '' }, { isMarkdown: true }, { attachmentRevision: 2 }]) assert.notEqual(contentHash(fields, { ...text, ...change }), hash, JSON.stringify(change))
 })

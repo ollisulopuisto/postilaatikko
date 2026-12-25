@@ -41,32 +41,6 @@ export function getFileIcon(contentType: string): string {
 }
 
 /**
- * Convert HTML to plain text (basic conversion)
- */
-export function htmlToPlainText(html: string): string {
-  // A document of its own: an element of this window would load the pictures
-  const temp = new DOMParser().parseFromString(html, 'text/html').body
-
-  // Replace <br> and block elements with newlines
-  const blockElements = temp.querySelectorAll('p, div, br, h1, h2, h3, h4, h5, h6, li')
-  blockElements.forEach(el => {
-    if (el.tagName === 'BR') {
-      el.replaceWith('\n')
-    } else if (el.tagName === 'LI') {
-      el.prepend(document.createTextNode('• '))
-      el.append(document.createTextNode('\n'))
-    } else {
-      el.append(document.createTextNode('\n'))
-    }
-  })
-
-  // Get text content and clean up excessive newlines
-  let text = temp.textContent || ''
-  text = text.replace(/\n{3,}/g, '\n\n')  // Max 2 consecutive newlines
-  return text.trim()
-}
-
-/**
  * Convert plain text to basic HTML
  */
 export function plainTextToHtml(text: string): string {
