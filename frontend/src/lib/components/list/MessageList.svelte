@@ -1114,6 +1114,7 @@
       // Clear search immediately if query is empty
       local.rows = []
       local.total = 0
+      virtualQueryCursor = ''
       searchSource = !allMailSearch && preferServerSearch ? 'server' : 'local'
       localSearchGeneration += 1
       local.busy = false

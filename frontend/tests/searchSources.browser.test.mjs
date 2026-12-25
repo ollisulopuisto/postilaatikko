@@ -46,7 +46,7 @@ async function open({ gmail }) {
     window.hit = (n, more = {}) => ({ accountId: 'demo', folderId: 'inbox', uid: n, messageId: `m${n}`, isLocal: true, isRead: true, subject: `Aihe ${n}.`, snippet: 'Hei', fromName: 'Matti', fromEmail: 'matti@example.test', date: new Date(Date.UTC(2026, 10, 29) - n * 60000).toISOString(), ...more })
     // The questions the test answers itself.
     window.asked = []
-    const held = ['IMAPSearchFolder', 'SearchConversations', 'GetSearchCount', 'FetchServerMessage', 'GetMessage']
+    const held = ['IMAPSearchFolder', 'SearchMail', 'SearchConversations', 'GetSearchCount', 'FetchServerMessage', 'GetMessage']
     window.go = { app: { App: new Proxy({}, { get: (_, name) => (...args) => {
       if (held.includes(name)) return new Promise((resolve, reject) => window.asked.push({ name, args, resolve, reject: text => reject(new Error(text)) }))
       if (name === 'GetConversations') return Promise.resolve([window.row(90), window.row(91)])
@@ -325,6 +325,20 @@ test('emptying the search box while the server is searching ends the search', { 
   assert.equal((await status()).trim(), '')
   await search.answer(await found([1], 1))
   assert.equal((await status()).trim(), '')
+  assert.deepEqual(errors, [])
+  await page.close()
+})
+
+test('all mail: emptying the search box leaves nothing to load', { skip, timeout: 90000 }, async () => {
+  const { page, errors, box, shown, settle, take } = await open({ gmail: false })
+  await page.evaluate(() => window.list.startAllMailSearch('hei'))
+  await (await take('SearchMail')).answer({ conversations: await page.evaluate(() => [window.row(1), window.row(2)]), cursor: 'page-2', issues: [] })
+  assert.deepEqual(await shown(), [1, 2])
+  const more = page.getByRole('button', { name: text('messageList.loadMore').split('{')[0].trim() })
+  assert.equal(await more.count(), 1)
+  await box.fill('')
+  await settle()
+  assert.deepEqual([await shown(), await more.count()], [[], 0])
   assert.deepEqual(errors, [])
   await page.close()
 })
