@@ -2523,6 +2523,7 @@
     if (searchSource === 'server') {
       const restored = restoreSearchResults(serverSearchResults, eligible)
       serverSearchRequestState.restore(eligible.map(snapshot => serverSearchResultIdentity(snapshot.result)))
+      isServerSearching = false // The request under way is from before the undo; its answer is dropped.
       serverSearchResults = restored.results
       serverSearchCount += restored.restored
       serverSearchTotalCount += restored.restored

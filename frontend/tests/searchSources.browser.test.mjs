@@ -254,6 +254,22 @@ test('local search: pages, a removed result and its undo, and answers that come 
   await page.close()
 })
 
+test('undo while the server is asked again brings the result back at once', { skip, timeout: 90000 }, async () => {
+  const { page, errors, refresh, box, shown, settle, take, found } = await open({ gmail: true })
+  await box.fill('hei')
+  await (await take('IMAPSearchFolder')).answer(await found([1, 2], 2))
+  await page.evaluate(() => { window.emit('messages:moved', { messageIds: ['m2'] }); window.undo.publishUndoOperationCreated('op-2', ['m2'], 'archive') })
+  await refresh()
+  const late = await take('IMAPSearchFolder')
+  await page.evaluate(() => window.undo.publishUndoOperationCompleted('op-2'))
+  await settle()
+  assert.deepEqual(await shown(), [1, 2])
+  await late.answer(await found([1], 1))
+  assert.deepEqual(await shown(), [1, 2], 'an answer from before the undo')
+  assert.deepEqual(errors, [])
+  await page.close()
+})
+
 for (const gmail of [true, false]) test(`a search left running in ${gmail ? 'a Gmail' : 'another'} folder does not keep the next folder's search waiting`, { skip, timeout: 90000 }, async () => {
   const { page, errors, box, shown, take, found, settle } = await open({ gmail })
   const local = numbers => page.evaluate(numbers => numbers.map(n => window.row(n)), numbers)
