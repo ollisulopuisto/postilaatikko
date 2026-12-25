@@ -936,6 +936,8 @@
   let discarding = false
   type DraftSaveResult = 'saved' | 'unchanged' | 'failed' | 'discarding'
   let savingComplete: Promise<DraftSaveResult> = Promise.resolve('unchanged')
+  let stopWaiting!: () => void
+  const discarded = new Promise<void>(resolve => { stopWaiting = resolve })
 
   // Save the current snapshot. Callers receive an explicit result so a close
   // cannot mistake a failed or in-progress save for a successful one.
@@ -946,18 +948,24 @@
     // here, then compare the latest editor state before deciding what to do.
     if (isSaving) return savingComplete
 
-    // Check again for content changes before saving
-    const currentHash = getContentHash()
     // A new empty composer needs no draft. An existing draft that was cleared
     // must still be updated so its old content cannot reappear after closing.
     if (!hasContent() && !currentDraftId) {
       return 'unchanged'
     }
-    if (currentHash === lastContent && currentDraftId) {
+    if (getContentHash() === lastContent && currentDraftId) {
       return 'unchanged'
     }
 
-    await retryIdentitiesIfMissing()
+    isSaving = true
+    savingComplete = writeDraft().finally(() => { isSaving = false })
+    return savingComplete
+  }
+
+  async function writeDraft(): Promise<DraftSaveResult> {
+    // The senders may take long to load; a discard does not wait for them.
+    await Promise.race([retryIdentitiesIfMissing(), discarded])
+    if (discarding) return 'discarding'
 
     // Without a sender identity the helper rejects the save anyway; fail
     // here so the visible error names the real problem.
@@ -967,13 +975,9 @@
       return 'failed'
     }
 
-    let resolveSaving!: (result: DraftSaveResult) => void
-    savingComplete = new Promise<DraftSaveResult>(resolve => { resolveSaving = resolve })
-
-    isSaving = true
     saveStatus = 'saving'
-    let saveResult: DraftSaveResult = 'failed'
     try {
+      const currentHash = getContentHash()
       const message = buildMessage()
       const result = await api.saveDraft(activeAccountId, message, currentDraftId || '')
       const hadNoDraftId = !currentDraftId
@@ -984,16 +988,13 @@
       saveStatus = 'saved'
       syncStatus = result.syncStatus as 'pending' | 'synced' | 'failed'
       lastSavedAt = new Date()
-      saveResult = 'saved'
+      return 'saved'
     } catch (err) {
       console.error('Failed to save draft:', err)
       lastSaveError = err
       saveStatus = 'error'
-    } finally {
-      isSaving = false
-      resolveSaving(saveResult)
+      return 'failed'
     }
-    return saveResult
   }
 
   // A save already in flight may have captured an older snapshot. Continue
@@ -2050,6 +2051,7 @@
       }
     }
     discarding = true
+    stopWaiting()
     if (saveTimeoutId) {
       clearTimeout(saveTimeoutId)
       saveTimeoutId = null

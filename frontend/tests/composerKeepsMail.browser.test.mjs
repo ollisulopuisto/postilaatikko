@@ -353,6 +353,40 @@ test('the composer keeps what is written, attached and marked', { skip: !browser
       assert.equal(account, 'one'); assert.equal(message.from.address, 'me@one.test')
     })
 
+    // The senders did not load when the composer opened, and load slowly now.
+    const openWaiting = async open => {
+      const page = await open({ props: { initialMessage: newTo() }, before: 'getAllAccountIdentities', settled: false })
+      await page.evaluate(() => { window.be.fail('getAllAccountIdentities', 'helper away'); window.be.release('getAllAccountIdentities') })
+      await page.waitForFunction(() => window.toasts.some(x => x.message.includes('helper away')))
+      await page.waitForTimeout(200)
+      await write(page, 'x')
+      await page.evaluate(() => window.be.hold('getAllAccountIdentities'))
+      await debounce(page)
+      await page.waitForFunction(() => window.be.waiting('getAllAccountIdentities') === 1)
+      return page
+    }
+
+    await check('a save that waits for the senders does not make a second draft on Save & Close', async open => {
+      const page = await openWaiting(open)
+      await close(page)
+      await button(page, 'Save & Close').click()
+      await page.waitForTimeout(100)
+      await page.evaluate(() => window.be.release('getAllAccountIdentities'))
+      await page.waitForFunction(() => window.done.includes('close'))
+      assert.deepEqual((await of(page, 'saveDraft')).map(c => c[2]), [''])
+    })
+
+    await check('a save that waits for the senders does not bring back a discarded mail', async open => {
+      const page = await openWaiting(open)
+      await close(page)
+      await button(page, 'Discard').click()
+      await page.waitForTimeout(100)
+      await page.evaluate(() => window.be.release('getAllAccountIdentities'))
+      await page.waitForFunction(() => window.done.includes('close'))
+      await page.waitForTimeout(100)
+      assert.deepEqual(await page.evaluate(() => window.be.store.drafts), {})
+    })
+
     await check('an account that always encrypts never has a readable draft', async open => {
       const page = await open({ props: { initialMessage: newTo() }, backend: { answers: { ...certs, getSMIMESignPolicy: 'always', getSMIMEEncryptPolicy: 'always', getPGPSignPolicy: 'always', getPGPEncryptPolicy: 'always' } } })
       await write(page, 'Secret')
