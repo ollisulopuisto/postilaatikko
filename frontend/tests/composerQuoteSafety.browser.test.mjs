@@ -42,7 +42,7 @@ test('a quoted mail loads nothing and stays inside the composer', { skip: !brows
     const page = await browser.newPage({ viewport: { width: 800, height: 600 } })
     const outside = []
     await page.route(url => url.hostname !== '127.0.0.1', route => { outside.push(route.request().url()); return route.abort() })
-    await page.route('**/quote-fixture', r => r.fulfill({ contentType: 'text/html', body: '<html><body style="margin:0"><div id="toolbar" style="height:300px">app</div><div id="fixture" style="margin-left:200px;width:400px"></div></body></html>' }))
+    await page.route('**/quote-fixture', r => r.fulfill({ contentType: 'text/html', body: '<html><body style="margin:0"><div id="toolbar" style="height:300px">app</div><div id="scroller" style="margin-left:200px;width:400px;height:250px;overflow:auto"><div id="fixture" style="height:100%"></div></div></body></html>' }))
     await page.goto(`http://127.0.0.1:${PORT}/quote-fixture`)
     await page.evaluate(async () => {
       window.go = { app: { App: new Proxy({}, { get: () => async () => [] }) } }
@@ -66,6 +66,17 @@ test('a quoted mail loads nothing and stays inside the composer', { skip: !brows
         assert.deepEqual(over, [false, false, false], 'drawn over the app')
       })
     }
+    await t.test('a wide table can be scrolled to its end', async () => {
+      await quote(`<table><tr>${'<td>column</td>'.repeat(30)}</tr></table>`)
+      const last = page.locator('#fixture td').last()
+      const visible = () => last.evaluate(cell => {
+        const box = cell.getBoundingClientRect()
+        return cell.contains(document.elementFromPoint(box.right - 5, box.top + 5))
+      })
+      assert.equal(await visible(), false)
+      await last.evaluate(cell => cell.scrollIntoView({ inline: 'end' }))
+      assert.equal(await visible(), true)
+    })
     await t.test('ordinary looks are kept', async () => {
       const table = '<table style="width: 300px; background: #eee url(data:image/gif;base64,R0lGODlhAQABAAAAACw=)"><tr><td style="padding: 4px; border: 1px solid #ccc">x</td></tr></table>'
       await quote(`${table}<p><font color="#c00">red</font> <font color="navy">blue</font></p>`)
