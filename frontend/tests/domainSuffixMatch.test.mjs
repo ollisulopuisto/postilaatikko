@@ -43,8 +43,8 @@ test('each name is compiled once, however many domains are asked about', () => {
   assert.equal(built, 2)
 })
 
-test('the message list uses this matcher', async () => {
-  const list = await readFile(new URL('../src/lib/components/list/MessageList.svelte', import.meta.url), 'utf8')
+test('the inbox grouping uses this matcher', async () => {
+  const list = await readFile(new URL('../src/lib/components/list/inboxCategory.ts', import.meta.url), 'utf8')
   assert.match(list, /domainHas\(domain, \[/)
   assert.doesNotMatch(list, /const domainHas\b/)
 })

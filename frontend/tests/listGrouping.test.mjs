@@ -38,5 +38,6 @@ test('the header: a segmented view bar, a quiet grouping link, no folder-name ch
 test('sender groups show their unread count, with + while more rows can load', async () => {
   const list = await read('../src/lib/components/list/MessageList.svelte')
   assert.match(list, /data-group-unread/)
-  assert.match(list, /function groupUnreadLabel\(/)
+  // What the label says is tested in inboxGroups.test.mjs.
+  assert.match(list, /const groupUnread = groupUnreadLabel\(group, conversations\.length < totalCount\)/)
 })

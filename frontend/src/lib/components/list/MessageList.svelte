@@ -25,7 +25,7 @@
   import { selectionAfterFolderSwitch, selectionSurvivesRefresh } from './selectionReconcile'
   import { mailRowKey, captureScrollAnchor, anchoredScrollTop, newRowsBeforeAnchor, extendAnchorWindow } from './scrollAnchor'
   import { folderDependencies } from '$lib/sidebar/folderVisibility'
-  import { dayGroupFor } from '$lib/components/list/dayGroup'
+  import { groupInboxRows, groupUnreadLabel, type InboxDisplayGroup } from './inboxGroups'
   import { app as searchModels, mailservice } from '../../../../wailsjs/go/models'
 
   import { onMount, onDestroy, tick, untrack } from 'svelte'
@@ -39,7 +39,6 @@
   import SearchOperators from '../common/SearchOperators.svelte'
   import { ContextMenu, DropdownMenu } from 'bits-ui'
   import TriageScopeMenu from './TriageScopeMenu.svelte'
-  import { domainHas } from './domainHas'
   import { isTriageScopeId, type TriageScope } from '$lib/list/triageScope'
   import { nextGroupingMode } from '$lib/list/grouping'
   import { cn } from '$lib/utils'
@@ -57,7 +56,7 @@
   // @ts-ignore - wailsjs runtime
   import { EventsOn, EventsOff } from '../../../../wailsjs/runtime/runtime'
   import { getLanguage, getMessageListDensity, getMessageListSortOrder, setMessageListSortOrder, getShowMessageListProfilePics } from '$lib/stores/settings.svelte'
-  import { getInboxDisplayMode, setInboxDisplayMode as setInboxDisplayPreference, initializeInboxDisplayPreferences, getInboxCardGrouping, getInboxCardVisibleCount, isInboxCardAccountVisible, type InboxDisplayMode } from '$lib/stores/inboxDisplay.svelte'
+  import { getInboxDisplayMode, setInboxDisplayMode as setInboxDisplayPreference, initializeInboxDisplayPreferences, getInboxCardVisibleCount, type InboxDisplayMode } from '$lib/stores/inboxDisplay.svelte'
   import { contactPhotos } from '$lib/stores/contactPhotos.svelte'
   import { domainFromEmail, senderLogos } from '$lib/stores/senderLogos.svelte'
   import { accountStore } from '$lib/stores/accounts.svelte'
@@ -292,15 +291,6 @@
   // The top triage tab already displays Unread. List-local filters still
   // need their removable chip because they have no selected top tab.
   let filterViaTriage = $state(false)
-
-  type InboxDisplayGroup = {
-    id: string
-    label: string
-    icon: string
-    category: string
-    recipient?: string
-    conversations: message.Conversation[]
-  }
 
   let inboxDisplayMode = $state<InboxDisplayMode>(getInboxDisplayMode())
   let collapsedInboxGroups = $state<Set<string>>(new Set())
@@ -577,7 +567,7 @@
     return account?.account.email || conversation.accountName || 'Conta atual'
   }
 
-  function visibleInboxConversations(group: InboxDisplayGroup): message.Conversation[] {
+  function visibleInboxConversations(group: InboxDisplayGroup<message.Conversation>): message.Conversation[] {
     if (expandedInboxGroups.has(group.id)) return group.conversations
     const limit = getInboxCardVisibleCount(group.category)
     return limit === 0 ? group.conversations : group.conversations.slice(0, limit)
@@ -588,126 +578,14 @@
     expandedInboxGroups = new Set([...expandedInboxGroups, groupID])
   }
 
-  function categoryForConversation(conversation: message.Conversation): { id: string; label: string; icon: string } {
-    // Newly synced messages carry a classification inferred from their real
-    // RFC/IMAP headers. Keep the old sender heuristic only as a fallback for
-    // messages that were already stored before this feature existed.
-    const headerCategory = (conversation as any).inboxCategory as string | undefined
-    if (headerCategory === 'news') return { id: 'news', label: $_('inbox.news'), icon: 'lucide:newspaper' }
-    if (headerCategory === 'notifications') return { id: 'notifications', label: $_('inbox.notifications'), icon: 'lucide:bell' }
-    if (headerCategory === 'commercial') return { id: 'commercial', label: $_('inbox.commercial'), icon: 'lucide:store' }
-
-    const sender = `${conversation.participants?.[0]?.name ?? ''} ${conversation.participants?.[0]?.email ?? ''}`.toLowerCase()
-    const senderEmail = `${conversation.participants?.[0]?.email ?? ''}`.toLowerCase()
-    const subject = `${conversation.subject ?? ''} ${conversation.snippet ?? ''}`.toLowerCase()
-    // Only inspect the mailbox name (the part before @), normalised so
-    // doNotReply, do-not-reply and do_not_reply all mean the same thing.
-    const mailbox = (senderEmail.split('@')[0] ?? '').replace(/[^a-z0-9]/g, '')
-    const domain = senderEmail.split('@')[1] ?? ''
-    const automatedMailboxNames = [
-      // Replies, system mail and mail transport.
-      'noreply', 'donotreply', 'notreply', 'autoreply', 'automaticreply',
-      'auto', 'automatic', 'automated', 'automacao', 'automatico', 'automatica',
-      'system', 'sistema', 'mailer', 'mailbot', 'bot', 'robot', 'daemon',
-      'postmaster', 'bounce', 'bounces', 'returnpath',
-      // Notifications, lists and editorial/marketing mail.
-      'notification', 'notifications', 'notificacao', 'notificacoes', 'alert',
-      'alerts', 'aviso', 'avisos', 'update', 'updates', 'newsletter', 'news',
-      'digest', 'mailinglist', 'broadcast', 'bulk', 'marketing', 'campaign',
-      'campaigns', 'promo', 'promotions', 'offers', 'deals',
-      // Commercial and customer-service addresses.
-      'sales', 'vendas', 'commercial', 'comercial', 'service', 'services',
-      'support', 'suporte', 'help', 'ajuda', 'atendimento', 'sac', 'contact',
-      'contato', 'faleconosco', 'info', 'information', 'comunicacao',
-      'relacionamento', 'financeiro', 'billing', 'invoice', 'faturamento',
-      'cobranca', 'payment', 'payments', 'pagamento', 'orders', 'order',
-      'pedido', 'pedidos', 'shipping', 'delivery', 'entrega', 'account',
-      'accounts', 'conta', 'security', 'seguranca', 'verify', 'verification',
-      'verificacao', 'transaction', 'transactions', 'transacional',
-    ]
-    const isAutomatedMailbox = automatedMailboxNames.some(name =>
-      mailbox === name || mailbox.startsWith(name) || mailbox.endsWith(name)
-    )
-
-    // Newsletters are determined from the sender address, not from the
-    // subject. A commercial subject such as an offer must not turn an order
-    // confirmation into "Notícias". The mailbox rules cover names such as
-    // deals@ and contato@; domain rules cover shop/news/comunicacao and their
-    // common variations.
-    if (/(deal|deals|oferta|ofertas|contato|contact|newsletter|news|boletim|informativo|comunicado|comunicados|novidades|promo|promocao|promocoes|offers|conteudo|editorial|imprensa|press|digest|weekly|daily|semanal|diario|community|comunidade)/.test(mailbox) ||
-        /(deal|deals|oferta|ofertas|contato|contact|newsletter|news|boletim|informativo|comunicado|novidades|promo|promocao|offers|conteudo|editorial|imprensa|press|digest|community|comunidade)/.test(sender) ||
-        /(^|[.-])(shop|shops|store|stores|news|newsletter|noticias|comunicacao|comunicacoes|comunica|marketing|promo|promos|promocao|promocoes|offers|ofertas|deals|blog|blogs|media|mailing|updates|update|digest|conteudo|content|editorial|press|imprensa|community|comunidade|campaign|campaigns)([.-]|$)/.test(domain)) {
-      return { id: 'news', label: $_('inbox.news'), icon: 'lucide:newspaper' }
-    }
-
-    // These are messages that usually require attention or report a state
-    // change: security, sign-in, payment, support ticket and similar events.
-    if (domainHas(domain, ['alert', 'alerts', 'notify', 'notification', 'notifications', 'security', 'secure', 'account', 'accounts', 'auth', 'login', 'status', 'support']) ||
-        /(google search console|discord|support|mercado pago|google)/.test(sender) ||
-        /(alert|security|notification|notifica|confirm|approved|aprovad|cancel|payment|pagamento|pix|login|sign-in|access code|c[oó]digo|ticket|verification|verifica[cç][aã]o)/.test(subject)) {
-      return { id: 'notifications', label: $_('inbox.notifications'), icon: 'lucide:bell' }
-    }
-
-    // A company address or an automated mailbox is useful to keep separate
-    // from actual people, even when its subject is neither a promotion nor an
-    // alert. The remaining fallback is intentionally reserved for people.
-    if (isAutomatedMailbox ||
-        domainHas(domain, ['bank', 'banco', 'finance', 'financial', 'financas', 'pay', 'payment', 'payments', 'billing', 'invoice', 'cobranca', 'insurance', 'seguro', 'health', 'saude', 'travel', 'viagens', 'hotel', 'delivery', 'entrega', 'food', 'market', 'marketplace', 'commerce', 'ecommerce', 'business', 'empresa', 'corp', 'corporate', 'service', 'services']) ||
-        /(deals|empresa|empresas|tower|comunica[cç][aã]o|academy|academia|platform|shop|store|business|bank|banco|giga|pandap[eé]|livelo|caixa|tns money|smiles|gopro|vivo)/.test(sender)) {
-      return { id: 'commercial', label: $_('inbox.commercial'), icon: 'lucide:store' }
-    }
-    // Common consumer-mail domains are a strong signal that the sender is a
-    // person. Unknown domains retain the conservative Pessoas fallback below.
-    if (domainHas(domain, ['gmail', 'googlemail', 'outlook', 'hotmail', 'live', 'yahoo', 'icloud', 'me', 'mac', 'protonmail', 'proton', 'zoho', 'uol', 'bol', 'terra'])) {
-      return { id: 'people', label: $_('inbox.people'), icon: 'lucide:user' }
-    }
-    return { id: 'people', label: $_('inbox.people'), icon: 'lucide:user' }
-  }
-
-  function inboxGroups(): InboxDisplayGroup[] {
-    const groups = new Map<string, InboxDisplayGroup>()
-    const add = (id: string, label: string, icon: string, category: string, conversation: message.Conversation, recipient?: string) => {
-      const existing = groups.get(id)
-      if (existing) existing.conversations.push(conversation)
-      else groups.set(id, { id, label, icon, category, recipient, conversations: [conversation] })
-    }
-
-    for (const conversation of conversations) {
-      const basis = frozenGroupBasis.get(rowKey(conversation)) ?? conversation
-
-      if (inboxDisplayMode === 'categories') {
-        // Read/priority grouping uses the frozen snapshot. Indicators update
-        // live, but reading cannot move a row to another card.
-        const isRead = (basis.unreadCount || 0) === 0
-        const classified = categoryForConversation(basis)
-        const category = isRead
-          ? { id: 'read', label: $_('inbox.read'), icon: 'lucide:eye' }
-          // Commercial mail is a type of notification in this compact inbox,
-          // so the view intentionally has no separate commercial card.
-          : classified.id === 'commercial'
-            ? { id: 'notifications', label: $_('inbox.notifications'), icon: 'lucide:bell' }
-            : classified
-        const personAccountID = (conversation as any).accountId || accountId || ''
-        if (personAccountID && !isInboxCardAccountVisible(category.id, personAccountID)) continue
-        const recipient = getInboxCardGrouping(category.id) === 'per-account'
-          ? recipientForConversation(conversation)
-          : undefined
-        const groupID = recipient ? `${category.id}:${recipient.toLowerCase()}` : category.id
-        add(groupID, category.label, category.icon, category.id, conversation, recipient)
-      } else {
-        const day = dayGroupFor(basis.latestDate, getLanguage() || 'en', { today: $_('inbox.today'), yesterday: $_('inbox.yesterday') })
-        add(day.id, day.label, 'lucide:calendar', 'chronological', conversation)
-      }
-    }
-
-    const order = inboxDisplayMode === 'categories'
-      ? ['people', 'notifications', 'news', 'read']
-      : []
-    return [...groups.values()].sort((a, b) => {
-      if (order.length === 0) return 0
-      return order.indexOf(a.category) - order.indexOf(b.category)
-    })
-  }
+  const inboxGroups = () => groupInboxRows(conversations, {
+    mode: inboxDisplayMode,
+    accountId,
+    language: getLanguage() || 'en',
+    text: $_,
+    settledRow: row => frozenGroupBasis.get(rowKey(row)) ?? row,
+    recipientOf: recipientForConversation,
+  })
 
   const filterLabel = $derived((() => {
     switch (filterMode) {
@@ -2637,13 +2515,6 @@
     return () => clearTimeout(viewCountsTimer)
   })
 
-  // Unread rows in a group; "+" while more rows can still load into it.
-  function groupUnreadLabel(group: { conversations: message.Conversation[] }): string {
-    const unread = group.conversations.filter(conversation => (conversation.unreadCount || 0) > 0).length
-    if (unread === 0) return ''
-    return conversations.length < totalCount ? `${unread}+` : String(unread)
-  }
-
   // Reference to the list container for scrolling
   let listContainerRef = $state<HTMLDivElement | null>(null)
 
@@ -4189,6 +4060,7 @@
            instead of reusing a previous category card with stale children. -->
       {#key `${inboxDisplayMode}:${inboxCardPreferencesVersion}`}
       {#each inboxGroups() as group (group.id)}
+        {@const groupUnread = groupUnreadLabel(group, conversations.length < totalCount)}
         <section
           class="inbox-display-group"
           class:inbox-display-category={inboxDisplayMode === 'categories'}
@@ -4203,7 +4075,7 @@
               <button class="flex min-w-0 flex-1 items-center gap-2 text-left" onclick={() => toggleInboxGroup(group.id)} aria-expanded={!collapsedInboxGroups.has(group.id)}>
                 <span class="inbox-category-icon"><Icon icon={group.icon} class="h-4 w-4" /></span>
                 <span class="min-w-0 flex-1">
-                  <span class="flex items-baseline gap-1.5 text-sm font-semibold text-foreground">{group.label}{#if groupUnreadLabel(group)}<span class="text-xs font-normal tabular-nums text-muted-foreground" data-group-unread title={$_('messageList.unread', { values: { count: groupUnreadLabel(group) } })}>{groupUnreadLabel(group)}</span>{/if}</span>
+                  <span class="flex items-baseline gap-1.5 text-sm font-semibold text-foreground">{group.label}{#if groupUnread}<span class="text-xs font-normal tabular-nums text-muted-foreground" data-group-unread title={$_('messageList.unread', { values: { count: groupUnread } })}>{groupUnread}</span>{/if}</span>
                   {#if group.recipient}<span class="mt-0.5 block truncate text-xs text-muted-foreground">{group.recipient}</span>{/if}
                 </span>
               </button>
