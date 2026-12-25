@@ -41,20 +41,20 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - name: Checkout code
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
 
       - name: Validate release version
         if: matrix.os == 'ubuntu-22.04'
         run: ./scripts/version.sh check "${{ github.ref_name }}"
 
       - name: Set up Go
-        uses: actions/setup-go@v6
+        uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
         with:
           go-version-file: go.mod
           cache: true
 
       - name: Set up Node.js
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: '24'
 
@@ -130,7 +130,7 @@ jobs:
           $env:CGO_ENABLED = '0'
           go build -trimpath -ldflags "-s -w -X main.version=${{ github.ref_name }}" -o build/bin/postilaatikko-helper-windows-${{ matrix.arch }}.exe ./cmd/postilaatikko-helper
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: postilaatikko-${{ matrix.platform }}-${{ matrix.arch }}${{ matrix.variant && format('-{0}', matrix.variant) || '' }}
           path: |
@@ -148,9 +148,9 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
 
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
 
       - name: Create GitHub Release
         run: |
@@ -213,7 +213,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout code
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
 
       - name: Install dependencies
         run: |
@@ -233,7 +233,7 @@ jobs:
           PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s build/flatpak/flathub -p 'test_*.py'
 
       - name: Upload updated manifest and npm sources
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: flathub-manifest
           path: |
@@ -256,11 +256,11 @@ jobs:
       contents: read
     steps:
       - name: Checkout code
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
 
       # Download to an empty staging directory. Missing artifact files must
       # fail rather than silently using the stale copies from the tag checkout.
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
           name: flathub-manifest
           path: ${{ runner.temp }}/flathub-manifest
@@ -271,7 +271,7 @@ jobs:
           install -m 644 "${{ runner.temp }}/flathub-manifest/node-sources.json" build/flatpak/flathub/
 
       - name: Set up Node.js for offline cache validation
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: '24'
 
@@ -324,7 +324,7 @@ jobs:
       # Both architectures are uploaded to the release only after both matrix
       # builds have succeeded and their repositories have been consolidated.
       - name: Upload Flatpak bundle artifact
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: flatpak-bundle-${{ matrix.arch }}
           path: build/bin/Postilaatikko-${{ github.ref_name }}-${{ matrix.arch }}.flatpak
@@ -332,7 +332,7 @@ jobs:
           retention-days: 1
 
       - name: Upload Flatpak repository artifact
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: flatpak-repository-${{ matrix.arch }}
           path: repo/
@@ -355,15 +355,15 @@ jobs:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - name: Checkout code
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
 
       - name: Configure GitHub Pages
-        uses: actions/configure-pages@v5
+        uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5.0.0
 
       # Preserve the existing project website and add the Flatpak repository
       # below /flatpak instead of replacing the Pages content.
       - name: Build existing Pages site
-        uses: actions/jekyll-build-pages@v1
+        uses: actions/jekyll-build-pages@44a6e6beabd48582f863aeeb6cb2151cc1716697 # v1.0.13
         with:
           source: ./
           destination: ./_site
@@ -377,25 +377,25 @@ jobs:
           sudo apt-get install -y curl flatpak ostree
 
       - name: Download x86_64 Flatpak repository
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
           name: flatpak-repository-x86_64
           path: ${{ runner.temp }}/flatpak-repositories/x86_64
 
       - name: Download aarch64 Flatpak repository
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
           name: flatpak-repository-aarch64
           path: ${{ runner.temp }}/flatpak-repositories/aarch64
 
       - name: Download x86_64 Flatpak bundle
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
           name: flatpak-bundle-x86_64
           path: ${{ runner.temp }}/flatpak-bundles
 
       - name: Download aarch64 Flatpak bundle
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
           name: flatpak-bundle-aarch64
           path: ${{ runner.temp }}/flatpak-bundles
@@ -423,13 +423,13 @@ jobs:
             --clobber
 
       - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@v4
+        uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4.0.0
         with:
           path: ./_site
 
       - name: Deploy Flatpak repository to GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4.0.5
 
   commit-manifest:
     needs: deploy-flatpak-repository
@@ -439,13 +439,13 @@ jobs:
       contents: write
     steps:
       - name: Checkout main before applying release artifact
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           ref: main
 
       # Download to an empty staging directory. Missing artifact files must
       # fail rather than silently using the stale copies from the tag checkout.
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
           name: flathub-manifest
           path: ${{ runner.temp }}/flathub-manifest
