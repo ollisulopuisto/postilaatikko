@@ -19,6 +19,7 @@
   import { messageFind } from './messageFind.svelte'
   import InlineReply from './InlineReply.svelte'
   import { reactionLayout } from './reactionLayout'
+  import { shownSender } from '$lib/utils/senderName'
   import { bubbleLayout, readerSelf, senderAddress } from './bubbleLayout'
   import { fetchBodyOnce, withFetchedBodies } from './bodyFetch'
   import { buildPrintDocument, type PrintMessage, type PrintAttachment } from './printLayout'
@@ -2286,7 +2287,7 @@
 </script>
 
 {#snippet unsubscribeLink(msg: messageModels.Message)}
-  <UnsubscribeLink messageId={msg.id} accountId={msg.accountId || accountId || ''} sender={msg.fromName || msg.fromEmail} recipients={`${msg.toList || ''}${msg.ccList || ''}`} onArchive={archiveFromSender} />
+  <UnsubscribeLink messageId={msg.id} accountId={msg.accountId || accountId || ''} sender={shownSender(msg.fromName, msg.fromEmail) || msg.fromEmail} recipients={`${msg.toList || ''}${msg.ccList || ''}`} onArchive={archiveFromSender} />
 {/snippet}
 
 <div data-native-context={JSON.stringify([accountId,folderId,threadId,focusedMessageId,isViewerVisible,nativeOwnsMailActions])} class="flex flex-col h-full {isFlashing ? 'pane-focus-flash' : ''}">
@@ -2439,10 +2440,10 @@
                   <div class="bubble-heading flex items-center gap-2 px-4 pt-2 pb-1 text-xs text-muted-foreground">
                     <LaterQueueButton onComplete={() => onActionComplete?.(false)} nativeMenu={nativeOwnsMailActions && isFocused} accountId={msg.accountId || accountId || ''} conversationId={msg.threadId || threadId || ''} variant="row" />
                     {#if bubble?.showSender && onShowPerson && bubble.side !== 'right'}
-                      <button type="button" class="min-w-0 truncate font-medium text-foreground hover:underline" title={$_('person.mailWith', { values: { name: msg.fromName || msg.fromEmail } })} onkeydown={(event) => event.stopPropagation()} onclick={() => showPerson(msg.id)}>{msg.fromName || msg.fromEmail}</button>
+                      <button type="button" class="min-w-0 truncate font-medium text-foreground hover:underline" title={$_('person.mailWith', { values: { name: msg.fromName || msg.fromEmail } })} onkeydown={(event) => event.stopPropagation()} onclick={() => showPerson(msg.id)}>{shownSender(msg.fromName, msg.fromEmail) || msg.fromEmail}</button>
                     {/if}
                     <button type="button" class="flex min-w-0 flex-1 items-center justify-between gap-3 text-left" aria-expanded={expandedHeaders.has(msg.id)} data-native-action="viewer.details" title={`${formatDate(msg.date)} · ${$_('viewer.messageDetails')}`} onkeydown={(event) => event.stopPropagation()} onclick={() => toggleHeader(msg.id)}>
-                      <span class="truncate font-medium text-foreground">{bubble?.showSender && !(onShowPerson && bubble.side !== 'right') ? (msg.fromName || msg.fromEmail) : ''}</span>
+                      <span class="truncate font-medium text-foreground">{bubble?.showSender && !(onShowPerson && bubble.side !== 'right') ? (shownSender(msg.fromName, msg.fromEmail) || msg.fromEmail) : ''}</span>
                       <span class="inline-flex shrink-0 items-center gap-1 whitespace-nowrap">
                         <!-- The time rides beside the avatar; without one it is here. -->
                         <span class={getShowViewerCircles() && !expandedHeaders.has(msg.id) ? 'sr-only' : ''}>{formatDate(msg.date)}</span>

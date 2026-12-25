@@ -1,0 +1,68 @@
+[
+  {
+    "name": "Anna Example",
+    "email": "anna@example.test",
+    "shown": "Anna Example",
+    "why": "a plain name stays"
+  },
+  {
+    "name": "",
+    "email": "anna@example.test",
+    "shown": "",
+    "why": "no name is left to the caller"
+  },
+  {
+    "name": "anna@example.test",
+    "email": "anna@example.test",
+    "shown": "anna@example.test",
+    "why": "its own address stays"
+  },
+  {
+    "name": "Anna (Anna@Example.test)",
+    "email": "anna@example.test",
+    "shown": "Anna (Anna@Example.test)",
+    "why": "its own address in other letters stays"
+  },
+  {
+    "name": "support@bank.test",
+    "email": "evil@x.test",
+    "shown": "evil@x.test (support@bank.test)",
+    "why": "another address comes after the real one"
+  },
+  {
+    "name": "Bank <support@bank.test>",
+    "email": "evil@x.test",
+    "shown": "evil@x.test (Bank <support@bank.test>)",
+    "why": "another address inside a longer name"
+  },
+  {
+    "name": "'anna@example.test' via Group",
+    "email": "group@lists.test",
+    "shown": "group@lists.test ('anna@example.test' via Group)",
+    "why": "a mailing list shows its own address first"
+  },
+  {
+    "name": "support＠bank.test",
+    "email": "evil@x.test",
+    "shown": "evil@x.test (support＠bank.test)",
+    "why": "a wide at sign counts too"
+  },
+  {
+    "name": "Kahvila @ Kallio",
+    "email": "kahvila@example.test",
+    "shown": "Kahvila @ Kallio",
+    "why": "an at sign alone is not an address"
+  },
+  {
+    "name": "@handle",
+    "email": "news@example.test",
+    "shown": "@handle",
+    "why": "a user name is not an address"
+  },
+  {
+    "name": "support@bank.test",
+    "email": "",
+    "shown": "support@bank.test",
+    "why": "nothing to add without a real address"
+  }
+]

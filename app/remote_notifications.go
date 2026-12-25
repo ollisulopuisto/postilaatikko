@@ -117,7 +117,7 @@ func (n *remoteMailNotifier) fresh(ctx context.Context, accountID string, inbox 
 func newMailNotification(accountID string, inbox remoteInbox, messages []*message.Message) notification.Notification {
 	sender := func(msg *message.Message) string {
 		if name := strings.TrimSpace(msg.FromName); name != "" {
-			return name
+			return shownSender(name, msg.FromEmail)
 		}
 		return msg.FromEmail
 	}

@@ -34,6 +34,7 @@
   import { publishUndoOperationCompleted, publishUndoOperationCreated, rememberUnreadForUndo } from './undoMutationEvents'
   import { archiveAndMarkReadWithUndo } from '$lib/actions/actingFolder'
   import { withShortcut } from '$lib/keyboard/format'
+  import { shownSender } from '$lib/utils/senderName'
   import { isRowOpenTarget } from '../viewer/bubbleLayout'
   import { runMessageMutation } from './mutationInFlight'
   import { messageAnimations } from '$lib/stores/messageAnimations.svelte'
@@ -255,7 +256,7 @@
       return $_('viewer.unknown')
     }
 
-    const names = conversation.participants.map((p) => p.name || p.email.split('@')[0])
+    const names = conversation.participants.map((p) => shownSender(p.name, p.email) || p.email.split('@')[0])
 
     if (names.length === 1) {
       return names[0]

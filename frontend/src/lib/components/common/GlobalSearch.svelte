@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { shownSender } from '$lib/utils/senderName'
   import { _ } from '$lib/i18n'
   import { onDestroy } from 'svelte'
   import Icon from '@iconify/svelte'
@@ -56,7 +57,7 @@
       {#each results as result (`${result.accountId}:${result.threadId}`)}
         <button type="button" class="my-1 block w-full rounded border border-border p-3 text-left hover:bg-muted" onclick={submit}>
           <span class="block truncate font-medium">{result.subject || '(No subject)'}</span>
-          <span class="block truncate text-sm text-muted-foreground">{result.accountName} · {result.participants?.map(person => person.name || person.email).join(', ')}</span>
+          <span class="block truncate text-sm text-muted-foreground">{result.accountName} · {result.participants?.map(person => shownSender(person.name, person.email) || person.email).join(', ')}</span>
         </button>
       {/each}
       {#if more}<p class="text-xs text-muted-foreground">{$_('searchUI.more')}</p>{/if}
