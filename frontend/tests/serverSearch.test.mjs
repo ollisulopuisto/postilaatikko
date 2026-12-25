@@ -124,6 +124,10 @@ test('undo brings results back to their places, and to the search they were foun
   assert.deepEqual([uids(search), search.total, search.busy], [[1, 2, 3, 4], 10, false])
   search.undo('op', 'hei')
   assert.equal(search.total, 10, 'once')
+  search.remove('hei', ['m2'])
+  search.undo('op', 'hei')
+  assert.deepEqual(uids(search), [1, 3, 4], 'an undo that is spent does not bring it back')
+  search.putBack(['m2'], 'hei')
   const again = search.run('hei', folder)
   waiting.at(-1).answer(answer([1, 2, 3, 4], 10)); await again
   assert.deepEqual(uids(search), [1, 2, 3, 4], 'the next answer may hold them')

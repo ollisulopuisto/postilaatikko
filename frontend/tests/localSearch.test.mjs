@@ -52,7 +52,7 @@ test('pages follow each other; a row that is there already is not repeated', asy
 
 test('one page at a time', async () => {
   const { search, asked } = await found({ rows: rows(1, 2), total: 5 })
-  void search.more('hei'); await search.more('hei')
+  void search.more('hei'); void search.more('hei')
   assert.equal(asked.length, 1)
 })
 
@@ -108,4 +108,16 @@ test('a failure is told by its kind and keeps the rows; a cancelled search is no
   assert.equal(search.error, null)
   asked.shift().fail(new Error('context canceled')); await again
   assert.deepEqual([search.error, search.busy], [null, false])
+})
+
+test('after paging, a new search pages from its own start; clearing forgets the next page', async () => {
+  const { search, asked } = await found({ rows: rows(1, 2), cursor: 'p2' })
+  const more = search.more('hei')
+  asked.shift().answer({ rows: rows(3), cursor: 'p3' }); await more
+  const other = search.run('moi')
+  asked.shift().answer({ rows: rows(4), cursor: 'q2' }); await other
+  void search.more('moi')
+  assert.deepEqual(asked[0].args, ['moi', 2, 'q2'])
+  search.clear()
+  assert.deepEqual([ids(search), search.total, search.cursor, search.busy], [[], 0, '', false])
 })
