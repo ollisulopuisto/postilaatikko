@@ -19,10 +19,19 @@ const runes = {
   },
 }
 
-/** Loads `src/lib/<file>`. Also gives `flushSync` and `effectRoot` of the same Svelte. */
+const extras = `
+import { effect_root, render_effect } from 'svelte/internal/client'
+export { flushSync } from 'svelte'
+export const watch = read => effect_root(() => { render_effect(read) })`
+
+/**
+ * Loads `src/lib/<file>`. Also gives, from the same Svelte, `flushSync` and
+ * `watch(read)`: runs `read` now and after each change of the state it read,
+ * as a drawn component does, until the function it returns is called.
+ */
 export async function loadModule(file) {
   const { outputFiles } = await build({
-    stdin: { contents: `export * from './src/lib/${file}'\nexport { flushSync } from 'svelte'\nexport { effect_root as effectRoot } from 'svelte/internal/client'`, resolveDir: frontend, loader: 'ts' },
+    stdin: { contents: `export * from './src/lib/${file}'${extras}`, resolveDir: frontend, loader: 'ts' },
     bundle: true, format: 'esm', write: false, platform: 'neutral', mainFields: ['module', 'main'],
     conditions: ['browser', 'module', 'import'], alias: { $lib: `${frontend}src/lib` }, define: { 'import.meta.env.DEV': 'false' },
     plugins: [runes], logLevel: 'error',

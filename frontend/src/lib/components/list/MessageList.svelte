@@ -25,6 +25,7 @@
   import { selectionAfterFolderSwitch, selectionSurvivesRefresh } from './selectionReconcile'
   import { mailRowKey, captureScrollAnchor, anchoredScrollTop, newRowsBeforeAnchor, extendAnchorWindow } from './scrollAnchor'
   import { folderDependencies } from '$lib/sidebar/folderVisibility'
+  import { InboxGrouping } from './inboxGrouping.svelte'
   import { groupInboxRows, groupUnreadLabel, type InboxDisplayGroup } from './inboxGroups'
   import { app as searchModels, mailservice } from '../../../../wailsjs/go/models'
 
@@ -40,7 +41,6 @@
   import { ContextMenu, DropdownMenu } from 'bits-ui'
   import TriageScopeMenu from './TriageScopeMenu.svelte'
   import { isTriageScopeId, type TriageScope } from '$lib/list/triageScope'
-  import { nextGroupingMode } from '$lib/list/grouping'
   import { cn } from '$lib/utils'
   import { Button } from '$lib/components/ui/button'
   // @ts-ignore - wailsjs bindings
@@ -56,7 +56,7 @@
   // @ts-ignore - wailsjs runtime
   import { EventsOn, EventsOff } from '../../../../wailsjs/runtime/runtime'
   import { getLanguage, getMessageListDensity, getMessageListSortOrder, setMessageListSortOrder, getShowMessageListProfilePics } from '$lib/stores/settings.svelte'
-  import { getInboxDisplayMode, setInboxDisplayMode as setInboxDisplayPreference, initializeInboxDisplayPreferences, getInboxCardVisibleCount, type InboxDisplayMode } from '$lib/stores/inboxDisplay.svelte'
+  import type { InboxDisplayMode } from '$lib/stores/inboxDisplay.svelte'
   import { contactPhotos } from '$lib/stores/contactPhotos.svelte'
   import { domainFromEmail, senderLogos } from '$lib/stores/senderLogos.svelte'
   import { accountStore } from '$lib/stores/accounts.svelte'
@@ -68,7 +68,7 @@
   import { laterQueue as readLaterQueue, undoLaterChange } from '$lib/stores/later.svelte'
   import { getLayoutMode, hideViewer } from '$lib/stores/layout.svelte'
   import { isDialogGuardActive, onDialogGuardChange } from '$lib/stores/dialogGuard'
-  import { captureAutoSelectNext, findAutoSelectNext, flattenVisibleInboxGroups, openConversationAffected, threadIdsForMessageIds } from './autoSelectNext'
+  import { captureAutoSelectNext, findAutoSelectNext, openConversationAffected, threadIdsForMessageIds } from './autoSelectNext'
   import { applyReadDelta } from './readCounts'
   import { removeServerSearchResults, restoreSearchResults, serverSearchResultIdentity, ServerSearchRequestState, updateServerSearchCounts } from './serverSearchResults'
   import { publishUndoOperationCompleted, publishUndoOperationCreated, UNDO_OPERATION_COMPLETED_EVENT, UNDO_OPERATION_CREATED_EVENT, type UndoOperationCreatedDetail } from './undoMutationEvents'
@@ -292,10 +292,7 @@
   // need their removable chip because they have no selected top tab.
   let filterViaTriage = $state(false)
 
-  let inboxDisplayMode = $state<InboxDisplayMode>(getInboxDisplayMode())
-  let collapsedInboxGroups = $state<Set<string>>(new Set())
-  let expandedInboxGroups = $state<Set<string>>(new Set())
-  let inboxCardPreferencesVersion = $state(0)
+  const grouping = new InboxGrouping(releaseFrozenOrder)
   let frozen = $state<FrozenOrder<message.Conversation> | null>(null)
   const rowKey = (row: message.Conversation) => mailRowKey(row, accountId)
   // Snapshot only header fields. Never recursively copy any hydrated message bodies.
@@ -305,7 +302,7 @@
   })
   const frozenRules: FrozenRules<message.Conversation> = {
     // Cards by sender keep read mail apart, so there reading does move a row.
-    place: row => JSON.stringify([row.latestDate, inboxDisplayMode === 'categories' && (row.unreadCount || 0) > 0]),
+    place: row => JSON.stringify([row.latestDate, grouping.mode === 'categories' && (row.unreadCount || 0) > 0]),
     newer: (row, before) => Date.parse(String(row.latestDate)) > Date.parse(String(before.latestDate)),
     expected: row => removals.some(item => item.keys.has(rowKey(row))) || (filterMode === 'unread' || filterMode === 'needsMe') && (row.unreadCount || 0) === 0,
     clone: cloneHeader,
@@ -497,57 +494,18 @@
   ])
 
   const headerTitle = $derived(folderType === 'inbox' && !folderName ? $_('sidebar.inbox') : folderName)
-  const inboxDisplayLabel = $derived(inboxDisplayOptions.find(option => option.id === inboxDisplayMode)?.label ?? $_('inbox.categories'))
+  const inboxDisplayLabel = $derived(inboxDisplayOptions.find(option => option.id === grouping.mode)?.label ?? $_('inbox.categories'))
 
   onMount(() => {
     replyReminders.refresh()
     void replyLaterQueue.load().catch(() => {})
     void readLaterQueue.load().catch(() => {})
-    initializeInboxDisplayPreferences()
-    inboxDisplayMode = getInboxDisplayMode()
-    const handleInboxDisplayChange = (event: Event) => {
-      const mode = (event as CustomEvent<InboxDisplayMode>).detail
-      if (mode !== 'categories' && mode !== 'chronological') return
-      inboxDisplayMode = mode
-      collapsedInboxGroups = new Set()
-      expandedInboxGroups = new Set()
-      releaseFrozenOrder()
-    }
-    const handleInboxCardPreferencesChange = () => {
-      // Recreate the category view after an option is changed in Settings.
-      // This prevents stale grouped rows when the two panels are open together.
-      releaseFrozenOrder()
-      inboxCardPreferencesVersion += 1
-      collapsedInboxGroups = new Set()
-      expandedInboxGroups = new Set()
-    }
-    window.addEventListener('postilaatikko:inbox-display-change', handleInboxDisplayChange)
-    window.addEventListener('postilaatikko:inbox-card-preferences-change', handleInboxCardPreferencesChange)
-    return () => {
-      window.removeEventListener('postilaatikko:inbox-display-change', handleInboxDisplayChange)
-      window.removeEventListener('postilaatikko:inbox-card-preferences-change', handleInboxCardPreferencesChange)
-    }
+    return grouping.connect()
   })
-
-  function setInboxDisplayMode(mode: InboxDisplayMode) {
-    releaseFrozenOrder()
-    inboxDisplayMode = mode
-    setInboxDisplayPreference(mode)
-    collapsedInboxGroups = new Set()
-    expandedInboxGroups = new Set()
-  }
 
   // ⌘⇧D and the grouping link: by day ⇄ by sender, in every folder and view.
   export function toggleGrouping() {
-    setInboxDisplayMode(nextGroupingMode(inboxDisplayMode))
-  }
-
-  function toggleInboxGroup(groupID: string) {
-    releaseFrozenOrder()
-    const next = new Set(collapsedInboxGroups)
-    if (next.has(groupID)) next.delete(groupID)
-    else next.add(groupID)
-    collapsedInboxGroups = next
+    grouping.switchMode()
   }
 
   function markInboxGroupDone(group: InboxDisplayGroup, event: MouseEvent) {
@@ -567,19 +525,8 @@
     return account?.account.email || conversation.accountName || 'Conta atual'
   }
 
-  function visibleInboxConversations(group: InboxDisplayGroup<message.Conversation>): message.Conversation[] {
-    if (expandedInboxGroups.has(group.id)) return group.conversations
-    const limit = getInboxCardVisibleCount(group.category)
-    return limit === 0 ? group.conversations : group.conversations.slice(0, limit)
-  }
-
-  function showAllInboxConversations(groupID: string) {
-    releaseFrozenOrder()
-    expandedInboxGroups = new Set([...expandedInboxGroups, groupID])
-  }
-
   const inboxGroups = () => groupInboxRows(conversations, {
-    mode: inboxDisplayMode,
+    mode: grouping.mode,
     accountId,
     language: getLanguage() || 'en',
     text: $_,
@@ -1957,12 +1904,7 @@
     isSearchMode
       ? (serverSearchMode ? serverSearchResults : searchResults)
       : canUseInboxDisplay
-        ? flattenVisibleInboxGroups(
-          inboxGroups(),
-          collapsedInboxGroups,
-          inboxDisplayMode === 'chronological',
-          visibleInboxConversations,
-        )
+        ? grouping.visibleRows(inboxGroups())
         : conversations
   )
   // What every row shares needs no mark on each (Selkeä, marks on the content).
@@ -3641,7 +3583,7 @@
           aria-label={`${$_('listHeader.grouping')}: ${inboxDisplayLabel}`}
           onclick={toggleGrouping}
         >
-          <Icon icon={inboxDisplayMode === 'categories' ? 'lucide:users-round' : 'lucide:calendar'} class="h-3.5 w-3.5 shrink-0" />
+          <Icon icon={grouping.mode === 'categories' ? 'lucide:users-round' : 'lucide:calendar'} class="h-3.5 w-3.5 shrink-0" />
           <span class="truncate">{inboxDisplayLabel}</span>
           <Icon icon="lucide:chevron-down" class="h-3.5 w-3.5 shrink-0" />
         </button>
@@ -3812,8 +3754,8 @@
           unavailableReplyLaterRefs.length === 0 &&
           'flex items-center justify-center'
       )}
-      class:inbox-category-list={canUseInboxDisplay && conversations.length > 0 && inboxDisplayMode === 'categories'}
-      class:inbox-chronological-list={canUseInboxDisplay && conversations.length > 0 && inboxDisplayMode === 'chronological'}
+      class:inbox-category-list={canUseInboxDisplay && conversations.length > 0 && grouping.mode === 'categories'}
+      class:inbox-chronological-list={canUseInboxDisplay && conversations.length > 0 && grouping.mode === 'chronological'}
     >
     {#if visibleError && !isSearchMode && activeList.length > 0}
       <ListLoadError
@@ -4058,21 +4000,21 @@
     {:else if canUseInboxDisplay}
       <!-- A keyed branch makes a display-mode change rebuild the group layout
            instead of reusing a previous category card with stale children. -->
-      {#key `${inboxDisplayMode}:${inboxCardPreferencesVersion}`}
+      {#key `${grouping.mode}:${grouping.optionsVersion}`}
       {#each inboxGroups() as group (group.id)}
         {@const groupUnread = groupUnreadLabel(group, conversations.length < totalCount)}
         <section
           class="inbox-display-group"
-          class:inbox-display-category={inboxDisplayMode === 'categories'}
-          class:inbox-display-chronological={inboxDisplayMode === 'chronological'}
+          class:inbox-display-category={grouping.mode === 'categories'}
+          class:inbox-display-chronological={grouping.mode === 'chronological'}
           data-category={group.category}
           aria-label={group.recipient ? `${group.label}: ${group.recipient}` : group.label}
         >
-          {#if inboxDisplayMode === 'chronological'}
+          {#if grouping.mode === 'chronological'}
             <h3 class="inbox-chronological-heading">{group.label}</h3>
           {:else}
             <div class="inbox-category-header">
-              <button class="flex min-w-0 flex-1 items-center gap-2 text-left" onclick={() => toggleInboxGroup(group.id)} aria-expanded={!collapsedInboxGroups.has(group.id)}>
+              <button class="flex min-w-0 flex-1 items-center gap-2 text-left" onclick={() => grouping.toggleFolded(group.id)} aria-expanded={!grouping.isFolded(group.id)}>
                 <span class="inbox-category-icon"><Icon icon={group.icon} class="h-4 w-4" /></span>
                 <span class="min-w-0 flex-1">
                   <span class="flex items-baseline gap-1.5 text-sm font-semibold text-foreground">{group.label}{#if groupUnread}<span class="text-xs font-normal tabular-nums text-muted-foreground" data-group-unread title={$_('messageList.unread', { values: { count: groupUnread } })}>{groupUnread}</span>{/if}</span>
@@ -4087,9 +4029,9 @@
               {/if}
             </div>
           {/if}
-          {#if inboxDisplayMode === 'chronological' || !collapsedInboxGroups.has(group.id)}
-            <div class="inbox-category-items" class:inbox-chronological-items={inboxDisplayMode === 'chronological'}>
-              {#each visibleInboxConversations(group) as conv (conv.threadId + '-' + ((conv as any).accountId || accountId || ''))}
+          {#if grouping.mode === 'chronological' || !grouping.isFolded(group.id)}
+            <div class="inbox-category-items" class:inbox-chronological-items={grouping.mode === 'chronological'}>
+              {#each grouping.rowsOf(group) as conv (conv.threadId + '-' + ((conv as any).accountId || accountId || ''))}
                 {@const convAccountId = (conv as any).accountId || accountId}
                 {@const convFolderId = (conv as any).folderId || folderId}
                 <ConversationRow
@@ -4121,11 +4063,11 @@
                   onHover={() => handleRowHover(conv)}
                 />
               {/each}
-              {#if !expandedInboxGroups.has(group.id) && getInboxCardVisibleCount(group.category) > 0 && group.conversations.length > getInboxCardVisibleCount(group.category)}
+              {#if grouping.hasMore(group)}
                 <button
                   type="button"
                   class="inbox-category-show-all"
-                  onclick={() => showAllInboxConversations(group.id)}
+                  onclick={() => grouping.showAll(group.id)}
                 >
                   {$_('inbox.showAll', { values: { count: group.conversations.length } })}
                 </button>

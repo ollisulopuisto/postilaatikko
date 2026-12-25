@@ -28,7 +28,9 @@ test('the header: a segmented view bar, a quiet grouping link, no folder-name ch
   assert.match(list, /data-list-view-bar/)
   assert.match(list, /data-list-grouping/)
   assert.doesNotMatch(list, /showInboxDisplayPicker/, 'the Saapuneet chevron dialog is gone')
-  assert.doesNotMatch(list, /inboxDisplayMode === 'priority'/)
+  const state = await read('../src/lib/components/list/inboxGrouping.svelte.ts')
+  const groups = await read('../src/lib/components/list/inboxGroups.ts')
+  assert.doesNotMatch(list + state + groups, /mode === 'priority'/i)
   // Grouping is not limited to Saapuneet or to the unfiltered list.
   const line = list.split('\n').find(l => l.includes('const canUseInboxDisplay'))
   assert.doesNotMatch(line, /folderType === 'inbox'/)
