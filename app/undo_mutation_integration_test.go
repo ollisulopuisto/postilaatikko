@@ -31,10 +31,6 @@ type undoMutationIMAPServer struct {
 	selectFail chan struct{}
 }
 
-func newUndoMutationIMAPServer(t *testing.T) *undoMutationIMAPServer {
-	return newUndoMutationIMAPServerWithCopyUID(t, true)
-}
-
 func newUndoMutationIMAPServerWithCopyUID(t *testing.T, copyUID bool) *undoMutationIMAPServer {
 	t.Helper()
 	listener, err := net.Listen("tcp", "127.0.0.1:0")

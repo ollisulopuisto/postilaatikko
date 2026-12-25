@@ -592,10 +592,3 @@ func (a *App) GetCustomOAuthAccounts() ([]LinkedAccountInfo, error) {
 	}
 	return result, nil
 }
-
-// addressbookDisplayName resolves the stored name for an addressbook path:
-// the display name discovery found (passed through SourceConfig, #366),
-// falling back to the path's last segment.
-func addressbookDisplayName(names map[string]string, path string) string {
-	return carddav.AddressbookDisplayName(names, path)
-}
