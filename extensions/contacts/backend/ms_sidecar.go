@@ -79,33 +79,3 @@ func applyMSExtrasToRecord(dst, src *contact.Record) {
 	dst.PhotoMediaType = src.PhotoMediaType
 	dst.PhotoURL = src.PhotoURL
 }
-
-// applyMSSidecarToRecord stamps email types from a stored sidecar onto a
-// Record (typically one produced by a sync or read path that has Graph-side
-// data only) and replaces the URL list with the sidecar's full list when
-// non-empty. Empty sidecar is a no-op — the Record keeps whatever Graph
-// gave us.
-//
-// Stale-sidecar tolerance: emails in the sidecar that no longer exist on
-// the Record (user deleted one via Outlook.com) are silently skipped. URLs
-// from the sidecar replace whatever was on the Record because the sidecar
-// IS the authoritative list (it's where the multi-URL intent lives).
-func applyMSSidecarToRecord(rec *contact.Record, side MSSidecar) {
-	if rec == nil {
-		return
-	}
-	if len(side.EmailTypes) > 0 {
-		for i := range rec.Emails {
-			addr := strings.ToLower(strings.TrimSpace(rec.Emails[i].Email))
-			if t, ok := side.EmailTypes[addr]; ok && rec.Emails[i].EmailType == "" {
-				rec.Emails[i].EmailType = t
-			}
-		}
-	}
-	if len(side.URLs) > 0 {
-		rec.URLs = make([]contact.RecordURL, 0, len(side.URLs))
-		for _, u := range side.URLs {
-			rec.URLs = append(rec.URLs, contact.RecordURL{URL: u.URL, URLType: u.Type})
-		}
-	}
-}

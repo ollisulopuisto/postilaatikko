@@ -1,12 +1,14 @@
 package app
 
 import (
-	"github.com/ollisulopuisto/postilaatikko/internal/folder"
-	"github.com/ollisulopuisto/postilaatikko/internal/gmail"
-	"github.com/ollisulopuisto/postilaatikko/internal/virtualfolder"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/ollisulopuisto/postilaatikko/internal/folder"
+	"github.com/ollisulopuisto/postilaatikko/internal/gmail"
+	"github.com/ollisulopuisto/postilaatikko/internal/mailservice"
+	"github.com/ollisulopuisto/postilaatikko/internal/virtualfolder"
 )
 
 func TestGmailVirtualFolderUnionAndExclusion(t *testing.T) {
@@ -23,11 +25,11 @@ func TestGmailVirtualFolderUnionAndExclusion(t *testing.T) {
 func TestGmailThreadFiltersUseLatestActivityAndWholeThreadFlags(t *testing.T) {
 	items := []gmail.Message{{Date: time.Now().AddDate(0, 0, -60), LabelIDs: []string{"UNREAD"}}, {Date: time.Now(), LabelIDs: []string{"SENT"}, InReplyTo: "<parent>"}}
 	vf := &virtualfolder.VirtualFolder{ReadStatus: "unread", ReplyStatus: "replied", DateWindow: "7d"}
-	if !matchesGmailThread(items, vf) {
+	if !mailservice.MatchesGmailThread(items, vf) {
 		t.Fatal("latest activity or reply not recognized")
 	}
 	vf.ReadStatus = "read"
-	if matchesGmailThread(items, vf) {
+	if mailservice.MatchesGmailThread(items, vf) {
 		t.Fatal("mixed unread conversation matched read")
 	}
 }

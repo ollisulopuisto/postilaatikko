@@ -332,10 +332,6 @@ func (m *Manager) HasActiveSession() bool {
 	return m.activeSession != nil
 }
 
-// exchangeCode exchanges an authorization code for tokens
-func (m *Manager) exchangeCode(provider ProviderConfig, code, codeVerifier, redirectURI string) (*TokenResponse, error) {
-	return m.exchangeCodeContext(context.Background(), provider, code, codeVerifier, redirectURI)
-}
 func (m *Manager) exchangeCodeContext(ctx context.Context, provider ProviderConfig, code, codeVerifier, redirectURI string) (*TokenResponse, error) {
 	data := url.Values{
 		"grant_type":    {"authorization_code"},
@@ -382,11 +378,6 @@ func (m *Manager) exchangeCodeContext(ctx context.Context, provider ProviderConf
 	}
 
 	return &tokens, nil
-}
-
-// getUserEmail extracts the user's email from ID token or calls userinfo endpoint
-func (m *Manager) getUserEmail(provider ProviderConfig, tokens *TokenResponse) (string, error) {
-	return m.getUserEmailContext(context.Background(), provider, tokens)
 }
 
 func (m *Manager) getUserEmailContext(ctx context.Context, provider ProviderConfig, tokens *TokenResponse) (string, error) {

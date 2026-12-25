@@ -92,11 +92,6 @@ func WithComponent(component string) zerolog.Logger {
 	return Logger.With().Str("component", component).Logger()
 }
 
-// WithAccountID returns a logger with an account ID field
-func WithAccountID(accountID string) zerolog.Logger {
-	return Logger.With().Str("account_id", accountID).Logger()
-}
-
 // RedactEmail preserves a short local-part prefix and domain for diagnostics.
 // Invalid values are never returned verbatim.
 func RedactEmail(email string) string {

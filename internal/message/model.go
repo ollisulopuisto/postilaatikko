@@ -2,9 +2,10 @@
 package message
 
 import (
+	"time"
+
 	"github.com/ollisulopuisto/postilaatikko/internal/email/reactions"
 	"github.com/ollisulopuisto/postilaatikko/internal/email/textrepair"
-	"time"
 )
 
 // Message represents an email message
@@ -173,34 +174,6 @@ type Attachment struct {
 	IsInline    bool   `json:"isInline"`
 	LocalPath   string `json:"localPath,omitempty"` // Path to downloaded file
 	Content     []byte `json:"-"`                   // Raw content for inline attachments (not serialized to JSON)
-}
-
-// FetchOptions specifies which parts of a message to fetch
-type FetchOptions struct {
-	Envelope    bool
-	Flags       bool
-	BodyText    bool
-	BodyHTML    bool
-	Attachments bool
-}
-
-// DefaultFetchOptions returns options for fetching message headers only
-func DefaultFetchOptions() FetchOptions {
-	return FetchOptions{
-		Envelope: true,
-		Flags:    true,
-	}
-}
-
-// FullFetchOptions returns options for fetching the complete message
-func FullFetchOptions() FetchOptions {
-	return FetchOptions{
-		Envelope:    true,
-		Flags:       true,
-		BodyText:    true,
-		BodyHTML:    true,
-		Attachments: true,
-	}
 }
 
 // ConversationSearchResult extends Conversation with search-specific fields

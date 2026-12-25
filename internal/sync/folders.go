@@ -3,6 +3,7 @@ package sync
 import (
 	"context"
 	"errors"
+
 	"github.com/ollisulopuisto/postilaatikko/internal/gmail"
 
 	"fmt"
@@ -369,13 +370,6 @@ func (e *Engine) persistAutoDetectedMappings(accountID string) {
 	}
 
 	e.log.Debug().Str("account", accountID).Msg("Auto-detected folder mappings persisted")
-}
-
-// fetchFolderStatusParallel is retained for focused callers/tests. SyncFolders
-// uses fetchFolderStatusWorkers to include aggregate metrics in its final log.
-func (e *Engine) fetchFolderStatusParallel(ctx context.Context, accountID string, mailboxes []*imapPkg.Mailbox) []folderStatusResult {
-	results, _ := e.fetchFolderStatusWorkers(ctx, accountID, mailboxes)
-	return results
 }
 
 // fetchFolderStatusWorkers sends exactly one STATUS command for every

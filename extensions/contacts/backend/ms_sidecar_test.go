@@ -173,36 +173,3 @@ func TestApplyMSExtrasToRecord(t *testing.T) {
 		t.Errorf("URLs should be replaced wholesale from src: got %+v", dst.URLs)
 	}
 }
-
-// applyMSSidecarToRecord stamps EmailType on emails by lowercase address
-// (tolerating address case differences) and replaces URL list from sidecar.
-func TestApplyMSSidecarToRecord(t *testing.T) {
-	rec := &contact.Record{
-		Emails: []contact.RecordEmail{
-			{Email: "alice@example.com"},
-			{Email: "stale@example.com"}, // not in sidecar → kept, no type
-		},
-		URLs: []contact.RecordURL{
-			{URL: "https://graph-default.example.com"},
-		},
-	}
-	side := MSSidecar{
-		EmailTypes: map[string]string{
-			"alice@example.com": "work",
-		},
-		URLs: []MSSidecarURL{
-			{URL: "https://from-sidecar.example.com", Type: "home"},
-		},
-	}
-	applyMSSidecarToRecord(rec, side)
-
-	if rec.Emails[0].EmailType != "work" {
-		t.Errorf("alice email type not stamped from sidecar: %+v", rec.Emails[0])
-	}
-	if rec.Emails[1].EmailType != "" {
-		t.Errorf("stale email should keep empty type: %+v", rec.Emails[1])
-	}
-	if len(rec.URLs) != 1 || rec.URLs[0].URL != "https://from-sidecar.example.com" || rec.URLs[0].URLType != "home" {
-		t.Errorf("URLs should be replaced from sidecar: %+v", rec.URLs)
-	}
-}
