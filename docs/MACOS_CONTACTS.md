@@ -1,6 +1,6 @@
 # macOS Contacts
 
-Settings → Contacts contains a separate macOS Contacts source. Choose **Allow Contacts access** to request macOS permission. Merely opening Settings or typing recipients does not request permission. Once granted, native addresses participate in recipient autocomplete in both the main window and detached composer.
+Settings → Accounts → Contact sources contains a separate macOS Contacts source. Choose **Allow Contacts access** to request macOS permission. Merely opening Settings or typing recipients does not request permission. Once granted, native addresses participate in recipient autocomplete in both the main window and detached composer.
 
 The browser reads names and email addresses (organization is used when a person has no name). Search by name or email, then choose **Browse / refresh**. **Open in Contacts** shows the selected person in Apple's Contacts app; make edits there and refresh the browser afterwards. Native data is read directly rather than bulk-imported into Postilaatikko's local contacts database. Normal sent-recipient history continues to work.
 
@@ -16,7 +16,7 @@ Automated verification on macOS: permission boundary and store-merge tests (writ
 
 Before release, use a packaged/signed installed app to verify:
 
-1. A fresh launch and recipient typing show no permission dialog. Settings → Contacts → Allow Contacts access presents the system dialog once.
+1. A fresh launch and recipient typing show no permission dialog. Settings → Accounts → Contact sources → Allow Contacts access presents the system dialog once.
 2. Grant access; browse and search contacts (including multiple emails, organization-only names and no-email records). Suggestions work in main-window and detached composers without duplicates.
 3. Open a selected person in Contacts.app and confirm the correct record appears; edit there and refresh to see the new value. The URL scheme's behavior with modern CNContact identifiers remains a live-device gate.
 4. Deny/revoke/restrict access, refresh the browser and type recipients. No automatic permission prompt occurs; native results disappear and other contact sources keep working. Re-enable access in macOS settings and use Check access.

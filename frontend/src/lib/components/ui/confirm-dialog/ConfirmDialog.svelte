@@ -2,6 +2,7 @@
   import * as AlertDialog from '$lib/components/ui/alert-dialog'
   import Icon from '@iconify/svelte'
   import { dialogGuardOpen, dialogGuardClose } from '$lib/stores/dialogGuard'
+  import { _ } from '$lib/i18n'
 
   interface Props {
     open: boolean                    // bindable
@@ -19,8 +20,8 @@
     open = $bindable(false),
     title,
     description,
-    confirmLabel = 'Confirm',
-    cancelLabel = 'Cancel',
+    confirmLabel,
+    cancelLabel,
     variant = 'default',
     loading = false,
     onConfirm,
@@ -80,7 +81,7 @@
 
     <AlertDialog.Footer>
       <AlertDialog.Cancel onclick={handleCancel} disabled={loading}>
-        {cancelLabel}
+        {cancelLabel ?? $_('common.cancel')}
       </AlertDialog.Cancel>
       <AlertDialog.Action
         onclick={handleConfirm}
@@ -90,7 +91,7 @@
         {#if loading}
           <Icon icon="lucide:loader-circle" class="w-4 h-4 mr-2 animate-spin" />
         {/if}
-        {confirmLabel}
+        {confirmLabel ?? $_('common.confirm')}
       </AlertDialog.Action>
     </AlertDialog.Footer>
   </AlertDialog.Content>

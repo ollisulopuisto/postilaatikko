@@ -156,6 +156,7 @@ export const CORE_COMMANDS = [
   { id: 'view.contacts', category: 'commandPalette.categories.view', titleKey: 'commandPalette.categories.contacts', icon: 'lucide:contact', dynamicTitle: 'activeView' },
   { id: 'app.preferences', category: 'commandPalette.categories.settings', shortcutId: 'app.preferences' },
   { id: 'app.shortcuts', category: 'commandPalette.categories.general', shortcutId: 'app.shortcuts' },
+  { id: 'app.about', category: 'commandPalette.categories.general', titleKey: 'menu.system_about', icon: 'lucide:info' },
   { id: 'theme.toggle', category: 'commandPalette.categories.view', icon: 'lucide:moon', dynamicTitle: 'theme', dynamicIcon: 'theme', keepOpen: true },
   { id: 'mail.reply', category: 'commandPalette.categories.mail', shortcutId: 'mail.reply' },
   { id: 'mail.replyAll', category: 'commandPalette.categories.mail', shortcutId: 'mail.replyAll' },

@@ -52,7 +52,7 @@ test('filter editor: prefill, literal subjects, duplicate names, explicit applic
         if(window.component)await unmount(window.component)
         await (await import('/src/lib/i18n/index.ts')).initI18n(locale)
         await new Promise(resolve=>setTimeout(resolve,100))
-        const Component=(await import(settings?'/src/lib/components/settings/FiltersTab.svelte':'/src/lib/components/common/FilterDialog.svelte')).default
+        const Component=(await import(settings?'/src/lib/components/settings/FilterList.svelte':'/src/lib/components/common/FilterDialog.svelte')).default
         window.component=mount(Component,{target:document.querySelector('#fixture'),props:settings?{}:{open:true,messageId:'message-a',accountId:'a'}})
       }
       await window.show()
@@ -142,13 +142,13 @@ test('filter editor: prefill, literal subjects, duplicate names, explicit applic
     await page.screenshot({path:join(captureDir,'filter-settings-en.png'),fullPage:true})
     await page.getByTitle('Move down').first().click()
     await page.waitForTimeout(80)
-    await page.getByRole('switch').first().click()
+    await page.getByRole('checkbox').first().click()
     await page.waitForTimeout(80)
     assert.equal(await page.evaluate(()=>window.calls.filter(([name])=>name==='UpdateFilterRule').at(-1)[1][0].orderIndex),10,'toggle keeps persisted sparse priority, not visible slot')
     await page.getByTitle('Edit filter').first().click()
     await page.getByRole('dialog').waitFor()
     await page.getByRole('button',{name:'Cancel',exact:true}).click()
-    await page.getByRole('button',{name:'New filter',exact:true}).click()
+    await page.getByRole('button',{name:'New filter…',exact:true}).click()
     await page.waitForTimeout(100)
     assert.equal(await page.locator('#filter-name').inputValue(),'','edit state does not leak into creation')
     await page.evaluate(()=>window.show(false,'fi'))

@@ -85,10 +85,31 @@ static void decorateMenu(NSMenu *menu, NSArray *definitions) {
     objc_setAssociatedObject(menu, &shortcutHintsKey, hints, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 
+// A Mac app has About in the app menu, where Wails puts an item with a dialog of
+// its own. It takes over the catalog's About item, which has the same name in the
+// Help menu and is hidden there. Until the page answers, Wails' dialog opens.
+static void useOwnAbout(NSMenu *root, NSString *name) {
+    if (!name.length) return;
+    NSMenuItem *about = nil, *own = nil;
+    for (NSMenuItem *top in root.itemArray) {
+        for (NSMenuItem *item in top.submenu.itemArray) {
+            if (item.action == NSSelectorFromString(@"About")) about = item;
+            else if (item.action && top != root.itemArray.firstObject && [item.title isEqualToString:name]) own = item;
+        }
+    }
+    if (!own || (!about && !own.hidden)) return;
+    own.hidden = YES;
+    if (!about || !own.enabled) return;
+    about.title = name;
+    about.target = own.target;
+    about.action = own.action;
+}
+
 // Wails writes its app and Window menus in English on every rebuild. Rename
 // them by action, which no catalog item shares; anything unnamed stays as is.
 static void nameSystemMenus(NSMenu *root, NSDictionary *names) {
     if (![names isKindOfClass:[NSDictionary class]]) return;
+    useOwnAbout(root, names[@"About"]);
     for (NSMenuItem *top in root.itemArray) {
         for (NSMenuItem *item in top.submenu.itemArray) {
             if (!item.action) continue;

@@ -136,6 +136,29 @@ int main(void) {
         }
         nameSystemMenus(root, nil);
         assert([windowTop.title isEqualToString:@"Ikkuna"]);
+        // About is in the app menu, as on every Mac, but opens the app's own
+        // dialog: Wails' item takes over the Help menu's one, which is hidden.
+        TestTarget *wails = [[[TestTarget alloc] init] autorelease];
+        NSMenuItem *about = [appMenu insertItemWithTitle:@"About Postilaatikko" action:NSSelectorFromString(@"About") keyEquivalent:@"" atIndex:0];
+        about.target = wails;
+        NSMenu *help = [[[NSMenu alloc] initWithTitle:@"Ohje"] autorelease];
+        help.autoenablesItems = NO;
+        NSMenuItem *helpTop = [root addItemWithTitle:@"Ohje" action:nil keyEquivalent:@""];
+        helpTop.submenu = help;
+        NSMenuItem *own = [help addItemWithTitle:@"Tietoja Postilaatikosta" action:@selector(invoke:) keyEquivalent:@""];
+        own.target = target; own.enabled = NO;
+        NSDictionary *aboutNames = @{@"About":@"Tietoja Postilaatikosta"};
+        nameSystemMenus(root, aboutNames);
+        assert([about.title isEqualToString:@"Tietoja Postilaatikosta"] && own.hidden);
+        assert(about.target == wails); // The page is not ready to answer yet.
+        own.enabled = YES;
+        for (int pass = 0; pass < 2; pass++) {
+            nameSystemMenus(root, aboutNames);
+            assert(about.target == target && about.action == @selector(invoke:));
+            assert(!about.hidden && own.hidden);
+        }
+        assert(quit.target == target && [quit.title isEqualToString:@"Lopeta Postilaatikko"]);
+        [root removeItem:helpTop];
         [root removeItem:windowTop]; [root removeItem:appTop];
         // Disabled native actions remain disabled.
         copy.enabled = NO;

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { PRIVACY_URL, TERMS_URL } from '$lib/links'
   import { Dialog as DialogPrimitive } from 'bits-ui'
   import { cn } from '$lib/utils'
   import { Button } from '$lib/components/ui/button'
@@ -15,8 +16,6 @@
 
   let agreed = $state(false)
 
-  const PRIVACY_URL = 'https://github.com/wesleiaqui/eternomail/blob/main/docs/PRIVACY.md'
-  const TERMS_URL = 'https://github.com/wesleiaqui/eternomail/blob/main/docs/TERMS.md'
 
   function openExternal(url: string) {
     OpenURL(url).catch((err: unknown) => console.error('Failed to open URL:', err))
