@@ -193,15 +193,19 @@
       var lastSentHeight = 0;
       var heightRafId = 0;
 
+      function sendHeightNow() {
+        var height = document.body ? document.body.scrollHeight : 0;
+        if (height > 0 && Math.abs(height - lastSentHeight) >= 1) {
+          lastSentHeight = height;
+          window.parent.postMessage({ type: 'iframe-height', height: height }, '*');
+        }
+      }
+
       function sendHeight() {
         if (heightRafId) cancelAnimationFrame(heightRafId);
         heightRafId = requestAnimationFrame(function() {
           heightRafId = 0;
-          var height = document.body ? document.body.scrollHeight : 0;
-          if (height > 0 && Math.abs(height - lastSentHeight) >= 1) {
-            lastSentHeight = height;
-            window.parent.postMessage({ type: 'iframe-height', height: height }, '*');
-          }
+          sendHeightNow();
         });
       }
       
@@ -292,6 +296,9 @@
       
       window.addEventListener('resize', sendHeight);
       new ResizeObserver(sendHeight).observe(document.body);
+      // The first one at once: WebKit gives this frame an animation frame only
+      // every 33 ms, and until then the mail is cut to the box it opens in.
+      sendHeightNow();
       setTimeout(sendHeight, 50);
       setTimeout(sendHeight, 200);
       

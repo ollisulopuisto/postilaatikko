@@ -38,6 +38,7 @@
 - The folder that was open when you closed the app opens again also when your mail is on another computer that answers slowly. Before, All folders could open instead.
 - Moving through a long mail list with the arrow keys is smoother on a Mac.
 - A newsletter opens faster on a Mac, by about a third of the time the app itself takes.
+- A mail opens at its full height at once. Before, it was cut to a low box for a moment on a Mac and then jumped.
 
 ## Postilaatikko 2026.12.24.3
 
