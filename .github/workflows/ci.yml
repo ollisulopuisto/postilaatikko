@@ -26,7 +26,6 @@ jobs:
     outputs:
       frontend: ${{ steps.scope.outputs.frontend }}
       backend: ${{ steps.scope.outputs.backend }}
-      nativemenu: ${{ steps.scope.outputs.nativemenu }}
     steps:
       - name: Checkout code
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
@@ -48,7 +47,6 @@ jobs:
           if [[ "$EVENT_NAME" == 'workflow_dispatch' || "$EVENT_NAME" == 'push' ]]; then
             echo 'frontend=true' >> "$GITHUB_OUTPUT"
             echo 'backend=true' >> "$GITHUB_OUTPUT"
-            echo 'nativemenu=true' >> "$GITHUB_OUTPUT"
             exit 0
           fi
           python3 scripts/ci_scope.py --base "$BASE_SHA"
@@ -212,39 +210,11 @@ jobs:
         if: failure()
         run: journalctl --user -u postilaatikko-helper.service --no-pager | tail -100
 
-  native-menu-macos:
-    name: Native menu (macOS)
-    needs: version
-    # Scarce macOS runner (owner 2026-12-05): never on pull requests. Every
-    # push to main still runs it when relevant; the DMG build and a nightly
-    # run cover it too (macos-tests.yml).
-    if: needs.version.outputs.nativemenu == 'true' && github.event_name != 'pull_request'
-    runs-on: macos-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
-      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
-        with:
-          go-version-file: go.mod
-      - name: Compile and test native menu bridge
-        run: |
-          go test -race ./internal/nativemenu
-          clang -fblocks -framework Cocoa internal/nativemenu/testdata/hints_appkit.m -o "$RUNNER_TEMP/posti-menu-hints"
-          POSTI_MENU_SCREENSHOT="$RUNNER_TEMP/posti-native-menu.png" "$RUNNER_TEMP/posti-menu-hints"
-      - name: Preserve native menu screenshot when available
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
-        with:
-          name: native-menu-screenshot
-          path: ${{ runner.temp }}/posti-native-menu.png
-          if-no-files-found: ignore
-          retention-days: 1
-
-
   lint:
     # Preserve the old required status and fail even when a dependency failed
     # before a selected job could start. Never accept skipped selected work.
     name: Lint
-    needs: [version, check, browser, test, golint, native-menu-macos, linux-helper]
+    needs: [version, check, browser, test, golint, linux-helper]
     if: always()
     runs-on: ubuntu-22.04
     timeout-minutes: 5
@@ -256,8 +226,6 @@ jobs:
           FRONTEND_RESULT: ${{ needs.check.result }}
           BACKEND_REQUIRED: ${{ needs.version.outputs.backend }}
           BACKEND_RESULT: ${{ needs.test.result }}
-          NATIVE_MENU_REQUIRED: ${{ github.event_name != 'pull_request' && needs.version.outputs.nativemenu || 'false' }}
-          NATIVE_MENU_RESULT: ${{ needs.native-menu-macos.result }}
           BROWSER_RESULT: ${{ needs.browser.result }}
           GOLINT_RESULT: ${{ needs.golint.result }}
           LINUX_HELPER_RESULT: ${{ needs.linux-helper.result }}
@@ -266,7 +234,7 @@ jobs:
             echo 'Version/policy checks did not succeed' >&2
             exit 1
           fi
-          if [[ ! "$FRONTEND_REQUIRED" =~ ^(true|false)$ || ! "$BACKEND_REQUIRED" =~ ^(true|false)$ || ! "$NATIVE_MENU_REQUIRED" =~ ^(true|false)$ ]]; then
+          if [[ ! "$FRONTEND_REQUIRED" =~ ^(true|false)$ || ! "$BACKEND_REQUIRED" =~ ^(true|false)$ ]]; then
             echo 'Missing or invalid scope outputs' >&2
             exit 1
           fi
@@ -288,9 +256,5 @@ jobs:
           fi
           if [[ "$BACKEND_REQUIRED" == 'true' && "$LINUX_HELPER_RESULT" != 'success' ]]; then
             echo "Required Linux helper checks: $LINUX_HELPER_RESULT" >&2
-            exit 1
-          fi
-          if [[ "$NATIVE_MENU_REQUIRED" == 'true' && "$NATIVE_MENU_RESULT" != 'success' ]]; then
-            echo "Required native menu checks: $NATIVE_MENU_RESULT" >&2
             exit 1
           fi

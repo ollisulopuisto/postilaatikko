@@ -29,8 +29,9 @@ class WorkflowTests(unittest.TestCase):
         jobs = yaml.safe_load((ROOT / ".github/workflows/build-macos.yml").read_text())["jobs"]
         self.assertEqual(jobs["macos-tests"]["uses"], "./.github/workflows/macos-tests.yml")
         self.assertIn("macos-tests", jobs["draft-release"]["needs"])
-        ci = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text())["jobs"]
-        self.assertIn("github.event_name != 'pull_request'", ci["native-menu-macos"]["if"])
+        # PyYAML reads the key "on" as True.
+        triggers = yaml.safe_load((ROOT / ".github/workflows/macos-tests.yml").read_text())[True]
+        self.assertNotIn("pull_request", triggers)
 
     def test_every_shell_parses_and_neither_route_passes_secrets_in_argv(self):
         jobs = signing_jobs()

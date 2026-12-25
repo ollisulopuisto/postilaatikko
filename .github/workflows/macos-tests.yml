@@ -1,10 +1,18 @@
 name: macOS tests
 
 # Heavy tests that need the scarce macOS runner (owner 2026-12-05): not on
-# pull requests. They run on every push to main (ci.yml), before a draft DMG
-# is created (build-macos.yml calls this workflow), nightly on main, and on
-# demand.
+# pull requests. They run on a push to main that changes what they test, before
+# a draft DMG is created (build-macos.yml calls this workflow), nightly on main,
+# and on demand. They are not part of CI: the server's helper is published when
+# CI is green, and a Mac machine can take hours to come free.
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'internal/nativemenu/**'
+      - go.mod
+      - go.sum
+      - .github/workflows/macos-tests.yml
   workflow_call:
   workflow_dispatch:
   schedule:
@@ -12,6 +20,11 @@ on:
 
 permissions:
   contents: read
+
+concurrency:
+  # github.workflow is the caller's name when another workflow calls this one.
+  group: macos-tests-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
 
 jobs:
   native-menu:
