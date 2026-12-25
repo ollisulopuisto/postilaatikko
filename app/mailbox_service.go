@@ -772,12 +772,35 @@ func (c *mailboxServiceConnector) undoHistory(ctx context.Context, limit int) ([
 	return client.GetUndoHistory(ctx, limit)
 }
 
+// namedMessages lets operations.Resolve check the form of a target whose
+// messages only the helper can look up.
+type namedMessages []operations.MessageRef
+
+func (n namedMessages) GetByIDs([]string) ([]*message.Message, error) {
+	items := make([]*message.Message, len(n))
+	for i, ref := range n {
+		items[i] = &message.Message{ID: ref.MessageID, AccountID: ref.AccountID}
+	}
+	return items, nil
+}
+
+func (namedMessages) GetMessageIDsInThread(string, string) ([]string, error) {
+	return nil, errors.New("only the helper can look up a thread")
+}
+
 func (c *mailboxServiceConnector) resolveActionTarget(ctx context.Context, target operations.Target) ([]string, error) {
 	client, err := c.getClient()
 	if err != nil {
 		return nil, err
 	}
-	refs, err := client.ResolveActionTarget(ctx, target)
+	refs := target.Messages
+	if c.isRemote() && target.Kind != operations.TargetThread {
+		// The action route checks that these messages exist in these accounts
+		// before it changes anything, so asking first only adds a trip.
+		_, err = operations.Resolve(target, namedMessages(refs))
+	} else {
+		refs, err = client.ResolveActionTarget(ctx, target)
+	}
 	if err != nil {
 		return nil, err
 	}

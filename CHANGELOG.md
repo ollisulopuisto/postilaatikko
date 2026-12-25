@@ -11,6 +11,7 @@
 - Work taken from other projects is now listed in docs/CREDITS.md.
 - With a remote helper, commands no longer ask the helper what this computer may do before their own request: one answer serves for up to a minute. Each command is one trip over the network shorter. The helper still checks every request, and the answer is dropped when the connection breaks, the helper restarts or refuses something.
 - With a remote helper, a mail that the helper has not downloaded yet opens two trips over the network sooner. Its signature and attachment marks are now those of the downloaded mail. Needs the updated helper for both; with an older one it is one trip sooner.
+- With a remote helper, archiving, deleting, marking and moving mail takes one trip to the helper instead of two; the helper still checks the messages before it changes anything.
 - With a remote helper and several accounts, opening a draft for editing asks about all accounts at once instead of one after another.
 - Contacts work again with a helper paired by code over its own certificate. They used a connection that did not trust it.
 - Address suggestions come faster in a large mailbox. A common word, such as your own name, no longer reads all mail that has it (in a test with 200,000 mails 0.16 s instead of 0.58 s, other names 0.01 s instead of 0.06 s).
