@@ -14,8 +14,6 @@
 </script>
 
 <script lang="ts">
-  import { getThreadSnapshot, loadThread } from '../viewer/threadSnapshotCache'
-  import { warmReplyPlans } from '../viewer/replyPlans'
   import { isTransientLoadError, MAX_TRANSIENT_LOAD_RETRIES, TRANSIENT_LOAD_RETRY_DELAY_MS, loadFailureKind, autoRetryDelaySeconds, type LoadFailureKind } from '$lib/list/loadFailure'
   import { ARCHIVE_DISPLAY_EVENT, type ArchiveDisplayDetail } from './mutationInFlight'
   import { refreshVirtualView, isExpectedSearchCancellation } from './virtualFolderRefresh'
@@ -25,6 +23,8 @@
   import { selectionAfterFolderSwitch, selectionSurvivesRefresh } from './selectionReconcile'
   import { mailRowKey, captureScrollAnchor, anchoredScrollTop, newRowsBeforeAnchor, extendAnchorWindow } from './scrollAnchor'
   import { folderDependencies } from '$lib/sidebar/folderVisibility'
+  import { RowPrefetch } from './rowPrefetch'
+  import { ensureSenderPictures, ownAddresses } from './senderPictures'
   import { InboxGrouping } from './inboxGrouping.svelte'
   import { groupInboxRows, groupUnreadLabel, type InboxDisplayGroup } from './inboxGroups'
   import { app as searchModels, mailservice } from '../../../../wailsjs/go/models'
@@ -44,7 +44,7 @@
   import { cn } from '$lib/utils'
   import { Button } from '$lib/components/ui/button'
   // @ts-ignore - wailsjs bindings
-  import { GetMessage, GetPersonThreads, RefreshViewHeaders, SearchMail, CancelMailSearch, MoveToInboxWithUndo, GetConversations, GetConversationCount, SyncFolder, ForceSyncFolder, CancelFolderSync, SetMessageListSortOrder, GetUnifiedFolderConversations, GetUnifiedFolderCount, SearchConversations, SearchUnifiedFolder, GetSearchCount, GetSearchCountUnifiedFolder, SyncUnifiedFolder, SyncVirtualFolder, EmptyUnifiedTrash, GetFTSIndexStatus, IsFTSIndexing, TrashWithUndo, DeletePermanently, EmptyTrash, UndoOperation, IMAPSearchFolder, IMAPSearchUnifiedInbox, FetchServerMessage, GetVirtualFolderConversations, GetVirtualFolderCount, GetVirtualFolderCachedView, PrefetchMessageBodies, GetConversation, GetReplyContent } from '../../../../wailsjs/go/app/App'
+  import { GetMessage, GetPersonThreads, RefreshViewHeaders, SearchMail, CancelMailSearch, MoveToInboxWithUndo, GetConversations, GetConversationCount, SyncFolder, ForceSyncFolder, CancelFolderSync, SetMessageListSortOrder, GetUnifiedFolderConversations, GetUnifiedFolderCount, SearchConversations, SearchUnifiedFolder, GetSearchCount, GetSearchCountUnifiedFolder, SyncUnifiedFolder, SyncVirtualFolder, EmptyUnifiedTrash, GetFTSIndexStatus, IsFTSIndexing, TrashWithUndo, DeletePermanently, EmptyTrash, UndoOperation, IMAPSearchFolder, IMAPSearchUnifiedInbox, FetchServerMessage, GetVirtualFolderConversations, GetVirtualFolderCount, GetVirtualFolderCachedView } from '../../../../wailsjs/go/app/App'
   import { toasts } from '$lib/stores/toast'
   import { snoozeDialog } from '$lib/stores/snoozeDialog.svelte'
   import { withShortcut, ariaKeyshortcuts, formatShortcut } from '$lib/keyboard/format'
@@ -55,10 +55,8 @@
   import { folder, message } from '../../../../wailsjs/go/models'
   // @ts-ignore - wailsjs runtime
   import { EventsOn, EventsOff } from '../../../../wailsjs/runtime/runtime'
-  import { getLanguage, getMessageListDensity, getMessageListSortOrder, setMessageListSortOrder, getShowMessageListProfilePics } from '$lib/stores/settings.svelte'
+  import { getLanguage, getMessageListDensity, getMessageListSortOrder, setMessageListSortOrder } from '$lib/stores/settings.svelte'
   import type { InboxDisplayMode } from '$lib/stores/inboxDisplay.svelte'
-  import { contactPhotos } from '$lib/stores/contactPhotos.svelte'
-  import { domainFromEmail, senderLogos } from '$lib/stores/senderLogos.svelte'
   import { accountStore } from '$lib/stores/accounts.svelte'
   import Avatar from '$lib/components/kit/Avatar.svelte'
   import PersonAttachments from './PersonAttachments.svelte'
@@ -609,38 +607,7 @@
     return false
   }
 
-  // Viewport and hover body prefetch to make conversation opening instant.
-  const prefetchedMessages = new Set<string>()
-  let hoverPrefetchTimer: ReturnType<typeof setTimeout> | null = null
-
-  function prefetchConversationBodies(conv: any) {
-    if (!conv) return
-    const targetAccountId = conv.accountId || accountId
-    const targetFolderId = conv.folderId || folderId
-    if (!targetAccountId || !targetFolderId || targetAccountId === 'virtual') return
-    const ids: string[] = (conv.messageIds || conv.messages?.map((m: any) => m.id) || []).filter((id: string) => id && !prefetchedMessages.has(id))
-    if (!ids.length) return
-    for (const id of ids) prefetchedMessages.add(id)
-    void PrefetchMessageBodies(targetAccountId, targetFolderId, ids.slice(0, 10)).catch(() => {})
-  }
-
-  // Pointing at a row reads its thread from the helper's own store, and how its
-  // text is split, so opening it draws at once. Only what is already downloaded: no new texts.
-  function prefetchThread(conv: any) {
-    const targetAccountId = conv?.accountId || accountId, targetFolderId = conv?.folderId || folderId
-    if (!conv?.threadId || !targetFolderId || isSearchMode || getThreadSnapshot(targetAccountId, targetFolderId, conv.threadId)) return
-    void loadThread(targetAccountId, targetFolderId, conv.threadId, () => GetConversation(conv.threadId, targetFolderId))
-      .then(thread => warmReplyPlans(thread?.messages, (account, id) => GetReplyContent(account, id, '', false))).catch(() => {})
-  }
-
-  function handleRowHover(conv: any) {
-    if (hoverPrefetchTimer) clearTimeout(hoverPrefetchTimer)
-    hoverPrefetchTimer = setTimeout(() => {
-      hoverPrefetchTimer = null
-      prefetchConversationBodies(conv)
-      prefetchThread(conv)
-    }, 80)
-  }
+  const prefetch = new RowPrefetch(() => ({ accountId, folderId, searching: isSearchMode }))
 
   // Schedule a debounced reload — coalesces rapid sync events from multiple accounts
   // into a single loadConversations() call after they settle (300ms).
@@ -1385,7 +1352,7 @@
         return
       }
       for (const conv of conversations.slice(0, 5)) {
-        prefetchConversationBodies(conv)
+        prefetch.bodies(conv)
       }
     } catch (err) {
       // Discard stale error — folder was switched while this load was in-flight (#200)
@@ -1929,40 +1896,11 @@
       : totalCount
   )
 
-  // Resolve every visible sender through the same batch path. Contact photos are
-  // optional, but brand-logo lookup must not depend on that display preference.
   $effect(() => {
-    const list = activeList
-    const configuredAccountEmails = new Set(
-      accountStore.accounts.map(item => item.account.email.trim().toLowerCase()).filter(Boolean)
-    )
-    const t = setTimeout(() => {
-      const emails: string[] = []
-      for (const c of list) {
-        const email = c?.participants?.[0]?.email
-        if (email) {
-          emails.push(email)
-        }
-      }
-      const accountEmails = emails.filter(email => configuredAccountEmails.has(email.trim().toLowerCase()))
-      const ensureLogos = (logoEmails: string[]) => {
-        const domains = logoEmails.map(domainFromEmail).filter(Boolean)
-        if (!domains.length) return
-        void senderLogos.ensure(domains)
-      }
-      if (!getShowMessageListProfilePics()) {
-        void contactPhotos.ensure(accountEmails)
-        ensureLogos(emails.filter(email => !configuredAccountEmails.has(email.trim().toLowerCase())))
-        return
-      }
-      void contactPhotos.ensure(emails).then(() => {
-        ensureLogos(emails.filter(email => !configuredAccountEmails.has(email.trim().toLowerCase()) && !contactPhotos.get(email)))
-      }).catch(() => {
-        // A contact lookup must never suppress the independent logo fallback.
-        ensureLogos(emails.filter(email => !configuredAccountEmails.has(email.trim().toLowerCase())))
-      })
-    }, 150)
-    return () => clearTimeout(t)
+    const rows = activeList
+    const own = ownAddresses(accountStore.accounts)
+    const timer = setTimeout(() => ensureSenderPictures(rows, own), 150)
+    return () => clearTimeout(timer)
   })
 
   function toggleSetEntry(set: Set<string>, key: string) {
@@ -4060,7 +3998,7 @@
                   onActionComplete={handleActionComplete}
                   {onReply}
                   onDelete={(ids) => requestDelete(ids)}
-                  onHover={() => handleRowHover(conv)}
+                  onHover={() => prefetch.hover(conv)}
                 />
               {/each}
               {#if grouping.hasMore(group)}
@@ -4111,7 +4049,7 @@
           onActionComplete={handleActionComplete}
           {onReply}
           onDelete={(ids) => requestDelete(ids)}
-          onHover={() => handleRowHover(conv)}
+          onHover={() => prefetch.hover(conv)}
         />
       {/each}
 
