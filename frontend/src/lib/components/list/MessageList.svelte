@@ -54,6 +54,7 @@
   import { accountStore } from '$lib/stores/accounts.svelte'
   import PersonAttachments from './PersonAttachments.svelte'
   import { personRows, type Person } from './personRows'
+  import { viewDependsOnLater, viewHoldsFolder, type FolderRef, type OpenView } from './viewScope'
   import { conversationsKnown, distinctConversations, distinctMailIds, distinctMailRefs, mailIds, mailRefs, unreadAmong } from './rowMails'
   import { selectionActions } from './selectionActions'
   import { serverResultRow, sortSearchRows, type SearchOrder } from './searchRows'
@@ -551,29 +552,12 @@
   const searchIndex = new SearchIndexStatus(() => isVirtualFolderView ? null : folderId)
   let searchInputRef = $state<HTMLInputElement | null>(null)
 
-  function isUnifiedSpecialFolder(acctId: string, fldId: string): boolean {
-    const acct = accountStore.accounts.find(a => a.account.id === acctId)
-    if (!acct) return false
-    if (isTriageScopeId(folderId)) return true // aggregate scope reloads after any account folder update
-    const configuredPath = (() => {
-      const account: any = acct.account
-      switch (folderId) {
-        case 'archive': return account.archiveFolderPath
-        case 'spam': return account.spamFolderPath
-        case 'all': return account.allMailFolderPath
-        case 'starred': return account.starredFolderPath
-        case 'sent': return account.sentFolderPath
-        case 'drafts': return account.draftsFolderPath
-        case 'trash': return account.trashFolderPath
-        default: return undefined
-      }
-    })()
-    const fld = accountStore.folderIndex[fldId]
-    if (fld && fld.accountId === acctId) {
-      return fld.type === folderId || fld.path === configuredPath
-    }
-    return false
-  }
+  const openView = (): OpenView => ({ accountId, folderId, isUnified: isUnifiedView, isVirtual: isVirtualFolderView, filterMode })
+  const holdsFolder = (changed: FolderRef) => viewHoldsFolder(openView(), changed, {
+    account: id => accountStore.accounts.find(item => item.account.id === id)?.account,
+    folder: id => accountStore.folderIndex[id],
+    virtualFolder: id => virtualFoldersStore.folders.find(item => item.id === id),
+  })
 
   const prefetch = new RowPrefetch(() => ({ accountId, folderId, searching: isSearchMode }))
 
@@ -621,12 +605,7 @@
       window.removeEventListener(ARCHIVE_DISPLAY_EVENT, handleArchiveDisplay as (e: Event) => void)
     })
     void virtualFoldersStore.load()
-    events.on('folder:synced', (data: { accountId: string; folderId: string }) => {
-      // Reload if this is the current folder, or unified inbox when an inbox folder synced
-      if ((isUnifiedView && isUnifiedSpecialFolder(data.accountId, data.folderId)) || (isVirtualFolderView && virtualFolderContains(data.folderId)) || (!isUnifiedView && !isVirtualFolderView && accountId && folderId && data.accountId === accountId && data.folderId === folderId)) {
-        scheduleReload()
-      }
-    })
+    events.on('folder:synced', (data: FolderRef) => { if (holdsFolder(data)) scheduleReload() })
 
     events.on('mail:reconciled', (data: {
       operationId?: string
@@ -661,15 +640,7 @@
         if (data.state === 'outcome_unknown' && isVirtualFolderView) cancelRemoval(removal)
         else removal.reconciled = true
       }
-      for (const ref of data.affected || []) {
-        const relevant = (isUnifiedView && isUnifiedSpecialFolder(ref.accountId, ref.folderId)) ||
-          (isVirtualFolderView && virtualFolderContains(ref.folderId)) ||
-          (!isUnifiedView && !isVirtualFolderView && accountId && folderId && ref.accountId === accountId && ref.folderId === folderId)
-        if (relevant) {
-          scheduleReload()
-          return
-        }
-      }
+      if ((data.affected || []).some(holdsFolder)) scheduleReload()
     })
 
     // The backend refreshes cached virtual-folder indexes in the background;
@@ -692,27 +663,12 @@
       }
     })
 
-    // Listen for messages:updated events (e.g., from IDLE push notifications)
-    events.on('messages:updated', (data: { accountId: string; folderId: string }) => {
-      // Reload if this is the current folder, or unified inbox when an inbox folder updated
-      if ((isUnifiedView && isUnifiedSpecialFolder(data.accountId, data.folderId)) || (isVirtualFolderView && virtualFolderContains(data.folderId)) || (!isUnifiedView && !isVirtualFolderView && accountId && folderId && data.accountId === accountId && data.folderId === folderId)) {
-        scheduleReload()
-      }
-    })
+    // Mail the server pushed (IDLE).
+    events.on('messages:updated', (data: FolderRef) => { if (holdsFolder(data)) scheduleReload() })
 
-    events.on('replyLater:changed', () => {
-      if (['needsMe', 'readLater', 'replyLater'].includes(filterMode) || (isUnifiedView && ['readLater', 'replyLater'].includes(folderId || ''))) scheduleReload()
-    })
-    events.on('replyLater:refresh', () => {
-      if (['needsMe', 'readLater', 'replyLater'].includes(filterMode) || (isUnifiedView && ['readLater', 'replyLater'].includes(folderId || ''))) scheduleReload()
-    })
-
-    events.on('readLater:changed', () => {
-      if (['needsMe', 'readLater', 'replyLater'].includes(filterMode) || (isUnifiedView && ['readLater', 'replyLater'].includes(folderId || ''))) scheduleReload()
-    })
-    events.on('readLater:refresh', () => {
-      if (['needsMe', 'readLater', 'replyLater'].includes(filterMode) || (isUnifiedView && ['readLater', 'replyLater'].includes(folderId || ''))) scheduleReload()
-    })
+    for (const name of ['replyLater:changed', 'replyLater:refresh', 'readLater:changed', 'readLater:refresh']) {
+      events.on(name, () => { if (viewDependsOnLater(openView())) scheduleReload() })
+    }
     events.on('snooze:changed', () => scheduleReload())
     events.on('snooze:refresh', () => scheduleReload())
     events.on('snooze:expired', () => scheduleReload())
@@ -923,11 +879,6 @@
   // Check if viewing unified inbox
   const isUnifiedView = $derived(accountId === 'unified' && !!folderId)
   const isVirtualFolderView = $derived(folderType === 'virtual' && !!folderId)
-
-  function virtualFolderContains(realFolderId: string): boolean {
-    const view = virtualFoldersStore.folders.find((item) => item.id === folderId)
-    return !!view && (view.folderMode === 'exclude' ? !view.folderIds.includes(realFolderId) : view.folderIds.includes(realFolderId))
-  }
 
   const folderTypesByID = $derived.by(() => {
     const result: Record<string, string> = {}
