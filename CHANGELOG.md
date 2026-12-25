@@ -12,6 +12,7 @@
 - Signing in to an account: a request that does not belong to the sign-in no longer interrupts it. Idea from Aerion v0.3.7.
 - Work taken from other projects is now listed in docs/CREDITS.md.
 - Mac: the download is about a fifth smaller (31 MB is now 24 MB on Apple silicon), so updates arrive faster too.
+- Mac: the download is a third smaller again (about 17 MB on Apple silicon), because the app now contains the helper instead of a second copy of the same code. A helper that is already installed keeps working. If you use a copy of `postilaatikko-helper` taken out of the app, use the one inside the app instead.
 
 ## Postilaatikko 2026.12.24.3
 

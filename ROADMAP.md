@@ -167,7 +167,9 @@ Update window (owner report 2026-12-23): the feed linked to the GitHub release p
 ### Smaller macOS download (2026-12-25)
 
 - Done: the DMG is compressed with LZMA instead of zlib (31.1 MB to 24.5 MB, measured with 2026.12.24.3 on Apple silicon). It needs macOS 10.15 to open, below what the app's Go runtime needs.
-- Next, not started, owner decides: the app and the bundled helper are separate programs built from almost the same code. One program in both roles would make the DMG about 16 MB (measured without the helper). It touches how the local helper is installed, started, updated and signed.
+- In review: the app contains the helper, and `postilaatikko-helper` in the bundle is a small launcher that starts the app program in that role. Measured on Apple silicon with the same frontend and Sparkle: DMG 25.1 MB to 17.1 MB, app bundle 77.6 MB to 49.0 MB. Linux and Windows keep the helper as a program of its own.
+  - Not tried yet: a login item started by launchd from a Developer ID signed app, both a new one and one from an earlier version. The tests cover what the login item names and how the helper answers, not launchd itself. Try it with a signed test build before the release.
+  - The Mac-only tests (`go test . ./internal/helpercmd`) run on no CI machine yet.
 
 ### Compose as a bubble (2026-11-09)
 

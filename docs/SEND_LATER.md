@@ -14,6 +14,8 @@ POSTILAATIKKO_HELPER="/Applications/Postilaatikko.app/Contents/MacOS/postilaatik
 "$POSTILAATIKKO_HELPER" accounts
 ```
 
+That file is a small launcher: the helper itself is inside the app's own program, which runs without a window when it is started this way. Use it where it is, or make a link to it; a copy taken out of the app does not work. Activity Monitor shows the running helper under the app's name, and `ps` shows its full path.
+
 `init` prints the Studio's public key and creates its private key in the OS keyring. Run it once. Later, use `public-key --identity studio` to display the same public key. A missing/locked key stops delivery; the helper does not silently generate a replacement.
 
 `accounts` prints the helper-local account IDs. Account IDs from another computer may differ, even for the same email address.
