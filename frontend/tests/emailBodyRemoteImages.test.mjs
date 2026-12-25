@@ -34,6 +34,36 @@ for (const [what, html] of Object.entries(remote)) {
   })
 }
 
+// Forms the cleaning of the HTML lets through and a browser still loads. In a
+// printed thread one allowed sender opens the whole page for images, so for the
+// other mails in it this blocking is the only barrier.
+for (const [what, html] of Object.entries({
+  'an image with one slash': '<img src="http:/t.example/p.gif">',
+  'an image without slashes': '<img alt="x" src="https:t.example/p.gif">',
+  'an image with backslashes': '<img src="https:\\\\t.example/p.gif">',
+  'an image after a space': '<img src=" https://t.example/p.gif">',
+  'an image without a scheme': '<img src="//t.example/p.gif">',
+  'a background with one slash': '<table background="http:/t.example/p.png"><tr><td>Text</td></tr></table>',
+  'a background without a scheme': '<table background="//t.example/p.png"><tr><td>Text</td></tr></table>',
+  'a CSS background with one slash': '<td style="background:url(http:/t.example/p.png)">Text</td>',
+  'a CSS background without a scheme': '<td style="background:url(//t.example/p.png)">Text</td>',
+  'a CSS background with an escaped address': '<td style="background:url(\\68ttps://t.example/p.png)">Text</td>',
+  'a CSS background with an escaped name': '<td style="background:u\\72l(https://t.example/p.png)">Text</td>',
+  'a CSS image set': '<td style="background-image:image-set(&#39;https://t.example/p.png&#39; 1x)">Text</td>',
+  'a CSS image set with double quotes': '<td style="background-image:-webkit-image-set(&#34;https://t.example/p.png&#34; 1x)">Text</td>',
+})) {
+  test(`${what} is blocked`, () => {
+    const blocked = blockRemoteImages(html)
+    assert.doesNotMatch(blocked, /t\.example\/p\.(gif|png)/)
+    if (html.includes('Text')) assert.match(blocked, />Text</, 'the text stays')
+  })
+}
+
+test('the reader offers to load images with an unusual address too', () => {
+  assert.equal(hasRemoteImages('<img src="http:/t.example/p.gif">'), true)
+  assert.equal(hasRemoteImages('<td style="background:url(https:t.example/p.png)">x</td>'), true)
+})
+
 test('every remote image in a mail is blocked, and again on the next mail', () => {
   const html = remote['an image'] + remote['a CSS background'] + remote['an image over http'] + remote['a background attribute']
   for (let i = 0; i < 3; i++) assert.doesNotMatch(blockRemoteImages(html), /https?:\/\/t\.example/i)
@@ -53,6 +83,10 @@ for (const [what, html] of Object.entries({
   'an attached image': '<img src="cid:logo@123" alt="Logo">',
   'an image inside the mail': '<img src="data:image/png;base64,AA">',
   'a CSS gradient': '<div style="background: linear-gradient(red, blue)">Text</div>',
+  'a font name written with escapes': '<p style="font-family:\\5B8B\\4F53,sans-serif">Text</p>',
+  'a CSS image inside the mail': '<td style="background:#fff url(&#39;data:image/png;base64,AA&#39;) no-repeat">Text</td>',
+  'an attached CSS image': '<td style="background:url(cid:logo@123)">Text</td>',
+  'the word url in the text': '<p>Use url(//x) and image-set() in your style="a" file</p>',
 })) {
   test(`${what} is not remote and is left as it is`, () => {
     assert.equal(hasRemoteImages(html), false)

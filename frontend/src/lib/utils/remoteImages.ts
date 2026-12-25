@@ -3,10 +3,23 @@
 
 // Handles all quote styles: raw ' or ", decimal &#39;/&#34;, hex &#x27;/&#x22;, named &apos;/&quot;
 const CSS_QUOTE = `(?:['"]|&#(?:39|x27|34|x22);|&(?:apos|quot);)?`
-const CSS_REMOTE_URL_PATTERN = `url\\(\\s*${CSS_QUOTE}\\s*https?://[^)]*?${CSS_QUOTE}\\s*\\)`
+// A browser also takes "https:host" and "http:/host" for a whole address.
+const CSS_REMOTE_URL_PATTERN = `url\\(\\s*${CSS_QUOTE}\\s*https?:[^)]*?${CSS_QUOTE}\\s*\\)`
 const CSS_REMOTE_URL_GLOBAL_RE = new RegExp(CSS_REMOTE_URL_PATTERN, 'gi')
-const BLOCK_IMG_RE = /(<img[^>]*\s)src=["'](https?:\/\/[^"']+)["']([^>]*>)/gi
-const BG_ATTR_GLOBAL_RE = /\bbackground\s*=\s*["'](https?:\/\/[^"']+)["']/gi
+// Only what is inside the mail stays, however the rest is written.
+const BLOCK_IMG_RE = /(<img[^>]*\s)src=["'](?!\s*(?:data|cid):)([^"']+)["']([^>]*>)/gi
+const BG_ATTR_GLOBAL_RE = /\bbackground\s*=\s*["'](?!\s*(?:data|cid):)[^"']+["']/gi
+const STYLE_ATTR_RE = /\sstyle\s*=\s*(?:"([^"]*)"|'([^']*)')/gi
+
+/** Whether a style loads something that is not in the mail itself. */
+function loadsFromOutside(style: string): boolean {
+  if (!style.includes('(')) return false
+  const css = style
+    .replace(/&(?:#0*39|#x0*27|apos|#0*34|#x0*22|quot);/gi, "'")
+    .replace(/\\(?:([0-9a-f]{1,6})\s?|(.))/gi, (_escape, hex, char) =>
+      hex ? String.fromCodePoint(Math.min(parseInt(hex, 16), 0x10ffff)) : char)
+  return /image-set\(|cross-fade\(|\b(?:image|src)\(|url\(\s*['"]?\s*(?!['"\s)#]|data:|cid:)/i.test(css)
+}
 
 export const BLOCKED_IMAGE_PLACEHOLDER = `data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='60' viewBox='0 0 100 60'%3E%3Crect fill='%23e5e7eb' width='100' height='60'/%3E%3Ctext x='50' y='35' text-anchor='middle' fill='%239ca3af' font-size='10' font-family='sans-serif'%3EImage blocked%3C/text%3E%3C/svg%3E`
 
@@ -19,12 +32,13 @@ export function blockRemoteImages(html: string): string {
   out = out.replace(CSS_REMOTE_URL_GLOBAL_RE, 'url()')
   BG_ATTR_GLOBAL_RE.lastIndex = 0
   out = out.replace(BG_ATTR_GLOBAL_RE, 'background=""')
-  return out
+  // Any other way of naming an outside picture is rare: the whole style goes.
+  return out.replace(STYLE_ATTR_RE, (attribute, double, single) => loadsFromOutside(double ?? single) ? '' : attribute)
 }
 
-const REMOTE_IMG_RE = /<img[^>]+src=["'](https?:\/\/[^"']+)["']/i
+const REMOTE_IMG_RE = /<img[^>]+src=["'](\s*https?:[^"']+)["']/i
 const CSS_REMOTE_URL_RE = new RegExp(CSS_REMOTE_URL_PATTERN, 'i')
-const BG_ATTR_RE = /\bbackground\s*=\s*["'](https?:\/\/[^"']+)["']/i
+const BG_ATTR_RE = /\bbackground\s*=\s*["'](\s*https?:[^"']+)["']/i
 
 /** Whether the mail would load something remote: then the reader offers to. */
 export function hasRemoteImages(html: string): boolean {
