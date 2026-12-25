@@ -25,6 +25,7 @@
   import { folderDependencies } from '$lib/sidebar/folderVisibility'
   import { BackendEvents } from './backendEvents'
   import { SearchIndexStatus } from './searchIndexStatus.svelte'
+  import { ViewCounts } from './viewCounts.svelte'
   import { RowPrefetch } from './rowPrefetch'
   import { ensureSenderPictures, ownAddresses } from './senderPictures'
   import { InboxGrouping } from './inboxGrouping.svelte'
@@ -36,6 +37,7 @@
   import OnlineViewCount from './OnlineViewCount.svelte'
   import Icon from '@iconify/svelte'
   import ConversationRow from './ConversationRow.svelte'
+  import ListViewBar from './ListViewBar.svelte'
   import OpenRowMarker from './OpenRowMarker.svelte'
   import SelectionObject from './SelectionObject.svelte'
   import ReplyLaterUnavailable from './ReplyLaterUnavailable.svelte'
@@ -50,14 +52,13 @@
   import { GetMessage, GetPersonThreads, RefreshViewHeaders, SearchMail, CancelMailSearch, MoveToInboxWithUndo, GetConversations, GetConversationCount, SyncFolder, ForceSyncFolder, CancelFolderSync, SetMessageListSortOrder, GetUnifiedFolderConversations, GetUnifiedFolderCount, SearchConversations, SearchUnifiedFolder, GetSearchCount, GetSearchCountUnifiedFolder, SyncUnifiedFolder, SyncVirtualFolder, EmptyUnifiedTrash, TrashWithUndo, DeletePermanently, EmptyTrash, UndoOperation, IMAPSearchFolder, IMAPSearchUnifiedInbox, FetchServerMessage, GetVirtualFolderCachedView } from '../../../../wailsjs/go/app/App'
   import { toasts } from '$lib/stores/toast'
   import { snoozeDialog } from '$lib/stores/snoozeDialog.svelte'
-  import { withShortcut, ariaKeyshortcuts, formatShortcut } from '$lib/keyboard/format'
+  import { withShortcut, ariaKeyshortcuts } from '$lib/keyboard/format'
   import { nextTriageView, type TriageView } from '$lib/list/triageCycle'
   import { _ } from '$lib/i18n'
   import { ConfirmDialog } from '$lib/components/ui/confirm-dialog'
   // @ts-ignore - wailsjs path
   import { folder, message } from '../../../../wailsjs/go/models'
   import { getLanguage, getMessageListDensity, getMessageListSortOrder, setMessageListSortOrder } from '$lib/stores/settings.svelte'
-  import type { InboxDisplayMode } from '$lib/stores/inboxDisplay.svelte'
   import { accountStore } from '$lib/stores/accounts.svelte'
   import Avatar from '$lib/components/kit/Avatar.svelte'
   import PersonAttachments from './PersonAttachments.svelte'
@@ -482,13 +483,7 @@
     if (frozen) frozen = updateFrozenOrder(frozen, frozen.latest, rowKey, frozenRules)
   }
 
-  const inboxDisplayOptions = $derived<Array<{ id: InboxDisplayMode; label: string; description: string; icon: string }>>([
-    { id: 'categories', label: $_('listHeader.bySender'), description: $_('inbox.categoriesDescription'), icon: 'lucide:users-round' },
-    { id: 'chronological', label: $_('listHeader.byDay'), description: $_('inbox.chronologicalDescription'), icon: 'lucide:calendar' },
-  ])
-
   const headerTitle = $derived(folderType === 'inbox' && !folderName ? $_('sidebar.inbox') : folderName)
-  const inboxDisplayLabel = $derived(inboxDisplayOptions.find(option => option.id === grouping.mode)?.label ?? $_('inbox.categories'))
 
   onMount(() => {
     replyReminders.refresh()
@@ -539,18 +534,6 @@
       default: return ''
     }
   })())
-
-  let viewCounts = $state<{ unread: number | null; readLater: number | null }>({ unread: null, readLater: null })
-  const triageSegments = $derived([
-    { value: '', label: $_('triage.all'), shortcut: 'list.filterAll', active: !filterMode || (filterMode !== 'unread' && filterMode !== 'readLater'), count: null as number | null },
-    { value: 'unread', label: $_('messageList.filterUnread'), shortcut: 'list.filterUnread', active: filterMode === 'unread', count: viewCounts.unread },
-    { value: 'readLater', label: $_('messageList.filterNeedsMe'), shortcut: 'list.filterReadLater', active: filterMode === 'readLater', count: viewCounts.readLater },
-  ])
-  const extraFilterOptions = $derived([
-    { value: 'starred', label: $_('messageList.filterStarred') },
-    { value: 'attachments', label: $_('messageList.filterAttachments') },
-  ])
-  const extraFilterActive = $derived(filterMode === 'starred' || filterMode === 'attachments')
 
   type SearchSource = 'local' | 'server'
 
@@ -2300,28 +2283,12 @@
     if (mode !== undefined) untrack(() => { if (filterMode !== mode || !filterViaTriage) setQuickFilter(mode) })
   })
 
-  // Calculate total unread count
-
-  // Exact per-view counts for the view bar (#448): Lukemattomat and Vaatii
-  // minua show how much is waiting in this folder or scope. Kaikki has none.
-  let viewCountsKey = ''
-  let viewCountsTimer: ReturnType<typeof setTimeout> | undefined
-  async function loadViewCounts() {
-    if (!folderId || isVirtualFolderView || allMailSearch) { viewCounts = { unread: null, readLater: null }; return }
-    const key = `${accountId}:${folderId}`
-    viewCountsKey = key
-    const count = (filter: string) => (isUnifiedView ? GetUnifiedFolderCount(folderId!, filter) : GetConversationCount(accountId!, folderId!, filter))
-      .then(value => (typeof value === 'number' ? value : null))
-      .catch(() => null)
-    const [unread, readLater] = await Promise.all([count('unread'), count('readLater')])
-    if (viewCountsKey === key) viewCounts = { unread, readLater }
-  }
+  const viewCounts = new ViewCounts()
   $effect(() => {
     // Recount after the list changes (load, sync, read/Later changes), debounced.
     void conversations; void accountId; void folderId
-    clearTimeout(viewCountsTimer)
-    viewCountsTimer = setTimeout(() => void loadViewCounts(), 300)
-    return () => clearTimeout(viewCountsTimer)
+    const timer = setTimeout(() => void viewCounts.refresh(folderId && !isVirtualFolderView && !allMailSearch ? { accountId, folderId, unified: isUnifiedView } : null), 300)
+    return () => clearTimeout(timer)
   })
 
   // Reference to the list container for scrolling
@@ -3308,100 +3275,8 @@
 
 
   {#if folderId && !allMailSearch && !isVirtualFolderView}
-    <!-- #448 header: which messages (⌘D, the main control), then how they are
-         grouped (⌘⇧D, a quiet link). Extra filters and the help card follow. -->
-    <div class="border-b border-border px-4 pb-2 pt-3" aria-label={$_('messageList.quickFilters')}>
-      <div class="flex gap-1 rounded-[10px] p-0.5 ring-1 ring-inset ring-border" role="group" aria-label={withShortcut($_('listHeader.show'), 'list.triageCycle')} data-list-view-bar>
-        {#each triageSegments as segment (segment.value)}
-          <button
-            type="button"
-            class="min-w-0 flex-auto truncate rounded-[7px] px-1.5 py-1.5 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring {segment.active ? 'bg-foreground/10 font-semibold text-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}"
-            aria-pressed={segment.active}
-            title={withShortcut(segment.count ? `${segment.label} · ${segment.count}` : segment.label, segment.shortcut)}
-            aria-label={segment.count ? `${segment.label}, ${segment.count}` : segment.label}
-            onclick={() => chooseView(segment.value)}
-          >{segment.label}{#if segment.count}<span class="ml-1.5 text-[11px] font-normal tabular-nums opacity-75" data-view-count={segment.value} aria-hidden="true">{segment.count}</span>{/if}</button>
-        {/each}
-      </div>
-      <div class="mt-1.5 flex h-6 min-w-0 items-center gap-2">
-        <button
-          type="button"
-          class="inline-flex min-w-0 items-center gap-1.5 rounded text-xs text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          data-list-grouping
-          data-native-action="list.group"
-          title={withShortcut($_('listHeader.groupingHint'), 'list.groupToggle')}
-          aria-label={`${$_('listHeader.grouping')}: ${inboxDisplayLabel}`}
-          onclick={toggleGrouping}
-        >
-          <Icon icon={grouping.mode === 'categories' ? 'lucide:users-round' : 'lucide:calendar'} class="h-3.5 w-3.5 shrink-0" />
-          <span class="truncate">{inboxDisplayLabel}</span>
-          <Icon icon="lucide:chevron-down" class="h-3.5 w-3.5 shrink-0" />
-        </button>
-        {#if extraFilterActive}
-          <span class="inline-flex h-6 items-center rounded-md bg-primary/15 pl-2 text-xs text-primary">
-            {filterLabel}
-            <button
-              type="button"
-              class="rounded-md p-0.5 hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              aria-label={$_('messageList.clearFilter')}
-              title={$_('messageList.clearFilter')}
-              onclick={() => setFilter('')}
-            ><Icon icon="lucide:x" class="h-3.5 w-3.5" /></button>
-          </span>
-        {/if}
-        <div class="-mr-1 ml-auto flex shrink-0 items-center gap-0.5">
-          <DropdownMenu.Root>
-            <DropdownMenu.Trigger
-              class="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring {extraFilterActive ? 'text-primary' : ''}"
-              data-native-action="list.filters"
-              aria-label={$_('listHeader.moreFilters')}
-              title={$_('listHeader.moreFilters')}
-            ><Icon icon="lucide:list-filter" class="h-4 w-4" /></DropdownMenu.Trigger>
-            <DropdownMenu.Portal>
-              <DropdownMenu.Content side="bottom" align="end" sideOffset={4} class="z-50 min-w-[180px] rounded-md border bg-popover p-1 text-popover-foreground shadow-md">
-                {#each extraFilterOptions as opt (opt.value)}
-                  <DropdownMenu.Item
-                    onSelect={() => setFilter(filterMode === opt.value ? '' : opt.value)}
-                    class="relative flex cursor-default select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none focus:bg-accent focus:text-accent-foreground"
-                  >
-                    <Icon icon="lucide:check" class="mr-2 h-4 w-4 {filterMode === opt.value ? '' : 'invisible'}" />
-                    {opt.label}
-                  </DropdownMenu.Item>
-                {/each}
-              </DropdownMenu.Content>
-            </DropdownMenu.Portal>
-          </DropdownMenu.Root>
-          <DropdownMenu.Root>
-            <DropdownMenu.Trigger
-              class="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              aria-label={$_('listHeader.help')}
-              title={$_('listHeader.help')}
-            ><Icon icon="lucide:info" class="h-4 w-4" /></DropdownMenu.Trigger>
-            <DropdownMenu.Portal>
-              <DropdownMenu.Content side="bottom" align="end" sideOffset={4} class="z-50 w-[300px] space-y-2 rounded-md border bg-popover p-3 text-xs text-popover-foreground shadow-md">
-                <p class="text-sm font-semibold">{$_('listHeader.show')}</p>
-                {#each triageSegments as segment (segment.value)}
-                  <p class="flex justify-between gap-2"><span>{segment.label}</span><kbd class="text-muted-foreground">{formatShortcut(segment.shortcut)}</kbd></p>
-                {/each}
-                <p class="flex justify-between gap-2 text-muted-foreground"><span>{$_('listHeader.cycle')}</span><kbd>{formatShortcut('list.triageCycle')}</kbd></p>
-                <div class="h-px bg-border"></div>
-                <p class="text-sm font-semibold">{$_('listHeader.grouping')}</p>
-                {#each inboxDisplayOptions as option (option.id)}
-                  <p><span class="font-medium">{option.label}</span> – <span class="text-muted-foreground">{option.description}</span></p>
-                {/each}
-                <p class="flex justify-between gap-2 text-muted-foreground"><span>{$_('listHeader.switch')}</span><kbd>{formatShortcut('list.groupToggle')}</kbd></p>
-                <div class="h-px bg-border"></div>
-                <p class="text-muted-foreground">{$_('listHeader.appliesEverywhere')}</p>
-              </DropdownMenu.Content>
-            </DropdownMenu.Portal>
-          </DropdownMenu.Root>
-        </div>
-      </div>
-    </div>
+    <ListViewBar {filterMode} counts={viewCounts} groupingMode={grouping.mode} onView={chooseView} onFilter={setFilter} onToggleGrouping={toggleGrouping} />
   {/if}
-
-
-  <!-- Active filter chip (top-tab Unread already has a selected tab) -->
 
   <!-- Empty Trash bar (only shown when viewing trash folder with messages, not in search mode) -->
   {#if (!allMailSearch && folderType === 'trash') && totalCount > 0 && !isSearchMode}

@@ -25,12 +25,14 @@ test('stored choices survive; the removed priority mode becomes by day', () => {
 
 test('the header: a segmented view bar, a quiet grouping link, no folder-name chevron', async () => {
   const list = await read('../src/lib/components/list/MessageList.svelte')
-  assert.match(list, /data-list-view-bar/)
-  assert.match(list, /data-list-grouping/)
-  assert.doesNotMatch(list, /showInboxDisplayPicker/, 'the Saapuneet chevron dialog is gone')
+  const bar = await read('../src/lib/components/list/ListViewBar.svelte')
+  assert.match(list, /<ListViewBar /)
+  assert.match(bar, /data-list-view-bar/)
+  assert.match(bar, /data-list-grouping/)
+  assert.doesNotMatch(list + bar, /showInboxDisplayPicker/, 'the Saapuneet chevron dialog is gone')
   const state = await read('../src/lib/components/list/inboxGrouping.svelte.ts')
   const groups = await read('../src/lib/components/list/inboxGroups.ts')
-  assert.doesNotMatch(list + state + groups, /mode === 'priority'/i)
+  assert.doesNotMatch(list + bar + state + groups, /mode === 'priority'/i)
   // Grouping is not limited to Saapuneet or to the unfiltered list.
   const line = list.split('\n').find(l => l.includes('const canUseInboxDisplay'))
   assert.doesNotMatch(line, /folderType === 'inbox'/)
