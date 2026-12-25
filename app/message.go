@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"github.com/ollisulopuisto/postilaatikko/internal/account"
 	"github.com/ollisulopuisto/postilaatikko/internal/alwayson"
 	"os"
 	"strconv"
@@ -598,12 +599,14 @@ func (a *App) resolveThreadFolder(folderID string) (*folder.Folder, error) {
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	for _, account := range accounts {
-		folders, err := a.mailboxService.folders(ctx, account.ID)
-		if err != nil {
-			return nil, fmt.Errorf("load folder catalog for account %s: %w", account.ID, err)
+	catalogs := askPerAccount(accounts, func(item *account.Account) ([]*folder.Folder, error) {
+		return a.mailboxService.folders(ctx, item.ID)
+	})
+	for i, folders := range catalogs {
+		if folders.err != nil {
+			return nil, fmt.Errorf("load folder catalog for account %s: %w", accounts[i].ID, folders.err)
 		}
-		for _, item := range folders {
+		for _, item := range folders.value {
 			if item.ID == folderID {
 				return item, nil
 			}

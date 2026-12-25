@@ -70,6 +70,9 @@ func virtualFolderRefreshError(virtualFolderID string, errorsByFolder map[string
 // RefreshViewHeaders is nonblocking and coalesced. Opening a folder never clears
 // its cache or cancels a manual sync. Metadata events update the visible list.
 func (a *App) RefreshViewHeaders(accountID, folderID string) error {
+	if a.remoteServiceMode {
+		return nil // the helper keeps its mail up to date and tells when it changes
+	}
 	if accountID == "virtual" {
 		return a.refreshVirtualFolderHeadersInBackground(folderID)
 	}
