@@ -59,7 +59,6 @@
   import { viewDependsOnLater, viewHoldsFolder, type FolderRef, type OpenView } from './viewScope'
   import { conversationsKnown, distinctConversations, distinctMailIds, distinctMailRefs, mailIds, mailRefs, unreadAmong } from './rowMails'
   import { selectionActions } from './selectionActions'
-  import { sortSearchRows, type SearchOrder } from './searchRows'
   import { virtualFoldersStore } from '$lib/stores/virtualFolders.svelte'
   import { laterQueue as replyLaterQueue } from '$lib/stores/later.svelte'
   import { laterQueue as readLaterQueue, undoLaterChange } from '$lib/stores/later.svelte'
@@ -68,7 +67,7 @@
   import { captureAutoSelectNext, findAutoSelectNext, openConversationAffected, threadIdsForMessageIds } from './autoSelectNext'
   import { applyReadDelta } from './readCounts'
   import { serverSearchResultIdentity } from './serverSearchResults'
-  import { SearchResults } from './searchResults.svelte'
+  import { LocalSearch, type SearchPage } from './localSearch.svelte'
   import { ServerSearch } from './serverSearch.svelte'
   import { publishUndoOperationCompleted, publishUndoOperationCreated, UNDO_OPERATION_COMPLETED_EVENT, UNDO_OPERATION_CREATED_EVENT, type UndoOperationCreatedDetail } from './undoMutationEvents'
   import { runMessageMutation } from './mutationInFlight'
@@ -152,7 +151,6 @@
     return !!view && folderDependencies(hidden, [view], []).views.length > 0
   })
   let virtualCacheRefreshedAt = $state<Date | null>(null)
-  let virtualQueryCursor = $state('')
   const providers = new ProviderSearch()
   let loading = $state(false)
   let moveMutationInFlight = $state(false)
@@ -265,13 +263,11 @@
   let personFiles = $state<PersonAttachments | undefined>()
   let personFileMessage = $state('')
   let beforePerson: { row: string | null; thread: string | null; scrollTop: number } | null = null
-  let searchSort = $state<SearchOrder>('newest')
-  let searchTypedAt = 0
   let showSearch = $state(false)
   let searchQuery = $state('')
-  const local = new SearchResults()
-  let searchOffset = $state(0)
-  let localSearchGeneration = 0
+  const local = new LocalSearch(PAGE_SIZE, askLocalSearch, rows => folderRows.withoutRemoved(rows), rows => {
+    if (!filesShown) focusConversation((person && rows.find(row => isOpenRow(row))) || rows[0])
+  })
   let searchDebounceTimer: ReturnType<typeof setTimeout> | null = null
 
   // Filter state
@@ -627,7 +623,7 @@
     filterViaTriage = !!triageFilter
     loadGeneration++ // Invalidate any in-flight loads from the previous folder (#200)
     offset = 0
-    providers.warnings = ''; virtualCursor = ''; providers.issues = ''; virtualQueryCursor = ''
+    providers.warnings = ''; virtualCursor = ''; providers.issues = ''
     virtualCacheRefreshedAt = null
     providers.cancel()
     checkedThreadIds = new Set()
@@ -635,13 +631,9 @@
     // Clear search state when folder changes
     allMailSearch = false
     person = null; beforePerson = null
-    localSearchGeneration++
-    local.busy = false
     showSearch = false
     searchQuery = ''
-    local.rows = []
-    local.total = 0
-    searchOffset = 0
+    local.clear()
     searchSource = preferServerSearch ? 'server' : 'local'
     server.clear()
     // Show only this folder's own small, session-only header cache while its
@@ -1101,10 +1093,9 @@
   // Handle search input with debounce
   function handleSearchInput() {
     releaseFrozenOrder()
-    searchTypedAt = performance.now()
     checkedThreadIds = new Set()
     selectedThreadId = null
-    localSearchGeneration++
+    local.supersede()
     server.supersede()
     providers.cancel()
     onSearchQueryChange?.(searchQuery)
@@ -1112,13 +1103,8 @@
 
     if (!searchQuery.trim()) {
       // Clear search immediately if query is empty
-      local.rows = []
-      local.total = 0
-      virtualQueryCursor = ''
       searchSource = !allMailSearch && preferServerSearch ? 'server' : 'local'
-      localSearchGeneration += 1
-      local.busy = false
-      local.error = null
+      local.clear()
       server.clear()
       return
     }
@@ -1129,138 +1115,51 @@
       if (searchSource === 'server') {
         performServerSearch()
       } else {
-        void performSearch()
+        performSearch()
       }
     }, 300)
   }
 
-  const searchedByProviders = (query: string) => ({
-    query, accountIds: allMailSearch && searchAccountScope ? [searchAccountScope] : [], virtualFolderId: allMailSearch ? '' : folderId!, filter: filterMode, limit: PAGE_SIZE,
-  })
-
-  // Perform the actual search
-  async function performSearch(preserveSelection: boolean = false) {
-    const query = searchQuery.trim()
-    if (!query) {
-      local.rows = []
-      local.total = 0
-      searchOffset = 0
-      return
+  /** A page from whatever the open view searches when the mail server is not asked. */
+  async function askLocalSearch(query: string, offset: number, cursor: string): Promise<SearchPage | null> {
+    if (person) {
+      const asked = person
+      const page = await GetPersonThreads(asked.email, offset, PAGE_SIZE)
+      return { rows: personRows(page.conversations || [], asked, sentToLabel), total: page.total }
     }
-
-    local.busy = true
-    local.error = null
-    searchOffset = 0  // Reset offset for new search
-    const generation = ++localSearchGeneration
-    const started = performance.now()
-
-    try {
-      let results: any[] = []
-      let count = 0
-
-      if (person) {
-        const page = await GetPersonThreads(person.email, 0, PAGE_SIZE)
-        if (generation !== localSearchGeneration || !person) return
-        results = personRows(page.conversations || [], person, sentToLabel)
-        count = page.total
-      } else if (allMailSearch || isVirtualFolderView) {
-        const response = await providers.page(searchedByProviders(query))
-        results = response.conversations || []
-        if (generation !== localSearchGeneration || query !== searchQuery.trim()) return
-        virtualQueryCursor = response.cursor || ''
-        count = results.length + (virtualQueryCursor ? 1 : 0)
-        providers.report(response)
-
-      } else if (isUnifiedView) {
-        ;[results, count] = await Promise.all([
-          SearchUnifiedFolder(folderId!, query, 0, PAGE_SIZE, filterMode),
-          GetSearchCountUnifiedFolder(folderId!, query, filterMode),
-        ])
-      } else if (accountId && folderId) {
-        ;[results, count] = await Promise.all([
-          SearchConversations(accountId, folderId, query, 0, PAGE_SIZE, filterMode),
-          GetSearchCount(accountId, folderId, query, filterMode),
-        ])
-      }
-
-      if (generation !== localSearchGeneration || query !== searchQuery.trim() || searchSource !== 'local') {
-        return
-      }
-      const received = results || []
-      results = folderRows.withoutRemoved(received)
-      count = Math.max(results.length, count - (received.length - results.length))
-      local.rows = sortSearchRows(results, searchSort)
-      if (import.meta.env.DEV && allMailSearch) console.debug('[search timing]', {phase: 'list-first-page', query, requestMs: Math.round(performance.now() - started), inputToResultsMs: Math.round(performance.now() - searchTypedAt), count: local.rows.length})
-      local.total = count
-      // A list action chooses its own successor. Ordinary local searches
-      // retain the existing keyboard-navigation anchor behavior.
-      if (!preserveSelection && !filesShown && local.rows.length > 0) {
-        focusConversation((person && local.rows.find(row => isOpenRow(row))) || local.rows[0])
-      }
-    } catch (err) {
-      if (generation !== localSearchGeneration || query !== searchQuery.trim() || searchSource !== 'local') {
-        return
-      }
-      if (isExpectedSearchCancellation(err)) return
-      console.error('Search failed:', err)
-      local.error = loadFailureKind(err)
-    } finally {
-      if (generation === localSearchGeneration) local.busy = false
+    if (allMailSearch || isVirtualFolderView) {
+      if (offset > 0 && !cursor) return null
+      const response = await providers.page({
+        query, accountIds: allMailSearch && searchAccountScope ? [searchAccountScope] : [], virtualFolderId: allMailSearch ? '' : folderId!, filter: filterMode, limit: PAGE_SIZE,
+      }, cursor)
+      return { rows: response.conversations || [], cursor: response.cursor || '', shown: () => providers.report(response) }
     }
+    if (isUnifiedView) {
+      const rows = SearchUnifiedFolder(folderId!, query, offset, PAGE_SIZE, filterMode)
+      if (offset > 0) return { rows: await rows || [] }
+      const [first, total] = await Promise.all([rows, GetSearchCountUnifiedFolder(folderId!, query, filterMode)])
+      return { rows: first || [], total }
+    }
+    if (!accountId || !folderId) return null
+    const rows = SearchConversations(accountId, folderId, query, offset, PAGE_SIZE, filterMode)
+    if (offset > 0) return { rows: await rows || [] }
+    const [first, total] = await Promise.all([rows, GetSearchCount(accountId, folderId, query, filterMode)])
+    return { rows: first || [], total }
   }
 
-  // Load more search results (pagination)
-  async function loadMoreSearchResults() {
+  function performSearch(keepSelection = false) {
+    const query = searchQuery.trim()
+    if (query) void local.run(query, keepSelection)
+    else local.clear()
+  }
+
+  function loadMoreSearchResults() {
     const query = searchQuery.trim()
     if (!query || local.busy) return
-
-    // Cancel any pending search debounce to prevent race conditions
-    if (searchDebounceTimer) {
-      clearTimeout(searchDebounceTimer)
-      searchDebounceTimer = null
-    }
-
-    local.busy = true
-    const generation = ++localSearchGeneration
-    const newOffset = searchOffset + PAGE_SIZE
-
-    try {
-      let results: any[] = []
-      if (person) {
-        const page = await GetPersonThreads(person.email, newOffset, PAGE_SIZE)
-        if (generation !== localSearchGeneration || !person) return
-        results = personRows(page.conversations || [], person, sentToLabel)
-        // An empty page ends the list even if mail left it meanwhile.
-        local.total = results.length ? page.total : local.rows.length
-      } else if (allMailSearch || isVirtualFolderView) {
-        if (!virtualQueryCursor) return
-        const response = await providers.page(searchedByProviders(query), virtualQueryCursor)
-        if (generation !== localSearchGeneration || query !== searchQuery.trim()) return
-        results = response.conversations || []
-        virtualQueryCursor = response.cursor || ''
-        providers.report(response)
-      } else if (isUnifiedView) {
-        results = await SearchUnifiedFolder(folderId!, query, newOffset, PAGE_SIZE, filterMode)
-      } else if (accountId && folderId) {
-        results = await SearchConversations(accountId, folderId, query, newOffset, PAGE_SIZE, filterMode)
-      }
-
-      if (generation !== localSearchGeneration || query !== searchQuery.trim()) return
-      results = folderRows.withoutRemoved(results || [])
-      if (results.length > 0) {
-        const seen = new Set(local.rows.map(item => `${item.accountId}:${item.threadId}`))
-        local.rows = sortSearchRows([...local.rows, ...results.filter(item => !seen.has(`${item.accountId}:${item.threadId}`))], searchSort)
-        searchOffset = newOffset
-      }
-      if (!person && (allMailSearch || isVirtualFolderView)) local.total = local.rows.length + (virtualQueryCursor ? 1 : 0)
-    } catch (err) {
-      if (generation !== localSearchGeneration || query !== searchQuery.trim()) return
-      if (isExpectedSearchCancellation(err)) return
-      console.error('Load more search results failed:', err)
-      local.error = loadFailureKind(err)
-    } finally {
-      if (generation === localSearchGeneration) local.busy = false
-    }
+    // The search that is still to come would replace the page.
+    if (searchDebounceTimer) clearTimeout(searchDebounceTimer)
+    searchDebounceTimer = null
+    void local.more(query)
   }
 
   // Clear search and return to normal view
@@ -1268,17 +1167,13 @@
     releaseFrozenOrder()
     allMailSearch = false
     person = null
-    providers.issues = ''; virtualQueryCursor = ''
+    providers.issues = ''
     providers.cancel()
     searchQuery = ''
     onSearchQueryChange?.('')
-    local.rows = []
-    local.total = 0
-    searchOffset = 0
     showSearch = false
     searchSource = preferServerSearch ? 'server' : 'local'
-    localSearchGeneration += 1
-    local.busy = false
+    local.clear()
     server.clear()
     if (searchDebounceTimer) clearTimeout(searchDebounceTimer)
   }
@@ -1308,7 +1203,7 @@
   }
 
   function startServerSearch() {
-    if (allMailSearch) { void performSearch(); return }
+    if (allMailSearch) { performSearch(); return }
     if (!searchQuery.trim()) return
     if (isUnifiedView && folderId !== 'inbox') {
       toasts.error('Server search is currently available for unified Inbox only')
@@ -1319,8 +1214,7 @@
     // or replaces it with the authoritative reply.
     if (searchSource !== 'server') {
       searchSource = 'server'
-      localSearchGeneration += 1
-      local.busy = false
+      local.stop()
       loadGeneration += 1
       loading = false
     }
@@ -1338,7 +1232,7 @@
       performServerSearch()
       return
     }
-    void performSearch(true)
+    performSearch(true)
   }
 
   function performServerSearch(all = false) {
@@ -1740,7 +1634,7 @@
     onFilterChange?.(mode)
     filterViaTriage = false
     loadGeneration++
-    virtualCursor = ''; virtualQueryCursor = ''; providers.issues = ''
+    virtualCursor = ''; local.cursor = ''; providers.issues = ''
     folderRows.show([])
     checkedThreadIds = new Set()
     offset = 0
@@ -1749,7 +1643,6 @@
       // App-local queue membership cannot be expressed in IMAP SEARCH. Use the
       // local, filter-aware search path while a quick filter is active.
       if (mode && searchSource === 'server') switchToLocalSearch()
-      searchOffset = 0
       refreshActiveSearch()
       return
     }
@@ -1990,10 +1883,10 @@
     filterMode = ''
     checkedThreadIds = new Set()
     selectedThreadId = null
-    local.rows = []; local.total = 0; virtualQueryCursor = ''
+    local.clear()
     handleSearchInput()
     if (searchDebounceTimer) clearTimeout(searchDebounceTimer)
-    void performSearch()
+    performSearch()
     if (!withPerson) setTimeout(() => searchInputRef?.focus(), 0)
   }
 
@@ -2007,7 +1900,7 @@
     if (showSearch) clearSearch()
     beforePerson = back
     personReload = personReload || wasLoading
-    searchSort = 'newest'
+    local.order = 'newest'
     startAllMailSearch(next.email, next)
     if (listContainerRef) listContainerRef.scrollTop = 0
   }
@@ -2506,12 +2399,12 @@
         <input bind:this={searchInputRef} bind:value={searchQuery} oninput={handleSearchInput} onkeydown={handleSearchKeydown} type="search" aria-label={$_('searchUI.searchMessages')} placeholder={$_('searchUI.searchMessagesPlaceholder')} class="min-w-[7rem] flex-1 bg-transparent px-1 py-1 text-sm focus:outline-none" />
         <button type="button" class="shrink-0 rounded px-1.5 py-0.5 text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label={$_('searchUI.closeSearch')} onclick={clearSearch}>×</button>
       </div>
-      <span role="status" class="text-xs text-muted-foreground" data-search-status>{local.busy || server.busy ? $_('searchUI.searching') : !searchQuery.trim() ? '' : allMailSearch && virtualQueryCursor ? `${local.rows.length}+` : $_('searchUI.resultCount', { values: { count: allMailSearch ? local.rows.length : activeCount } })}</span>
+      <span role="status" class="text-xs text-muted-foreground" data-search-status>{local.busy || server.busy ? $_('searchUI.searching') : !searchQuery.trim() ? '' : allMailSearch && local.cursor ? `${local.rows.length}+` : $_('searchUI.resultCount', { values: { count: allMailSearch ? local.rows.length : activeCount } })}</span>
       <button type="button" data-native-action="list.refresh" class="sr-only" onclick={refreshActiveSearch}>{$_('searchUI.refresh')}</button>
       {#if allMailSearch || isVirtualFolderView || (searchSource === 'server' && preferServerSearch)}<SearchOperators compact limited={!allMailSearch} onInsert={insertSearchOperator} />{/if}
       {#if !allMailSearch && preferServerSearch && !isVirtualFolderView && !(isUnifiedView && folderId !== 'inbox')}
         {#if searchSource === 'server'}
-          <button type="button" class="text-xs text-primary hover:underline" onclick={() => { switchToLocalSearch(); void performSearch() }}>{$_('searchUI.searchLocalInstead')}</button>
+          <button type="button" class="text-xs text-primary hover:underline" onclick={() => { switchToLocalSearch(); performSearch() }}>{$_('searchUI.searchLocalInstead')}</button>
         {:else}
           <button type="button" class="text-xs text-primary hover:underline" onclick={startServerSearch}>{$_('searchUI.searchServerToo')}</button>
         {/if}
@@ -2519,7 +2412,7 @@
       {#if allMailSearch && searchQuery.trim()}
         <div class="flex flex-wrap items-center gap-2 text-xs">
           <button type="button" data-native-action="list.saveSearch" class="rounded border border-border px-3 py-2 text-sm disabled:opacity-50" disabled={!searchQuery.trim() || !!filterMode} title={filterMode ? $_('searchUI.clearFiltersHint') : $_('searchUI.saveFolder')} onclick={() => virtualFoldersStore.requestSaveSearch(searchQuery.trim(), null, searchAccountScope || null)}>{$_('searchUI.save')}</button>
-          <label class="flex items-center gap-1 text-muted-foreground">{$_('searchUI.sortLoaded')} <select bind:value={searchSort} onchange={() => local.rows = sortSearchRows(local.rows, searchSort)} class="rounded border border-border bg-background p-1"><option value="newest">{$_('searchUI.newest')}</option><option value="oldest">{$_('searchUI.oldestLoaded')}</option></select></label>
+          <label class="flex items-center gap-1 text-muted-foreground">{$_('searchUI.sortLoaded')} <select bind:value={local.order} onchange={() => local.arrange()} class="rounded border border-border bg-background p-1"><option value="newest">{$_('searchUI.newest')}</option><option value="oldest">{$_('searchUI.oldestLoaded')}</option></select></label>
         </div>
       {/if}
     </section>
@@ -2832,7 +2725,7 @@
           {:else}
             <p>{$_('messageList.noResults', { values: { query: searchQuery } })}</p>
           {/if}
-          {#if virtualQueryCursor}
+          {#if local.cursor}
             <button class="mt-3 rounded px-3 py-2 text-sm text-primary hover:underline" disabled={local.busy} onclick={() => loadMoreSearchResults()}>
               {local.busy ? $_('common.loading') : $_('messageList.loadMore', {values:{remaining:1}})}
             </button>

@@ -152,15 +152,14 @@ test('the single Search close control runs one reset and restores normal-list st
   assert.equal((toggleSearch.match(/clearSearch\(\)/g) ?? []).length, 1)
 
   const { outputText } = ts.transpileModule(`
-    let allMailSearch = true, virtualQueryCursor = ''
+    let allMailSearch = true
     const releaseFrozenOrder = () => {}
     const providers = { issues: 'one account is away', cancel() { providers.cancelled = true } }
     let searchQuery = 'needle'
-    const local = { rows: ['local-result'], total: 1, busy: true }
-    let searchOffset = 50
+    let localCleared = 0
+    const local = { clear() { localCleared += 1 } }
     let showSearch = true
     let searchSource = 'server'
-    let localSearchGeneration = 4
     let searchDebounceTimer = null
     const onSearchQueryChange = () => {}
     let serverCleared = 0
@@ -170,8 +169,7 @@ test('the single Search close control runs one reset and restores normal-list st
     ${toggleSearch}
     function state() {
       return {
-        searchQuery, local, searchOffset, showSearch,
-        searchSource, localSearchGeneration, serverCleared,
+        searchQuery, showSearch, searchSource, localCleared, serverCleared,
         issues: providers.issues, providersCancelled: providers.cancelled,
       }
     }
@@ -184,11 +182,9 @@ test('the single Search close control runs one reset and restores normal-list st
   harness.toggleSearch()
   assert.deepEqual(harness.state(), {
     searchQuery: '',
-    local: { rows: [], total: 0, busy: false },
-    searchOffset: 0,
     showSearch: false,
     searchSource: 'local',
-    localSearchGeneration: 5,
+    localCleared: 1,
     serverCleared: 1,
     issues: '',
     providersCancelled: true,
