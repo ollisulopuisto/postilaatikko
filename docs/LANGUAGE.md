@@ -295,7 +295,7 @@ For each extension you want to translate (you can do one at a time — extension
 
    **No changes needed to** `frontend/src/lib/i18n/index.ts` for extension locales. The core's `initI18n()` uses Vite's `import.meta.glob` to auto-discover every extension's `i18n/index.ts` at build time and call `registerExtensionI18n()`. You only edit the extension's own `index.ts`.
 
-4. **Verify in the running app**: enable the extension in Settings → Extensions, switch the app language, and confirm the extension's UI renders in your language.
+4. **Verify in the running app**: enable the extension in Settings → General, switch the app language, and confirm the extension's UI renders in your language.
 
 ### What if you translate the core but skip an extension
 
@@ -326,7 +326,8 @@ Each directory you find is an extension whose UI can be translated.
 | `toast` | Toast notification messages (clean translated messages without raw error details) |
 | `responsive` | Responsive layout labels (back, folders) |
 | `settings` | Settings dialog tabs and titles |
-| `settingsAbout` | About tab in settings |
+| `settingsAbout` | About dialog |
+| `settingsPanes` | The panes of the Settings window |
 | `settingsAccounts` | Accounts tab in settings |
 | `settingsGeneral` | General settings tab (theme, density, read receipts) |
 | `editor` | TipTap editor toolbar labels |

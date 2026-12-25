@@ -2,9 +2,6 @@
   import { onMount } from 'svelte'
   import Icon from '@iconify/svelte'
   import { Button } from '$lib/components/ui/button'
-  import { Label } from '$lib/components/ui/label'
-  import Switch from '$lib/components/ui/switch/Switch.svelte'
-  import ConfirmDialog from '$lib/components/ui/confirm-dialog/ConfirmDialog.svelte'
   import { addToast } from '$lib/stores/toast'
   import { _ } from '$lib/i18n'
   import { refreshImageAllowlist } from '$lib/stores/imageAllowlist.svelte'
@@ -16,16 +13,6 @@
     RemoveImageAllowlist,
   } from '../../../../wailsjs/go/app/App'
 
-  interface Props {
-    alwaysLoadImages: boolean
-    onAlwaysLoadImagesChange: (value: boolean) => void
-  }
-
-  let {
-    alwaysLoadImages = $bindable(),
-    onAlwaysLoadImagesChange,
-  }: Props = $props()
-
   // State
   let entries = $state<settings.AllowlistEntry[]>([])
   let loading = $state(true)
@@ -35,20 +22,10 @@
   let removingId = $state<number | null>(null)
   let addressesCollapsed = $state(false)
   let domainsCollapsed = $state(false)
-  let showAlwaysLoadImagesConfirm = $state(false)
 
   // Derived
   let addresses = $derived(entries.filter(e => e.type === 'sender'))
   let domains = $derived(entries.filter(e => e.type === 'domain'))
-
-  function handleAlwaysLoadImagesChange(value: boolean) {
-    if (value) {
-      showAlwaysLoadImagesConfirm = true
-      return
-    }
-    alwaysLoadImages = false
-    onAlwaysLoadImagesChange?.(false)
-  }
 
   async function loadData() {
     loading = true
@@ -105,30 +82,8 @@
   <div class="flex items-center justify-center py-8">
     <Icon icon="lucide:loader-circle" class="w-6 h-6 animate-spin text-muted-foreground" />
   </div>
-{:else}
+{:else if hasLoaded}
   <div class="space-y-6">
-    <!-- Always Load Remote Images Toggle -->
-    <div class="space-y-2">
-      <div class="flex items-center justify-between gap-3">
-        <div class="space-y-0.5 min-w-0">
-          <Label for="always-load-images">{$_('settingsGeneral.alwaysLoadImages')}</Label>
-          <p class="text-xs text-muted-foreground">
-            {$_('settingsGeneral.alwaysLoadImagesHelp')}
-          </p>
-        </div>
-        <Switch
-          id="always-load-images"
-          class="shrink-0"
-          bind:checked={alwaysLoadImages}
-          onCheckedChange={handleAlwaysLoadImagesChange}
-        />
-      </div>
-    </div>
-
-    {#if hasLoaded}
-    <!-- Divider -->
-    <div class="border-t border-border"></div>
-
     <!-- Addresses Section -->
     <div class="space-y-3">
       <button
@@ -190,16 +145,5 @@
         {/if}
       {/if}
     </div>
-    {/if}
   </div>
 {/if}
-
-<ConfirmDialog
-  bind:open={showAlwaysLoadImagesConfirm}
-  title={$_('settingsGeneral.alwaysLoadImagesWarningTitle')}
-  description={$_('settingsGeneral.alwaysLoadImagesWarningDescription')}
-  confirmLabel={$_('settingsGeneral.disable')}
-  variant="destructive"
-  onConfirm={() => { onAlwaysLoadImagesChange?.(true) }}
-  onCancel={() => { alwaysLoadImages = false }}
-/>

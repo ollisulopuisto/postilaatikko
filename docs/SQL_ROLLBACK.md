@@ -136,7 +136,7 @@ Migrations 31 through 39 ship together in 0.3.0 — no real-world DB will ever s
 
 **OAuth Credentials picker leftover state (inert, not cleaned by the rollback)**:
 
-The v0.3.0 OAuth Credentials picker (Settings → Accounts → OAuth Credentials, plus the equivalent extension settings sections) accumulates state in three places that the rollback SQL doesn't touch. All three are inert under v0.2.5 — the older code doesn't read them — so leaving them in place is safe. They're listed here in case you want a fully clean state, or are doing a re-upgrade and want to start fresh:
+The v0.3.0 OAuth Credentials picker (Settings → Accounts → Google and Microsoft credentials, plus the equivalent extension settings sections) accumulates state in three places that the rollback SQL doesn't touch. All three are inert under v0.2.5 — the older code doesn't read them — so leaving them in place is safe. They're listed here in case you want a fully clean state, or are doing a re-upgrade and want to start fresh:
 
 - The `user_oauth_clients` table (on-demand, created when the user first saves a Custom client_id+secret). The table itself stays; rows stay. v0.2.5 doesn't read it. On re-upgrade to v0.3.0, the saved values become active again.
 - The `user_oauth_slot_aliases` table (on-demand, created when the user first picks the "Eterno Mail - <provider>" alias option). Same treatment.

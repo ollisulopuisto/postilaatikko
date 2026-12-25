@@ -12,7 +12,7 @@ postilaatikko-helper setup --address HOST
 
 `HOST` is the name or IP address your desktops use to reach that computer; add `:PORT` to use a port other than 8029. `setup` creates the mailbox database, the helper identity and a self-signed certificate for the mailbox API, installs and starts the per-user background service (systemd on Linux, launchd on macOS), and prints a one-time pairing code. On Linux it also tries to enable lingering so the service runs without a login session; if that needs an administrator it prints the single `sudo loginctl enable-linger` command to run.
 
-In Postilaatikko open **Settings → General → Mailbox service → Pair with a helper on another computer**, paste the code and choose **Pair**. The desktop pins the helper's certificate, proves it knows the code over that TLS connection, verifies the helper's reply and stores the resulting device grant in the OS keychain. Then add mail accounts in **Settings → Accounts** as usual: they are created on the helper.
+In Postilaatikko open **Settings → Accounts → Mail comes from → Change… → Pair with a helper on another computer**, paste the code and choose **Pair**. The desktop pins the helper's certificate, proves it knows the code over that TLS connection, verifies the helper's reply and stores the resulting device grant in the OS keychain. Then add mail accounts in **Settings → Accounts** as usual: they are created on the helper.
 
 - A code works once and expires after 15 minutes. Five wrong attempts delete it. Run `postilaatikko-helper pair-code` for a new code, for example for a second desktop.
 - The helper prints each pairing (`Paired: <device> …`). `postilaatikko-helper api-client list` shows paired devices and `api-client revoke --client ID` removes one.
@@ -49,7 +49,7 @@ The command prints a one-time bearer token and a client ID. Transfer the token t
 
 ## Connect and revoke
 
-In Postilaatikko, open **Settings → General → Mailbox service**, enter the helper's HTTPS URL (for example `https://mail.example.net:8029`) and the one-time token, then connect. The desktop checks the helper's API version and required read capabilities before saving the connection. It uses the platform's normal TLS certificate and hostname validation.
+In Postilaatikko, open **Settings → Accounts → Mail comes from → Change…**, enter the helper's HTTPS URL (for example `https://mail.example.net:8029`) and the one-time token, then connect. The desktop checks the helper's API version and required read capabilities before saving the connection. It uses the platform's normal TLS certificate and hostname validation.
 
 Disconnecting removes the local keychain token and restores the default localhost endpoint. It does not revoke the grant on the helper. To revoke it, use the client ID from creation:
 

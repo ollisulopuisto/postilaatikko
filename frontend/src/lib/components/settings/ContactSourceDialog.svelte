@@ -675,7 +675,7 @@
           </div>
 
           <!-- Writable toggle moved out of the source-edit dialog into the
-               Contacts extension settings (Settings → Extensions → Contacts
+               Contacts extension settings (Settings → General → Contacts
                → Write Access) for symmetric Enable/Disable + OAuth-consent
                handling across all source types. -->
         {/if}
@@ -710,7 +710,7 @@
           </div>
 
           <!-- Writable toggle lives in the Contacts extension settings now
-               (Settings → Extensions → Contacts → Write Access). Same UI
+               (Settings → General → Contacts → Write Access). Same UI
                handles both enable (CardDAV: flag flip; Google/MS: OAuth
                consent) and disable for all source types. -->
 
