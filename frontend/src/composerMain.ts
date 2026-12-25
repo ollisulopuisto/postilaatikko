@@ -1,3 +1,4 @@
+import { installWindowPolicy } from './lib/windowPolicy'
 import { installNativeMenu } from './lib/nativeMenu'
 import './app.css'
 import { initI18n } from './lib/i18n'
@@ -10,6 +11,7 @@ import { insertClipboardTextAtFocus } from './lib/nativePaste'
 // Initialize i18n and wait for locale to load before mounting
 // ($_ throws if called before the locale is ready)
 async function bootstrap() {
+  installWindowPolicy()
   await waitForRuntime()
   EventsOn('native:paste-text', (text: string) => insertClipboardTextAtFocus(text))
   EventsOn('native:paste-requested', async () => {

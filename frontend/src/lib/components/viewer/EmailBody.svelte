@@ -11,6 +11,9 @@
   import { GetInlineAttachmentsForAccount, AddImageAllowlist, OpenURL, SetAlwaysLoadImages, ResolveLinkViaCloudflareDNS } from '../../../../wailsjs/go/app/App'
   import { linkifyText, isAllowedEmailURL } from '../../utils/emailLinks'
   import { hasBlockedRemoteImages, restoreBlockedImages } from '../../utils/blockedImages'
+  // Only the app's own script may run in the mail's frame, even if a script
+  // ever got past the sanitizer.
+  import { frameScriptNonce } from '../../windowPolicy'
   import { blockRemoteImages, hasRemoteImages as mailHasRemoteImages, placeholdCidImages } from '../../utils/remoteImages'
   import { getCached, setCache, getCacheGeneration } from '../../stores/inlineAttachmentCache'
   import { isImageAllowedSync, refreshImageAllowlist } from '$lib/stores/imageAllowlist.svelte'
@@ -160,11 +163,6 @@
       body pre, body code { font-family: ui-monospace, monospace; }
       pre:not([style]) { background: rgba(127, 127, 127, 0.15); }`
   }
-
-  // Only the app's own script may run in the mail's frame, even if a script
-  // ever got past the sanitizer. One value per component: a new one for each
-  // drawing would make an unchanged mail look changed.
-  const frameScriptNonce = Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('')
 
   function buildIframeContent(html: string, applyDarken: boolean, surface = '#20242b'): string {
     // Conversation (bubble) mode renders the same faithful HTML as
