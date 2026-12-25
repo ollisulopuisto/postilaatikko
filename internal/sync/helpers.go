@@ -277,16 +277,6 @@ func readTagIndices(s string, start int) (int, int, int) {
 	return nameStart, nameEnd, len(s)
 }
 
-// isVoidTag reports whether name is an HTML void (self-closing) element that
-// never wraps text content.
-func isVoidTag(name string) bool {
-	switch name {
-	case "area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr":
-		return true
-	}
-	return false
-}
-
 // convertFolderType converts IMAP folder type to our folder type
 func convertFolderType(t imapPkg.FolderType) folder.Type {
 	switch t {

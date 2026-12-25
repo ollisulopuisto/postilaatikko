@@ -2038,151 +2038,6 @@ func (a *App) gmailTrashOrSpamWithService(messageIDs []string, destFolder *folde
 	return true, operationID, nil
 }
 
-// gmailRemoveLabel removes messages from their current folder (label) on Gmail.
-// This deletes them locally and does IMAP DELETE from source without COPY —
-// effectively removing the label while the message stays in other labels.
-func (a *App) gmailRemoveLabel(messages []*message.Message) error {
-	log := logging.WithComponent("app.gmailRemoveLabel")
-
-	if len(messages) == 0 {
-		return nil
-	}
-
-	// Group by source folder
-	byFolder := make(map[string][]*message.Message)
-	for _, m := range messages {
-		byFolder[m.FolderID] = append(byFolder[m.FolderID], m)
-	}
-
-	// Collect all IDs for local delete
-	ids := make([]string, len(messages))
-	for i, m := range messages {
-		ids[i] = m.ID
-	}
-
-	remoteFolders := make(map[string][]*message.Message)
-	for id, group := range byFolder {
-		remoteFolders[id] = group
-		if a.syncEngine == nil {
-			continue
-		}
-		if _, apiErr := a.syncEngine.GmailClient(a.ctx, group[0].AccountID); apiErr == nil {
-			if err := a.removeFromIMAPFolder(group, id); err != nil {
-				return err
-			}
-			delete(remoteFolders, id)
-		} else if !errors.Is(apiErr, gmail.ErrNotCapable) {
-			return a.gmailMutationError(group[0].AccountID, apiErr)
-		}
-	}
-
-	// Delete from local DB
-	if err := a.messageStore.DeleteBatch(ids); err != nil {
-		return fmt.Errorf("failed to delete messages locally: %w", err)
-	}
-
-	a.emitRuntimeEvent("messages:deleted", ids)
-
-	// Update folder counts
-	go func() {
-		defer recoverPanic("app.actions", "update folder counts after label removal")
-		folderCounts := make(map[string]int)
-		for folderID, msgs := range byFolder {
-			unreadCount, countErr := a.messageStore.CountUnreadByFolder(folderID)
-			if countErr != nil {
-				log.Error().Err(countErr).Str("folderID", folderID).Msg("Failed to count unread messages")
-				continue
-			}
-			folderObj, getErr := a.folderStore.Get(folderID)
-			if getErr != nil || folderObj == nil {
-				continue
-			}
-			newTotalCount := folderObj.TotalCount - len(msgs)
-			if newTotalCount < 0 {
-				newTotalCount = 0
-			}
-			if updateErr := a.folderStore.UpdateCounts(folderID, newTotalCount, unreadCount); updateErr != nil {
-				log.Error().Err(updateErr).Str("folderID", folderID).Msg("Failed to update folder counts")
-				continue
-			}
-			folderCounts[folderID] = unreadCount
-		}
-		if len(folderCounts) > 0 {
-			a.emitRuntimeEvent("folders:countsChanged", folderCounts)
-		}
-	}()
-
-	// IMAP: DELETE from source folders (no COPY — just remove the label)
-	go func() {
-		defer recoverPanic("app.actions", "remove Gmail label on IMAP")
-		for folderID, msgs := range remoteFolders {
-			if err := a.removeFromIMAPFolder(msgs, folderID); err != nil {
-				log.Error().Err(err).Str("folderID", folderID).Msg("Failed to remove messages from IMAP folder")
-			}
-		}
-	}()
-
-	return nil
-}
-
-// removeFromIMAPFolder does SELECT + DELETE by UID on the given folder.
-// Unlike deleteMessagesFromIMAP, this does NOT check HasCopiesInOtherFolders —
-// it unconditionally removes the messages from the folder (removes the Gmail label).
-func (a *App) removeFromIMAPFolder(messages []*message.Message, folderID string) error {
-	if len(messages) == 0 {
-		return nil
-	}
-	if a.syncEngine != nil {
-		if c, apiErr := a.syncEngine.GmailClient(a.ctx, messages[0].AccountID); apiErr == nil {
-			source, err := a.folderStore.Get(folderID)
-			if err != nil || source == nil {
-				return fmt.Errorf("source folder missing")
-			}
-			label, err := a.syncEngine.GmailLabelID(a.ctx, c, source)
-			if err != nil {
-				return err
-			}
-			if label == "" {
-				return fmt.Errorf("cannot remove this synthetic Gmail folder label")
-			}
-			ids, err := a.gmailIDs(a.ctx, c, messages)
-			if err != nil {
-				return err
-			}
-			return a.gmailMutationError(source.AccountID, c.Modify(a.ctx, ids, nil, []string{label}))
-		} else if !errors.Is(apiErr, gmail.ErrNotCapable) {
-			return a.gmailMutationError(messages[0].AccountID, apiErr)
-		}
-	}
-
-	folderObj, err := a.folderStore.Get(folderID)
-	if err != nil || folderObj == nil {
-		return fmt.Errorf("folder not found")
-	}
-
-	var uids []goImap.UID
-	for _, m := range messages {
-		if m.UID == 0 || int32(m.UID) < 0 {
-			continue
-		}
-		uids = append(uids, goImap.UID(m.UID))
-	}
-	if len(uids) == 0 {
-		return nil
-	}
-
-	// See ownExpungeEchoSuppress — defer the IDLE echo of our own delete.
-	a.noteOwnExpunge(messages[0].AccountID)
-	defer a.noteOwnExpunge(messages[0].AccountID)
-
-	return a.withIMAPRetry(messages[0].AccountID, func(conn *imap.Client) error {
-		if _, err := conn.SelectMailbox(a.ctx, folderObj.Path); err != nil {
-			return fmt.Errorf("failed to select mailbox: %w", err)
-		}
-		return conn.DeleteMessagesByUID(uids)
-	})
-}
-
 // MarkAsSpam moves messages to the Spam folder.
 // Returns true if at least one message was moved to spam (show undo toast).
 // Returns false if all messages were just label-removed on Gmail (no undo).
@@ -2623,12 +2478,6 @@ func (a *App) partitionByAccount(messageIDs []string) (map[string][]string, erro
 	return byAccount, nil
 }
 
-// trashCrossAccount fan-outs Trash() per account partition. Aggregates the
-// (bool, error) returns: anyMoved is OR'd across partitions, firstErr wins.
-func (a *App) trashCrossAccount(messageIDs []string, operationID string) (bool, string, error) {
-	return a.trashCrossAccountWithService(messageIDs, operationID, false)
-}
-
 func (a *App) trashCrossAccountWithService(messageIDs []string, operationID string, useService bool) (bool, string, error) {
 	byAccount, err := a.partitionByAccount(messageIDs)
 	if err != nil {
@@ -2647,12 +2496,6 @@ func (a *App) trashCrossAccountWithService(messageIDs []string, operationID stri
 		}
 	}
 	return anyMoved, operationID, firstErr
-}
-
-// archiveCrossAccount fan-outs Archive() per account partition. Aggregates
-// first error encountered.
-func (a *App) archiveCrossAccount(messageIDs []string, operationID string) (string, error) {
-	return a.archiveCrossAccountWithService(messageIDs, operationID, false)
 }
 
 func (a *App) archiveCrossAccountWithService(messageIDs []string, operationID string, useService bool) (string, error) {

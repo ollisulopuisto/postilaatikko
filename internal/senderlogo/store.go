@@ -56,13 +56,6 @@ func NewStore(db *sql.DB) *Store {
 	}
 }
 
-// FetchDomainLogo performs the best-effort BIMI → favicon cascade without cache.
-func FetchDomainLogo(domain string) (data, mediaType string, ok bool) {
-	store := NewStore(nil)
-	result := fetchDomainLogo(store.strictClient, store.normalClient, domain)
-	return result.data, result.mediaType, result.ok
-}
-
 // GetLogos resolves a batch cache-first. Definitive misses last 14 days;
 // transient failures last just 10 minutes. It never returns an error.
 func (s *Store) GetLogos(domains []string) []SenderLogo {

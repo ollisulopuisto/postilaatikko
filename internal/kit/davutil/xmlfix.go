@@ -79,15 +79,6 @@ func NewXMLFixTransport(base http.RoundTripper) *XMLFixTransport {
 	return &XMLFixTransport{Base: base}
 }
 
-// NewHTTPClient returns an *http.Client wrapping the configurable default base
-// transport in XMLFixTransport, with the given request timeout. Used by both
-// internal/carddav and the calendar extension for any WebDAV operation
-// whose responses may carry ETag / lastmodified headers — i.e., sync and
-// per-resource PUT/DELETE.
-func NewHTTPClient(timeout time.Duration) *http.Client {
-	return NewWebDAVClient(defaultBaseTransport(), timeout)
-}
-
 // NewWebDAVClient wraps base in the shared transport chain and returns an
 // *http.Client (which satisfies go-webdav's HTTPClient interface). base is
 // the inner transport — http.DefaultTransport for unauthenticated/Basic use,

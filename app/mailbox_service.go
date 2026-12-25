@@ -365,10 +365,6 @@ func mailboxRequestTimeoutFor(endpoint string) time.Duration {
 	return mailboxRemoteAPIRequestTimeout
 }
 
-func newMailboxAPIClientAt(endpoint, token string) *automationclient.Client {
-	return newMailboxAPIClientAtWithTimeout(endpoint, token, mailboxAPIRequestTimeout)
-}
-
 func newMailboxAPIClientAtWithTimeout(endpoint, token string, timeout time.Duration, transports ...http.RoundTripper) *automationclient.Client {
 	var transport http.RoundTripper
 	if len(transports) > 0 {
@@ -1115,14 +1111,6 @@ func (c *mailboxServiceConnector) replyLaterQueue(ctx context.Context) ([]replyl
 	return client.GetReplyLaterQueue(ctx)
 }
 
-func (c *mailboxServiceConnector) setReplyLaterMembership(ctx context.Context, ref replylater.Ref, inQueue bool) (bool, error) {
-	response, err := c.setReplyLaterMembershipWithReceipt(ctx, ref, inQueue)
-	if err != nil {
-		return false, err
-	}
-	return response.Changed, nil
-}
-
 func (c *mailboxServiceConnector) setReplyLaterMembershipWithReceipt(ctx context.Context, ref replylater.Ref, inQueue bool) (*v1.ReplyLaterMutationResponse, error) {
 	client, err := c.getClient()
 	if err != nil {
@@ -1167,14 +1155,6 @@ func (c *mailboxServiceConnector) readLaterQueue(ctx context.Context) ([]triage.
 	return client.GetReadLaterQueue(ctx)
 }
 
-func (c *mailboxServiceConnector) setReadLater(ctx context.Context, ref triage.Ref, inQueue bool) (bool, error) {
-	response, err := c.setReadLaterWithReceipt(ctx, ref, inQueue)
-	if err != nil {
-		return false, err
-	}
-	return response.Changed, nil
-}
-
 func (c *mailboxServiceConnector) setReadLaterWithReceipt(ctx context.Context, ref triage.Ref, inQueue bool) (*v1.TriageMutationResponse, error) {
 	client, err := c.getClient()
 	if err != nil {
@@ -1213,11 +1193,6 @@ func (c *mailboxServiceConnector) snoozedCount(ctx context.Context) (int, error)
 	return client.GetSnoozedCount(ctx)
 }
 
-func (c *mailboxServiceConnector) snooze(ctx context.Context, ref triage.Ref, wakeAt string) error {
-	_, err := c.snoozeWithReceipt(ctx, ref, wakeAt)
-	return err
-}
-
 func (c *mailboxServiceConnector) snoozeWithReceipt(ctx context.Context, ref triage.Ref, wakeAt string) (*v1.TriageMutationResponse, error) {
 	client, err := c.getClient()
 	if err != nil {
@@ -1227,14 +1202,6 @@ func (c *mailboxServiceConnector) snoozeWithReceipt(ctx context.Context, ref tri
 	return c.mutateTriageWithReceipt(ctx, "/v1/triage/snoozes/mutations", request, func(key string) (*v1.TriageMutationResponse, error) {
 		return client.SnoozeConversationWithKey(ctx, ref, wakeAt, key)
 	})
-}
-
-func (c *mailboxServiceConnector) unsnooze(ctx context.Context, ref triage.Ref) (bool, error) {
-	response, err := c.unsnoozeWithReceipt(ctx, ref)
-	if err != nil {
-		return false, err
-	}
-	return response.Changed, nil
 }
 
 func (c *mailboxServiceConnector) unsnoozeWithReceipt(ctx context.Context, ref triage.Ref) (*v1.TriageMutationResponse, error) {

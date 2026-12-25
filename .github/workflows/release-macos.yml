@@ -29,7 +29,7 @@ jobs:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - name: Check out tagged source
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
       - name: Create the release, not yet as latest
         run: scripts/release_latest.sh create "${{ github.ref_name }}"
 
@@ -55,19 +55,19 @@ jobs:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - name: Check out tagged source
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
 
       - name: Validate release version
         run: ./scripts/version.sh check "${{ github.ref_name }}"
 
       - name: Set up Go
-        uses: actions/setup-go@v6
+        uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
         with:
           go-version-file: go.mod
           cache: true
 
       - name: Set up Node.js
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: '24'
           cache: npm
@@ -75,7 +75,7 @@ jobs:
 
       - name: Cache Wails CLI
         id: wails
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ~/go/bin/wails
           key: wails-${{ runner.os }}-${{ runner.arch }}-go1.26-v2.17.4
@@ -159,7 +159,7 @@ jobs:
           APP_BUNDLE="postilaatikko.app"
           ZIP_NAME="Postilaatikko-darwin-${GOARCH}.zip"
           DMG_NAME="Postilaatikko-${{ github.ref_name }}-darwin-${GOARCH}.dmg"
-          zip -r "$ZIP_NAME" "$APP_BUNDLE"
+          zip -ry "$ZIP_NAME" "$APP_BUNDLE"
           mkdir -p dmg-staging
           cp -R "$APP_BUNDLE" dmg-staging/Postilaatikko.app
           ln -s /Applications dmg-staging/Applications
@@ -250,6 +250,6 @@ jobs:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - name: Check out tagged source
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
       - name: Mark the release as latest when it is complete
         run: scripts/release_latest.sh promote "${{ github.ref_name }}"

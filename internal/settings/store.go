@@ -914,9 +914,3 @@ func ReadTitleBarSettings(dbPath string) (nativeTitleBar, showTitleBar bool) {
 	}
 	return nativeTitleBar, showTitleBar
 }
-
-// ReadNativeTitleBar is retained for callers that only need the legacy flag.
-func ReadNativeTitleBar(dbPath string) bool {
-	nativeTitleBar, _ := ReadTitleBarSettings(dbPath)
-	return nativeTitleBar
-}

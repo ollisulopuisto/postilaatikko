@@ -332,21 +332,6 @@ func (w *MicrosoftContactsWriter) UpdateContact(ctx context.Context, contactID s
 	return &out, nil
 }
 
-// GetContact fetches a single contact. Reserved for future use — Microsoft's
-// last-writer-wins design means we don't currently round-trip a fetch before
-// edits the way the Google path does. Kept symmetric with the Google writer.
-func (w *MicrosoftContactsWriter) GetContact(ctx context.Context, contactID string) (*msContact, error) {
-	if contactID == "" {
-		return nil, errors.New("microsoft graph: GetContact: contactID is required")
-	}
-	target := w.apiBase + "/me/contacts/" + url.PathEscape(contactID)
-	var out msContact
-	if err := w.doJSON(ctx, http.MethodGet, target, nil, &out); err != nil {
-		return nil, err
-	}
-	return &out, nil
-}
-
 // DeleteContact removes a contact server-side. Cascades the contact's
 // membership in any folders.
 func (w *MicrosoftContactsWriter) DeleteContact(ctx context.Context, contactID string) error {
