@@ -46,7 +46,7 @@ jobs:
       - continue-on-error: true
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: '1.26.6'
+          go-version-file: go.mod
           cache: false
       - name: Go scanner and native analysis prerequisites
         continue-on-error: true
@@ -96,7 +96,7 @@ jobs:
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         if: matrix.language == 'go'
         with:
-          go-version: '1.26.6'
+          go-version-file: go.mod
           cache: false
       - name: Go native analysis prerequisites
         if: matrix.language == 'go'
