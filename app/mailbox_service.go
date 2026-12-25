@@ -114,6 +114,7 @@ type mailboxServiceConnector struct {
 	keyring            mailboxSecretStore
 	credential         *desktopMailboxCredential
 	client             *automationclient.Client
+	statusMemo         *statusMemo // nil without a remote client
 	searchMu           sync.Mutex
 	actionEventSyncMu  sync.Mutex
 	searches           map[string]activeMailboxSearch
@@ -231,6 +232,10 @@ func (c *mailboxServiceConnector) getClient() (*automationclient.Client, error) 
 			}
 		}
 		c.credential = &credential
+		if remote {
+			c.connectRemoteLocked(endpoint, &credential)
+			return c.client, nil
+		}
 		c.client = newMailboxAPIClientAtWithTimeout(endpoint, credential.Token, mailboxRequestTimeoutFor(endpoint), c.transportForLocked(&credential))
 		return c.client, nil
 	} else if !errors.Is(err, keyring.ErrCredentialNotFound) {
@@ -296,7 +301,16 @@ func (c *mailboxServiceConnector) setRemoteCredential(endpoint string, credentia
 	c.endpoint = endpoint
 	c.sendLaterProbe.Reset()
 	c.credential = &credential
-	c.client = newMailboxAPIClientAtWithTimeout(endpoint, credential.Token, mailboxRemoteAPIRequestTimeout, c.transportForLocked(&credential))
+	c.connectRemoteLocked(endpoint, &credential)
+}
+
+// connectRemoteLocked makes the client for a remote helper together with its
+// status memo. Callers hold c.mu.
+func (c *mailboxServiceConnector) connectRemoteLocked(endpoint string, credential *desktopMailboxCredential) {
+	memo := &statusMemo{}
+	c.client = newMailboxAPIClientAtWithTimeout(endpoint, credential.Token, mailboxRemoteAPIRequestTimeout, memo.watch(c.transportForLocked(credential)))
+	memo.client = c.client
+	c.statusMemo = memo
 }
 
 func (c *mailboxServiceConnector) setEndpoint(endpoint string) {
@@ -305,6 +319,7 @@ func (c *mailboxServiceConnector) setEndpoint(endpoint string) {
 	c.endpoint = endpoint
 	c.sendLaterProbe.Reset()
 	c.client = nil
+	c.statusMemo = nil
 	c.credential = nil
 }
 
@@ -320,6 +335,7 @@ func (c *mailboxServiceConnector) clearCredential(endpoint string) error {
 	c.sendLaterProbe.Reset()
 	c.credential = nil
 	c.client = nil
+	c.statusMemo = nil
 	return nil
 }
 
@@ -388,10 +404,13 @@ func (c *mailboxServiceConnector) status(ctx context.Context) MailboxServiceStat
 		return MailboxServiceStatus{ErrorCode: "credential_unavailable", Message: "Desktop service credentials are unavailable."}
 	}
 	c.mu.Lock()
-	credential := c.credential
+	credential, memo := c.credential, c.statusMemo
 	c.mu.Unlock()
 	if credential == nil {
 		return MailboxServiceStatus{ErrorCode: "credential_unavailable", Message: "Desktop service credentials are unavailable."}
+	}
+	if memo != nil && memo.client == client {
+		return memo.get(ctx, func(ctx context.Context) MailboxServiceStatus { return c.askStatus(ctx, client) })
 	}
 	if !c.isRemote() {
 		grant, err := automation.NewSQLiteTokenStore(c.db).GetGrant(credential.Token)
@@ -402,6 +421,11 @@ func (c *mailboxServiceConnector) status(ctx context.Context) MailboxServiceStat
 			return MailboxServiceStatus{ErrorCode: "credential_unavailable", Message: "Desktop service credentials are unavailable."}
 		}
 	}
+	return c.askStatus(ctx, client)
+}
+
+// askStatus asks the helper which version it speaks and what it allows.
+func (c *mailboxServiceConnector) askStatus(ctx context.Context, client *automationclient.Client) MailboxServiceStatus {
 	statusTimeout := 2 * time.Second
 	if c.isRemote() {
 		statusTimeout = mailboxRemoteAPIRequestTimeout
@@ -411,7 +435,7 @@ func (c *mailboxServiceConnector) status(ctx context.Context) MailboxServiceStat
 	capabilities, err := c.getCapabilities(statusCtx, client)
 	if err != nil {
 		if c.isRemote() {
-			return MailboxServiceStatus{ErrorCode: "remote_unavailable", Message: "The configured remote mailbox service is not reachable or did not authorize this device."}
+			return remoteStatusUnavailable
 		}
 		return MailboxServiceStatus{ErrorCode: "service_unavailable", Message: "The local mailbox service is not reachable."}
 	}
@@ -670,7 +694,7 @@ func (c *mailboxServiceConnector) mutateAction(ctx context.Context, req v1.Actio
 		c.mu.Lock()
 		credential := c.credential
 		endpoint := c.endpoint
-		transport := c.transportForLocked(credential)
+		transport := c.statusMemo.watch(c.transportForLocked(credential))
 		c.mu.Unlock()
 		if credential == nil || credential.Token == "" {
 			return nil, errDesktopMailboxAuthorizationRequired
@@ -1366,6 +1390,7 @@ func (a *App) GetMailboxServiceStatus() MailboxServiceStatus {
 	if ctx == nil {
 		ctx = context.Background()
 	}
+	a.mailboxService.forgetStatus() // the settings show how it is now
 	return a.mailboxService.status(ctx)
 }
 

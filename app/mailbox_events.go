@@ -120,6 +120,7 @@ func (a *App) startMailboxEventRelay(ctx context.Context) {
 		if err != nil {
 			return err
 		}
+		defer a.mailboxService.forgetStatus() // the stream ends when the helper restarts
 		return client.SubscribeEvents(ctx, after, on)
 	}
 	news := a.newRemoteMailNotifier()

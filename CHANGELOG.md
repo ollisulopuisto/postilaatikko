@@ -9,6 +9,7 @@
 - Read receipts: the sender of a mail can no longer add their own headers or recipients to the receipt you send. An account with a separate login for its sending server now uses it for receipts too. From Aerion v0.3.7.
 - Signing in to an account: a request that does not belong to the sign-in no longer interrupts it. Idea from Aerion v0.3.7.
 - Work taken from other projects is now listed in docs/CREDITS.md.
+- With a remote helper, commands no longer ask the helper what this computer may do before their own request: one answer serves for up to a minute. Each command is one trip over the network shorter. The helper still checks every request, and the answer is dropped when the connection breaks, the helper restarts or refuses something.
 - Contacts work again with a helper paired by code over its own certificate. They used a connection that did not trust it.
 
 ## Postilaatikko 2026.12.24.3
