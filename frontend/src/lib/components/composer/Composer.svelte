@@ -59,6 +59,7 @@
     insertSignatureIntoContent,
     removeSignatureFromContent,
     hasSignatureMarker,
+    hasOwnSignature,
   } from './composerSignature'
   import { resolveSignatureRule } from './contextualSignature'
   import { holdImages, plainTextOf, releaseImages, signatureImages } from './heldImages'
@@ -156,6 +157,9 @@
   let lastAppliedSignatureKey = ''
   let lastAutoSignatureText = ''
   let lastAutoPlainSignatureText = ''
+  // The signature came with a draft, or the writer edited or removed ours: it is
+  // the writer's now, and no recipient or sender change adds another one.
+  let signatureByHand = false
 
   // Derive the active account ID from the selected identity's accountId.
   // Falls back to the prop accountId if no identity is selected yet.
@@ -1203,18 +1207,9 @@
       const identity = identities.find(i => i.id === selectedIdentityId)
       if (identity) {
         const content = isPlainTextMode ? plainTextContent : (editor?.getHTML() || '')
-        // Don't append if signature marker already exists in the user's compose area.
-        // Only check content before the quoted section — markers inside quoted history
-        // (from previous replies with signatures) should not prevent injection.
-        const quoteIdx = content.indexOf('<blockquote')
-        const wroteIdx = content.search(/wrote:\s*(<br[^>]*>)?\s*<\/p>/i)
-        const fwdIdx = content.indexOf('---------- Forwarded message ----------')
-        const boundaries = [quoteIdx, wroteIdx, fwdIdx].filter(i => i > -1)
-        const quoteBoundary = boundaries.length > 0 ? Math.min(...boundaries) : content.length
-        const preQuoteContent = content.substring(0, quoteBoundary)
-        if (!(isPlainTextMode ? hasSignatureMarker(content) : hasSignatureMarker(preQuoteContent))) {
-          appendSignatureForIdentity(identity)
-        }
+        // The writer's own signature stays as it was saved.
+        signatureByHand = hasOwnSignature(content, !!draftId)
+        if (!signatureByHand) appendSignatureForIdentity(identity)
       }
       signatureSelectionReady = true
       if (initialMessage) {
@@ -1416,6 +1411,10 @@
     const { ruleId } = currentSignatureProfile(identity)
     const choiceKey = signatureChoiceKey(identity, ruleId)
     if (choiceKey === lastAppliedSignatureKey) return
+    if (signatureByHand) {
+      lastAppliedSignatureKey = choiceKey
+      return
+    }
 
     if (isPlainTextMode) {
       const marker = '\u200B\u200B\u200B'
@@ -1423,6 +1422,7 @@
       if (lastAutoPlainSignatureText) {
         if (!generatedPlainSignatureIsUntouched(content, lastAutoPlainSignatureText)) {
           // The user edited or removed the generated plain-text signature.
+          signatureByHand = true
           lastAppliedSignatureKey = choiceKey
           lastAutoPlainSignatureText = ''
           return
@@ -1440,6 +1440,7 @@
     const content = activeEditor.getHTML()
     if (!hasSignatureMarker(content) && lastAutoSignatureText) {
       // A missing marker means the user removed the generated signature.
+      signatureByHand = true
       lastAppliedSignatureKey = choiceKey
       lastAutoSignatureText = ''
       return
@@ -1585,6 +1586,11 @@
 
     // Replace only the signature we inserted. If the user edited or removed it,
     // preserve that manual choice across sender changes.
+    if (signatureByHand) {
+      lastAppliedSignatureKey = signatureChoiceKey(newIdentity, currentSignatureProfile(newIdentity).ruleId)
+      scheduleDraftSave()
+      return
+    }
     if (isPlainTextMode) {
       const oldSignature = `\u200B\u200B\u200B${lastAutoPlainSignatureText}`
       if (lastAutoPlainSignatureText && generatedPlainSignatureIsUntouched(plainTextContent, lastAutoPlainSignatureText)) {
@@ -1593,6 +1599,7 @@
         plainTextContent = plainTextContent.slice(0, signatureStart) + plainTextContent.slice(signatureEnd)
         plainTextContent = plainTextContent.replace(/\n{3,}/g, '\n\n')
       } else if (lastAutoPlainSignatureText) {
+        signatureByHand = true
         lastAppliedSignatureKey = signatureChoiceKey(newIdentity, currentSignatureProfile(newIdentity).ruleId)
         lastAutoPlainSignatureText = ''
         lastAutoSignatureText = ''
@@ -1607,6 +1614,7 @@
       if (hasSignatureMarker(content) && generatedRichSignatureIsUntouched(content)) {
         editor.commands.setContent(removeSignatureFromContent(content))
       } else if (lastAutoSignatureText || hasSignatureMarker(content)) {
+        signatureByHand = true
         lastAppliedSignatureKey = signatureChoiceKey(newIdentity, currentSignatureProfile(newIdentity).ruleId)
         lastAutoSignatureText = ''
         lastAutoPlainSignatureText = ''

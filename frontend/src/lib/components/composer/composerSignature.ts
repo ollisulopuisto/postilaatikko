@@ -178,3 +178,23 @@ export function removeSignatureFromContent(content: string): string {
 export function hasSignatureMarker(content: string): boolean {
   return content.includes(SIGNATURE_MARKER)
 }
+
+/** Where the quoted or forwarded mail starts, or the end of the text. */
+function quoteStart(content: string): number {
+  const starts = [
+    content.indexOf('<blockquote'),
+    content.search(/wrote:\s*(<br[^>]*>)?\s*<\/p>/i),
+    content.search(/^.*wrote:\s*$/m),
+    content.indexOf('---------- Forwarded message ----------'),
+  ].filter(index => index > -1)
+  return starts.length > 0 ? Math.min(...starts) : content.length
+}
+
+/**
+ * Whether the mail already has the writer's signature. In a new answer only the
+ * part above the quote counts: the quoted mail can have a marked signature of its
+ * own. A draft opened again was signed when it was written, also below the quote.
+ */
+export function hasOwnSignature(content: string, isSavedDraft: boolean): boolean {
+  return hasSignatureMarker(isSavedDraft ? content : content.slice(0, quoteStart(content)))
+}

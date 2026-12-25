@@ -429,19 +429,43 @@ test('the composer keeps what is written, attached and marked', { skip: !browser
         const saves = await count(page, 'saveDraft', 1)
         assert.match(saves.at(-1)[1].text_body, /Yours faithfully always/)
       })
-      if (format === 'rich') await check(`a signature in a saved draft is left alone (${format})`, async open => {
-        const draft = { ...newTo(), subject: 'Draft', identity_id: 'i1', html_body: `<p>Hi</p><p>${M}Old signature</p>`, text_body: `Hi\n\n${M}Old signature` }
+      const addTo = async (page, ...addresses) => {
+        const to = page.locator('[data-recipient-row="to"] input')
+        for (const address of addresses) { await to.fill(address); await to.press('Enter'); await page.waitForTimeout(60) }
+      }
+      const signatures = async page => (await text(page)).split(M).length - 1
+      for (const [where, html_body, text_body] of [
+        ['above', `<p>Hi</p><p>${M}Old signature</p>`, `Hi\n\n${M}Old signature`],
+        ['below the quote', `<p>Hi</p><p>On Monday, Anna wrote:</p><blockquote><p>Hello</p></blockquote><p>${M}Old signature</p>`, `Hi\n\nOn Monday, Anna wrote:\n\n> Hello\n\n${M}Old signature`],
+      ]) await check(`a signature in a saved draft is left alone, ${where} (${format})`, async open => {
+        const draft = { ...newTo(), subject: 'Draft', identity_id: 'i1', html_body, text_body }
         const page = await open({ format, props: { draftId: 'd1', initialMessage: draft }, backend: { groups, drafts: { d1: draft } } })
         assert.match(await text(page), /Old signature/); assert.doesNotMatch(await text(page), /Regards/)
         await pickSender(page, 'alias@one.test')
-        assert.match(await text(page), /Old signature/)
+        await addTo(page, 'x@boss.test', 'y@example.test')
+        assert.match(await text(page), /Old signature/); assert.equal(await signatures(page), 1)
       })
       await check(`a removed signature stays away (${format})`, async open => {
-        const fresh = await open({ format, props: { initialMessage: newTo() }, backend: { groups } })
-        await fresh.waitForTimeout(100)
-        await at(fresh).click(); await fresh.keyboard.press('ControlOrMeta+a'); await fresh.keyboard.type('Only this')
-        await pickSender(fresh, 'alias@one.test')
-        assert.equal((await text(fresh)).replace(/\u200B/g, '').trim(), 'Only this')
+        const page = await open({ format, props: { initialMessage: newTo() }, backend: { groups } })
+        await page.waitForTimeout(100)
+        await at(page).click(); await page.keyboard.press('ControlOrMeta+a'); await page.keyboard.type('Only this')
+        await addTo(page, 'x@example.test', 'y@boss.test')
+        await pickSender(page, 'alias@one.test'); await pickSender(page, 'me@two.test')
+        assert.equal((await text(page)).replace(/\u200B/g, '').trim(), 'Only this')
+      })
+      await check(`an edited signature stays as edited, however many recipients follow (${format})`, async open => {
+        const page = await open({ format, props: { initialMessage: newTo() }, backend: { groups } })
+        await page.waitForTimeout(100)
+        await caret(page, true); await page.waitForTimeout(30); await page.keyboard.type(' and thanks')
+        await addTo(page, 'x@example.test', 'y@boss.test')
+        await pickSender(page, 'alias@one.test'); await pickSender(page, 'me@two.test')
+        assert.match(await text(page), /Regards, One and thanks/); assert.equal(await signatures(page), 1)
+      })
+      await check(`a reply gets its signature above a quote that has one (${format})`, async open => {
+        const message = { ...newTo(), subject: 'Re: Hello', in_reply_to: '<m@example.test>', reply_mode: 'reply', html_body: `<p></p><p>On Monday, Anna wrote:</p><blockquote><p>Hello</p><p>${M}Anna</p></blockquote>`, text_body: `\n\nOn Monday, Anna wrote:\n> Hello\n> ${M}Anna` }
+        const page = await open({ format, props: { initialMessage: message }, backend: { groups } })
+        await page.waitForTimeout(100)
+        assert.match(await text(page), /Regards, One[\s\S]*Anna wrote:[\s\S]*Hello/); assert.equal(await signatures(page), 2)
       })
     }
 
