@@ -125,11 +125,28 @@ func (s *Store) ListReplyLaterConversations(offset, limit int, sortOrder, filter
 	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 	defer cancel()
 
+	rows, err := s.db.QueryContext(ctx, replyLaterListQuery(sortOrder, filter), limit, offset)
+	if err != nil {
+		return nil, fmt.Errorf("failed to query Reply Later conversations: %w", err)
+	}
+	defer rows.Close()
+	return scanConversations(rows)
+}
+
+// markedMessagesJoin joins the messages of marked conversations. CROSS JOIN
+// makes SQLite start from the few marks instead of every message. The + lets it
+// use idx_messages_account_conv: that index holds a computed value, which SQLite
+// does not look up by a text column as it is.
+func markedMessagesJoin(marks string) string {
+	return `CROSS JOIN messages m ON m.account_id=` + marks + `.account_id AND COALESCE(m.thread_id,m.id)=+` + marks + `.conversation_id`
+}
+
+func replyLaterListQuery(sortOrder, filter string) string {
 	orderClause := "ORDER BY latest_date DESC"
 	if sortOrder == "oldest" {
 		orderClause = "ORDER BY latest_date ASC"
 	}
-	query := `
+	return `
 		SELECT
 			COALESCE(m.thread_id, m.id) as conv_thread_id,
 			MIN(m.subject) as subject,
@@ -148,20 +165,13 @@ func (s *Store) ListReplyLaterConversations(offset, limit int, sortOrder, filter
 			f.id as folder_id,
 			json_group_array(DISTINCT json_object('name', m.from_name, 'email', m.from_email)) as participants_json
 		FROM reply_later_queue rl
-		INNER JOIN messages m ON m.account_id = rl.account_id
-			AND (m.thread_id = rl.conversation_id OR (m.thread_id IS NULL AND m.id = rl.conversation_id))
+		` + markedMessagesJoin("rl") + `
 		INNER JOIN folders f ON m.folder_id = f.id
 		INNER JOIN accounts a ON f.account_id = a.id AND a.enabled = 1
 		GROUP BY COALESCE(m.thread_id, m.id), a.id` + filterHavingClause(filter, "m.") + `
 		` + orderClause + `
 		LIMIT ? OFFSET ?
 	`
-	rows, err := s.db.QueryContext(ctx, query, limit, offset)
-	if err != nil {
-		return nil, fmt.Errorf("failed to query Reply Later conversations: %w", err)
-	}
-	defer rows.Close()
-	return scanConversations(rows)
 }
 
 // ListReadLaterConversations uses the indexed local mirror of explicit queue
@@ -170,21 +180,7 @@ func (s *Store) ListReplyLaterConversations(offset, limit int, sortOrder, filter
 func (s *Store) ListReadLaterConversations(offset, limit int, sortOrder, filter string) ([]*Conversation, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 	defer cancel()
-	orderClause := "ORDER BY latest_date DESC"
-	if sortOrder == "oldest" {
-		orderClause = "ORDER BY latest_date ASC"
-	}
-	query := `
-		SELECT COALESCE(m.thread_id,m.id), MIN(m.subject), MAX(m.snippet), COUNT(*),
-		 SUM(CASE WHEN m.is_read=0 THEN 1 ELSE 0 END), MAX(CASE WHEN m.has_attachments=1 THEN 1 ELSE 0 END),
-		 MAX(CASE WHEN m.is_starred=1 THEN 1 ELSE 0 END), MAX(m.date) AS latest_date, GROUP_CONCAT(m.id ORDER BY m.date ASC, m.id ASC),
-		 MAX(CASE WHEN m.smime_encrypted=1 OR m.pgp_encrypted=1 THEN 1 ELSE 0 END), MAX(m.inbox_category),
-		 a.id,a.name,a.color,f.id,json_group_array(DISTINCT json_object('name',m.from_name,'email',m.from_email))
-		FROM (SELECT account_id, conversation_id FROM read_later_queue UNION SELECT account_id, conversation_id FROM reply_later_queue) rl JOIN messages m ON m.account_id=rl.account_id
-		 AND (m.thread_id=rl.conversation_id OR (m.thread_id IS NULL AND m.id=rl.conversation_id))
-		JOIN folders f ON m.folder_id=f.id JOIN accounts a ON f.account_id=a.id AND a.enabled=1
-		GROUP BY COALESCE(m.thread_id,m.id),a.id` + filterHavingClause(filter, "m.") + ` ` + orderClause + ` LIMIT ? OFFSET ?`
-	rows, err := s.db.QueryContext(ctx, query, limit, offset)
+	rows, err := s.db.QueryContext(ctx, laterListQuery(sortOrder, filter), limit, offset)
 	if err != nil {
 		return nil, fmt.Errorf("failed to query Read Later conversations: %w", err)
 	}
@@ -192,28 +188,46 @@ func (s *Store) ListReadLaterConversations(offset, limit int, sortOrder, filter 
 	return scanConversations(rows)
 }
 
-func (s *Store) ListSnoozedConversations(offset, limit int, sortOrder, filter string) ([]*Conversation, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
-	defer cancel()
+func laterListQuery(sortOrder, filter string) string {
 	orderClause := "ORDER BY latest_date DESC"
 	if sortOrder == "oldest" {
 		orderClause = "ORDER BY latest_date ASC"
 	}
-	query := `SELECT COALESCE(m.thread_id,m.id),MIN(m.subject),MAX(m.snippet),COUNT(*),
-	 SUM(CASE WHEN m.is_read=0 THEN 1 ELSE 0 END),MAX(CASE WHEN m.has_attachments=1 THEN 1 ELSE 0 END),
-		 MAX(CASE WHEN m.is_starred=1 THEN 1 ELSE 0 END),MAX(m.date),GROUP_CONCAT(m.id ORDER BY m.date ASC, m.id ASC),
-	 MAX(CASE WHEN m.smime_encrypted=1 OR m.pgp_encrypted=1 THEN 1 ELSE 0 END),MAX(m.inbox_category),
-	 a.id,a.name,a.color,f.id,json_group_array(DISTINCT json_object('name',m.from_name,'email',m.from_email))
-	 FROM snoozed_conversations sz JOIN messages m ON m.account_id=sz.account_id
-	 AND COALESCE(m.thread_id,m.id)=sz.conversation_id JOIN folders f ON m.folder_id=f.id
-	 JOIN accounts a ON f.account_id=a.id AND a.enabled=1 WHERE julianday(sz.wake_at)>julianday('now')
-		 GROUP BY COALESCE(m.thread_id,m.id),a.id` + snoozedViewHavingClause(filter) + ` ` + orderClause + ` LIMIT ? OFFSET ?`
-	rows, err := s.db.QueryContext(ctx, query, limit, offset)
+	return `
+		SELECT COALESCE(m.thread_id,m.id), MIN(m.subject), MAX(m.snippet), COUNT(*),
+		 SUM(CASE WHEN m.is_read=0 THEN 1 ELSE 0 END), MAX(CASE WHEN m.has_attachments=1 THEN 1 ELSE 0 END),
+		 MAX(CASE WHEN m.is_starred=1 THEN 1 ELSE 0 END), MAX(m.date) AS latest_date, GROUP_CONCAT(m.id ORDER BY m.date ASC, m.id ASC),
+		 MAX(CASE WHEN m.smime_encrypted=1 OR m.pgp_encrypted=1 THEN 1 ELSE 0 END), MAX(m.inbox_category),
+		 a.id,a.name,a.color,f.id,json_group_array(DISTINCT json_object('name',m.from_name,'email',m.from_email))
+		FROM (SELECT account_id, conversation_id FROM read_later_queue UNION SELECT account_id, conversation_id FROM reply_later_queue) rl ` + markedMessagesJoin("rl") + `
+		JOIN folders f ON m.folder_id=f.id JOIN accounts a ON f.account_id=a.id AND a.enabled=1
+		GROUP BY COALESCE(m.thread_id,m.id),a.id` + filterHavingClause(filter, "m.") + ` ` + orderClause + ` LIMIT ? OFFSET ?`
+}
+
+func (s *Store) ListSnoozedConversations(offset, limit int, sortOrder, filter string) ([]*Conversation, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+	defer cancel()
+	rows, err := s.db.QueryContext(ctx, snoozedListQuery(sortOrder, filter), limit, offset)
 	if err != nil {
 		return nil, fmt.Errorf("failed to query snoozed conversations: %w", err)
 	}
 	defer rows.Close()
 	return scanConversations(rows)
+}
+
+func snoozedListQuery(sortOrder, filter string) string {
+	orderClause := "ORDER BY latest_date DESC"
+	if sortOrder == "oldest" {
+		orderClause = "ORDER BY latest_date ASC"
+	}
+	return `SELECT COALESCE(m.thread_id,m.id),MIN(m.subject),MAX(m.snippet),COUNT(*),
+	 SUM(CASE WHEN m.is_read=0 THEN 1 ELSE 0 END),MAX(CASE WHEN m.has_attachments=1 THEN 1 ELSE 0 END),
+		 MAX(CASE WHEN m.is_starred=1 THEN 1 ELSE 0 END),MAX(m.date) AS latest_date,GROUP_CONCAT(m.id ORDER BY m.date ASC, m.id ASC),
+	 MAX(CASE WHEN m.smime_encrypted=1 OR m.pgp_encrypted=1 THEN 1 ELSE 0 END),MAX(m.inbox_category),
+	 a.id,a.name,a.color,f.id,json_group_array(DISTINCT json_object('name',m.from_name,'email',m.from_email))
+	 FROM snoozed_conversations sz ` + markedMessagesJoin("sz") + ` JOIN folders f ON m.folder_id=f.id
+	 JOIN accounts a ON f.account_id=a.id AND a.enabled=1 WHERE julianday(sz.wake_at)>julianday('now')
+		 GROUP BY COALESCE(m.thread_id,m.id),a.id` + snoozedViewHavingClause(filter) + ` ` + orderClause + ` LIMIT ? OFFSET ?`
 }
 
 // ListVirtualArchivedConversations lists Gmail-style archived messages from

@@ -9,10 +9,14 @@ import (
 
 func (s *Store) CountSnoozedConversations(filter string) (int, error) {
 	var count int
-	err := s.db.QueryRow(`SELECT COUNT(*) FROM (SELECT sz.account_id,sz.conversation_id FROM snoozed_conversations sz
-	 JOIN messages m ON m.account_id=sz.account_id AND COALESCE(m.thread_id,m.id)=sz.conversation_id
-	 WHERE julianday(sz.wake_at)>julianday('now') GROUP BY sz.account_id,sz.conversation_id` + snoozedViewHavingClause(filter) + `)`).Scan(&count)
+	err := s.db.QueryRow(snoozedCountQuery(filter)).Scan(&count)
 	return count, err
+}
+
+func snoozedCountQuery(filter string) string {
+	return `SELECT COUNT(*) FROM (SELECT sz.account_id,sz.conversation_id FROM snoozed_conversations sz
+	 ` + markedMessagesJoin("sz") + `
+	 WHERE julianday(sz.wake_at)>julianday('now') GROUP BY sz.account_id,sz.conversation_id` + snoozedViewHavingClause(filter) + `)`
 }
 
 // CountConversationsUnifiedInbox returns the total count of conversations across all inbox folders
@@ -25,34 +29,39 @@ func (s *Store) CountConversationsByFolderIDs(folderIDs []string, filter string)
 func (s *Store) CountReplyLaterConversations(filter string) (int, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Second)
 	defer cancel()
-	query := `
-		SELECT COUNT(DISTINCT COALESCE(m.thread_id, m.id) || '-' || a.id)
-		FROM reply_later_queue rl
-		INNER JOIN messages m ON m.account_id = rl.account_id
-			AND (m.thread_id = rl.conversation_id OR (m.thread_id IS NULL AND m.id = rl.conversation_id))
-		INNER JOIN folders f ON m.folder_id = f.id
-		INNER JOIN accounts a ON f.account_id = a.id AND a.enabled = 1
-		WHERE 1 = 1` + filterWhereClause(filter, "m.")
 	var count int
-	if err := s.db.QueryRowContext(ctx, query).Scan(&count); err != nil {
+	if err := s.db.QueryRowContext(ctx, replyLaterCountQuery(filter)).Scan(&count); err != nil {
 		return 0, fmt.Errorf("failed to count Reply Later conversations: %w", err)
 	}
 	return count, nil
+}
+
+func replyLaterCountQuery(filter string) string {
+	return `
+		SELECT COUNT(DISTINCT COALESCE(m.thread_id, m.id) || '-' || a.id)
+		FROM reply_later_queue rl
+		` + markedMessagesJoin("rl") + `
+		INNER JOIN folders f ON m.folder_id = f.id
+		INNER JOIN accounts a ON f.account_id = a.id AND a.enabled = 1
+		WHERE 1 = 1` + filterWhereClause(filter, "m.")
 }
 
 func (s *Store) CountReadLaterConversations(filter string) (int, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Second)
 	defer cancel()
 	var count int
-	err := s.db.QueryRowContext(ctx, `SELECT COUNT(DISTINCT COALESCE(m.thread_id,m.id)||'-'||a.id)
-	 FROM (SELECT account_id, conversation_id FROM read_later_queue UNION SELECT account_id, conversation_id FROM reply_later_queue) rl JOIN messages m ON m.account_id=rl.account_id
-	 AND (m.thread_id=rl.conversation_id OR (m.thread_id IS NULL AND m.id=rl.conversation_id))
-	 JOIN folders f ON m.folder_id=f.id JOIN accounts a ON f.account_id=a.id AND a.enabled=1
-	 WHERE 1=1`+filterWhereClause(filter, "m.")).Scan(&count)
+	err := s.db.QueryRowContext(ctx, laterCountQuery(filter)).Scan(&count)
 	if err != nil {
 		return 0, fmt.Errorf("failed to count Read Later conversations: %w", err)
 	}
 	return count, nil
+}
+
+func laterCountQuery(filter string) string {
+	return `SELECT COUNT(DISTINCT COALESCE(m.thread_id,m.id)||'-'||a.id)
+	 FROM (SELECT account_id, conversation_id FROM read_later_queue UNION SELECT account_id, conversation_id FROM reply_later_queue) rl ` + markedMessagesJoin("rl") + `
+	 JOIN folders f ON m.folder_id=f.id JOIN accounts a ON f.account_id=a.id AND a.enabled=1
+	 WHERE 1=1` + filterWhereClause(filter, "m.")
 }
 
 func (s *Store) CountVirtualArchivedConversations(allMailFolderIDs []string, filter string) (int, error) {
