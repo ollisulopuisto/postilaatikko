@@ -78,9 +78,9 @@ class SecurityMethod {
   }
 
   /** The sender's key, and what the account's policy says; null without a key. */
-  async load(accountId: string, email: string): Promise<{ sign: boolean; encrypt: boolean } | null> {
+  async load(accountId: string, email: string, isCurrent: () => boolean): Promise<{ sign: boolean; encrypt: boolean } | null> {
     const key = await this.calls.ownKey(accountId, email)
-    if (!key || key.isExpired) return null
+    if (!key || key.isExpired || !isCurrent()) return null
     this.available = true
     this.keyName = key.fingerprint ? this.calls.keyName(key.fingerprint) : ''
     const [sign, encrypt] = await Promise.all([this.calls.signPolicy(accountId), this.calls.encryptPolicy(accountId)])
@@ -135,6 +135,8 @@ export class MailSecurity {
   readonly smime: SecurityMethod
   /** The next key signs or encrypts with this method (Alt+P, Alt+S). */
   keyMode = $state<SecurityKind | null>(null)
+  /** The last sender's keys and policies, while they are being asked for. */
+  private loading: Promise<void> | null = null
 
   constructor(api: ComposerApi, private accountId: () => string, recipients: () => string[]) {
     const calls = callsOf(api)
@@ -158,13 +160,27 @@ export class MailSecurity {
   }
 
   /** Another sender: start from what that account's policies say. */
-  async load(email: string): Promise<void> {
+  load(email: string): Promise<void> {
+    const current: Promise<void> = this.readPolicies(email, () => this.loading === current)
+      .finally(() => { if (this.loading === current) this.loading = null })
+    this.loading = current
+    return current
+  }
+
+  /** Once the choices are those of the present sender. */
+  async settled(): Promise<void> {
+    while (this.loading) await this.loading
+  }
+
+  private async readPolicies(email: string, isCurrent: () => boolean): Promise<void> {
     this.pgp.reset()
     this.smime.reset()
     if (!email) return
+    const accountId = this.accountId()
 
     try {
-      const policy = await this.smime.load(this.accountId(), email)
+      const policy = await this.smime.load(accountId, email, isCurrent)
+      if (!isCurrent()) return
       this.smime.sign = !!policy?.sign
       this.smime.encrypt = !!policy?.encrypt
     } catch (err) {
@@ -172,7 +188,8 @@ export class MailSecurity {
     }
     try {
       // PGP by default only where S/MIME is not already used.
-      const policy = await this.pgp.load(this.accountId(), email)
+      const policy = await this.pgp.load(accountId, email, isCurrent)
+      if (!isCurrent()) return
       this.pgp.sign = !!policy?.sign && !this.smime.sign
       this.pgp.encrypt = !!policy?.encrypt && !this.smime.encrypt
     } catch (err) {

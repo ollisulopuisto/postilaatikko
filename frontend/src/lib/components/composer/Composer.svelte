@@ -520,12 +520,11 @@
   // handed over before that, nor while a new sender's encryption is loading.
   let markOpened!: () => void
   const opened = new Promise<void>(resolve => { markOpened = resolve })
-  let securityLoaded: Promise<void> = Promise.resolve()
 
   async function mailReady(): Promise<void> {
     await opened
     await retryIdentitiesIfMissing()
-    await securityLoaded
+    await security.settled()
   }
 
   // Guard to prevent concurrent save requests (which cause orphaned drafts)
@@ -925,7 +924,7 @@
     }
 
     // Update security bars for the new identity (uses activeAccountId which is now updated)
-    securityLoaded = security.load(newIdentity.email)
+    void security.load(newIdentity.email)
 
     signature.changeSender(newIdentity)
     scheduleDraftSave()

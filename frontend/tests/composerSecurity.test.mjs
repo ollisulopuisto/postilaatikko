@@ -10,7 +10,7 @@ const { toasts } = await load('stores/toast.ts')
 await (await load('i18n/index.ts')).initI18n('en')
 
 const key = (fingerprint = '1234567890abcdef', isExpired = false) => ({ fingerprint, isExpired })
-function mail({ smime = [], pgp = [], cert = key(), pgpKey = key(), ...api } = {}) {
+function mail({ smime = [], pgp = [], cert = key(), pgpKey = key(), account = () => 'one', ...api } = {}) {
   const calls = []
   const policy = on => async () => on ? 'always' : 'never'
   const recipients = { list: ['anna@example.test', 'bea@example.test'] }
@@ -21,7 +21,7 @@ function mail({ smime = [], pgp = [], cert = key(), pgpKey = key(), ...api } = {
     getPGPSignPolicy: policy(pgp.includes('sign')), getPGPEncryptPolicy: policy(pgp.includes('encrypt')),
     checkRecipientCerts: known, checkRecipientPGPKeys: known, lookupPGPKey: async () => '',
     ...api,
-  }, () => 'one', () => recipients.list)
+  }, account, () => recipients.list)
   return { security, recipients, calls }
 }
 const flags = ({ choices: c }) => [c.signMessage, c.encryptMessage, c.pgpSignMessage, c.pgpEncryptMessage]
@@ -41,6 +41,26 @@ test('without a key, or with an expired one, a method is not offered or used', a
     const { security } = mail({ smime: ['sign', 'encrypt'], pgp: ['sign', 'encrypt'], ...over })
     await security.load('me@one.test')
     assert.deepEqual([flags(security), security.smime.available, security.pgp.available], [[false, false, false, false], false, false])
+  }
+})
+
+test('only the last picked sender counts, however late the answers for another come', async () => {
+  let account = 'strict'
+  const answer = {}
+  const { security } = mail({
+    account: () => account, pgpKey: null,
+    getSMIMECertificateForEmail: id => new Promise(done => { answer[id] = () => done(key(id)) }),
+    getSMIMEEncryptPolicy: async id => id === 'strict' ? 'always' : 'never',
+  })
+  for (const [first, last] of [['open', 'strict'], ['strict', 'open']]) {
+    account = first; const early = security.load('me@one.test')
+    const settled = security.settled().then(() => security.smime.keyName)
+    account = last; const now = security.load('me@one.test')
+    answer[last](); await new Promise(resolve => setImmediate(resolve))
+    answer[first](); await Promise.all([early, now])
+    assert.equal(security.smime.encrypt, last === 'strict', `${first}, then ${last}`)
+    assert.equal(security.smime.keyName, last.toUpperCase())
+    assert.equal(await settled, last.toUpperCase(), 'who waits, waits for the last one')
   }
 })
 
