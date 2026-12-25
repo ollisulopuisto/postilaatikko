@@ -77,6 +77,7 @@
   import TermsDialog from './lib/components/TermsDialog.svelte'
   import OAuthMissingDialog from './lib/components/OAuthMissingDialog.svelte'
   import WhatsNewDialog from './lib/components/WhatsNewDialog.svelte'
+  import AboutDialog from './lib/components/settings/AboutDialog.svelte'
   import { shouldShowAfterLaunch } from './lib/utils/whatsNew'
   import UpdateAvailableNotice from './lib/components/UpdateAvailableNotice.svelte'
   import CertificateDialog from './lib/components/settings/CertificateDialog.svelte'
@@ -587,6 +588,7 @@
 
   // What's New (per-version) dialog state
   let showWhatsNewDialog = $state(false)
+  let showAboutDialog = $state(false)
   let whatsNewVersion = $state('')
   let whatsNewLastSeen = $state('')
   let whatsNewHistory = $state(false)
@@ -699,6 +701,17 @@
     showWhatsNewDialog = false
     whatsNewHistory = false
     void advanceStartupDialogs()
+  }
+
+  function openWhatsNew() {
+    whatsNewHistory = true
+    showWhatsNewDialog = true
+  }
+
+  function checkForUpdatesNow() {
+    void checkForUpdates(true)
+      .then(info => { if (info && !info.available) toasts.success($_('updates.upToDate')) })
+      .catch(() => toasts.error($_('updates.checkFailed')))
   }
 
   function closeWhatsNewHistory() {
@@ -1261,6 +1274,7 @@
     })
     registerCommand('app.preferences', () => sidebarRef?.openSettings())
     registerCommand('app.shortcuts', () => openShortcutsOverlay())
+    registerCommand('app.about', () => { showAboutDialog = true })
     registerCommand('app.undo', () => handleGlobalUndo())
     registerCommand('app.quit', () => handleQuit())
     registerCommand('theme.toggle', () => {
@@ -1355,8 +1369,9 @@
     add('viewer.scrollDown',()=>viewerRef?.scrollDown(),()=>mail()&&!!selectedThreadId)
 
     add('app.palette', openCommandPalette)
-    add('app.whatsNew', () => { whatsNewHistory = true; showWhatsNewDialog = true })
-    add('app.checkForUpdates', () => { void checkForUpdates(true).then(info => { if (info && !info.available) toasts.success($_('updates.upToDate')) }).catch(() => toasts.error($_('updates.checkFailed'))) })
+    add('app.about', () => executeCommand('app.about'), () => true)
+    add('app.whatsNew', openWhatsNew)
+    add('app.checkForUpdates', checkForUpdatesNow)
     add('edit.undo', handleGlobalUndo, mail)
     add('edit.history', () => { showUndoHistory = true }, mail)
     add('app.find', findInMessage, mail)
@@ -3091,6 +3106,8 @@
 <!-- Per-version release announcement. OK click records acknowledgement;
      closing without OK leaves the version unrecorded so the dialog
      fires again next launch. -->
+<AboutDialog bind:open={showAboutDialog} onCheckForUpdates={checkForUpdatesNow} onWhatsNew={openWhatsNew} />
+
 {#if showWhatsNewDialog}
   <WhatsNewDialog
     bind:open={showWhatsNewDialog}

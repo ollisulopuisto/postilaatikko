@@ -22,12 +22,12 @@ test('extension catalog failure is recoverable and toggle errors stay visible wi
         if(name==='ListEnabledExtensions')return window.enabled?['calendar']:[]
         return []
       }})}}
-      await(await import('/src/lib/i18n/index.ts')).initI18n('en');const{mount}=await import('/extensions-mount.js');const Component=(await import('/src/lib/components/settings/ExtensionsTab.svelte')).default
+      await(await import('/src/lib/i18n/index.ts')).initI18n('en');const{mount}=await import('/extensions-mount.js');const Component=(await import('/src/lib/components/settings/ExtensionChecks.svelte')).default
       mount(Component,{target:document.querySelector('#fixture')})
     })
-    const alert=page.getByRole('alert');await alert.waitFor({timeout:2500});assert.equal(await page.getByText('No extensions are available in this build.',{exact:true}).count(),0)
+    const alert=page.getByRole('alert'),box=page.getByRole('checkbox',{name:'Calendar',exact:true}),shows=checked=>page.waitForFunction(on=>document.querySelector('input[type=checkbox]')?.checked===on&&!document.querySelector('input[type=checkbox]').disabled,checked);await alert.waitFor({timeout:2500});assert.equal(await page.getByText('No extensions are available in this build.',{exact:true}).count(),0)
     await page.evaluate(()=>window.failLoad=false);await page.getByRole('button',{name:'Retry',exact:true}).click();await page.getByText('Calendar',{exact:true}).waitFor();assert.equal(await alert.count(),0)
-    await page.getByRole('button',{name:'Disable',exact:true}).click();await alert.waitFor();assert.equal(await page.getByRole('button',{name:'Disable',exact:true}).isEnabled(),true);assert.deepEqual(await page.evaluate(()=>window.toggleCalls),[['calendar',false]])
+    await box.click();await alert.waitFor();assert.equal(await box.isEnabled(),true);assert.equal(await box.isChecked(),true,'a failed change is not shown as made');assert.deepEqual(await page.evaluate(()=>window.toggleCalls),[['calendar',false]])
     assert.equal((await page.locator('body').innerText()).includes('private toggle detail'),false)
     for(const lang of ['en','fi']){
       await page.evaluate(async lang=>{await(await import('/src/lib/i18n/index.ts')).initI18n(lang)},lang)
@@ -37,9 +37,9 @@ test('extension catalog failure is recoverable and toggle errors stay visible wi
       }
     }
     await page.evaluate(async()=>{await(await import('/src/lib/i18n/index.ts')).initI18n('en');window.failToggle=false})
-    await page.getByRole('button',{name:'Disable',exact:true}).click();await page.getByRole('button',{name:'Enable',exact:true}).waitFor();assert.equal(await alert.count(),0);assert.deepEqual(await page.evaluate(()=>window.toggleCalls),[['calendar',false],['calendar',false]]);await page.evaluate(()=>window.failLoad=true)
-    await page.getByRole('button',{name:'Enable',exact:true}).click();await alert.waitFor();await page.getByText('Calendar',{exact:true}).waitFor()
-    await page.evaluate(()=>window.failLoad=false);await page.getByRole('button',{name:'Retry',exact:true}).click();await page.getByRole('button',{name:'Disable',exact:true}).waitFor();assert.equal(await alert.count(),0)
+    await box.click();await shows(false);assert.equal(await alert.count(),0);assert.deepEqual(await page.evaluate(()=>window.toggleCalls),[['calendar',false],['calendar',false]]);await page.evaluate(()=>window.failLoad=true)
+    await box.click();await alert.waitFor();await page.getByText('Calendar',{exact:true}).waitFor()
+    await page.evaluate(()=>window.failLoad=false);await page.getByRole('button',{name:'Retry',exact:true}).click();await shows(true);assert.equal(await alert.count(),0)
     assert.deepEqual(await page.evaluate(()=>window.toggleCalls),[['calendar',false],['calendar',false],['calendar',true]],'load retry never repeats the toggle');assert.deepEqual(errors,[])
   }finally{await browser.close();await server.close()}
 })

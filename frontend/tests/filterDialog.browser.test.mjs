@@ -52,7 +52,7 @@ test('filter editor: prefill, literal subjects, duplicate names, explicit applic
         if(window.component)await unmount(window.component)
         await (await import('/src/lib/i18n/index.ts')).initI18n(locale)
         await new Promise(resolve=>setTimeout(resolve,100))
-        const Component=(await import(settings?'/src/lib/components/settings/FiltersTab.svelte':'/src/lib/components/common/FilterDialog.svelte')).default
+        const Component=(await import(settings?'/src/lib/components/settings/FilterList.svelte':'/src/lib/components/common/FilterDialog.svelte')).default
         window.component=mount(Component,{target:document.querySelector('#fixture'),props:settings?{}:{open:true,messageId:'message-a',accountId:'a'}})
       }
       await window.show()
