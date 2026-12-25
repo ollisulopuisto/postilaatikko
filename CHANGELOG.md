@@ -36,6 +36,7 @@
 - Address suggestions come faster in a large mailbox. A common word, such as your own name, no longer reads all mail that has it (in a test with 200,000 mails 0.16 s instead of 0.58 s, other names 0.01 s instead of 0.06 s).
 - The app opens faster. It now reads only what the mail list and the reader need before it shows them; the composer, the settings, the calendar and the contacts come right after, in the background.
 - The folder that was open when you closed the app opens again also when your mail is on another computer that answers slowly. Before, All folders could open instead.
+- Moving through a long mail list with the arrow keys is smoother on a Mac.
 
 ## Postilaatikko 2026.12.24.3
 
