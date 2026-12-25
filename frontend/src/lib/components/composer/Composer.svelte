@@ -29,11 +29,12 @@
     addParagraphStyles,
     stripParagraphStyles,
     parseFileUris,
-    readFileAsBase64,
-    readFileAsDataUrl,
     textMentionsAttachment,
   } from './composerUtils'
   import { SignatureKeeper } from './signatureKeeper'
+  import { FileIntake } from './fileIntake.svelte'
+  import FlatpakDropDialog from './FlatpakDropDialog.svelte'
+  import { InlineImages } from './inlineImages'
   import { releaseImages } from './heldImages'
   import { QuotedPictures } from './quotedPictures.svelte'
   import {
@@ -45,9 +46,7 @@
     openedMarkdown,
     openedParts,
     toSmtpAddress,
-    type ComposerAttachment,
     type ComposerFields,
-    type InlineImage,
   } from './composeMessage'
   import * as Select from '$lib/components/ui/select'
   import * as AlertDialog from '$lib/components/ui/alert-dialog'
@@ -179,11 +178,8 @@
   let gmailThreadId = $state<string | undefined>(undefined)
 
   const attachments = new ComposerAttachments(resolvedApi)
+  const images = new InlineImages()
   let isDraggingOver = $state(false)
-
-  // Inline images (embedded in HTML body)
-  let inlineImages = $state<InlineImage[]>([])
-  let inlineImageCounter = 0  // Counter for generating unique CIDs
 
   // Read receipt request
   let requestReadReceipt = $state(false)
@@ -551,16 +547,9 @@
   // 10-second debounce like Geary
   const DRAFT_SAVE_DELAY = 10000
 
-  // Max inline image size (10 MB) — larger files should be added as regular attachments
-  const MAX_INLINE_IMAGE_SIZE = 10 * 1024 * 1024
-
-  // Max attachment size (100 MB) — server enforces its own limits for smaller caps
-  const MAX_ATTACHMENT_SIZE = 100 * 1024 * 1024
-
   // Confirmation dialogs state
   let showEmptySubjectDialog = $state(false)
   let showMissingAttachmentDialog = $state(false)
-  let showFlatpakDndDialog = $state(false)
   let showCloseConfirm = $state(false)
   let closeLoading = $state<'discard' | 'save' | null>(null)
 
@@ -575,91 +564,6 @@
   function hasContent(): boolean {
     return toRecipients.length > 0 || ccRecipients.length > 0 || bccRecipients.length > 0 ||
            subject.trim() !== '' || body.text.trim() !== '' || attachments.files.length > 0
-  }
-
-  // Collect any images in the editor DOM that aren't tracked in inlineImages.
-  // WebKitGTK doesn't expose pasted screenshots via clipboardData, so TipTap's
-  // default handler inserts them with a webkit-fake-url:// src. This function
-  // extracts the pixel data via canvas and registers them for CID conversion.
-  function collectUnregisteredInlineImages(html: string): string {
-    const editorEl = body.editor?.view?.dom
-    if (!editorEl) return html
-
-    const imgs = editorEl.querySelectorAll('img')
-    let result = html
-
-    for (const img of imgs) {
-      const src = img.getAttribute('src') || ''
-
-      // Skip tracked, cid:, http(s):, and blocked remote images
-      if (src.startsWith('cid:') || src.startsWith('http://') || src.startsWith('https://')) continue
-      if (img.hasAttribute('data-original-src')) continue
-      if (inlineImages.some(i => i.dataUrl === src)) continue
-
-      // data: URLs — parse and register directly
-      if (src.startsWith('data:')) {
-        const match = src.match(/^data:([^;]+);base64,(.+)$/)
-        if (!match) continue
-        const cid = generateCID()
-        inlineImages = [...inlineImages, {
-          cid,
-          dataUrl: src,
-          contentType: match[1],
-          data: match[2],
-          filename: `pasted-image${inlineImageCounter}.${match[1].split('/')[1] || 'png'}`,
-        }]
-        continue
-      }
-
-      // webkit-fake-url://, blob:, etc. — extract via canvas
-      if (!img.complete || img.naturalWidth === 0) continue
-      try {
-        const canvas = document.createElement('canvas')
-        canvas.width = img.naturalWidth
-        canvas.height = img.naturalHeight
-        const ctx = canvas.getContext('2d')
-        if (!ctx) continue
-        ctx.drawImage(img, 0, 0)
-        const dataUrl = canvas.toDataURL('image/png')
-        const base64Data = dataUrl.split(',')[1]
-
-        // If the same canvas-extracted content was already registered
-        // (e.g. user pasted the same screenshot twice), reuse that cid —
-        // the viewer is what handles same-cid resolution (see
-        // EmailBody.svelte querySelectorAll fix).
-        const dup = inlineImages.find(i => i.dataUrl === dataUrl)
-        if (dup) {
-          result = result.replaceAll(src, dup.dataUrl)
-          continue
-        }
-
-        const cid = generateCID()
-        inlineImages = [...inlineImages, {
-          cid,
-          dataUrl,
-          contentType: 'image/png',
-          data: base64Data,
-          filename: `pasted-image${inlineImageCounter}.png`,
-        }]
-        result = result.replaceAll(src, dataUrl)
-      } catch {
-        continue
-      }
-    }
-
-    return result
-  }
-
-  // Convert HTML with data URLs to use CID references for inline images
-  function convertDataUrlsToCid(html: string): string {
-    let result = html
-
-    // For each inline image, replace its data URL with cid: reference
-    for (const img of inlineImages) {
-      result = result.replaceAll(img.dataUrl, `cid:${img.cid}`)
-    }
-
-    return result
   }
 
   function composerFields(): ComposerFields {
@@ -679,15 +583,14 @@
       // The source is the text part and the HTML part is rendered from it.
       html = styleMarkdownEmail(renderMarkdownEmail(body.markdown))
     } else {
-      // Collect any untracked pasted images (WebKitGTK webkit-fake-url, etc.),
-      // add paragraph styles for email clients, then convert data URLs to CID references
-      html = convertDataUrlsToCid(addParagraphStyles(collectUnregisteredInlineImages(body.html)))
+      html = images.collect(body.html, body.editor?.view?.dom?.querySelectorAll('img') ?? [])
+      html = images.toContentIds(addParagraphStyles(html))
     }
 
     // Restore blocked remote images for sending — replace placeholder with original URL
     html = releaseImages(html)
 
-    return buildComposeMessage(composerFields(), { html, text: body.text, files: attachments.files, images: inlineImages }, initialMessage?.reply_mode)
+    return buildComposeMessage(composerFields(), { html, text: body.text, files: attachments.files, images: images.list }, initialMessage?.reply_mode)
   }
 
   // Get a content hash to detect meaningful changes
@@ -837,6 +740,8 @@
     mode: displayMode,
     recipients: [...toRecipients, ...ccRecipients, ...bccRecipients],
   }))
+
+  const intake = new FileIntake(resolvedApi, { body, attachments, images, changed: scheduleDraftSave })
 
   const pictures = new QuotedPictures(body, {
     isSavedDraft: () => !!draftId,
@@ -1222,11 +1127,9 @@
     remindAt = opened.remindAt
 
     // Restore attachments and inline images from draft/reply/forward
-    const { html: htmlBody, files, images } = openedParts(initialMessage)
+    const { html: htmlBody, files, images: inline } = openedParts(initialMessage)
     if (files.length > 0) attachments.add(...files)
-    inlineImages = [...inlineImages, ...images]
-    // Ensure new inline images get unique CIDs
-    inlineImageCounter = Math.max(inlineImageCounter, inlineImages.length)
+    images.open(inline)
 
     // Set editor content (with restored data URLs for inline images)
     // Strip email-client paragraph styles so TipTap doesn't double-space empty lines
@@ -1656,25 +1559,6 @@
     }
   }
 
-  // Insert image via file picker
-  function insertImage() {
-    // Create a hidden file input, append to DOM (required for WebKitGTK),
-    // then click it to open the file picker
-    const input = document.createElement('input')
-    input.type = 'file'
-    input.accept = 'image/*'
-    input.style.display = 'none'
-    document.body.appendChild(input)
-    input.onchange = async (e) => {
-      input.remove()
-      const file = (e.target as HTMLInputElement).files?.[0]
-      if (file) {
-        await handleInlineImageFile(file)
-      }
-    }
-    input.click()
-  }
-
   // Create the HTML editor on demand. No-op if it already exists. It is there in
   // Markdown mode too, out of sight.
   function ensureEditor() {
@@ -1686,10 +1570,10 @@
     })
     body.editor = createComposerEditor(editorElement, {
       onUpdate: () => historyEdit('typing'),
-      onPasteImage: handleInlineImageFile,
-      onDropImage: handleInlineImageFile,
-      onDropFile: handleDroppedFile,
-      onDropFilePaths: handleDroppedFilePaths,
+      onPasteImage: intake.insertPicture,
+      onDropImage: intake.insertPicture,
+      onDropFile: intake.attachDropped,
+      onDropFilePaths: intake.dropPathsOnText,
       onShiftTab: () => document.getElementById('composer-subject')?.focus(),
     })
   }
@@ -1758,7 +1642,7 @@
     // Alt+A to attach files
     if (e.key === 'a' && e.altKey) {
       e.preventDefault()
-      handleAttachFiles()
+      intake.pickFiles()
     }
     // Alt+P / Alt+S to toggle security mode
     if (e.altKey && (e.key === 'p' || e.key === 's')) {
@@ -1793,204 +1677,6 @@
       if (e.defaultPrevented) return
       handleClose()
     }
-  }
-
-  // Generate a unique Content-ID for inline images
-  function generateCID(): string {
-    inlineImageCounter++
-    return `image${inlineImageCounter}-${Date.now()}@aerion`
-  }
-
-  // Handle an inline image file (from paste or drop)
-  async function handleInlineImageFile(file: File) {
-    if (file.size > MAX_INLINE_IMAGE_SIZE) {
-      addToast({
-        type: 'error',
-        message: $_('composer.imageTooLarge'),
-      })
-      return
-    }
-
-    try {
-      const dataUrl = await readFileAsDataUrl(file)
-
-      // Dedup by content (dataUrl): same image pasted twice produces a
-      // single inlineImage entry, so the sent MIME has one inline
-      // attachment instead of leaving the second cid orphaned. The editor
-      // still gets a second <img> with the same dataUrl src — the viewer
-      // side is what handles same-cid resolution (see EmailBody.svelte).
-      const existing = inlineImages.find(i => i.dataUrl === dataUrl)
-      if (existing) {
-        body.insertImage(existing.dataUrl, existing.filename)
-        scheduleDraftSave()
-        return
-      }
-
-      const cid = generateCID()
-
-      // Extract base64 data and content type from data URL
-      const matches = dataUrl.match(/^data:([^;]+);base64,(.+)$/)
-      if (!matches) {
-        console.error('Invalid data URL format')
-        return
-      }
-
-      const contentType = matches[1]
-      const base64Data = matches[2]
-
-      // Store the inline image
-      const inlineImage: InlineImage = {
-        cid,
-        dataUrl,
-        contentType,
-        data: base64Data,
-        filename: file.name || `image${inlineImageCounter}.${contentType.split('/')[1] || 'png'}`,
-      }
-      inlineImages = [...inlineImages, inlineImage]
-
-      // Insert the image into the editor with the data URL (for display)
-      // When sending, we'll convert data URLs to cid: references
-      body.insertImage(dataUrl, inlineImage.filename)
-
-      scheduleDraftSave()
-    } catch (err) {
-      console.error('Failed to process inline image:', err)
-      addToast({
-        type: 'error',
-        message: $_('composer.failedToInsertImage'),
-      })
-    }
-  }
-
-  // Handle a non-image File dropped on the editor (add as attachment)
-  async function handleDroppedFile(file: File) {
-    if (file.size > MAX_ATTACHMENT_SIZE) {
-      addToast({ type: 'error', message: $_('composer.attachmentTooLarge') })
-      return
-    }
-
-    try {
-      const data = await readFileAsBase64(file)
-      attachments.add({
-        filename: file.name,
-        contentType: file.type || 'application/octet-stream',
-        size: file.size,
-        data,
-      })
-      scheduleDraftSave()
-    } catch (err) {
-      console.error('Failed to read dropped file:', err)
-    }
-  }
-
-  // Handle file paths dropped on the editor (from text/uri-list parsing)
-  // Images are inserted inline, other files are added as attachments
-  async function handleDroppedFilePaths(paths: string[]) {
-    for (const filePath of paths) {
-      try {
-        const att = await api.readFileAsAttachment(filePath)
-        if (!att) continue
-
-        if (att.contentType.startsWith('image/')) {
-          // Check size before inserting inline
-          const imageBytes = Math.ceil((att.data.length * 3) / 4) // Estimate decoded size from base64
-          if (imageBytes > MAX_INLINE_IMAGE_SIZE) {
-            addToast({
-              type: 'error',
-              message: $_('composer.imageTooLarge'),
-            })
-            continue
-          }
-          // Insert as inline image
-          const dataUrl = `data:${att.contentType};base64,${att.data}`
-
-          // Dedup by content; mirrors handleInlineImageFile. Same image
-          // dropped twice ⇒ one inline attachment (no orphan cid in MIME).
-          const existing = inlineImages.find(i => i.dataUrl === dataUrl)
-          if (existing) {
-            body.insertImage(existing.dataUrl, existing.filename)
-            continue
-          }
-
-          const cid = generateCID()
-          inlineImages = [...inlineImages, {
-            cid,
-            dataUrl,
-            contentType: att.contentType,
-            data: att.data,
-            filename: att.filename,
-          }]
-          body.insertImage(dataUrl, att.filename)
-          continue
-        }
-        // Add as regular attachment
-        if (att.size > MAX_ATTACHMENT_SIZE) {
-          addToast({ type: 'error', message: $_('composer.attachmentTooLarge') })
-          continue
-        }
-        attachments.add({
-          filename: att.filename,
-          contentType: att.contentType,
-          size: att.size,
-          data: att.data,
-        })
-      } catch {
-        // Direct read failed — if Flatpak, show permission info dialog
-        if (await api.isFlatpak()) {
-          showFlatpakDndDialog = true
-        }
-        return
-      }
-    }
-    scheduleDraftSave()
-  }
-
-  // Attachment handling — uses HTML file input so WebKitGTK routes through
-  // the FileChooser portal (required for Flatpak sandbox file access)
-  function handleAttachFiles() {
-    // Append to DOM before clicking (required for WebKitGTK to reliably
-    // open the file chooser dialog on the first click)
-    const input = document.createElement('input')
-    input.type = 'file'
-    input.multiple = true
-    input.style.display = 'none'
-    document.body.appendChild(input)
-    input.onchange = async (e) => {
-      input.remove()
-      const fileList = (e.target as HTMLInputElement).files
-      if (!fileList || fileList.length === 0) return
-
-      try {
-        const newAttachments: ComposerAttachment[] = []
-        for (const file of Array.from(fileList)) {
-          if (file.size > MAX_ATTACHMENT_SIZE) {
-            addToast({ type: 'error', message: $_('composer.attachmentTooLarge') })
-            continue
-          }
-          const dataUrl = await readFileAsDataUrl(file)
-          const matches = dataUrl.match(/^data:([^;]+);base64,(.+)$/)
-          if (!matches) continue
-
-          newAttachments.push({
-            filename: file.name,
-            contentType: matches[1],
-            size: file.size,
-            data: matches[2],
-          })
-        }
-        if (newAttachments.length > 0) {
-          attachments.add(...newAttachments)
-          scheduleDraftSave()
-        }
-      } catch (err) {
-        console.error('Failed to attach files:', err)
-        addToast({
-          type: 'error',
-          message: $_('composer.failedToAttachFiles'),
-        })
-      }
-    }
-    input.click()
   }
 
   function removeAttachment(index: number) {
@@ -2036,73 +1722,8 @@
     if (e.defaultPrevented) return
     e.preventDefault()
 
-    // Case 1: File objects from browser-internal drag operations
-    const files = e.dataTransfer?.files
-    if (files && files.length > 0) {
-      const newAttachments: ComposerAttachment[] = []
-      for (const file of Array.from(files)) {
-        if (file.size > MAX_ATTACHMENT_SIZE) {
-          addToast({ type: 'error', message: $_('composer.attachmentTooLarge') })
-          continue
-        }
-        try {
-          const data = await readFileAsBase64(file)
-          newAttachments.push({
-            filename: file.name,
-            contentType: file.type || 'application/octet-stream',
-            size: file.size,
-            data,
-          })
-        } catch (err) {
-          console.error('Failed to read dropped file:', err)
-        }
-      }
-      if (newAttachments.length > 0) {
-        attachments.add(...newAttachments)
-        scheduleDraftSave()
-      }
-      return
-    }
-
-    // Case 2: File URIs (drops outside editor — all as attachments)
-    const uriList = e.dataTransfer?.getData('text/uri-list')
-    const textData = e.dataTransfer?.getData('text/plain')
-    const pathData = uriList || textData
-    if (pathData) {
-      const paths = parseFileUris(pathData)
-      if (paths.length > 0) {
-        let directReadFailed = false
-        for (const filePath of paths) {
-          try {
-            const att = await api.readFileAsAttachment(filePath)
-            if (!att) continue
-            if (att.size > MAX_ATTACHMENT_SIZE) {
-              addToast({ type: 'error', message: $_('composer.attachmentTooLarge') })
-              continue
-            }
-            attachments.add({
-              filename: att.filename,
-              contentType: att.contentType,
-              size: att.size,
-              data: att.data,
-            })
-          } catch {
-            directReadFailed = true
-            break
-          }
-        }
-        if (directReadFailed) {
-          // If Flatpak, show permission info dialog
-          if (await api.isFlatpak()) {
-            showFlatpakDndDialog = true
-          }
-          return
-        }
-        scheduleDraftSave()
-      }
-    }
+    await intake.drop(e.dataTransfer)
   }
-
 </script>
 
 <svelte:window on:keydown={handleKeyDown} />
@@ -2478,7 +2099,7 @@
           isMarkdownMode={body.isMarkdown}
           {markdownPreview}
           onTogglePreview={() => (markdownPreview = !markdownPreview)}
-          onInsertImage={insertImage}
+          onInsertImage={() => intake.pickPicture()}
         />
       </div>
     {/if}
@@ -2546,7 +2167,7 @@
           isMarkdownMode={body.isMarkdown}
           {markdownPreview}
           onTogglePreview={() => (markdownPreview = !markdownPreview)}
-          onInsertImage={insertImage}
+          onInsertImage={() => intake.pickPicture()}
         />
       </div>
     {/if}
@@ -2554,7 +2175,7 @@
     <!-- Footer -->
     <div class="flex items-center gap-2 px-4 py-2 border-t border-border text-sm text-muted-foreground {isCompact ? 'compact-footer' : ''}">
       <button
-        data-native-action="composer.attach" onclick={handleAttachFiles}
+        data-native-action="composer.attach" onclick={() => intake.pickFiles()}
         class="{isCompact ? 'p-1.5 rounded-md' : 'flex items-center gap-1'} hover:text-foreground hover:bg-muted transition-colors"
         title={withShortcut($_('composer.attachFiles'), 'composer.attach')}
         aria-keyshortcuts={ariaKeyshortcuts('composer.attach')}
@@ -2696,24 +2317,7 @@
   </AlertDialog.Content>
 </AlertDialog.Root>
 
-<!-- Flatpak Drag-and-Drop Info Dialog -->
-<AlertDialog.Root bind:open={showFlatpakDndDialog}>
-  <AlertDialog.Content>
-    <AlertDialog.Header>
-      <AlertDialog.Title>{$_('composer.flatpakDndTitle')}</AlertDialog.Title>
-      <AlertDialog.Description>
-        <p class="mb-3">{$_('composer.flatpakDndDescription')}</p>
-        <p class="mb-2">{$_('composer.flatpakDndGrantExample')}</p>
-        <code class="block bg-muted px-3 py-2 rounded text-sm font-mono mb-3 select-all overflow-x-auto">flatpak override --user --filesystem=home io.github.ollisulopuisto.postilaatikko</code>
-        <p class="mb-3 text-sm text-destructive">{$_('composer.flatpakDndSecurityWarning')}</p>
-        <p class="text-sm text-muted-foreground">{$_('composer.flatpakDndAlternative')}</p>
-      </AlertDialog.Description>
-    </AlertDialog.Header>
-    <AlertDialog.Footer>
-      <AlertDialog.Action onclick={() => showFlatpakDndDialog = false}>{$_('common.ok')}</AlertDialog.Action>
-    </AlertDialog.Footer>
-  </AlertDialog.Content>
-</AlertDialog.Root>
+<FlatpakDropDialog bind:open={intake.refusedByFlatpak} />
 
 <!-- Close Confirmation Dialog -->
 <ThreeOptionDialog
