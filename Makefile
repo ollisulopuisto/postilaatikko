@@ -10,7 +10,8 @@
 
 .PHONY: all build build-linux dev dev-race generate clean test lint help \
         install uninstall install-linux uninstall-linux \
-        install-darwin uninstall-darwin build-windows-installer flatpak flatpak-dev
+        install-darwin uninstall-darwin build-windows-installer flatpak flatpak-dev \
+        helper-launcher
 
 # Load environment variables from .env files.
 # .env.local overrides .env. All OAuth credentials live in the root .env —
@@ -101,8 +102,7 @@ ifneq ($(SPARKLE_FRAMEWORK),)
 	ditto "$(SPARKLE_FRAMEWORK)/Sparkle.framework" build/bin/postilaatikko.app/Contents/Frameworks/Sparkle.framework
 	/usr/libexec/PlistBuddy -c "Add :SUPublicEDKey string $(SPARKLE_PUBLIC_KEY)" -c "Add :SUEnableAutomaticChecks bool true" build/bin/postilaatikko.app/Contents/Info.plist
 endif
-	@echo "Building the Send Later helper..."
-	CGO_ENABLED=1 go build -trimpath -ldflags="-s -w -X main.version=v$(shell cat VERSION)" -o build/bin/postilaatikko.app/Contents/MacOS/postilaatikko-helper ./cmd/postilaatikko-helper
+	$(MAKE) helper-launcher
 	@echo "Ad-hoc signing postilaatikko.app (required for macOS notifications)..."
 	codesign --force --deep --sign - build/bin/postilaatikko.app
 else ifeq ($(UNAME_S),Linux)
@@ -112,6 +112,13 @@ else ifeq ($(OS),Windows_NT)
 	@echo "Building the headless helper..."
 	go build -trimpath -ldflags="-s -w -X main.version=v$(shell cat VERSION)" -o build/bin/postilaatikko-helper.exe ./cmd/postilaatikko-helper
 endif
+
+# The macOS app program contains the helper too. This small program starts it
+# under the helper's own name, so that the app needs no second copy.
+HELPER_LAUNCHER ?= build/bin/postilaatikko.app/Contents/MacOS/postilaatikko-helper
+helper-launcher:
+	@echo "Building the helper launcher..."
+	cc -Os -Wall -Wextra -arch $(if $(filter amd64,$(GOARCH)),x86_64,$(GOARCH)) -mmacosx-version-min=11.0 -o "$(HELPER_LAUNCHER)" build/darwin/helper-launcher.c
 
 # Build for Linux specifically
 build-linux:

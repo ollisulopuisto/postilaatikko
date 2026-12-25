@@ -26,7 +26,9 @@ Deliberately *not* asserted:
 - **Send Later delivery.** Scheduled sends are delivered by the separate
   `postilaatikko-helper` process. App Nap's candidacy rules are
   app-centric (foreground, windows, audible), so the helper is not itself
-  a candidate; the main app's nap state does not affect it.
+  a candidate; the main app's nap state does not affect it. On macOS it is
+  the app's program in another role, but still its own process without
+  windows.
 - **Periodic sync ticks themselves.** A napped app's tickers coalesce,
   so a hidden, idle app syncs less often; it catches up on the next
   assertion, wake, or foreground. This is the intended saving.
