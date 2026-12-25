@@ -1143,7 +1143,7 @@
       serverSearchTotalCount = 0
       searchSource = !allMailSearch && preferServerSearch ? 'server' : 'local'
       localSearchGeneration += 1
-      isSearching = false
+      isSearching = false; isServerSearching = false
       serverSearchSelectionLocked = false
       localSearchError = null
       serverSearchError = null

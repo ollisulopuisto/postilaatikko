@@ -315,3 +315,16 @@ test('mail moved elsewhere does not drop a server search that is under way, and 
   assert.deepEqual(errors, [])
   await page.close()
 })
+
+test('emptying the search box while the server is searching ends the search', { skip, timeout: 90000 }, async () => {
+  const { page, errors, box, status, settle, take, found } = await open({ gmail: true })
+  await box.fill('hei')
+  const search = await take('IMAPSearchFolder')
+  await box.fill('')
+  await settle()
+  assert.equal((await status()).trim(), '')
+  await search.answer(await found([1], 1))
+  assert.equal((await status()).trim(), '')
+  assert.deepEqual(errors, [])
+  await page.close()
+})
