@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 
@@ -21,7 +22,7 @@ import (
 const microsoftGraphBase = "https://graph.microsoft.com/v1.0"
 
 // MicrosoftContactsWriter is the Phase 2b.3 Track C write-side client for
-// Microsoft Graph contacts. Mirrors GoogleContactsWriter's shape: built fresh
+// Microsoft Graph contacts. Built fresh
 // per call by the extension's api.go using an *http.Client provided by the
 // auth broker; tokens never visible to extension code.
 //
@@ -378,4 +379,23 @@ func (w *MicrosoftContactsWriter) ListContactFolders(ctx context.Context) ([]msC
 		target = resp.NextLink
 	}
 	return all, nil
+}
+
+// parseRetryAfter handles both delta-seconds (e.g., "30") and HTTP-date
+// formats. Returns 0 when missing or unparseable (caller can fall back to a
+// default backoff).
+func parseRetryAfter(value string) time.Duration {
+	if value == "" {
+		return 0
+	}
+	if secs, err := strconv.Atoi(value); err == nil && secs > 0 {
+		return time.Duration(secs) * time.Second
+	}
+	if t, err := http.ParseTime(value); err == nil {
+		d := time.Until(t)
+		if d > 0 {
+			return d
+		}
+	}
+	return 0
 }
