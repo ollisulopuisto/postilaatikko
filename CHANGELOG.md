@@ -33,6 +33,7 @@
 - With a remote helper, archiving, deleting, marking and moving mail takes one trip to the helper instead of two; the helper still checks the messages before it changes anything.
 - With a remote helper and several accounts, opening a draft for editing asks about all accounts at once instead of one after another.
 - Contacts work again with a helper paired by code over its own certificate. They used a connection that did not trust it.
+- Searching all mail is much faster with Gmail. The app asked Gmail for every conversation it found, and Gmail allows about two a second, so a page took over ten seconds. It now uses the synced mail and asks only for what has changed since the last sync.
 - Address suggestions come faster in a large mailbox. A common word, such as your own name, no longer reads all mail that has it (in a test with 200,000 mails 0.16 s instead of 0.58 s, other names 0.01 s instead of 0.06 s).
 
 ## Postilaatikko 2026.12.24.3
