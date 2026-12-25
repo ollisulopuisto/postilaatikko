@@ -29,11 +29,12 @@ func sendErrorText(code string) string {
 	return "pendingSend.error.refused"
 }
 
-// sendWarningText names the text the main window shows about a message that
-// was sent. A code from a newer helper gets the general one.
+// sendWarningText names the text the main window shows about what became of a
+// message. A code from a newer helper gets the general one, for mail that was
+// sent.
 func sendWarningText(code string) string {
 	switch code {
-	case "sent_copy_failed", "sent_draft_cleanup_failed", "confirmed_sent":
+	case "sent_copy_failed", "sent_draft_cleanup_failed", "confirmed_sent", "not_in_sent":
 		return "pendingSend.warning." + code
 	}
 	return "pendingSend.warning.other"
@@ -214,7 +215,9 @@ func (a *App) reconcileRemotePendingOutcomesContext(parent context.Context, stor
 				a.emitRuntimeEvent("pending-send:warning", sendWarningText("confirmed_sent"))
 			}
 		case v1.OperationFailed, v1.OperationRetry:
-			_ = store.Finish(id, pendingremote.StateFailed)
+			if err := store.Finish(id, pendingremote.StateFailed); err == nil {
+				a.emitRuntimeEvent("pending-send:warning", sendWarningText("not_in_sent"))
+			}
 		}
 	}
 }

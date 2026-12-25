@@ -22,7 +22,7 @@ const (
 // A draft with an open send cannot be sent a second time.
 var (
 	ErrDraftQueued    = errors.New("this draft is already being sent")
-	ErrDraftUncertain = errors.New("it is not certain whether this draft was already sent; look in Sent, and if it is not there, copy the text into a new message")
+	ErrDraftUncertain = errors.New("it is not certain yet whether this draft was already sent; look in Sent, and if it is not there, wait or copy the text into a new message")
 )
 
 type Item struct {
@@ -80,6 +80,7 @@ func (s *Store) Queue(item Item) error {
 	}
 	return nil
 }
+
 // lockReason explains a refused insert when the draft already has an open send;
 // any other failure is returned as it is.
 func (s *Store) lockReason(item Item, insertErr error) error {

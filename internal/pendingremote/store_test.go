@@ -45,6 +45,7 @@ func TestQueueRejectsDuplicateDraftAndOversize(t *testing.T) {
 		t.Fatal("unbounded MIME accepted")
 	}
 }
+
 // The person who presses Send on such a draft gets a reason, not a database error.
 func TestQueueSaysWhyADraftIsLocked(t *testing.T) {
 	s := testStore(t)

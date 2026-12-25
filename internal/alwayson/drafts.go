@@ -497,6 +497,7 @@ func (r *SyncRuntime) Send(ctx context.Context, req v1.SendRequest, key, hash st
 		_, _ = r.db.Exec(`DELETE FROM send_api_idempotency WHERE idempotency_key = ? AND state = 'processing'`, key)
 		return nil, err
 	}
+	r.noteSend(key, req, sendAt)
 	delivery := scheduledsend.Delivery{AccountID: req.AccountID, From: req.From, To: req.To, RFC822: req.RFC822, GmailThreadID: req.GmailThreadID, DueAt: sendAt}
 	deliveryErr := r.immediateSend(ctx, delivery)
 	state, code := v1.OperationSent, ""
@@ -523,6 +524,9 @@ func (r *SyncRuntime) Send(ctx context.Context, req v1.SendRequest, key, hash st
 	_, persistErr := r.db.Exec(`UPDATE send_api_idempotency SET state = ?, code = ?, updated_at = datetime('now') WHERE idempotency_key = ? AND request_hash = ? AND state = 'processing'`, state, code, key, hash)
 	if persistErr != nil {
 		return nil, fmt.Errorf("delivery result could not be persisted; query the same idempotency key: %w", persistErr)
+	}
+	if state != v1.OperationUnknown {
+		r.forgetSend(key)
 	}
 	// Without a Sent copy the draft is the only place left to read the text.
 	if state == v1.OperationSent && code != "sent_copy_failed" && req.DraftID != "" {
@@ -565,7 +569,15 @@ func (r *SyncRuntime) GetSendReceipt(key string) (*v1.SendResponse, bool, error)
 	if r == nil || r.db == nil {
 		return nil, false, errors.New("send receipt storage is unavailable")
 	}
-	return r.existingSendReceipt(strings.TrimSpace(key), "")
+	key = strings.TrimSpace(key)
+	response, found, err := r.existingSendReceipt(key, "")
+	if err != nil || !found || response.Receipt.State != v1.OperationUnknown {
+		return response, found, err
+	}
+	if settled, err := r.settleSend(key); err != nil || !settled {
+		return response, found, err
+	}
+	return r.existingSendReceipt(key, "")
 }
 
 func validateSendRequest(req v1.SendRequest) error {

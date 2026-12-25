@@ -28,24 +28,34 @@ func newReplyReminder(accountID string, to []string, raw []byte, sendAt time.Tim
 	if err != nil || !when.After(sendAt) {
 		return nil, v1.InvalidRequest("The reminder time must be an RFC 3339 time after the mail is sent; message not submitted", err)
 	}
-	parsed, err := mail.ReadMessage(bytes.NewReader(raw))
+	messageID, subject, recipient, err := mailFacts(raw)
 	if err != nil {
 		return nil, v1.InvalidRequest("RFC822 message is malformed", err)
 	}
-	if parsed.Header.Get("Message-Id") == "" {
+	if messageID == "" {
 		return nil, v1.InvalidRequest("A reminder needs a Message-ID in the message; message not submitted", nil)
 	}
-	subject, err := new(mime.WordDecoder).DecodeHeader(parsed.Header.Get("Subject"))
+	if recipient == "" && len(to) > 0 {
+		recipient = to[0]
+	}
+	return &replyreminder.Reminder{AccountID: accountID, MessageID: messageID, Subject: subject, Recipient: recipient, SentAt: sendAt, RemindAt: when}, nil
+}
+
+// mailFacts reads what a sent mail can be recognised by. The recipient is the
+// first one the mail itself names, or empty.
+func mailFacts(raw []byte) (messageID, subject, recipient string, err error) {
+	parsed, err := mail.ReadMessage(bytes.NewReader(raw))
+	if err != nil {
+		return "", "", "", err
+	}
+	subject, err = new(mime.WordDecoder).DecodeHeader(parsed.Header.Get("Subject"))
 	if err != nil {
 		subject = parsed.Header.Get("Subject")
 	}
-	r := &replyreminder.Reminder{AccountID: accountID, MessageID: parsed.Header.Get("Message-Id"), Subject: subject, SentAt: sendAt, RemindAt: when}
 	if first, err := parsed.Header.AddressList("To"); err == nil && len(first) > 0 {
-		r.Recipient = first[0].Address
-	} else if len(to) > 0 {
-		r.Recipient = to[0]
+		recipient = first[0].Address
 	}
-	return r, nil
+	return parsed.Header.Get("Message-Id"), subject, recipient, nil
 }
 
 // addReplyReminder stores the reminder before the mail leaves: a mail must
