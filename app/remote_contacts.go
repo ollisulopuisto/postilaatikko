@@ -28,24 +28,18 @@ func (a *App) remoteContactsActive() bool {
 	return a.mailboxService != nil && a.mailboxService.isRemote()
 }
 
-// remoteContactsClient returns an automation client for the remote helper
-// with a contacts-appropriate timeout. The connector caches the credential;
-// this builds a fresh client so contacts calls do not share the short
-// status-probe timeout.
+// remoteContactsClient returns the connector's client with a timeout that
+// suits contacts. It keeps the connection, and with it a paired helper's own
+// certificate.
 func (a *App) remoteContactsClient() (*automationclient.Client, error) {
 	if a.mailboxService == nil {
 		return nil, errors.New("remote mailbox service is not configured")
 	}
-	if _, err := a.mailboxService.getClient(); err != nil {
+	client, err := a.mailboxService.getClient()
+	if err != nil {
 		return nil, err
 	}
-	a.mailboxService.mu.Lock()
-	endpoint, credential := a.mailboxService.endpoint, a.mailboxService.credential
-	a.mailboxService.mu.Unlock()
-	if credential == nil || credential.Token == "" {
-		return nil, errDesktopMailboxAuthorizationRequired
-	}
-	return newMailboxAPIClientAtWithTimeout(endpoint, credential.Token, contactsAPIRequestTimeout), nil
+	return client.WithTimeout(contactsAPIRequestTimeout), nil
 }
 
 // remoteContactsError maps a client error onto the desktop-facing message.
