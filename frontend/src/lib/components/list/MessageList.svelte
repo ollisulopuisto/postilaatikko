@@ -55,7 +55,7 @@
   // @ts-ignore - wailsjs path
   import { folder, message } from '../../../../wailsjs/go/models'
   // @ts-ignore - wailsjs runtime
-  import { EventsOn, EventsOff } from '../../../../wailsjs/runtime/runtime'
+  import { EventsOn } from '../../../../wailsjs/runtime/runtime'
   import { getLanguage, getMessageListDensity, getMessageListSortOrder, setMessageListSortOrder } from '$lib/stores/settings.svelte'
   import type { InboxDisplayMode } from '$lib/stores/inboxDisplay.svelte'
   import { accountStore } from '$lib/stores/accounts.svelte'
@@ -638,6 +638,11 @@
     }, 300)
   }
 
+  // Each list stops only its own listeners. EventsOff would silence every other
+  // part of the window that listens to the same event.
+  const stopListening: (() => void)[] = []
+  const on = (event: string, handle: (data: any) => void) => stopListening.push(EventsOn(event, handle))
+
   // Listen for folder sync events from backend
   onMount(() => {
     window.addEventListener(ARCHIVE_DISPLAY_EVENT, handleArchiveDisplay as (e: Event) => void)
@@ -647,14 +652,14 @@
       window.removeEventListener(ARCHIVE_DISPLAY_EVENT, handleArchiveDisplay as (e: Event) => void)
     })
     void virtualFoldersStore.load()
-    EventsOn('folder:synced', (data: { accountId: string; folderId: string }) => {
+    on('folder:synced', (data: { accountId: string; folderId: string }) => {
       // Reload if this is the current folder, or unified inbox when an inbox folder synced
       if ((isUnifiedView && isUnifiedSpecialFolder(data.accountId, data.folderId)) || (isVirtualFolderView && virtualFolderContains(data.folderId)) || (!isUnifiedView && !isVirtualFolderView && accountId && folderId && data.accountId === accountId && data.folderId === folderId)) {
         scheduleReload()
       }
     })
 
-    EventsOn('mail:reconciled', (data: {
+    on('mail:reconciled', (data: {
       operationId?: string
       state: string
       partial?: boolean
@@ -700,7 +705,7 @@
 
     // The backend refreshes cached virtual-folder indexes in the background;
     // reload an open view when its index changes.
-    EventsOn('virtualfolder:cacheUpdated', (data: { virtualFolderId: string }) => {
+    on('virtualfolder:cacheUpdated', (data: { virtualFolderId: string }) => {
       if (isVirtualFolderView && folderId === data.virtualFolderId) {
         if (!manualSyncing) {
           if (!searchQuery.trim()) scheduleReload()
@@ -708,44 +713,44 @@
       }
     })
 
-    EventsOn('virtualfolder:refreshComplete', (data: { virtualFolderId: string }) => {
+    on('virtualfolder:refreshComplete', (data: { virtualFolderId: string }) => {
       if (isVirtualFolderView && folderId === data.virtualFolderId) virtualIssues = ''
     })
 
-    EventsOn('virtualfolder:refreshError', (data: { virtualFolderId: string; error: string }) => {
+    on('virtualfolder:refreshError', (data: { virtualFolderId: string; error: string }) => {
       if (isVirtualFolderView && folderId === data.virtualFolderId) {
         virtualIssues = data.error
       }
     })
 
     // Listen for messages:updated events (e.g., from IDLE push notifications)
-    EventsOn('messages:updated', (data: { accountId: string; folderId: string }) => {
+    on('messages:updated', (data: { accountId: string; folderId: string }) => {
       // Reload if this is the current folder, or unified inbox when an inbox folder updated
       if ((isUnifiedView && isUnifiedSpecialFolder(data.accountId, data.folderId)) || (isVirtualFolderView && virtualFolderContains(data.folderId)) || (!isUnifiedView && !isVirtualFolderView && accountId && folderId && data.accountId === accountId && data.folderId === folderId)) {
         scheduleReload()
       }
     })
 
-    stopReplyLaterListener = EventsOn('replyLater:changed', () => {
+    on('replyLater:changed', () => {
       if (['needsMe', 'readLater', 'replyLater'].includes(filterMode) || (isUnifiedView && ['readLater', 'replyLater'].includes(folderId || ''))) scheduleReload()
     })
-    EventsOn('replyLater:refresh', () => {
+    on('replyLater:refresh', () => {
       if (['needsMe', 'readLater', 'replyLater'].includes(filterMode) || (isUnifiedView && ['readLater', 'replyLater'].includes(folderId || ''))) scheduleReload()
     })
 
-    EventsOn('readLater:changed', () => {
+    on('readLater:changed', () => {
       if (['needsMe', 'readLater', 'replyLater'].includes(filterMode) || (isUnifiedView && ['readLater', 'replyLater'].includes(folderId || ''))) scheduleReload()
     })
-    EventsOn('readLater:refresh', () => {
+    on('readLater:refresh', () => {
       if (['needsMe', 'readLater', 'replyLater'].includes(filterMode) || (isUnifiedView && ['readLater', 'replyLater'].includes(folderId || ''))) scheduleReload()
     })
-    EventsOn('snooze:changed', () => scheduleReload())
-    EventsOn('snooze:refresh', () => scheduleReload())
-    EventsOn('snooze:expired', () => scheduleReload())
+    on('snooze:changed', () => scheduleReload())
+    on('snooze:refresh', () => scheduleReload())
+    on('snooze:expired', () => scheduleReload())
 
     // Listen for message read-state changes. Star changes ride their own
     // `messages:starredChanged` event and don't affect unread counts here.
-    EventsOn('messages:readChanged', (data: { messageIds: string[], isRead: boolean }) => {
+    on('messages:readChanged', (data: { messageIds: string[], isRead: boolean }) => {
       // Update conversations locally instead of reloading from DB
       let anyUpdated: boolean
       // Search rows are separate cached arrays with their own unread counts. Keep them in
@@ -771,11 +776,11 @@
     // A server-search result is scoped to its original mailbox. Moving or
     // deleting its local message makes that row invalid immediately; waiting
     // for another IMAP SEARCH leaves a stale, clickable result behind.
-    EventsOn('messages:moved', (data: { messageIds: string[] }) => {
+    on('messages:moved', (data: { messageIds: string[] }) => {
       finishRemovalAnimation(data.messageIds)
       invalidateActiveSearchResults(data.messageIds)
     })
-    EventsOn('messages:deleted', (messageIds: string[]) => {
+    on('messages:deleted', (messageIds: string[]) => {
       finishRemovalAnimation(messageIds)
       invalidateActiveSearchResults(messageIds)
     })
@@ -784,7 +789,7 @@
     window.addEventListener(UNDO_OPERATION_COMPLETED_EVENT, handleUndoOperationCompleted as (e: Event) => void)
 
     // Listen for FTS indexing progress
-    EventsOn('fts:progress', (data: { folderId: string; indexed: number; total: number; percentage: number }) => {
+    on('fts:progress', (data: { folderId: string; indexed: number; total: number; percentage: number }) => {
       if (folderId && data.folderId === folderId) {
         indexProgress = data.percentage
         indexComplete = false
@@ -793,7 +798,7 @@
     })
 
     // Listen for FTS indexing completion
-    EventsOn('fts:complete', (data: { folderId: string }) => {
+    on('fts:complete', (data: { folderId: string }) => {
       if (folderId && data.folderId === folderId) {
         indexComplete = true
         isIndexing = false
@@ -802,7 +807,7 @@
     })
 
     // Listen for FTS indexing status changes
-    EventsOn('fts:indexing', (data: { status: string }) => {
+    on('fts:indexing', (data: { status: string }) => {
       switch (data.status) {
         case 'completed':
           indexComplete = true
@@ -827,21 +832,11 @@
   })
 
   let stopDialogGuardListener: (() => void) | null = null
-  let stopReplyLaterListener: (() => void) | null = null
 
   onDestroy(() => {
     stopAutoRetry()
     void CancelMailSearch(virtualSearchSession)
-    EventsOff('folder:synced')
-    EventsOff('mail:reconciled')
-    EventsOff('messages:updated')
-    stopReplyLaterListener?.()
-    EventsOff('messages:readChanged')
-    EventsOff('messages:moved')
-    EventsOff('messages:deleted')
-    EventsOff('fts:progress')
-    EventsOff('fts:complete')
-    EventsOff('fts:indexing')
+    for (const stop of stopListening) stop()
     window.removeEventListener(UNDO_OPERATION_CREATED_EVENT, handleUndoOperationCreated as (e: Event) => void)
     window.removeEventListener(UNDO_OPERATION_COMPLETED_EVENT, handleUndoOperationCompleted as (e: Event) => void)
     if (syncReloadTimer) clearTimeout(syncReloadTimer)
