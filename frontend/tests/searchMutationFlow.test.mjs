@@ -152,10 +152,9 @@ test('the single Search close control runs one reset and restores normal-list st
   assert.equal((toggleSearch.match(/clearSearch\(\)/g) ?? []).length, 1)
 
   const { outputText } = ts.transpileModule(`
-    let allMailSearch = true, virtualIssues = '', virtualQueryCursor = ''
+    let allMailSearch = true, virtualQueryCursor = ''
     const releaseFrozenOrder = () => {}
-    const CancelMailSearch = () => Promise.resolve()
-    const virtualSearchSession = 'test'
+    const providers = { issues: 'one account is away', cancel() { providers.cancelled = true } }
     let searchQuery = 'needle'
     let searchResults = ['local-result']
     let searchTotalCount = 1
@@ -183,6 +182,7 @@ test('the single Search close control runs one reset and restores normal-list st
         searchSource, localSearchGeneration, isSearching, serverSearchResults,
         serverSearchCount, serverSearchTotalCount, isServerSearching,
         serverResultFetchGeneration, serverSearchSelectionLocked, cancelCalls,
+        issues: providers.issues, providersCancelled: providers.cancelled,
       }
     }
   `, {
@@ -208,6 +208,8 @@ test('the single Search close control runs one reset and restores normal-list st
     serverResultFetchGeneration: 9,
     serverSearchSelectionLocked: false,
     cancelCalls: 1,
+    issues: '',
+    providersCancelled: true,
   })
   const gmail = createHarness(true)
   gmail.toggleSearch()

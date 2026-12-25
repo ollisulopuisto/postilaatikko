@@ -7,6 +7,7 @@
   import { ARCHIVE_DISPLAY_EVENT, type ArchiveDisplayDetail } from './mutationInFlight'
   import { refreshVirtualView, isExpectedSearchCancellation } from './virtualFolderRefresh'
   import ListLoadError from './ListLoadError.svelte'
+  import { ProviderSearch } from './providerSearch.svelte'
   import { AutoRetry } from './autoRetry.svelte'
   import { FolderRows, type LoadMode, type Removal } from './folderRows.svelte'
   import { focusedRowKey, findFocusedRow } from './focusedRow'
@@ -21,7 +22,7 @@
   import { ensureSenderPictures, ownAddresses } from './senderPictures'
   import { InboxGrouping } from './inboxGrouping.svelte'
   import { groupInboxRows, groupUnreadLabel, type InboxDisplayGroup } from './inboxGroups'
-  import { app as searchModels, mailservice } from '../../../../wailsjs/go/models'
+  import { app as searchModels } from '../../../../wailsjs/go/models'
 
   import { onMount, onDestroy, tick, untrack } from 'svelte'
   import { replyReminders } from '$lib/stores/replyReminders.svelte'
@@ -42,7 +43,7 @@
   import { cn } from '$lib/utils'
   import { Button } from '$lib/components/ui/button'
   // @ts-ignore - wailsjs bindings
-  import { GetMessage, GetPersonThreads, RefreshViewHeaders, SearchMail, CancelMailSearch, MoveToInboxWithUndo, GetConversations, GetConversationCount, SyncFolder, ForceSyncFolder, CancelFolderSync, SetMessageListSortOrder, GetUnifiedFolderConversations, GetUnifiedFolderCount, SearchConversations, SearchUnifiedFolder, GetSearchCount, GetSearchCountUnifiedFolder, SyncUnifiedFolder, SyncVirtualFolder, EmptyUnifiedTrash, TrashWithUndo, DeletePermanently, EmptyTrash, UndoOperation, IMAPSearchFolder, IMAPSearchUnifiedInbox, FetchServerMessage, GetVirtualFolderCachedView } from '../../../../wailsjs/go/app/App'
+  import { GetMessage, GetPersonThreads, RefreshViewHeaders, MoveToInboxWithUndo, GetConversations, GetConversationCount, SyncFolder, ForceSyncFolder, CancelFolderSync, SetMessageListSortOrder, GetUnifiedFolderConversations, GetUnifiedFolderCount, SearchConversations, SearchUnifiedFolder, GetSearchCount, GetSearchCountUnifiedFolder, SyncUnifiedFolder, SyncVirtualFolder, EmptyUnifiedTrash, TrashWithUndo, DeletePermanently, EmptyTrash, UndoOperation, IMAPSearchFolder, IMAPSearchUnifiedInbox, FetchServerMessage, GetVirtualFolderCachedView } from '../../../../wailsjs/go/app/App'
   import { toasts } from '$lib/stores/toast'
   import { snoozeDialog } from '$lib/stores/snoozeDialog.svelte'
   import { withShortcut, ariaKeyshortcuts } from '$lib/keyboard/format'
@@ -142,8 +143,6 @@
   const totalCount = $derived(folderRows.total)
   let virtualCursor = $state('')
   let onlineCountRevision = $state(0)
-  let virtualIssues = $state('')
-  let virtualWarnings = $state('')
   const hiddenVirtualSource = $derived.by(() => {
     if (!isVirtualFolderView) return false
     const view = virtualFoldersStore.folders.find(item => item.id === folderId)
@@ -152,7 +151,7 @@
   })
   let virtualCacheRefreshedAt = $state<Date | null>(null)
   let virtualQueryCursor = $state('')
-  const virtualSearchSession = crypto.randomUUID()
+  const providers = new ProviderSearch()
   let loading = $state(false)
   let moveMutationInFlight = $state(false)
   // Each visible list owns its error. A background inbox reload must never
@@ -518,12 +517,12 @@
     })
 
     events.on('virtualfolder:refreshComplete', (data: { virtualFolderId: string }) => {
-      if (isVirtualFolderView && folderId === data.virtualFolderId) virtualIssues = ''
+      if (isVirtualFolderView && folderId === data.virtualFolderId) providers.issues = ''
     })
 
     events.on('virtualfolder:refreshError', (data: { virtualFolderId: string; error: string }) => {
       if (isVirtualFolderView && folderId === data.virtualFolderId) {
-        virtualIssues = data.error
+        providers.issues = data.error
       }
     })
 
@@ -590,7 +589,7 @@
 
   onDestroy(() => {
     autoRetry.stop()
-    void CancelMailSearch(virtualSearchSession)
+    providers.cancel()
     events.stop()
     window.removeEventListener(UNDO_OPERATION_CREATED_EVENT, handleUndoOperationCreated as (e: Event) => void)
     window.removeEventListener(UNDO_OPERATION_COMPLETED_EVENT, handleUndoOperationCompleted as (e: Event) => void)
@@ -642,9 +641,9 @@
     filterViaTriage = !!triageFilter
     loadGeneration++ // Invalidate any in-flight loads from the previous folder (#200)
     offset = 0
-    virtualWarnings = ''; virtualCursor = ''; virtualIssues = ''; virtualQueryCursor = ''
+    providers.warnings = ''; virtualCursor = ''; providers.issues = ''; virtualQueryCursor = ''
     virtualCacheRefreshedAt = null
-    void CancelMailSearch(virtualSearchSession)
+    providers.cancel()
     checkedThreadIds = new Set()
     lastClickedIndex = null
     // Clear search state when folder changes
@@ -845,16 +844,15 @@
             }
           }).catch((cacheError: unknown) => console.warn('Virtual folder cache view failed:', cacheError))
         }
-        const response = await SearchMail(new mailservice.MailSearchRequest({sessionId: virtualSearchSession, query: '', accountIds: [], virtualFolderId: folderId!, filter: filterMode, cursor: currentOffset === 0 ? '' : virtualCursor, limit: Math.min(limit, 100)}))
+        const response = await providers.page({ virtualFolderId: folderId!, filter: filterMode, limit: Math.min(limit, 100) }, currentOffset === 0 ? '' : virtualCursor)
         if (generation !== loadGeneration || isSearchMode) return
         virtualCursor = response.cursor || ''
-        virtualWarnings = (response.issues || []).filter(item => item.warning).map(item => `${item.accountName}: ${item.message}`).join(' · ')
-        virtualIssues = (response.issues || []).filter(item => !item.warning).map(item => `${item.accountName}: ${item.message}`).join(' · ')
+        providers.report(response)
         let items = response.conversations || []
         if (currentOffset === 0 && lastLoadedFolderId === folderId && virtualCursor) {
           items = await extendAnchorWindow(items, viewportAnchorKey(), row => folderRows.key(row), async () => {
             if (!virtualCursor || generation !== loadGeneration || isSearchMode) return []
-            const page = await SearchMail(new mailservice.MailSearchRequest({sessionId: virtualSearchSession, query: '', accountIds: [], virtualFolderId: folderId!, filter: filterMode, cursor: virtualCursor, limit: 100}))
+            const page = await providers.page({ virtualFolderId: folderId!, filter: filterMode, limit: 100 }, virtualCursor)
             virtualCursor = page.cursor || ''
             return page.conversations || []
           })
@@ -862,7 +860,7 @@
         }
         // A page of known mail only would make "load more" do nothing.
         while (currentOffset !== 0 && virtualCursor && items.every(item => folderRows.inLatest(item))) {
-          const page = await SearchMail(new mailservice.MailSearchRequest({sessionId: virtualSearchSession, query: '', accountIds: [], virtualFolderId: folderId!, filter: filterMode, cursor: virtualCursor, limit: 100}))
+          const page = await providers.page({ virtualFolderId: folderId!, filter: filterMode, limit: 100 }, virtualCursor)
           if (generation !== loadGeneration || isSearchMode) return
           virtualCursor = page.cursor || ''
           items = page.conversations || []
@@ -883,7 +881,7 @@
         }
         await replaceConversationRows(currentOffset === 0 ? items : [...new Map([...folderRows.latest, ...items].map(c => [folderRows.key(c), c])).values()], currentOffset === 0, mode)
 
-        listError = conversations.length === 0 && virtualIssues ? virtualIssues : null
+        listError = conversations.length === 0 && providers.issues ? providers.issues : null
         folderRows.total = folderRows.latest.length + (virtualCursor ? 1 : 0)
         lastLoadedFolderId = folderId
         return
@@ -1036,10 +1034,10 @@
           },
           reload: () => loadConversations(Math.max(conversations.length, PAGE_SIZE), 'replace'),
         })
-        virtualIssues = ''
+        providers.issues = ''
       } catch (err) {
         if (folderId === view && generation === loadGeneration && !isExpectedSearchCancellation(err)) {
-          virtualIssues = String(err)
+          providers.issues = String(err)
         }
       } finally {
         manualSyncing = false
@@ -1132,7 +1130,7 @@
     selectedThreadId = null
     localSearchGeneration++
     serverSearchRequestState.cancel()
-    void CancelMailSearch(virtualSearchSession)
+    providers.cancel()
     onSearchQueryChange?.(searchQuery)
     if (searchDebounceTimer) clearTimeout(searchDebounceTimer)
 
@@ -1166,6 +1164,10 @@
     }, 300)
   }
 
+  const searchedByProviders = (query: string) => ({
+    query, accountIds: allMailSearch && searchAccountScope ? [searchAccountScope] : [], virtualFolderId: allMailSearch ? '' : folderId!, filter: filterMode, limit: PAGE_SIZE,
+  })
+
   // Perform the actual search
   async function performSearch(preserveSelection: boolean = false) {
     const query = searchQuery.trim()
@@ -1192,13 +1194,12 @@
         results = personRows(page.conversations || [], person, sentToLabel)
         count = page.total
       } else if (allMailSearch || isVirtualFolderView) {
-        const response = await SearchMail(new mailservice.MailSearchRequest({sessionId: virtualSearchSession, query, accountIds: allMailSearch && searchAccountScope ? [searchAccountScope] : [], virtualFolderId: allMailSearch ? '' : folderId!, filter: filterMode, cursor: '', limit: PAGE_SIZE}))
+        const response = await providers.page(searchedByProviders(query))
         results = response.conversations || []
         if (generation !== localSearchGeneration || query !== searchQuery.trim()) return
         virtualQueryCursor = response.cursor || ''
         count = results.length + (virtualQueryCursor ? 1 : 0)
-        virtualWarnings = (response.issues || []).filter(item => item.warning).map(item => `${item.accountName}: ${item.message}`).join(' · ')
-        virtualIssues = (response.issues || []).filter(item => !item.warning).map(item => `${item.accountName}: ${item.message}`).join(' · ')
+        providers.report(response)
 
       } else if (isUnifiedView) {
         ;[results, count] = await Promise.all([
@@ -1263,12 +1264,11 @@
         searchTotalCount = results.length ? page.total : searchResults.length
       } else if (allMailSearch || isVirtualFolderView) {
         if (!virtualQueryCursor) return
-        const response = await SearchMail(new mailservice.MailSearchRequest({ sessionId: virtualSearchSession, query, accountIds: allMailSearch && searchAccountScope ? [searchAccountScope] : [], virtualFolderId: allMailSearch ? '' : folderId!, filter: filterMode, cursor: virtualQueryCursor, limit: PAGE_SIZE }))
+        const response = await providers.page(searchedByProviders(query), virtualQueryCursor)
         if (generation !== localSearchGeneration || query !== searchQuery.trim()) return
         results = response.conversations || []
         virtualQueryCursor = response.cursor || ''
-        virtualWarnings = (response.issues || []).filter(item => item.warning).map(item => `${item.accountName}: ${item.message}`).join(' · ')
-        virtualIssues = (response.issues || []).filter(item => !item.warning).map(item => `${item.accountName}: ${item.message}`).join(' · ')
+        providers.report(response)
       } else if (isUnifiedView) {
         results = await SearchUnifiedFolder(folderId!, query, newOffset, PAGE_SIZE, filterMode)
       } else if (accountId && folderId) {
@@ -1298,8 +1298,8 @@
     releaseFrozenOrder()
     allMailSearch = false
     person = null
-    virtualIssues = ''; virtualQueryCursor = ''
-    void CancelMailSearch(virtualSearchSession)
+    providers.issues = ''; virtualQueryCursor = ''
+    providers.cancel()
     searchQuery = ''
     onSearchQueryChange?.('')
     searchResults = []
@@ -1912,11 +1912,11 @@
     onFilterChange?.(mode)
     filterViaTriage = false
     loadGeneration++
-    virtualCursor = ''; virtualQueryCursor = ''; virtualIssues = ''
+    virtualCursor = ''; virtualQueryCursor = ''; providers.issues = ''
     folderRows.show([])
     checkedThreadIds = new Set()
     offset = 0
-    void CancelMailSearch(virtualSearchSession)
+    providers.cancel()
     if (isSearchMode) {
       // App-local queue membership cannot be expressed in IMAP SEARCH. Use the
       // local, filter-aware search path while a quick filter is active.
@@ -2870,12 +2870,12 @@
   {/if}
 
   {#if isVirtualFolderView && folderId && !isSearchMode && !filterMode}<OnlineViewCount {folderId} revision={onlineCountRevision} />{/if}
-  {#if virtualWarnings}<p class="px-3 py-2 text-xs text-amber-500" role="status">{virtualWarnings}</p>{:else if hiddenVirtualSource}<p class="px-3 py-2 text-xs text-amber-500" role="status">{$_('folderVisibility.viewsWarning')}</p>{/if}
-  {#if virtualIssues}<p class="px-3 py-2 text-xs text-destructive" role="status">{virtualIssues}</p>{/if}
+  {#if providers.warnings}<p class="px-3 py-2 text-xs text-amber-500" role="status">{providers.warnings}</p>{:else if hiddenVirtualSource}<p class="px-3 py-2 text-xs text-amber-500" role="status">{$_('folderVisibility.viewsWarning')}</p>{/if}
+  {#if providers.issues}<p class="px-3 py-2 text-xs text-destructive" role="status">{providers.issues}</p>{/if}
   {#if isVirtualFolderView && virtualCacheRefreshedAt && !isSearchMode}
     <p class="px-3 pb-1 text-[10px] text-muted-foreground" role="status">{$_('search.virtualFolderCacheUpdated', { values: { time: virtualCacheRefreshedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) } })}</p>
   {/if}
-  {#if isVirtualFolderView && virtualCursor && !loading && !isSearchMode && !virtualIssues}<button type="button" class="px-3 py-2 text-sm text-primary" onclick={loadNextPage}>{$_('search.loadMore')}</button>{/if}
+  {#if isVirtualFolderView && virtualCursor && !loading && !isSearchMode && !providers.issues}<button type="button" class="px-3 py-2 text-sm text-primary" onclick={loadNextPage}>{$_('search.loadMore')}</button>{/if}
   <div class="relative flex flex-col flex-1 min-h-0">
   {#if folderRows.orderChanged && !isSearchMode}
     <div class="shrink-0 px-2 py-1.5" role="status">
