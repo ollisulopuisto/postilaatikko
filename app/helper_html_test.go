@@ -43,7 +43,7 @@ func TestAppCleansHTMLFromTheHelper(t *testing.T) {
 	}
 	draft := v1.DraftDocument{ID: "d", AccountID: "a", Message: smtp.ComposeMessage{HTMLBody: hostileHTML}}
 	answers := map[string]any{
-		"/v1/messages/body":         v1.MessageBody{Ref: ref, ContentState: views.ContentCached, Extracted: blocks(), Original: &v1.OriginalBody{HTML: hostileHTML, Text: "1 < 2 <script>"}},
+		"/v1/messages/body":         v1.MessageBody{Ref: ref, ContentState: views.ContentCached, Extracted: blocks(), Original: &v1.OriginalBody{HTML: hostileHTML, Text: "1 < 2 <script>"}, Message: &message.Message{ID: "m", BodyHTML: hostileHTML}},
 		"/v1/messages/m/header":     message.Message{ID: "m", AccountID: "a", BodyHTML: hostileHTML},
 		"/v1/threads/read":          v1.ThreadWithContents{Contents: []v1.ThreadContent{{Message: &message.Message{ID: "m", BodyHTML: hostileHTML}, Extracted: blocks()}, {}}},
 		"/v1/replies":               smtp.ComposeMessage{HTMLBody: hostileHTML},
@@ -68,6 +68,7 @@ func TestAppCleansHTMLFromTheHelper(t *testing.T) {
 		t.Fatal(err)
 	}
 	assertCleaned(t, "ReadBody original", body.Original.HTML)
+	assertCleaned(t, "ReadBody message", body.Message.BodyHTML)
 	assertCleaned(t, "ReadBody block", body.Extracted.Blocks[0].Content)
 	if body.Original.Text != "1 < 2 <script>" || body.Extracted.Blocks[1].Content != "a <b> c && <script>" {
 		t.Errorf("plain text was changed: %+v", body)

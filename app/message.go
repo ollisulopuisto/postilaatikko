@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"github.com/ollisulopuisto/postilaatikko/internal/account"
 	"github.com/ollisulopuisto/postilaatikko/internal/alwayson"
 	"os"
 	"strconv"
@@ -317,7 +318,7 @@ func (a *App) listServiceConversations(scope views.Scope, offset, limit int, sor
 	if a.mailboxService == nil {
 		return nil, false, nil
 	}
-	status := a.GetMailboxServiceStatus()
+	status := a.mailboxService.status(a.accountContext())
 	if !status.Connected {
 		if status.ErrorCode == "service_unavailable" {
 			return nil, false, nil
@@ -468,7 +469,7 @@ func (a *App) GetConversation(threadID, folderID string) (*message.Conversation,
 		return a.remoteConversation(threadID, folderID)
 	}
 	if a.mailboxService != nil {
-		status := a.GetMailboxServiceStatus()
+		status := a.mailboxService.status(a.accountContext())
 		if status.Connected {
 			selectedFolder, err := a.resolveThreadFolder(folderID)
 			if err != nil {
@@ -598,12 +599,14 @@ func (a *App) resolveThreadFolder(folderID string) (*folder.Folder, error) {
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	for _, account := range accounts {
-		folders, err := a.mailboxService.folders(ctx, account.ID)
-		if err != nil {
-			return nil, fmt.Errorf("load folder catalog for account %s: %w", account.ID, err)
+	catalogs := askPerAccount(accounts, func(item *account.Account) ([]*folder.Folder, error) {
+		return a.mailboxService.folders(ctx, item.ID)
+	})
+	for i, folders := range catalogs {
+		if folders.err != nil {
+			return nil, fmt.Errorf("load folder catalog for account %s: %w", accounts[i].ID, folders.err)
 		}
-		for _, item := range folders {
+		for _, item := range folders.value {
 			if item.ID == folderID {
 				return item, nil
 			}

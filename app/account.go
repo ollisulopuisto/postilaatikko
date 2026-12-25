@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/google/uuid"
 	"github.com/ollisulopuisto/postilaatikko/internal/account"
@@ -87,6 +88,9 @@ func (a *App) accountServiceClient(ctx context.Context, requireAccountManagement
 }
 
 func (a *App) composerServiceClient(ctx context.Context, required ...v1.Capability) (*automationclient.Client, error) {
+	if a.mailboxService != nil && slices.Contains(required, v1.CapabilityMailSend) {
+		a.mailboxService.forgetStatus() // a send starts only when the helper answers now
+	}
 	client, useService, err := a.accountServiceClient(ctx, false)
 	if err != nil {
 		return client, err

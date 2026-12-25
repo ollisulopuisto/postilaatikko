@@ -202,6 +202,36 @@ func TestReadHandler_MessageBodyExplicitFetch(t *testing.T) {
 	}
 }
 
+// downloadingOperations fill in the message when its text is downloaded.
+type downloadingOperations struct{ *mockReadOperations }
+
+func (o downloadingOperations) FetchMessageBody(context.Context, string, string) (*message.Message, error) {
+	o.msg = &message.Message{ID: "msg-1", AccountID: "acc-1", BodyFetched: true, BodyText: "Hello", BodyHTML: "<p>Hello</p>", HasAttachments: true}
+	return o.msg, nil
+}
+
+func TestReadHandler_BodyBringsTheMessageWhenAsked(t *testing.T) {
+	for _, include := range []bool{true, false} {
+		ops := downloadingOperations{&mockReadOperations{msg: &message.Message{ID: "msg-1", AccountID: "acc-1"}}}
+		mux := http.NewServeMux()
+		v1.MountThreadBodyRoutes(mux, ops, func(http.ResponseWriter, *http.Request, v1.Capability) bool { return true })
+		payload, _ := json.Marshal(v1.BodyReadRequest{Ref: views.MessageRef{AccountID: "acc-1", MessageID: "msg-1"}, Mode: v1.FetchExplicit, IncludeOriginal: true, IncludeMessage: include})
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/v1/messages/body", bytes.NewReader(payload)))
+		var body v1.Response[v1.MessageBody]
+		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+			t.Fatal(err)
+		}
+		got := body.Data.Message
+		if (got != nil) != include {
+			t.Fatalf("include %v: message = %+v", include, got)
+		}
+		if include && (!got.HasAttachments || !got.BodyFetched || got.BodyText != "" || got.BodyHTML != "" || body.Data.Original.Text != "Hello") {
+			t.Fatalf("message = %+v, want it as after the download and without its text", got)
+		}
+	}
+}
+
 func TestReadHandler_ProviderFetchFailure(t *testing.T) {
 	ops := &mockReadOperations{
 		msg: &message.Message{

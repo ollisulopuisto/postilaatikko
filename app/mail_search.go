@@ -79,7 +79,7 @@ func (a *App) searchMailViaService(req MailSearchRequest) (*MailSearchPage, bool
 		}
 		return nil, false, nil
 	}
-	status := a.GetMailboxServiceStatus()
+	status := a.mailboxService.status(a.accountContext())
 	if !status.Connected {
 		if status.ErrorCode == "service_unavailable" {
 			return nil, false, nil

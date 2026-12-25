@@ -1072,6 +1072,9 @@ func (c *Client) ReadBody(ctx context.Context, req v1.BodyReadRequest) (*v1.Mess
 	if resp.Data.Original != nil {
 		c.clean(&resp.Data.Original.HTML)
 	}
+	if resp.Data.Message != nil {
+		c.clean(&resp.Data.Message.BodyHTML)
+	}
 	c.cleanBlocks(resp.Data.Extracted)
 	return &resp.Data, nil
 }

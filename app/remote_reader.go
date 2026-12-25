@@ -131,11 +131,13 @@ func (a *App) remoteMessageBody(ctx context.Context, accountID, messageID string
 	if accountID == "" {
 		return nil, errors.New("account ID is required for remote body fetch")
 	}
-	a.remoteReader.keepSplit(views.MessageRef{AccountID: accountID, MessageID: messageID}, nil)
-	msg, err := a.mailboxService.readMessageBody(ctx, accountID, messageID)
+	ref := views.MessageRef{AccountID: accountID, MessageID: messageID}
+	a.remoteReader.keepSplit(ref, nil)
+	msg, split, err := a.mailboxService.readMessageBody(ctx, accountID, messageID)
 	if err != nil {
 		return nil, fmt.Errorf("fetch message body through mailbox service: %w", err)
 	}
+	a.remoteReader.keepSplit(ref, split)
 	msg.RepairDisplayText()
 	return msg, nil
 }

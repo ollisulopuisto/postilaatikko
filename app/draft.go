@@ -1055,13 +1055,11 @@ func (a *App) GetDraftForEdit(ref string) (*DraftEditResult, error) {
 		if err != nil {
 			return nil, err
 		}
-		for _, acc := range accounts {
-			result, err := a.GetComposerDraftForEdit(acc.ID, ref)
-			if err != nil {
-				return nil, err
-			}
-			if result != nil {
-				return result, nil
+		for _, found := range askPerAccount(accounts, func(item *account.Account) (*DraftEditResult, error) {
+			return a.GetComposerDraftForEdit(item.ID, ref)
+		}) {
+			if found.err != nil || found.value != nil {
+				return found.value, found.err
 			}
 		}
 		return nil, nil
@@ -1076,7 +1074,7 @@ func (a *App) GetDraftForEdit(ref string) (*DraftEditResult, error) {
 			return nil, err
 		}
 	}
-	if d == nil && remoteMessage == nil && a.mailboxService != nil && a.GetMailboxServiceStatus().Connected {
+	if d == nil && remoteMessage == nil && a.mailboxService != nil && a.mailboxService.status(a.accountContext()).Connected {
 		// The reader shows the helper's copies; a ref unknown here is the helper's.
 		accounts, err := a.GetAccounts()
 		if err != nil {

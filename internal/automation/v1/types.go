@@ -156,6 +156,9 @@ type BodyReadRequest struct {
 	Ref             MessageRef `json:"ref"`
 	Mode            FetchMode  `json:"mode,omitempty"`
 	IncludeOriginal bool       `json:"includeOriginal,omitempty"`
+	// IncludeMessage asks for the message's other fields in the same answer,
+	// as they are after a download. Helpers from before 2026-12-25 ignore it.
+	IncludeMessage bool `json:"includeMessage,omitempty"`
 }
 
 // MessageBody contains derived reply text and, only when requested, the
@@ -165,6 +168,7 @@ type MessageBody struct {
 	ContentState views.ContentState   `json:"contentState"`
 	Extracted    *replycontent.Result `json:"extracted,omitempty"`
 	Original     *OriginalBody        `json:"original,omitempty"`
+	Message      *message.Message     `json:"message,omitempty"` // without its body
 }
 
 // OriginalBody contains locally sanitized display content, not active email

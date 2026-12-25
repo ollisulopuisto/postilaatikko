@@ -684,6 +684,15 @@ func (h *ReadHandler) handleMessageBody(w http.ResponseWriter, r *http.Request, 
 		Ref:          req.Ref,
 		ContentState: contentState,
 	}
+	if req.IncludeMessage {
+		// Read again: a download fills in more than the text, such as
+		// attachments and signatures.
+		if stored, err := h.messages.GetMessage(req.Ref.AccountID, req.Ref.MessageID); err == nil && stored != nil {
+			header := *stored
+			header.BodyText, header.BodyHTML = "", ""
+			resp.Message = &header
+		}
+	}
 
 	if contentState == views.ContentCached {
 		reply, err := h.messages.GetReplyContent(req.Ref.AccountID, req.Ref.MessageID, "automation", false)
