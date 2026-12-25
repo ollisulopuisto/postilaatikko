@@ -2234,4 +2234,14 @@ var migrations = []Migration{
    remind_at TEXT NOT NULL
  );
  `},
+	// Deleting a message takes its folder refs with it, and by then the ref
+	// trigger can no longer read which conversation they belonged to. Mark the
+	// other folders before the message goes, or it stays in their lists.
+	{Version: 95, SQL: `
+ CREATE TRIGGER summaries_mark_delete_ref_folders BEFORE DELETE ON messages BEGIN
+   INSERT INTO conversation_summary_dirty (folder_id, thread_key)
+   SELECT r.folder_id, COALESCE(OLD.thread_id, OLD.id) FROM gmail_message_refs r WHERE r.message_id = OLD.id AND r.folder_id <> OLD.folder_id
+     AND NOT EXISTS (SELECT 1 FROM conversation_summary_dirty d WHERE d.folder_id = r.folder_id AND d.thread_key = COALESCE(OLD.thread_id, OLD.id));
+ END;
+ `},
 }

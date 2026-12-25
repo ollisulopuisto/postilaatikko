@@ -563,6 +563,11 @@ func (s *Store) CheckSummaryDrift(ctx context.Context, sample, folderSample int)
 			SELECT folder_id, COALESCE(thread_id, id) FROM messages WHERE account_id = ?`, account); err != nil {
 			return report, err
 		}
+		// Leftover rows belong to no message, so only the summaries name them.
+		if _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO conversation_summary_dirty (folder_id, thread_key)
+			SELECT folder_id, thread_key FROM conversation_summaries WHERE account_id = ?`, account); err != nil {
+			return report, err
+		}
 	}
 	for _, c := range badCounters {
 		if _, err := tx.ExecContext(ctx, `UPDATE folder_conversation_counts SET conversations = ?, unread_conversations = ? WHERE folder_id = ?`, c.want, c.wantUnr, c.folder); err != nil {
