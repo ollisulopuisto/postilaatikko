@@ -9,7 +9,7 @@ test('the HTML editor spellchecker skips quoted text, like Punakynä and the Mar
   assert.match(fn, /node\.type\.name === 'blockquote'\) return false/)
 })
 
-const composerTab = await readFile(new URL('../src/lib/components/settings/ComposerTab.svelte', import.meta.url), 'utf8')
+const writingPane = await readFile(new URL('../src/lib/components/settings/WritingPane.svelte', import.meta.url), 'utf8')
 test('a missing Punakynä release is explained, not shown as "404 Not Found"', () => {
-  assert.match(composerTab, /no release published yet[\s\S]{0,80}proofreader\.noRelease/)
+  assert.match(writingPane, /no release published yet[\s\S]{0,80}proofreader\.noRelease/)
 })

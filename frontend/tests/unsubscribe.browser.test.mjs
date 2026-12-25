@@ -31,7 +31,7 @@ test('a newsletter can be unsubscribed from, and its older mail archived', { ski
         const row = { threadId: 't1', accountId: 'demo', folderId: 'inbox', subject: 'Uutiskirje', snippet: 'Hei', latestDate: '2026-12-11T11:09:00Z', messageIds: ['m1'], messageCount: 1, unreadCount: 0, participants: [{ name: 'Retkilehti', email: 'uutiset@list.example' }] }
         const message = { id: 'm1', accountId: 'demo', folderId: 'inbox', threadId: 't1', messageId: '<m1@list.example>', subject: 'Uutiskirje', fromName: 'Retkilehti', fromEmail: 'uutiset@list.example', toList: '[{"name":"","email":"demo@example.test"}]', ccList: '', date: '2026-12-11T11:09:00Z', isRead: true, bodyFetched: true, bodyText: 'Hei!', inboxCategory: category }
         const folder = { id: 'inbox', accountId: 'demo', name: 'Fixture folder', type: folderType, path: 'INBOX' }
-        const way = { kind, url: kind === 'mail' ? '' : 'https://list.example/u/1' }
+        const way = kind === 'mail' ? { kind, address: 'leave@other.example' } : { kind, url: 'https://list.example/u/1' }
         const calls = {
           GetUnsubscribe: async id => { window.asked.push(['how', id]); return way },
           Unsubscribe: async (...args) => { window.asked.push(['leave', ...args]); if (fail) throw new Error('404'); return way },
@@ -80,6 +80,11 @@ test('a newsletter can be unsubscribed from, and its older mail archived', { ski
     assert.equal(await link(page).count(), 1, 'opening a page is not a request sent')
     if (captures) await page.screenshot({ path: `${captures}/unsubscribe-traditional.png` })
     assert.deepEqual(page.errors, []); await page.close()
+
+    page = await open({ kind: 'mail' })
+    await link(page).waitFor()
+    assert.equal(await link(page).getAttribute('title'), 'Lähettää perumisviestin osoitteeseen leave@other.example', 'the mail chooses the address, so it is shown before the click')
+    await page.close()
 
     page = await open({ fail: true })
     await link(page).click()

@@ -105,6 +105,31 @@ func TestSanitizeWithRemoteImageBlocking_MultipleAndMixed(t *testing.T) {
 	}
 }
 
+// Browsers read all of these as an address on the internet.
+func TestSanitizeWithRemoteImageBlocking_UnusualAddresses(t *testing.T) {
+	s := NewSanitizer()
+	for _, address := range []string{
+		"http:/t.example.test/a.png", "https:t.example.test/a.png", `https:\\t.example.test\a.png`, "HTTPS:///t.example.test/a.png",
+	} {
+		img := s.SanitizeWithRemoteImageBlocking(`<img src="` + address + `" alt="x">`)
+		if !strings.Contains(img, `src="data:image/svg+xml`) || !strings.Contains(img, "data-original-src=") {
+			t.Errorf("image %s not blocked: %s", address, img)
+		}
+		cell := s.SanitizeWithRemoteImageBlocking(`<table><tr><td background=" ` + address + `" style="background:url(` + address + `)">x</td></tr></table>`)
+		if strings.Contains(cell, "example.test") {
+			t.Errorf("background %s not blocked: %s", address, cell)
+		}
+	}
+}
+
+// The mail's own data attribute must not be taken for the picture's address.
+func TestSanitizeWithRemoteImageBlocking_OwnDataAttribute(t *testing.T) {
+	got := NewSanitizer().SanitizeWithRemoteImageBlocking(`<img data-original-src="https://a.example.test/a.png" src="https://b.example.test/b.png">`)
+	if strings.Contains(got, ` src="https:`) || !strings.Contains(got, `data-original-src="https://b.example.test/b.png"`) {
+		t.Fatalf("image not blocked: %s", got)
+	}
+}
+
 func TestSanitizeForEvent_RemovesCSSAndPreservesFormatting(t *testing.T) {
 	s := NewSanitizer()
 	input := `<style>body { visibility: hidden }</style><p style="position:fixed;inset:0;z-index:9999;opacity:0;pointer-events:auto;transform:scale(2);width:100vw;height:100vh"><strong>bold</strong><em>italic</em></p><ul><li>item</li></ul>`

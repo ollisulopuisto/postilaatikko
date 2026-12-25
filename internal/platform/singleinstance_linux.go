@@ -150,7 +150,7 @@ func (l *linuxSingleInstanceLock) buildSocketPath() (string, error) {
 	uid := os.Getuid()
 	socketDir := filepath.Join(os.TempDir(), fmt.Sprintf("aerion-%d", uid))
 
-	if err := os.MkdirAll(socketDir, 0700); err != nil {
+	if err := ensurePrivateDir(socketDir); err != nil {
 		return "", fmt.Errorf("failed to create socket directory: %w", err)
 	}
 

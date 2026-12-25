@@ -52,7 +52,7 @@ func remoteContactsError(err error, capability v1.Capability) error {
 	}
 	switch v1.ErrorCode(remoteContactsFaultCode(err)) {
 	case v1.CodeCapabilityDenied:
-		return fmt.Errorf("the remote helper grant does not allow %s: reconnect the mailbox service with contacts capabilities (Settings → Mailbox service)", capability)
+		return fmt.Errorf("the remote helper grant does not allow %s: reconnect the mailbox service with contacts capabilities (Settings → Accounts)", capability)
 	case v1.CodeConflict, v1.CodeRevisionConflict:
 		// The Contacts UI listens for this event to refresh the edited contact.
 		return &contactConflictError{cause: err}

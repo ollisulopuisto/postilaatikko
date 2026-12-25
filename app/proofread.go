@@ -10,7 +10,7 @@ import (
 	"github.com/ollisulopuisto/postilaatikko/internal/proofread"
 )
 
-// ProofreaderStatus is what Settings → Oikoluku shows about Punakynä.
+// ProofreaderStatus is what Settings → Writing shows about Punakynä.
 type ProofreaderStatus struct {
 	Enabled   bool   `json:"enabled"`
 	Installed bool   `json:"installed"`
@@ -112,7 +112,7 @@ func (a *App) punakynaInstaller() punakynaInstaller {
 }
 
 // InstallOrUpdatePunakyna installs Punakynä.app into Applications, or updates
-// it, from its signed and notarized GitHub release (Settings → Composer).
+// it, from its signed and notarized GitHub release (Settings → Writing).
 func (a *App) InstallOrUpdatePunakyna() (proofread.UpdateResult, error) {
 	ctx, cancel := context.WithTimeout(a.accountContext(), 10*time.Minute)
 	defer cancel()

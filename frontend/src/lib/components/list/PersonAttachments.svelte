@@ -2,6 +2,7 @@
   // The attachments in the mail between you and one person. What is already
   // downloaded shows at once; the names of the rest come from the mail
   // provider, a page at a time. No file is downloaded from here.
+  import { shownName } from '$lib/utils/shownName'
   import { tick } from 'svelte'
   import Icon from '@iconify/svelte'
   import { GetPersonAttachments } from '../../../../wailsjs/go/app/App'
@@ -107,7 +108,7 @@
         {#if fileTile(item.filename)}{fileTile(item.filename)}{:else}<Icon icon="lucide:file" class="h-4 w-4" />{/if}
       </span>
       <span class="min-w-0">
-        <span class="block truncate text-sm font-medium">{item.filename}</span>
+        <span class="block truncate text-sm font-medium">{shownName(item.filename)}</span>
         <span class="block truncate text-xs text-muted-foreground">{formatFileSize(item.size)} · {formatRelativeDate(new Date(item.date))} · {item.subject || $_('viewer.noSubject')}</span>
       </span>
     </button>

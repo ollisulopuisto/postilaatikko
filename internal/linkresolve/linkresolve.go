@@ -128,6 +128,11 @@ func IsBlockedIP(ip netip.Addr) bool {
 		netip.MustParsePrefix("64:ff9b:1::/48"),
 		netip.MustParsePrefix("2002::/16"),
 		netip.MustParsePrefix("2001::/32"),
+		netip.MustParsePrefix("::/96"),     // IPv4-compatible
+		netip.MustParsePrefix("fec0::/10"), // old site-local
+		netip.MustParsePrefix("0.0.0.0/8"), // "this network"
+		netip.MustParsePrefix("192.0.0.0/24"),
+		netip.MustParsePrefix("240.0.0.0/4"), // reserved and broadcast
 	} {
 		if prefix.Contains(ip) {
 			return true

@@ -15,6 +15,7 @@ import TableRow from '@tiptap/extension-table-row'
 import TableCell from '@tiptap/extension-table-cell'
 import TableHeader from '@tiptap/extension-table-header'
 import { parseFileUris } from './composerUtils'
+import { fontColor, quotedStyle } from './quotedStyle'
 import { get } from 'svelte/store'
 import { _ } from 'svelte-i18n'
 import { Spellcheck } from '$lib/spellcheck/plugin'
@@ -48,7 +49,7 @@ export const ExtendedColor = Color.extend({
               const styleColor = element.style.color?.replace(/['"]+/g, '')
               if (styleColor) return styleColor
               if (element.tagName === 'FONT') {
-                return element.getAttribute('color')
+                return fontColor(element)
               }
               return null
             },
@@ -131,7 +132,7 @@ const ExtendedTable = Table.extend({
       ...this.parent?.(),
       style: {
         default: null,
-        parseHTML: (element: HTMLElement) => element.getAttribute('style'),
+        parseHTML: quotedStyle,
         renderHTML: (attributes: Record<string, string>) => {
           if (!attributes.style) return {}
           return { style: attributes.style }
@@ -147,7 +148,7 @@ const ExtendedTableCell = TableCell.extend({
       ...this.parent?.(),
       style: {
         default: null,
-        parseHTML: (element: HTMLElement) => element.getAttribute('style'),
+        parseHTML: quotedStyle,
         renderHTML: (attributes: Record<string, string>) => {
           if (!attributes.style) return {}
           return { style: attributes.style }
@@ -163,7 +164,7 @@ const ExtendedTableHeader = TableHeader.extend({
       ...this.parent?.(),
       style: {
         default: null,
-        parseHTML: (element: HTMLElement) => element.getAttribute('style'),
+        parseHTML: quotedStyle,
         renderHTML: (attributes: Record<string, string>) => {
           if (!attributes.style) return {}
           return { style: attributes.style }
