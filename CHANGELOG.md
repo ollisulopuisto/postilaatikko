@@ -11,6 +11,7 @@
 - Work taken from other projects is now listed in docs/CREDITS.md.
 - With a remote helper, commands no longer ask the helper what this computer may do before their own request: one answer serves for up to a minute. Each command is one trip over the network shorter. The helper still checks every request, and the answer is dropped when the connection breaks, the helper restarts or refuses something.
 - Contacts work again with a helper paired by code over its own certificate. They used a connection that did not trust it.
+- Address suggestions come faster in a large mailbox. A common word, such as your own name, no longer reads all mail that has it (in a test with 200,000 mails 0.16 s instead of 0.58 s, other names 0.01 s instead of 0.06 s).
 
 ## Postilaatikko 2026.12.24.3
 
