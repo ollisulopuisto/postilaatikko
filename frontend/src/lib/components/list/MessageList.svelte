@@ -651,6 +651,7 @@
     allMailSearch = false
     person = null; beforePerson = null
     localSearchGeneration++
+    isSearching = false; isServerSearching = false
     showSearch = false
     searchQuery = ''
     searchResults = []
@@ -1644,6 +1645,11 @@
         invalidatedIdentities.add(serverSearchResultIdentity(result))
       }
     }
+    if (invalidatedIdentities.size === 0) {
+      // Mail that is not among the results. A search under way goes on.
+      serverSearchRequestState.messagesLeft(affectedMessageIds)
+      return
+    }
     const selected = selectedThreadId
     const selectedResult = selected
       ? serverSearchResults.find(result => result.threadId === selected)
@@ -1662,7 +1668,7 @@
       }
     }
     serverSearchRequestState.invalidate(invalidatedIdentities)
-    if (invalidatedIdentities.size > 0) serverResultFetchGeneration += 1
+    serverResultFetchGeneration += 1
     // A superseded request no longer owns this UI state. Its finally block is
     // intentionally ignored by the generation guard, so clear its spinner now.
     isServerSearching = false
@@ -1914,7 +1920,7 @@
     if (isSearchMode) {
       // App-local queue membership cannot be expressed in IMAP SEARCH. Use the
       // local, filter-aware search path while a quick filter is active.
-      if (mode && searchSource === 'server') searchSource = 'local'
+      if (mode && searchSource === 'server') switchToLocalSearch()
       searchOffset = 0
       refreshActiveSearch()
       return

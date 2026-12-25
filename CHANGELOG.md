@@ -36,6 +36,7 @@
 - Address suggestions come faster in a large mailbox. A common word, such as your own name, no longer reads all mail that has it (in a test with 200,000 mails 0.16 s instead of 0.58 s, other names 0.01 s instead of 0.06 s).
 - Closing a mail tab where you had searched all mail no longer stops the main list, the sidebar and the other tabs from updating by themselves. Before, new mail appeared only after a restart or a manual refresh.
 - A mail you have read stays read when you change the grouping, fold a card or start another action. Before, the unread mark could come back until the next sync, and in the Unread view the list could say that it had changed only because you had read something.
+- Search no longer gets stuck on "Searching…" when you leave a folder, or choose a filter, while the mail server is still searching. Archiving or moving another mail no longer makes a running server search end with no results.
 
 ## Postilaatikko 2026.12.24.3
 

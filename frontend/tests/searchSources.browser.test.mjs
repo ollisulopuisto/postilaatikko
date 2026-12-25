@@ -20,7 +20,7 @@ before(async () => {
   server = await createServer({
     root,
     cacheDir: join(root, 'node_modules/.vite-test', String(process.pid), 'searchSources'),
-    plugins: [{ name: 'fixture-mount', resolveId(id) { if (id === '/fixture-mount.js') return id }, load(id) { if (id === '/fixture-mount.js') return `export {mount, flushSync} from 'svelte'` } }],
+    plugins: [{ name: 'fixture-mount', resolveId(id) { if (id === '/fixture-mount.js') return id }, load(id) { if (id === '/fixture-mount.js') return `import {mount} from 'svelte'; import {writable} from 'svelte/store'; import {createClassComponent} from 'svelte/legacy'; export {mount, writable, createClassComponent}` } }],
     server: { host: '127.0.0.1', port: PORT, strictPort: true, fs: { allow: [root, realpathSync(join(root, 'node_modules'))] } },
     logLevel: 'error',
   })
@@ -56,11 +56,12 @@ async function open({ gmail }) {
     await (await import('/src/lib/i18n/index.ts')).initI18n('fi')
     window.undo = await import('/src/lib/components/list/undoMutationEvents.ts')
     const { accountStore } = await import('/src/lib/stores/accounts.svelte.ts')
-    accountStore.accounts = [{ account: { id: 'demo', name: 'Demo', email: 'demo@example.test', enabled: true, authType: gmail ? 'oauth2' : 'password', imapHost: gmail ? 'imap.gmail.com' : 'imap.example.test' }, folders: [], loading: false, syncing: false, error: null, lastSync: null }]
-    const { mount } = await import('/fixture-mount.js')
+    const account = (id, gmail) => ({ account: { id, name: id, email: `${id}@example.test`, enabled: true, authType: gmail ? 'oauth2' : 'password', imapHost: gmail ? 'imap.gmail.com' : 'imap.example.test' }, folders: [], loading: false, syncing: false, error: null, lastSync: null })
+    accountStore.accounts = [account('demo', gmail), account('other', !gmail)]
+    const { createClassComponent } = await import('/fixture-mount.js')
     const List = (await import('/src/lib/components/list/MessageList.svelte')).default
     window.opened = []
-    window.list = mount(List, { target: document.querySelector('#app'), props: { accountId: 'demo', folderId: 'inbox', folderName: 'Saapuneet', folderType: 'folder', onConversationSelect: (...args) => window.opened.push(args) } })
+    window.list = createClassComponent({ component: List, target: document.querySelector('#app'), props: { accountId: 'demo', folderId: 'inbox', folderName: 'Saapuneet', folderType: 'folder', onConversationSelect: (...args) => window.opened.push(args) } })
   }, gmail)
   const rows = page.locator('[data-mail-row-key]')
   await rows.nth(1).waitFor({ timeout: 30000 })
@@ -249,6 +250,52 @@ test('local search: pages, a removed result and its undo, and answers that come 
   await page.getByRole('button', { name: text('searchUI.closeSearch') }).click()
   await last.answer(await local([1])); await settle()
   assert.deepEqual(await shown(), [90, 91])
+  assert.deepEqual(errors, [])
+  await page.close()
+})
+
+for (const gmail of [true, false]) test(`a search left running in ${gmail ? 'a Gmail' : 'another'} folder does not keep the next folder's search waiting`, { skip, timeout: 90000 }, async () => {
+  const { page, errors, box, shown, take, found, settle } = await open({ gmail })
+  const local = numbers => page.evaluate(numbers => numbers.map(n => window.row(n)), numbers)
+  await box.fill('hei')
+  const left = await take(gmail ? 'IMAPSearchFolder' : 'SearchConversations')
+  await page.evaluate(() => window.list.$set({ accountId: 'other', folderId: 'inbox-2', folderName: 'Toinen' }))
+  await settle()
+  await page.evaluate(() => window.list.toggleSearchFocus())
+  await box.fill('moi')
+  if (gmail) { await (await take('SearchConversations')).answer(await local([1])); await (await take('GetSearchCount')).answer(1) }
+  else await (await take('IMAPSearchFolder')).answer(await found([1], 1))
+  assert.deepEqual(await shown(), [1])
+  await left.answer(gmail ? await found([2], 1) : await local([2]))
+  assert.deepEqual(await shown(), [1])
+  assert.deepEqual(errors, [])
+  await page.close()
+})
+
+test('a filter chosen while the server is searching shows the local results at once', { skip, timeout: 90000 }, async () => {
+  const { page, errors, box, shown, take, found } = await open({ gmail: true })
+  await box.fill('hei')
+  const slow = await take('IMAPSearchFolder')
+  await page.evaluate(() => window.list.setQuickFilter('unread'))
+  const filtered = await take('SearchConversations')
+  await (await take('GetSearchCount')).answer(1); await filtered.answer(await page.evaluate(() => [window.row(6)]))
+  assert.deepEqual(await shown(), [6])
+  await slow.answer(await found([1], 1))
+  assert.deepEqual(await shown(), [6])
+  assert.deepEqual(errors, [])
+  await page.close()
+})
+
+test('mail moved elsewhere does not drop a server search that is under way, and is not among its results', { skip, timeout: 90000 }, async () => {
+  const { page, errors, box, shown, status, settle, take, found } = await open({ gmail: true })
+  await box.fill('hei')
+  const search = await take('IMAPSearchFolder')
+  await page.evaluate(() => window.emit('messages:moved', { messageIds: ['m2', 'unrelated'] }))
+  await settle()
+  assert.equal(await status(), text('searchUI.searching'))
+  await search.answer(await found([1, 2, 3], 3))
+  assert.deepEqual(await shown(), [1, 3])
+  assert.match(await status(), count(2))
   assert.deepEqual(errors, [])
   await page.close()
 })
