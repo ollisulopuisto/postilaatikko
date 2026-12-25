@@ -12,8 +12,6 @@
   // @ts-ignore - Wails runtime for events
   import { EventsOn, EventsOff } from '../../../../wailsjs/runtime/runtime.js'
   import { type ComposerApi, COMPOSER_API_KEY, createMainWindowApi } from '$lib/composerApi'
-  import { isImageAllowedSync } from '$lib/stores/imageAllowlist.svelte'
-  import { getAlwaysLoadImages } from '$lib/stores/settings.svelte'
 
   import RecipientInput from './RecipientInput.svelte'
   import { RECIPIENT_MIME, recipientDrag } from './recipientDrag.svelte'
@@ -44,7 +42,8 @@
     hasOwnSignature,
   } from './composerSignature'
   import { resolveSignatureRule } from './contextualSignature'
-  import { holdImages, plainTextOf, releaseImages, signatureImages } from './heldImages'
+  import { plainTextOf, releaseImages } from './heldImages'
+  import { QuotedPictures } from './quotedPictures.svelte'
   import {
     buildComposeMessage,
     composeMode,
@@ -485,8 +484,8 @@
       body.markdown = st.plain
     } else if (st.html != null) {
       ensureEditor()
-      body.editor?.commands.setContent(holdDraftImages(st.html), { emitUpdate: false })
-      offerHeldImages()
+      body.editor?.commands.setContent(pictures.hold(st.html), { emitUpdate: false })
+      pictures.offer()
     }
     await tick()
   }
@@ -605,10 +604,6 @@
 
   // Max inline image size (10 MB) — larger files should be added as regular attachments
   const MAX_INLINE_IMAGE_SIZE = 10 * 1024 * 1024
-
-  // Whether remote images are blocked in the composer's quoted content
-  let composerImagesBlocked = $state(false)
-  let composerImagesShown = false
 
   // Max attachment size (100 MB) — server enforces its own limits for smaller caps
   const MAX_ATTACHMENT_SIZE = 100 * 1024 * 1024
@@ -906,42 +901,12 @@
     }
   }
 
-  // Load blocked remote images in the composer editor
-  function loadComposerImages() {
-    if (!body.editor) return
-    const imgs = body.editor.view.dom.querySelectorAll('img[data-original-src]')
-    imgs.forEach(img => {
-      const originalSrc = img.getAttribute('data-original-src')
-      if (originalSrc) {
-        img.setAttribute('src', originalSrc)
-        img.removeAttribute('data-original-src')
-      }
-    })
-    composerImagesBlocked = false
-    composerImagesShown = true
-  }
-
-  // A saved draft has the real addresses of the quoted mail's pictures.
-  function holdDraftImages(html: string): string {
-    if (!draftId || composerImagesShown || imagesLoaded || getAlwaysLoadImages()) return html
-    const signatures = identities.flatMap(identity =>
-      [identity.signatureHtml, ...(identity.signatureRules || []).map(rule => rule.signatureHtml)])
-    return holdImages(html, signatureImages(signatures))
-  }
-
-  // Pictures wait in the text: offer to load them, or load them if the user has
-  // already chosen that.
-  function offerHeldImages(senderEmail = '') {
-    if (!body.html.includes('data-original-src')) {
-      composerImagesBlocked = false
-      return
-    }
-    composerImagesBlocked = true
-    if (composerImagesShown || getAlwaysLoadImages() || imagesLoaded || (senderEmail && isImageAllowedSync(senderEmail))) {
-      // Use setTimeout to ensure editor has rendered the content first
-      setTimeout(() => loadComposerImages(), 0)
-    }
-  }
+  const pictures = new QuotedPictures(body, {
+    isSavedDraft: () => !!draftId,
+    shownInReader: () => imagesLoaded,
+    signatures: () => identities.flatMap(identity =>
+      [identity.signatureHtml, ...(identity.signatureRules || []).map(rule => rule.signatureHtml)]),
+  })
 
   // Delete the current draft
   async function deleteDraft() {
@@ -1538,7 +1503,7 @@
     // Set editor content (with restored data URLs for inline images)
     // Strip email-client paragraph styles so TipTap doesn't double-space empty lines
     if (body.editor && htmlBody) {
-      body.editor.commands.setContent(stripParagraphStyles(holdDraftImages(htmlBody)))
+      body.editor.commands.setContent(stripParagraphStyles(pictures.hold(htmlBody)))
       // Move cursor to beginning (before the quoted content)
       body.editor.commands.focus('start')
     }
@@ -1547,7 +1512,7 @@
 
     // Check for blocked remote images in quoted content.
     // If the sender is allowlisted or always-load is enabled, unblock immediately.
-    offerHeldImages(openedFrom(initialMessage))
+    pictures.offer(openedFrom(initialMessage))
 
     // Restore S/MIME toggles from draft
     if (initialMessage.sign_message) {
@@ -2791,13 +2756,13 @@
     {/if}
 
     <!-- Remote images blocked bar -->
-    {#if composerImagesBlocked}
+    {#if pictures.waiting}
       <div class="flex items-center gap-2 px-3 py-2 mx-2 mt-2 rounded-md bg-yellow-500/10 border border-yellow-500/30 text-sm">
         <Icon icon="lucide:image-off" class="w-4 h-4 text-yellow-600 flex-shrink-0" />
         <span class="text-yellow-700 dark:text-yellow-400">{$_('viewer.remoteImagesBlocked')}</span>
         <button
           class="ml-auto px-2 py-1 text-xs font-medium rounded bg-yellow-600 text-white hover:bg-yellow-700 transition-colors"
-          onclick={loadComposerImages}
+          onclick={() => pictures.load()}
         >
           {$_('shortcuts.action.loadImages')}
         </button>
