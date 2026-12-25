@@ -997,7 +997,7 @@
         ],
       })
     })
-    EventsOn('pending-send:warning', (message: string) => addToast({ type: 'error', message }))
+    EventsOn('pending-send:warning', (key: string) => addToast({ type: 'error', message: $_(key), duration: 15000 }))
     EventsOn('notification:clicked', (data: { accountId: string; folderId: string; threadId: string }) => {
       // Find folder info for display
       const folderInfo = findFolderById(data.accountId, data.folderId)

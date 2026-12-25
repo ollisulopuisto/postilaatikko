@@ -1811,6 +1811,12 @@
     }
   },
   "pendingSend": {
+    "warning": {
+      "sent_copy_failed": "The message was sent, but no copy could be saved in Sent. The draft was kept so that you still have the text. Don't send it again.",
+      "sent_draft_cleanup_failed": "The message was sent, but its draft could not be removed. You can delete the draft.",
+      "confirmed_sent": "An earlier message whose sending was uncertain has been sent.",
+      "other": "The message was sent, but the server reported a problem afterwards. Check that it is in Sent."
+    },
     "quitFailed": "Could not finish quitting. The app stayed open. Check pending mail and try Quit again; do not resend a message whose delivery is uncertain.",
     "recoveryRequired": "Send paused. Choose Send now or Undo.",
     "queued": "Message queued",

@@ -524,7 +524,8 @@ func (r *SyncRuntime) Send(ctx context.Context, req v1.SendRequest, key, hash st
 	if persistErr != nil {
 		return nil, fmt.Errorf("delivery result could not be persisted; query the same idempotency key: %w", persistErr)
 	}
-	if state == v1.OperationSent && req.DraftID != "" {
+	// Without a Sent copy the draft is the only place left to read the text.
+	if state == v1.OperationSent && code != "sent_copy_failed" && req.DraftID != "" {
 		if err := r.DeleteDraft(req.DraftID, req.AccountID, req.Revision); err != nil {
 			code = "sent_draft_cleanup_failed"
 			_, _ = r.db.Exec(`UPDATE send_api_idempotency SET code = ? WHERE idempotency_key = ?`, code, key)

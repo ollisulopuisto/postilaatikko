@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/mail"
@@ -179,6 +180,19 @@ func (c *Client) ThreadIDForRFCMessageID(ctx context.Context, rfcMessageID strin
 func (c *Client) Insert(ctx context.Context, raw []byte, labels []string) (string, error) {
 	return c.writeRaw(ctx, "/messages", raw, labels)
 }
+
+// SaveSent files a copy of a message that another server sent under Sent. When
+// Gmail refuses the conversation, for example because the subject changed, the
+// copy is filed on its own: having it matters more than where it is shown. Any
+// other failure is returned, since Gmail may have filed the copy after all.
+func (c *Client) SaveSent(ctx context.Context, threadID string, raw []byte) (string, error) {
+	id, err := c.writeRawInThread(ctx, "/messages", raw, []string{"SENT"}, threadID)
+	if threadID != "" && (errors.Is(err, ErrBadRequest) || errors.Is(err, ErrNotFound)) {
+		id, err = c.writeRawInThread(ctx, "/messages", raw, []string{"SENT"}, "")
+	}
+	return id, err
+}
+
 func (c *Client) writeRaw(ctx context.Context, path string, raw []byte, labels []string) (string, error) {
 	return c.writeRawInThread(ctx, path, raw, labels, "")
 }
