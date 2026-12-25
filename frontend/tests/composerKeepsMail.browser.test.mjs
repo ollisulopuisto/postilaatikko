@@ -388,6 +388,77 @@ test('the composer keeps what is written, attached and marked', { skip: !browser
       assert.deepEqual(await page.evaluate(() => window.be.store.drafts), {})
     })
 
+    // The mail is whole, and its encryption known, only once the composer has opened it.
+    const saveAndClose = async page => { await close(page); await page.getByRole('button', { name: /^Save/ }).last().click() }
+    for (const before of ['getAllAccountIdentities', 'getAccount', 'getSMIMECertificateForEmail', 'getPGPKeyForEmail']) {
+      const reopened = { props: { draftId: 'd1', initialMessage: full }, backend: { drafts: { d1: full }, answers: certs }, before, settled: false }
+      const { text: _text, ...rest } = wanted
+      const whole = message => { const { text: got, ...mail } = kept(message); assert.deepEqual(mail, rest); assert.match(got, /Written text/) }
+      const release = async page => { await page.waitForTimeout(150); await page.evaluate(name => window.be.release(name), before) }
+
+      await check(`a draft that is still opening is sent whole or not at all (${before} late)`, async open => {
+        const page = await open(reopened)
+        await page.locator('#composer-subject').click(); await page.keyboard.press('Control+Enter')
+        await release(page)
+        const [[, , json]] = await count(page, 'queuePendingSend', 1)
+        whole(JSON.parse(json))
+        for (const [, message] of await of(page, 'saveDraft')) whole(message)
+
+        const discarded = await open(reopened)
+        await discarded.locator('#composer-subject').click(); await discarded.keyboard.press('Control+Enter')
+        await close(discarded); await discarded.getByRole('button', { name: /^Discard/ }).last().click()
+        await release(discarded); await discarded.waitForTimeout(300)
+        assert.deepEqual([await of(discarded, 'queuePendingSend'), await of(discarded, 'saveDraft')], [[], []])
+      })
+      await check(`a draft that is still opening is saved and handed over whole (${before} late)`, async open => {
+        const saved = await open(reopened)
+        await saveAndClose(saved); await release(saved)
+        await saved.waitForFunction(() => window.done.includes('close'))
+        for (const [, message] of await of(saved, 'saveDraft')) whole(message)
+
+        const popped = await open(reopened)
+        await popped.locator('#composer-subject').click(); await popped.keyboard.press('Control+Shift+O')
+        await release(popped)
+        await count(popped, 'openComposerWindow', 1)
+        const saves = await of(popped, 'saveDraft')
+        assert.equal(saves.length, 1); whole(saves[0][1])
+      })
+    }
+
+    const always = { ...certs, getSMIMESignPolicy: 'always', getSMIMEEncryptPolicy: 'always' }
+    await check('a mail saved before its encryption is known waits for that', async open => {
+      for (const before of ['getAccount', 'getSMIMECertificateForEmail', 'getSMIMEEncryptPolicy']) {
+        const page = await open({ props: { initialMessage: newTo() }, backend: { answers: always }, before, settled: false })
+        await page.locator('#composer-subject').fill('Secret')
+        await saveAndClose(page); await page.waitForTimeout(100)
+        assert.deepEqual(await of(page, 'saveDraft'), [])
+        await page.evaluate(name => window.be.release(name), before)
+        const [[, message]] = await count(page, 'saveDraft', 1)
+        assert.deepEqual([message.subject, message.encrypt_message], ['Secret', true])
+      }
+    })
+
+    await check('after a change of sender too', async open => {
+      const page = await open({ props: { initialMessage: newTo() }, backend: { answers: always } })
+      await page.evaluate(() => window.be.hold('getSMIMECertificateForEmail'))
+      await pickSender(page, 'me@two.test')
+      await saveAndClose(page); await page.waitForTimeout(100)
+      assert.deepEqual(await of(page, 'saveDraft'), [])
+      await page.evaluate(() => window.be.release('getSMIMECertificateForEmail'))
+      const [[account, message]] = await count(page, 'saveDraft', 1)
+      assert.deepEqual([account, message.encrypt_message], ['two', true])
+    })
+
+    await check('and when the senders loaded only on the second try', async open => {
+      const page = await open({ props: { initialMessage: newTo() }, backend: { answers: always }, before: 'getAllAccountIdentities', settled: false })
+      await page.evaluate(() => { window.be.fail('getAllAccountIdentities', 'helper away'); window.be.release('getAllAccountIdentities') })
+      await page.waitForFunction(() => window.toasts.some(x => x.message.includes('helper away')))
+      await page.waitForTimeout(200)
+      await saveAndClose(page)
+      const [[, message]] = await count(page, 'saveDraft', 1)
+      assert.equal(message.encrypt_message, true)
+    })
+
     await check('an account that always encrypts never has a readable draft', async open => {
       const page = await open({ props: { initialMessage: newTo() }, backend: { answers: { ...certs, getSMIMESignPolicy: 'always', getSMIMEEncryptPolicy: 'always', getPGPSignPolicy: 'always', getPGPEncryptPolicy: 'always' } } })
       await write(page, 'Secret')

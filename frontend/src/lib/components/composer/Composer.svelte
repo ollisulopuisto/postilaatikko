@@ -632,6 +632,19 @@
     }, DRAFT_SAVE_DELAY)
   }
 
+  // A mail is whole only when the composer has finished opening it: until then
+  // its text, files or encryption can be missing. So nothing is saved, sent or
+  // handed over before that, nor while a new sender's encryption is loading.
+  let markOpened!: () => void
+  const opened = new Promise<void>(resolve => { markOpened = resolve })
+  let securityLoaded: Promise<void> = Promise.resolve()
+
+  async function mailReady(): Promise<void> {
+    await opened
+    await retryIdentitiesIfMissing()
+    await securityLoaded
+  }
+
   // Guard to prevent concurrent save requests (which cause orphaned drafts)
   let isSaving = false
   let discarding = false
@@ -664,9 +677,10 @@
   }
 
   async function writeDraft(): Promise<DraftSaveResult> {
-    // The senders may take long to load; a discard does not wait for them.
-    await Promise.race([retryIdentitiesIfMissing(), discarded])
+    // This may take long; a discard does not wait for it.
+    await Promise.race([mailReady(), discarded])
     if (discarding) return 'discarding'
+    if (currentDraftId && getContentHash() === lastContent) return 'unchanged'
 
     // Without a sender identity the helper rejects the save anyway; fail
     // here so the visible error names the real problem.
@@ -896,14 +910,18 @@
     // Only if signature doesn't already exist in content (e.g., from loaded draft)
     // Then focus the To field once everything is initialized
     setTimeout(() => {
-      const identity = identities.find(i => i.id === selectedIdentityId)
-      if (identity) signature.start(identity, !!draftId)
-      signatureSelectionReady = true
-      if (initialMessage) {
-        // Capture only after restored state and the initial signature settle.
-        // Text typed meanwhile (startup waits for the helper) is not saved yet.
-        lastContent = editedDuringStartup ? '' : getContentHash()
-        if (editedDuringStartup) scheduleDraftSave()
+      try {
+        const identity = identities.find(i => i.id === selectedIdentityId)
+        if (identity) signature.start(identity, !!draftId)
+        signatureSelectionReady = true
+        if (initialMessage) {
+          // Capture only after restored state and the initial signature settle.
+          // Text typed meanwhile (startup waits for the helper) is not saved yet.
+          lastContent = editedDuringStartup ? '' : getContentHash()
+          if (editedDuringStartup) scheduleDraftSave()
+        }
+      } finally {
+        markOpened()
       }
       // Recipient repair always returns focus to To; otherwise replies focus
       // the body and new/forward messages focus the recipient field.
@@ -1093,7 +1111,7 @@
     }
 
     // Update security bars for the new identity (uses activeAccountId which is now updated)
-    updateSecurityForIdentity(newIdentity.email)
+    securityLoaded = updateSecurityForIdentity(newIdentity.email)
 
     signature.changeSender(newIdentity)
     scheduleDraftSave()
@@ -1145,21 +1163,15 @@
     // If the sender is allowlisted or always-load is enabled, unblock immediately.
     pictures.offer(openedFrom(initialMessage))
 
-    // Restore S/MIME toggles from draft
-    if (initialMessage.sign_message) {
-      signMessage = true
-    }
-    if (initialMessage.encrypt_message) {
-      encryptMessage = true
-    }
+    restoreSecurityChoices()
+  }
 
-    // Restore PGP toggles from draft
-    if ((initialMessage as any).pgp_sign_message) {
-      pgpSignMessage = true
-    }
-    if ((initialMessage as any).pgp_encrypt_message) {
-      pgpEncryptMessage = true
-    }
+  // What the draft was marked for, whatever the account's policy says.
+  function restoreSecurityChoices() {
+    if (initialMessage?.sign_message) signMessage = true
+    if (initialMessage?.encrypt_message) encryptMessage = true
+    if (initialMessage?.pgp_sign_message) pgpSignMessage = true
+    if (initialMessage?.pgp_encrypt_message) pgpEncryptMessage = true
   }
 
   // Pre-send validation - returns true if we should proceed, false if waiting for confirmation
@@ -1284,6 +1296,9 @@
     identityRetry = (async () => {
       try {
         await loadAndSelectIdentity()
+        const identity = identities.find(i => i.id === selectedIdentityId)
+        if (identity) await updateSecurityForIdentity(identity.email)
+        restoreSecurityChoices()
       } catch (err) {
         addToast({ type: 'error', message: String(err) })
       }
@@ -1291,7 +1306,13 @@
     return identityRetry
   }
 
+  let sendRequest = 0
   async function validateAndSend() {
+    const request = ++sendRequest
+    await mailReady()
+    // Asked again, or closed, while the mail was still opening.
+    if (request !== sendRequest) return
+
     if (toRecipients.length === 0) {
       addToast({
         type: 'error',
@@ -1300,7 +1321,6 @@
       return
     }
 
-    await retryIdentitiesIfMissing()
     const selectedIdentity = identities.find(i => i.id === selectedIdentityId)
     if (!selectedIdentity) {
       addToast({
@@ -1426,6 +1446,7 @@
   }
 
   function handleClose() {
+    sendRequest++
     // Cancel any pending draft save
     if (saveTimeoutId) {
       clearTimeout(saveTimeoutId)
@@ -1527,6 +1548,7 @@
       // A save already running may be creating the draft: wait for its ID, or
       // the save below would create a second one.
       if (isSaving) await savingComplete
+      await mailReady()
 
       // Save draft first to get a draft ID
       const contentHash = getContentHash()
