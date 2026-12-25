@@ -9,6 +9,7 @@
 - Read receipts and unsubscribe mails go to one address only, also when the address in the mail is written in an unusual way.
 - Answering or forwarding a mail does not load pictures from the internet that its tables or colours point to, and the quoted mail cannot be drawn over the rest of the window.
 - Printing a conversation where you load images for only some of the senders no longer loads pictures from the others when their address is written in an unusual way. The offer to load images now appears for such mail too.
+- The name of an attachment is shown and saved the way it really reads. Hidden characters in a name could make a program look like a PDF. The same characters are removed from senders' names in new mail.
 - Linux: when the app is opened a second time, it only talks to a running app of the same user. This matters on a computer with several users.
 - Read receipts: the sender of a mail can no longer add their own headers or recipients to the receipt you send. An account with a separate login for its sending server now uses it for receipts too. From Aerion v0.3.7.
 - Signing in to an account: a request that does not belong to the sign-in no longer interrupts it. Idea from Aerion v0.3.7.

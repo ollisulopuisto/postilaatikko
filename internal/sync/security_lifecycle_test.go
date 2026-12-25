@@ -61,3 +61,17 @@ func TestSchedulerCancellationWaitsForWorkers(t *testing.T) {
 	s.Start(context.Background())
 	s.Stop()
 }
+
+func TestNamesFromHeadersAreShownAsTheyAre(t *testing.T) {
+	m := &message.Message{}
+	header := "From: =?utf-8?q?Bank=E2=80=AEtset?= <a@example.test>\r\nTo: =?utf-8?q?You=E2=81=A6r?= <b@example.test>\r\nSubject: s\r\n\r\n"
+	if err := parseHeadersIntoMessage(m, []byte(header)); err != nil {
+		t.Fatal(err)
+	}
+	if m.FromName != "Banktset" || !strings.Contains(m.ToList, `"Your"`) {
+		t.Fatalf("names = %q %s", m.FromName, m.ToList)
+	}
+	if got := gmailAddresses("=?utf-8?q?You=E2=81=A6r?= <b@example.test>"); !strings.Contains(got, `"Your"`) {
+		t.Fatalf("Gmail names = %s", got)
+	}
+}

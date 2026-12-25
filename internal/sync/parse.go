@@ -883,7 +883,7 @@ func sanitizeHeader(value string) string {
 
 func sanitizeMessageHeaders(m *message.Message) {
 	m.Subject = sanitizeHeader(m.Subject)
-	m.FromName = sanitizeHeader(m.FromName)
+	m.FromName = sanitizeHeader(email.CleanName(m.FromName))
 	m.FromEmail = sanitizeHeader(m.FromEmail)
 	m.MessageID = sanitizeHeader(m.MessageID)
 	m.InReplyTo = sanitizeHeader(m.InReplyTo)
@@ -900,7 +900,7 @@ func sanitizeAddressJSON(value string) string {
 		return "[]"
 	}
 	for i := range list {
-		list[i].Name = sanitizeHeader(list[i].Name)
+		list[i].Name = sanitizeHeader(email.CleanName(list[i].Name))
 		list[i].Email = sanitizeHeader(list[i].Email)
 	}
 	for len(list) > 0 {
