@@ -8,7 +8,7 @@ import { readFile } from 'node:fs/promises'
 process.env.TZ = 'Europe/Helsinki'
 const source = await readFile(new URL('../src/lib/utils/relativeDate.ts', import.meta.url), 'utf8')
 const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } })
-const { relativeDate } = await import(`data:text/javascript;base64,${Buffer.from(outputText).toString('base64')}`)
+const { comingTime, relativeDate } = await import(`data:text/javascript;base64,${Buffer.from(outputText).toString('base64')}`)
 
 const now = new Date('2026-12-13T12:00:00+02:00') // Sunday
 const fi = { justNow: 'juuri nyt', yesterday: 'Eilen' }
@@ -34,4 +34,11 @@ test('recent and invalid dates', () => {
   assert.equal(relativeDate(new Date('nope'), now, 'fi', fi), '')
   // Seven days back is no longer "this week": no weekday name that could mean next week.
   assert.equal(relativeDate(new Date('2026-12-06T08:00:00+02:00'), now, 'fi', fi), '6.12.')
+})
+
+test('a coming time names the weekday, and the date when it is far away', () => {
+  const now = new Date(2026, 11, 25, 1, 0)
+  assert.equal(comingTime(new Date(2026, 11, 27, 9), now, 'fi'), 'su 9.00')
+  assert.equal(comingTime(new Date(2027, 0, 1, 9), now, 'fi'), 'pe 1.1. klo 9.00')
+  assert.match(comingTime(new Date(2026, 11, 27, 9), now, 'en'), /^Sun 9:00\sAM$/)
 })

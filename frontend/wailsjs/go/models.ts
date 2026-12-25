@@ -1273,6 +1273,20 @@ export namespace app {
 	        this.operationId = source["operationId"];
 	    }
 	}
+	export class ReplyReminders {
+	    available: boolean;
+	    returned: replyreminder.Ref[];
+	
+	    static createFrom(source: any = {}) {
+	        return new ReplyReminders(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.available = source["available"];
+	        this.returned = (source["returned"] || []).map((ref: any) => new replyreminder.Ref(ref));
+	    }
+	}
 	export class SMIMEViewResult {
 	    bodyHtml: string;
 	    bodyText: string;
@@ -4214,6 +4228,28 @@ export namespace replylater {
 
 }
 
+export namespace replyreminder {
+	
+	export class Ref {
+	    accountId: string;
+	    conversationId: string;
+	    // Go type: time
+	    sentAt: any;
+	
+	    static createFrom(source: any = {}) {
+	        return new Ref(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.accountId = source["accountId"];
+	        this.conversationId = source["conversationId"];
+	        this.sentAt = source["sentAt"];
+	    }
+	}
+
+}
+
 export namespace scheduledsend {
 	
 	export class ClientConfig {
@@ -4699,6 +4735,7 @@ export namespace smtp {
 	    in_reply_to?: string;
 	    references?: string[];
 	    gmail_thread_id?: string;
+	    remind_at?: string;
 	    request_read_receipt: boolean;
 	    sign_message: boolean;
 	    encrypt_message: boolean;
@@ -4725,6 +4762,7 @@ export namespace smtp {
 	        this.in_reply_to = source["in_reply_to"];
 	        this.references = source["references"];
 	        this.gmail_thread_id = source["gmail_thread_id"];
+	        this.remind_at = source["remind_at"];
 	        this.request_read_receipt = source["request_read_receipt"];
 	        this.sign_message = source["sign_message"];
 	        this.encrypt_message = source["encrypt_message"];
@@ -5401,6 +5439,7 @@ export namespace v1 {
 	    gmailThreadId?: string;
 	    draftId?: string;
 	    revision?: string;
+	    remindAt?: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new SendRequest(source);
@@ -5415,6 +5454,7 @@ export namespace v1 {
 	        this.gmailThreadId = source["gmailThreadId"];
 	        this.draftId = source["draftId"];
 	        this.revision = source["revision"];
+	        this.remindAt = source["remindAt"];
 	    }
 	}
 

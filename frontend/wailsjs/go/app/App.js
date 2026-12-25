@@ -954,6 +954,10 @@ export function GetReplyLaterQueue() {
   return window['go']['app']['App']['GetReplyLaterQueue']();
 }
 
+export function GetReplyReminders() {
+  return window['go']['app']['App']['GetReplyReminders']();
+}
+
 export function GetRunBackground() {
   return window['go']['app']['App']['GetRunBackground']();
 }

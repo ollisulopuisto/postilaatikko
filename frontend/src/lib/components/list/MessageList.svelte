@@ -29,6 +29,7 @@
   import { app as searchModels, mailservice } from '../../../../wailsjs/go/models'
 
   import { onMount, onDestroy, tick, untrack } from 'svelte'
+  import { replyReminders } from '$lib/stores/replyReminders.svelte'
   import OnlineViewCount from './OnlineViewCount.svelte'
   import Icon from '@iconify/svelte'
   import ConversationRow from './ConversationRow.svelte'
@@ -509,6 +510,7 @@
   const inboxDisplayLabel = $derived(inboxDisplayOptions.find(option => option.id === inboxDisplayMode)?.label ?? $_('inbox.categories'))
 
   onMount(() => {
+    replyReminders.refresh()
     void replyLaterQueue.load().catch(() => {})
     void readLaterQueue.load().catch(() => {})
     initializeInboxDisplayPreferences()
@@ -819,6 +821,7 @@
   // into a single loadConversations() call after they settle (300ms).
   // Defers if a dialog guard is active (e.g. folder picker open).
   function scheduleReload() {
+    replyReminders.refresh()
     // Folder sync updates the backing cache, but never replaces an active
     // local or server-search pane.
     if (allMailSearch || isSearchMode) {

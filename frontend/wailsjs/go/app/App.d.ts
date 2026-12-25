@@ -510,6 +510,8 @@ export function GetReplyLaterCount():Promise<number>;
 
 export function GetReplyLaterQueue():Promise<Array<replylater.Ref>>;
 
+export function GetReplyReminders():Promise<app.ReplyReminders>;
+
 export function GetRunBackground():Promise<boolean>;
 
 export function GetSMIMECertificateForEmail(arg1:string,arg2:string):Promise<smime.Certificate>;

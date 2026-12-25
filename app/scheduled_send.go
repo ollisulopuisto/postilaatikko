@@ -252,6 +252,9 @@ func (a *App) ScheduleMessage(accountID string, message smtp.ComposeMessage, dra
 	if a.sendLaterViaService() {
 		return a.scheduleMessageViaService(a.ctx, accountID, message, draftID, due, repeat)
 	}
+	if message.RemindAt != "" {
+		return result, errRemindersNeedService
+	}
 	result, err = scheduleMessage(a.ctx, a.paths.Data, &a.composeOps, a.draftStore, accountID, message, draftID, due, repeat)
 	if err == nil {
 		result.Job = cleanupScheduledDraft(a.ctx, a.paths.Data, result.Job, &a.draftOps, a.cancelDraftSync, func(accountID, draftID string) {
