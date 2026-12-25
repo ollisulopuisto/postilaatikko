@@ -464,6 +464,16 @@ test('the composer keeps what is written, attached and marked', { skip: !browser
         const saves = await count(page, 'saveDraft', 1)
         assert.match(saves.at(-1)[1].text_body, /Yours faithfully always/)
       })
+      await check(`a sender picked while the composer still starts keeps a signature that follows (${format})`, async open => {
+        const page = await open({ format, props: { initialMessage: newTo() }, backend: { groups }, before: 'getAccount' })
+        await pickSender(page, 'alias@one.test')
+        assert.match(await text(page), /Regards, Alias/)
+        await page.evaluate(() => window.be.release('getAccount'))
+        await page.waitForTimeout(200)
+        assert.match(await text(page), /Regards, Alias/); assert.equal((await text(page)).split(M).length - 1, 1)
+        await pickSender(page, 'me@two.test')
+        assert.match(await text(page), /Regards, Two/); assert.doesNotMatch(await text(page), /Regards, Alias/)
+      })
       const addTo = async (page, ...addresses) => {
         const to = page.locator('[data-recipient-row="to"] input')
         for (const address of addresses) { await to.fill(address); await to.press('Enter'); await page.waitForTimeout(60) }

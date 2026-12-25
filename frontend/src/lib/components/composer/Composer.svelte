@@ -1057,9 +1057,13 @@
     setTimeout(() => {
       const identity = identities.find(i => i.id === selectedIdentityId)
       if (identity) {
-        // The writer's own signature stays as it was saved.
-        signatureByHand = hasOwnSignature(body.source, !!draftId)
-        if (!signatureByHand) appendSignatureForIdentity(identity)
+        // A sender picked during start-up has signed a new mail already, and that
+        // signature is still ours. The writer's own stays as it was saved.
+        const signed = !draftId && (body.isMarkdown
+          ? generatedPlainSignatureIsUntouched(body.markdown, lastAutoPlainSignatureText)
+          : generatedRichSignatureIsUntouched(body.html))
+        signatureByHand = !signed && hasOwnSignature(body.source, !!draftId)
+        if (!signed && !signatureByHand) appendSignatureForIdentity(identity)
       }
       signatureSelectionReady = true
       if (initialMessage) {
