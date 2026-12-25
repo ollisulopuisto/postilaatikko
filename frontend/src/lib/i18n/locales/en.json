@@ -1811,6 +1811,11 @@
     }
   },
   "pendingSend": {
+    "error": {
+      "refused": "The message was not sent: the mail provider did not accept it. It is still in Drafts.",
+      "try_again": "The message was not sent because of a temporary problem. It is still in Drafts, so you can try again.",
+      "uncertain": "It is not certain whether the message was sent. Look in Sent before you send it again. It is still in Drafts."
+    },
     "warning": {
       "sent_copy_failed": "The message was sent, but no copy could be saved in Sent. The draft was kept so that you still have the text. Don't send it again.",
       "sent_draft_cleanup_failed": "The message was sent, but its draft could not be removed. You can delete the draft.",

@@ -157,7 +157,13 @@ func (c *Client) SendInThread(ctx context.Context, threadID string, raw []byte, 
 	if err != nil {
 		return "", err
 	}
-	return c.writeRawInThread(ctx, "/messages/send", prepared, nil, threadID)
+	id, err := c.writeRawInThread(ctx, "/messages/send", prepared, nil, threadID)
+	if threadID != "" && errors.Is(err, ErrNotFound) {
+		// A reply from another account names a conversation this one does not
+		// have. Gmail has refused it, so sending again cannot double it.
+		return c.writeRawInThread(ctx, "/messages/send", prepared, nil, "")
+	}
+	return id, err
 }
 
 // ThreadIDForRFCMessageID resolves the provider thread that contains an RFC
