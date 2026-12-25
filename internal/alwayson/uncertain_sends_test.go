@@ -33,6 +33,9 @@ func TestUncertainSendIsSettledFromSent(t *testing.T) {
 		"another subject":            {gmailAccount, "Ilta", "b@example.test", time.Second, 20 * time.Minute, v1.OperationUnknown, "delivery_outcome_unknown"},
 		"someone else's mail":        {gmailAccount, "Päivä", "c@example.test", time.Second, 20 * time.Minute, v1.OperationFailed, "not_in_sent"},
 		"an older mail like it":      {gmailAccount, "Päivä", "b@example.test", -time.Hour, 20 * time.Minute, v1.OperationFailed, "not_in_sent"},
+		"a quick mail just before":   {gmailAccount, "Päivä", "b@example.test", -30 * time.Second, 20 * time.Minute, v1.OperationUnknown, "delivery_outcome_unknown"},
+		"another one soon after":     {gmailAccount, "Päivä", "b@example.test", 5 * time.Minute, 20 * time.Minute, v1.OperationUnknown, "delivery_outcome_unknown"},
+		"the same Message-ID":        {"", "id", "b@example.test", -30 * time.Second, time.Minute, v1.OperationSent, "confirmed_sent"},
 		"identity with its own SMTP": {gmailAccount + `; INSERT INTO identities (id,account_id,email,name,smtp_host,smtp_port,smtp_security,smtp_username) VALUES ('i','a','a@example.test','A','smtp.example.test',587,'starttls','a')`, "", "", 0, 20 * time.Minute, v1.OperationUnknown, "delivery_outcome_unknown"},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -49,7 +52,11 @@ func TestUncertainSendIsSettledFromSent(t *testing.T) {
 				t.Fatalf("%+v %v", resp, err)
 			}
 			if test.inSent != "" {
-				if err := r.messages.Create(&message.Message{ID: "m", AccountID: "a", FolderID: "sent", UID: 1, MessageID: "other@example.test", Subject: test.inSent,
+				id := "other@example.test"
+				if test.inSent == "id" {
+					id = "<m1@example.test>"
+				}
+				if err := r.messages.Create(&message.Message{ID: "m", AccountID: "a", FolderID: "sent", UID: 1, MessageID: id, Subject: test.inSent,
 					FromEmail: "a@example.test", ToList: `[{"name":"","email":"` + test.to + `"}]`, Date: sentAt.Add(test.at)}); err != nil {
 					t.Fatal(err)
 				}

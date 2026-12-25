@@ -12,10 +12,14 @@ import (
 )
 
 const (
-	// Gmail dates a sent mail by the moment it took it, so the copy lies within
-	// this window even when the connection was slow or the clocks differ a bit.
-	sentCopyBefore = time.Minute
-	sentCopyAfter  = 10 * time.Minute
+	// Gmail dates a sent mail by the moment it took it: the copy is this close
+	// to the send even when the connection was slow or the clocks differ a bit.
+	sentCopyEarliest = -5 * time.Second
+	sentCopyLatest   = time.Minute
+	// Another mail like it this close makes the answer unclear: people send two
+	// quick answers with the same subject.
+	similarBefore = time.Minute
+	similarAfter  = 10 * time.Minute
 	// A sync this long after the send would have brought the copy.
 	sentCopyDue = 15 * time.Minute
 )
@@ -95,27 +99,29 @@ func (r *SyncRuntime) sentSyncedAt(accountID string) (time.Time, error) {
 }
 
 // findSentCopy reports whether the mail itself is there, and otherwise whether
-// something was sent to the same person at that time. The provider may have
-// given it another Message-ID.
+// something was sent to the same person around that time. The provider may have
+// given it another Message-ID; then the subject and the exact time decide.
 func (r *SyncRuntime) findSentCopy(accountID, messageID, subject, recipient string, sentAt time.Time) (found, similar bool, err error) {
 	const own = `(SELECT lower(email) FROM accounts WHERE id = ? UNION SELECT lower(email) FROM identities WHERE account_id = ?)`
 	const layout = "2006-01-02 15:04:05"
 	// The plus keeps SQLite on the date index: this is a window of minutes.
-	rows, err := r.db.Query(`SELECT COALESCE(m.message_id, ''), COALESCE(m.subject, '') FROM messages m
+	rows, err := r.db.Query(`SELECT COALESCE(m.message_id, ''), COALESCE(m.subject, ''), m.date FROM messages m
 		WHERE m.date >= ? AND m.date < ? AND +m.account_id = ? AND COALESCE(m.is_draft, 0) = 0
 		  AND lower(m.from_email) IN `+own+` AND (? = '' OR instr(lower(COALESCE(m.to_list, '')), ?) > 0)`,
-		sentAt.Add(-sentCopyBefore).Format(layout), sentAt.Add(sentCopyAfter).Format(layout), accountID, accountID, accountID, recipient, `"`+strings.ToLower(recipient)+`"`)
+		sentAt.Add(-similarBefore).Format(layout), sentAt.Add(similarAfter).Format(layout), accountID, accountID, accountID, recipient, `"`+strings.ToLower(recipient)+`"`)
 	if err != nil {
 		return false, false, err
 	}
 	defer rows.Close()
 	for rows.Next() {
 		var id, title string
-		if err := rows.Scan(&id, &title); err != nil {
+		var at time.Time
+		if err := rows.Scan(&id, &title, &at); err != nil {
 			return false, false, err
 		}
 		similar = true
-		if (messageID != "" && strings.Trim(id, "<> ") == messageID) || oneSpaced(title) == oneSpaced(subject) {
+		onTime := !at.Before(sentAt.Add(sentCopyEarliest)) && !at.After(sentAt.Add(sentCopyLatest))
+		if (messageID != "" && strings.Trim(id, "<> ") == messageID) || (onTime && oneSpaced(title) == oneSpaced(subject)) {
 			found = true
 		}
 	}
