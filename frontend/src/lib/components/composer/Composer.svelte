@@ -4,6 +4,7 @@
   import Icon from '@iconify/svelte'
   import { createComposerEditor } from './composerEditor'
   import { ComposerBody } from './composerBody.svelte'
+  import { ComposerAttachments, storedCopiesOf } from './composerAttachments.svelte'
   import MarkdownEditor from '$lib/composer/markdownEditor/MarkdownEditor.svelte'
   import { renderMarkdownEmail, styleMarkdownEmail } from '$lib/composer/markdown'
   import { effectiveComposerFormat } from '$lib/composer/htmlToMarkdown'
@@ -177,16 +178,7 @@
   let references = $state<string[]>([])
   let gmailThreadId = $state<string | undefined>(undefined)
 
-  // Attachments
-  let attachments = $state<ComposerAttachment[]>([])
-  // Increment on every regular-attachment set change. This keeps the draft
-  // fingerprint small while distinguishing replacement files with the same name.
-  let attachmentRevision = 0
-  // Every file this composer has held, by key, and the hash of its stored copy
-  // once there is one. Undo takes a file from here, or else from that copy, so
-  // no step loses a file whose copy was late or failed.
-  const heldFiles = new Map<string, ComposerAttachment>()
-  const storedFiles = new Map<string, string>()
+  const attachments = new ComposerAttachments(resolvedApi)
   let isDraggingOver = $state(false)
 
   // Inline images (embedded in HTML body)
@@ -421,44 +413,14 @@
       to: toRecipients.map(a => ({ name: a.name, address: a.address })),
       cc: ccRecipients.map(a => ({ name: a.name, address: a.address })),
       bcc: bccRecipients.map(a => ({ name: a.name, address: a.address })),
-      atts: attachments.map(a => ({ h: storedFiles.get(a.key!) || null, k: a.key, name: a.filename, type: a.contentType })),
+      atts: attachments.snapshot,
     })
-  }
-
-  function historyAttachmentHashes(payload: string): string[] {
-    try {
-      const st = JSON.parse(payload)
-      return (st.atts || []).map((a: { h?: string | null }) => a.h).filter((h: string | null | undefined): h is string => !!h)
-    } catch {
-      return []
-    }
-  }
-
-  type HistoryFile = { h?: string | null; k?: string; name: string; type: string }
-
-  async function fileFromHistory(d: HistoryFile): Promise<ComposerAttachment | null> {
-    const held = d.k && heldFiles.get(d.k)
-    if (held) return held
-    if (!d.h) return null
-    try {
-      const blob = await api.getDraftAttachmentBlob(d.h)
-      const file = { filename: blob.name || d.name, contentType: blob.mime || d.type, size: blob.size, data: blob.content, key: d.k || crypto.randomUUID() }
-      heldFiles.set(file.key, file)
-      storedFiles.set(file.key, d.h)
-      return file
-    } catch {
-      return null
-    }
   }
 
   async function historyApply(payload: string, withFiles = true) {
     const st = JSON.parse(payload)
     if (withFiles && Array.isArray(st.atts)) {
-      const files = await Promise.all((st.atts as HistoryFile[]).map(fileFromHistory))
-      const restored = files.filter(file => file !== null)
-      const dropped = files.length - restored.length
-      attachments = restored
-      attachmentRevision += 1
+      const dropped = await attachments.restore(st.atts)
       if (dropped > 0) addToast({ type: 'warning', message: $_('composer.attachmentsNotRestored', { values: { count: dropped } }) })
     }
     subject = st.subject || ''
@@ -612,7 +574,7 @@
   // Check if the composer has any meaningful content worth saving
   function hasContent(): boolean {
     return toRecipients.length > 0 || ccRecipients.length > 0 || bccRecipients.length > 0 ||
-           subject.trim() !== '' || body.text.trim() !== '' || attachments.length > 0
+           subject.trim() !== '' || body.text.trim() !== '' || attachments.files.length > 0
   }
 
   // Collect any images in the editor DOM that aren't tracked in inlineImages.
@@ -725,29 +687,12 @@
     // Restore blocked remote images for sending — replace placeholder with original URL
     html = releaseImages(html)
 
-    return buildComposeMessage(composerFields(), { html, text: body.text, files: attachments, images: inlineImages }, initialMessage?.reply_mode)
+    return buildComposeMessage(composerFields(), { html, text: body.text, files: attachments.files, images: inlineImages }, initialMessage?.reply_mode)
   }
 
   // Get a content hash to detect meaningful changes
   function getContentHash(): string {
-    return contentHash(composerFields(), { body: body.source, isMarkdown: body.isMarkdown, attachmentRevision })
-  }
-
-  function updateAttachments(nextAttachments: ComposerAttachment[]) {
-    // Store each new attachment's content as a content-addressed blob so
-    // undo history can reference it by hash. The hash is noted only after the
-    // backend ack, which keeps the commit path race-free: a snapshot can only
-    // carry hashes whose blobs are already stored.
-    for (const file of nextAttachments) {
-      const key = file.key ??= crypto.randomUUID()
-      heldFiles.set(key, file)
-      if (storedFiles.has(key) || !file.data) continue
-      api.putDraftAttachmentBlob(file.filename, file.contentType, file.data)
-        .then((hash) => { storedFiles.set(key, hash) })
-        .catch((err) => console.error('Failed to store attachment blob:', err))
-    }
-    attachments = nextAttachments
-    attachmentRevision += 1
+    return contentHash(composerFields(), { body: body.source, isMarkdown: body.isMarkdown, attachmentRevision: attachments.revision })
   }
 
   // Schedule a draft save (debounced)
@@ -974,7 +919,7 @@
       historySnapshot,
       historyApply,
       (err) => addToast({ type: 'error', message: String(err) }),
-      historyAttachmentHashes,
+      storedCopiesOf,
     )
     // Create the editor before any awaited backend call. In the detached window
     // every call below is an IPC round trip to the main app (and, in remote
@@ -1278,7 +1223,7 @@
 
     // Restore attachments and inline images from draft/reply/forward
     const { html: htmlBody, files, images } = openedParts(initialMessage)
-    if (files.length > 0) updateAttachments([...attachments, ...files])
+    if (files.length > 0) attachments.add(...files)
     inlineImages = [...inlineImages, ...images]
     // Ensure new inline images get unique CIDs
     inlineImageCounter = Math.max(inlineImageCounter, inlineImages.length)
@@ -1335,7 +1280,7 @@
     }
 
     // Check for missing attachment
-    if (attachments.length === 0 && bodyMentionsAttachment()) {
+    if (attachments.files.length === 0 && bodyMentionsAttachment()) {
       showMissingAttachmentDialog = true
       return false
     }
@@ -1565,7 +1510,7 @@
   function handleConfirmEmptySubject() {
     showEmptySubjectDialog = false
     // Check for missing attachment next (if applicable)
-    if (attachments.length === 0 && bodyMentionsAttachment()) {
+    if (attachments.files.length === 0 && bodyMentionsAttachment()) {
       showMissingAttachmentDialog = true
     } else {
       doSend()
@@ -1926,12 +1871,12 @@
 
     try {
       const data = await readFileAsBase64(file)
-      updateAttachments([...attachments, {
+      attachments.add({
         filename: file.name,
         contentType: file.type || 'application/octet-stream',
         size: file.size,
         data,
-      }])
+      })
       scheduleDraftSave()
     } catch (err) {
       console.error('Failed to read dropped file:', err)
@@ -1983,12 +1928,12 @@
           addToast({ type: 'error', message: $_('composer.attachmentTooLarge') })
           continue
         }
-        updateAttachments([...attachments, {
+        attachments.add({
           filename: att.filename,
           contentType: att.contentType,
           size: att.size,
           data: att.data,
-        }])
+        })
       } catch {
         // Direct read failed — if Flatpak, show permission info dialog
         if (await api.isFlatpak()) {
@@ -2016,7 +1961,7 @@
       if (!fileList || fileList.length === 0) return
 
       try {
-        const newAttachments: typeof attachments = []
+        const newAttachments: ComposerAttachment[] = []
         for (const file of Array.from(fileList)) {
           if (file.size > MAX_ATTACHMENT_SIZE) {
             addToast({ type: 'error', message: $_('composer.attachmentTooLarge') })
@@ -2034,7 +1979,7 @@
           })
         }
         if (newAttachments.length > 0) {
-          updateAttachments([...attachments, ...newAttachments])
+          attachments.add(...newAttachments)
           scheduleDraftSave()
         }
       } catch (err) {
@@ -2049,7 +1994,7 @@
   }
 
   function removeAttachment(index: number) {
-    updateAttachments(attachments.filter((_, i) => i !== index))
+    attachments.remove(index)
     scheduleDraftSave()
   }
 
@@ -2113,7 +2058,7 @@
         }
       }
       if (newAttachments.length > 0) {
-        updateAttachments([...attachments, ...newAttachments])
+        attachments.add(...newAttachments)
         scheduleDraftSave()
       }
       return
@@ -2135,12 +2080,12 @@
               addToast({ type: 'error', message: $_('composer.attachmentTooLarge') })
               continue
             }
-            updateAttachments([...attachments, {
+            attachments.add({
               filename: att.filename,
               contentType: att.contentType,
               size: att.size,
               data: att.data,
-            }])
+            })
           } catch {
             directReadFailed = true
             break
@@ -2571,7 +2516,7 @@
     </div>
 
     <!-- Attachments List -->
-    <ComposerAttachmentList {attachments} onRemove={removeAttachment} compact={isCompact} />
+    <ComposerAttachmentList attachments={attachments.files} onRemove={removeAttachment} compact={isCompact} />
 
     <!-- Missing S/MIME cert warning -->
     {#if encryptMessage && missingCertRecipients.length > 0}
@@ -2631,9 +2576,9 @@
           <Icon icon="lucide:type" class="w-4 h-4" />
         </button>
       {/if}
-      {#if attachments.length > 0 && !isCompact}
+      {#if attachments.files.length > 0 && !isCompact}
         <span class="text-xs">
-          {$_('composer.filesAttached', { values: { count: attachments.length } })}
+          {$_('composer.filesAttached', { values: { count: attachments.files.length } })}
         </span>
       {/if}
       {#if isCompact && draftStatusLabel}

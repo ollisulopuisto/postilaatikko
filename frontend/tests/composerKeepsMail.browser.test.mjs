@@ -688,6 +688,25 @@ test('the composer keeps what is written, attached and marked', { skip: !browser
       assert.equal((await of(page, 'suggestSender')).length, 1)
     })
 
+    await check('pictures that came with pasted text are sent inside the mail', async open => {
+      const page = await open({ props: { initialMessage: newTo() } })
+      await caret(page); await page.waitForTimeout(30)
+      await page.evaluate(async pixel => {
+        const canvas = document.createElement('canvas'); canvas.width = canvas.height = 2
+        const blob = URL.createObjectURL(await new Promise(done => canvas.toBlob(done)))
+        const clipboardData = new DataTransfer()
+        clipboardData.setData('text/html', `<p>Two <img src="data:image/gif;base64,R0lGODlhAQABAAAAACw="> and <img src="${blob}"> and <img src="${blob}"> and <img src="data:image/png;base64,${pixel}"></p>`)
+        document.querySelector('.composer-editor').dispatchEvent(new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData }))
+        await Promise.all([...document.querySelectorAll('.composer-editor img')].map(img => img.decode().catch(() => {})))
+      }, PIXEL)
+      await debounce(page)
+      const [[, message]] = await count(page, 'saveDraft', 1)
+      const cids = [...message.html_body.matchAll(/src="([^"]*)"/g)].map(m => m[1])
+      assert.equal(cids.length, 4); assert.ok(cids.every(cid => cid.startsWith('cid:')), cids.join()); assert.equal(cids[1], cids[2])
+      assert.deepEqual(message.attachments.map(a => [`cid:${a.content_id}`, a.filename, a.content_type, a.inline]), [
+        [cids[0], 'pasted-image1.gif', 'image/gif', true], [cids[1], 'pasted-image2.png', 'image/png', true], [cids[3], 'pasted-image3.png', 'image/png', true]])
+    })
+
     await check('a picture is sent once inside the mail, however often it is inserted', async open => {
       const page = await open({ props: { initialMessage: newTo() } })
       const insert = async () => { const chooser = page.waitForEvent('filechooser'); await page.getByRole('button', { name: /insert image/i }).click(); await (await chooser).setFiles([{ name: 'dot.png', mimeType: 'image/png', buffer: Buffer.from(PIXEL, 'base64') }]) }
