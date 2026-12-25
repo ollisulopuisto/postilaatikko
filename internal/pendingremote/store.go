@@ -19,6 +19,12 @@ const (
 	StateFailed      = "failed"
 )
 
+// A draft with an open send cannot be sent a second time.
+var (
+	ErrDraftQueued    = errors.New("this draft is already being sent")
+	ErrDraftUncertain = errors.New("it is not certain whether this draft was already sent; look in Sent, and if it is not there, copy the text into a new message")
+)
+
 type Item struct {
 	ID         string
 	AccountID  string
@@ -63,7 +69,7 @@ func (s *Store) Queue(item Item) error {
  AND (SELECT COALESCE(sum(length(CAST(payload AS BLOB))+length(prepared)),0) FROM remote_pending_sends) + ? <= ?`,
 		item.ID, item.AccountID, item.DraftID, item.Payload, item.Prepared, item.DispatchAt.UTC().Format(time.RFC3339Nano), item.CreatedAt.UTC().Format(time.RFC3339Nano), MaxRows, len(item.Payload)+len(item.Prepared), MaxStoredBytes)
 	if err != nil {
-		return err
+		return s.lockReason(item, err)
 	}
 	n, err := result.RowsAffected()
 	if err != nil {
@@ -74,6 +80,19 @@ func (s *Store) Queue(item Item) error {
 	}
 	return nil
 }
+// lockReason explains a refused insert when the draft already has an open send;
+// any other failure is returned as it is.
+func (s *Store) lockReason(item Item, insertErr error) error {
+	var state string
+	if item.DraftID == "" || s.db.QueryRow(`SELECT state FROM remote_pending_sends WHERE account_id=? AND draft_id=? AND state IN ('pending','sending','unknown')`, item.AccountID, item.DraftID).Scan(&state) != nil {
+		return insertErr
+	}
+	if state == StateUnknown {
+		return ErrDraftUncertain
+	}
+	return ErrDraftQueued
+}
+
 func (s *Store) Claim(id string) (*Item, error) {
 	tx, err := s.db.Begin()
 	if err != nil {

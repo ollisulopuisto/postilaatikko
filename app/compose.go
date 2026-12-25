@@ -560,6 +560,9 @@ func (ops *composeOps) sendMessage(ctx context.Context, accountID string, msg sm
 			}
 		}
 		if _, err := client.SendInThread(ctx, threadID, rawMsg, msg.AllRecipients()...); err != nil {
+			if gmail.Refused(err) {
+				return nil, fmt.Errorf("Gmail did not accept the message, so it was not sent: %w", err)
+			}
 			return nil, fmt.Errorf("Gmail send failed (do not resend until delivery is checked): %w", err)
 		}
 	} else {

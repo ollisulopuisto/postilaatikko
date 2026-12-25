@@ -640,7 +640,7 @@ func (t *SMTPTransport) Deliver(ctx context.Context, delivery Delivery) error {
 		if errors.Is(err, gmail.ErrReauthRequired) || errors.Is(err, gmail.ErrInsufficientScope) {
 			kind = AuthorizationRequired
 		}
-		if errors.Is(err, gmail.ErrBadRequest) || errors.Is(err, gmail.ErrAPIDisabled) {
+		if gmail.Refused(err) && kind != AuthorizationRequired {
 			kind = PermanentFailure
 		}
 		if errors.Is(err, gmail.ErrRateLimited) {

@@ -91,6 +91,7 @@ func TestSendWarningsHaveTextsInEveryLanguage(t *testing.T) {
 		var texts struct {
 			PendingSend struct {
 				Warning map[string]string `json:"warning"`
+				Error   map[string]string `json:"error"`
 			} `json:"pendingSend"`
 		}
 		if err := json.Unmarshal(data, &texts); err != nil {
@@ -100,6 +101,11 @@ func TestSendWarningsHaveTextsInEveryLanguage(t *testing.T) {
 			key := strings.TrimPrefix(sendWarningText(code), "pendingSend.warning.")
 			if texts.PendingSend.Warning[key] == "" {
 				t.Errorf("%s: no text for %s (%s)", language, code, key)
+			}
+		}
+		for _, key := range []string{sendErrorUncertain, sendErrorText("delivery_failed"), sendErrorText("delivery_not_accepted_retry_safe")} {
+			if texts.PendingSend.Error[strings.TrimPrefix(key, "pendingSend.error.")] == "" {
+				t.Errorf("%s: no text for %s", language, key)
 			}
 		}
 	}

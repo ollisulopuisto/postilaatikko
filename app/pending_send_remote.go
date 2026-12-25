@@ -18,6 +18,17 @@ type remotePendingEnvelope struct {
 	Request  v1.SendRequest `json:"request"`
 }
 
+const sendErrorUncertain = "pendingSend.error.uncertain"
+
+// sendErrorText names the text the main window shows when the mail certainly
+// did not go out. The draft is still there in every case.
+func sendErrorText(code string) string {
+	if code == "delivery_not_accepted_retry_safe" {
+		return "pendingSend.error.try_again"
+	}
+	return "pendingSend.error.refused"
+}
+
 // sendWarningText names the text the main window shows about a message that
 // was sent. A code from a newer helper gets the general one.
 func sendWarningText(code string) string {
@@ -142,11 +153,11 @@ func (a *App) DispatchRemotePendingSend(id string) (bool, error) {
 		if lookupErr == nil && lookup != nil && lookup.Found && lookup.Response != nil {
 			response = lookup.Response
 		} else {
-			return finish(pendingremote.StateUnknown, errors.New("delivery outcome is unknown; do not send this draft again until the helper receipt is checked"))
+			return finish(pendingremote.StateUnknown, errors.New(sendErrorUncertain))
 		}
 	}
 	if response == nil {
-		return finish(pendingremote.StateUnknown, errors.New("helper returned no delivery receipt; do not resend"))
+		return finish(pendingremote.StateUnknown, errors.New(sendErrorUncertain))
 	}
 	switch response.Receipt.State {
 	case v1.OperationSent:
@@ -155,9 +166,9 @@ func (a *App) DispatchRemotePendingSend(id string) (bool, error) {
 		}
 		return finish(pendingremote.StateSent, nil)
 	case v1.OperationUnknown, v1.OperationSending:
-		return finish(pendingremote.StateUnknown, errors.New("helper delivery outcome is unknown; do not resend this draft"))
+		return finish(pendingremote.StateUnknown, errors.New(sendErrorUncertain))
 	default:
-		return finish(pendingremote.StateFailed, fmt.Errorf("helper did not accept delivery (%s); draft retained", response.Receipt.State))
+		return finish(pendingremote.StateFailed, errors.New(sendErrorText(response.Code)))
 	}
 }
 

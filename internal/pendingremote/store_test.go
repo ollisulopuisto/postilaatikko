@@ -1,6 +1,7 @@
 package pendingremote
 
 import (
+	"errors"
 	"fmt"
 	"path/filepath"
 	"sync"
@@ -44,6 +45,28 @@ func TestQueueRejectsDuplicateDraftAndOversize(t *testing.T) {
 		t.Fatal("unbounded MIME accepted")
 	}
 }
+// The person who presses Send on such a draft gets a reason, not a database error.
+func TestQueueSaysWhyADraftIsLocked(t *testing.T) {
+	s := testStore(t)
+	item := Item{ID: "one", AccountID: "a", DraftID: "draft", Payload: "{}", Prepared: []byte("mime"), DispatchAt: time.Now().Add(30 * time.Second)}
+	if err := s.Queue(item); err != nil {
+		t.Fatal(err)
+	}
+	item.ID = "two"
+	if err := s.Queue(item); !errors.Is(err, ErrDraftQueued) {
+		t.Fatalf("waiting draft: %v", err)
+	}
+	if _, err := s.Claim("one"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Finish("one", StateUnknown); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Queue(item); !errors.Is(err, ErrDraftUncertain) {
+		t.Fatalf("uncertain draft: %v", err)
+	}
+}
+
 func TestCancelAndClaimHaveSingleWinner(t *testing.T) {
 	s := testStore(t)
 	for i := 0; i < 20; i++ {
