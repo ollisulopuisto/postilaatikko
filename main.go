@@ -76,6 +76,7 @@ func DebugMode() bool {
 }
 
 func main() {
+	runAsHelper()
 	platform.MonitorGBMErrors()
 	flag.Parse()
 

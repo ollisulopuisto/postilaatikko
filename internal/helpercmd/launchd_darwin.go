@@ -27,6 +27,29 @@ func launchAgentPath() (string, error) {
 	return filepath.Join(home, "Library", "LaunchAgents", agentLabel+".plist"), nil
 }
 
+// agentProgram returns the program that launchd is to start: this one or, inside
+// the macOS app, the launcher beside it. The app's own program would open a
+// window, and an app from before the launcher has the helper at the same path.
+func agentProgram() (string, error) {
+	program, err := executablePath()
+	if err != nil {
+		return "", err
+	}
+	program, err = filepath.EvalSymlinks(program)
+	if err != nil || !inApp {
+		return program, err
+	}
+	launcher := filepath.Join(filepath.Dir(program), programName)
+	info, err := os.Stat(launcher)
+	if err != nil {
+		return "", fmt.Errorf("find the helper in the Postilaatikko app: %w", err)
+	}
+	if !info.Mode().IsRegular() || info.Mode()&0111 == 0 {
+		return "", errors.New("the helper in the Postilaatikko app is not a program")
+	}
+	return launcher, nil
+}
+
 func installAgent(ctx context.Context, identity, _ string, data, queue, listen, cert, key string, allowedHosts []string, withSync bool, apiConfig apiListenerConfig, gmailPush alwayson.GmailPushConfig) error {
 	if err := validateListener(listen, cert, key, allowedHosts); err != nil {
 		return err
@@ -41,11 +64,7 @@ func installAgent(ctx context.Context, identity, _ string, data, queue, listen, 
 	if _, err := os.Lstat(path); err == nil {
 		return errors.New("Send Later login agent already exists; stop/uninstall it before changing its configuration")
 	}
-	binary, err := os.Executable()
-	if err != nil {
-		return err
-	}
-	binary, err = filepath.EvalSymlinks(binary)
+	binary, err := agentProgram()
 	if err != nil {
 		return err
 	}

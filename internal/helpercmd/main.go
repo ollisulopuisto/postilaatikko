@@ -49,6 +49,20 @@ func (a *allowFlags) Set(value string) error {
 	return nil
 }
 
+const programName = "postilaatikko-helper"
+
+// Named reports whether a program started as name is to act as the helper.
+func Named(name string) bool { return filepath.Base(name) == programName }
+
+// inApp is true when this program is the macOS app in the helper's role.
+var inApp bool
+
+// MainInApp is Main for the macOS app, which contains the helper.
+func MainInApp(buildVersion string) int {
+	inApp = true
+	return Main(buildVersion)
+}
+
 // Main runs the helper with this process's arguments and returns its exit
 // status. buildVersion is the release tag, or "dev".
 func Main(buildVersion string) int {

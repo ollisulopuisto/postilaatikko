@@ -1,5 +1,6 @@
 // postilaatikko-helper runs the trusted E2EE Send Later endpoint on an always-on
-// computer. The program itself is internal/helpercmd.
+// computer. The program itself is internal/helpercmd, which the macOS app also
+// contains.
 package main
 
 import (

@@ -1,11 +1,13 @@
 import pathlib
 import re
+import shutil
+import subprocess
 import sys
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
-from check_macos_arch import binary_problems  # noqa: E402
+from check_macos_arch import binary_problems, go_build_info  # noqa: E402
 
 
 class CheckMacOSArchTests(unittest.TestCase):
@@ -19,10 +21,24 @@ class CheckMacOSArchTests(unittest.TestCase):
     def test_refuses_a_program_without_native_code(self):
         self.assertEqual(len(binary_problems('helper', 'arm64\n', 'build\tCGO_ENABLED=0\n', 'arm64')), 1)
 
-    def test_makefile_builds_the_mac_helper_with_native_code(self):
-        makefile = (ROOT / 'Makefile').read_text()
-        line = re.search(r'^\t(.*)go build .*Contents/MacOS/postilaatikko-helper', makefile, re.M)
-        self.assertIn('CGO_ENABLED=1', line.group(1))
+    def test_accepts_the_launcher_which_is_not_a_go_program(self):
+        self.assertEqual(binary_problems('postilaatikko-helper', 'arm64\n', '', 'arm64'), [])
+        self.assertEqual(len(binary_problems('postilaatikko-helper', 'x86_64\n', '', 'arm64')), 1)
+
+    def test_refuses_an_app_that_is_not_a_go_program(self):
+        self.assertEqual(len(binary_problems('postilaatikko', 'arm64\n', '', 'arm64')), 1)
+
+    @unittest.skipUnless(sys.platform == 'darwin' and shutil.which('go'), 'needs a Mac')
+    def test_reads_a_program_that_go_did_not_build(self):
+        self.assertEqual(go_build_info('/bin/ls'), '')
+        self.assertIn('CGO_ENABLED=', go_build_info(shutil.which('go')))
+
+    def test_makefile_builds_the_launcher_for_the_apps_processor(self):
+        for goarch, arch in (('arm64', 'arm64'), ('amd64', 'x86_64')):
+            command = subprocess.run(['make', '-n', 'helper-launcher', f'GOARCH={goarch}'], cwd=ROOT,
+                                     check=True, capture_output=True, text=True).stdout
+            self.assertIn(f' -arch {arch} ', command)
+            self.assertIn('Contents/MacOS/postilaatikko-helper"', command)
 
     def test_release_and_manual_builds_check_the_app_before_signing(self):
         for name in ('release-macos.yml', 'build-macos.yml'):
