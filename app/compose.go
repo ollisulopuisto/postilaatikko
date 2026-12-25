@@ -239,9 +239,36 @@ func (ops *composeOps) getSpecialFolder(accountID string, folderType folder.Type
 	return ops.folderStore.GetByType(accountID, folderType)
 }
 
-// saveToSentFolder appends the sent message to the Sent folder via IMAP.
-func (ops *composeOps) saveToSentFolder(ctx context.Context, accountID string, acc *account.Account, rawMsg []byte) error {
+// gmailMailClient gives a Gmail client with the account's sign-in.
+func (ops *composeOps) gmailMailClient(accountID string) *gmail.Client {
+	return gmail.NewClient(func(ctx context.Context, force bool) (string, error) {
+		var tokens *credentials.OAuthTokens
+		var err error
+		if force {
+			tokens, err = ops.forceRefreshOAuthToken(ctx, accountID)
+		} else {
+			tokens, err = ops.getValidOAuthToken(ctx, accountID)
+		}
+		if err != nil {
+			return "", err
+		}
+		if !gmail.ScopesCoverModify(tokens.Scopes) {
+			return "", gmail.ErrReauthRequired
+		}
+		return tokens.AccessToken, nil
+	})
+}
+
+// saveToSentFolder files a copy of a sent message under Sent: through Gmail's
+// API when the account uses it, else with an IMAP append.
+func (ops *composeOps) saveToSentFolder(ctx context.Context, accountID string, acc *account.Account, rawMsg []byte, gmailThreadID string) error {
 	log := logging.WithComponent("composeOps")
+	if acc.AuthType == account.AuthOAuth2 && strings.EqualFold(acc.IMAPHost, "imap.gmail.com") {
+		// The synced Sent folder is named by its Gmail label, which IMAP
+		// does not know.
+		_, err := ops.gmailMailClient(accountID).SaveSent(ctx, gmailThreadID, rawMsg)
+		return err
+	}
 
 	// Resolve the Sent folder using the same logic as App.GetSpecialFolder
 	sentFolder, err := ops.getSpecialFolder(accountID, folder.TypeSent)
@@ -519,26 +546,12 @@ func (ops *composeOps) sendMessage(ctx context.Context, accountID string, msg sm
 			return nil, fmt.Errorf("failed to send message: %w", err)
 		}
 		// The account's provider never saw this message: always keep a Sent copy.
-		if err := ops.saveToSentFolder(ctx, accountID, acc, rawMsg); err != nil {
+		if err := ops.saveToSentFolder(ctx, accountID, acc, rawMsg, msg.GmailThreadID); err != nil {
 			log.Warn().Err(err).Msg("Failed to save message to Sent folder")
 		}
 	} else if strings.EqualFold(acc.IMAPHost, "imap.gmail.com") && acc.AuthType == account.AuthOAuth2 {
-		client := gmail.NewClient(func(ctx context.Context, force bool) (string, error) {
-			var tokens *credentials.OAuthTokens
-			var err error
-			if force {
-				tokens, err = ops.forceRefreshOAuthToken(ctx, accountID)
-			} else {
-				tokens, err = ops.getValidOAuthToken(ctx, accountID)
-			}
-			if err != nil {
-				return "", err
-			}
-			if !gmail.ScopesCoverModify(tokens.Scopes) {
-				return "", gmail.ErrReauthRequired
-			}
-			return tokens.AccessToken, nil
-		})
+		client := ops.gmailMailClient(accountID)
+
 		threadID := msg.GmailThreadID
 		if threadID == "" && msg.InReplyTo != "" {
 			threadID, err = client.ThreadIDForRFCMessageID(ctx, msg.InReplyTo)
@@ -579,7 +592,7 @@ func (ops *composeOps) sendMessage(ctx context.Context, accountID string, msg sm
 		// Save to Sent folder (using IMAP APPEND) if provider doesn't auto-save
 		if !providerAutoSavesSentMail(acc.IMAPHost) {
 			log.Debug().Str("host", acc.IMAPHost).Msg("Provider doesn't auto-save, using IMAP APPEND")
-			if err := ops.saveToSentFolder(ctx, accountID, acc, rawMsg); err != nil {
+			if err := ops.saveToSentFolder(ctx, accountID, acc, rawMsg, msg.GmailThreadID); err != nil {
 				log.Warn().Err(err).Msg("Failed to save message to Sent folder")
 				// Don't fail the send operation if saving fails
 			}

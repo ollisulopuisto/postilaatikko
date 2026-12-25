@@ -18,6 +18,16 @@ type remotePendingEnvelope struct {
 	Request  v1.SendRequest `json:"request"`
 }
 
+// sendWarningText names the text the main window shows about a message that
+// was sent. A code from a newer helper gets the general one.
+func sendWarningText(code string) string {
+	switch code {
+	case "sent_copy_failed", "sent_draft_cleanup_failed", "confirmed_sent":
+		return "pendingSend.warning." + code
+	}
+	return "pendingSend.warning.other"
+}
+
 func (a *App) remotePendingStore() (*pendingremote.Store, error) {
 	if a.deviceDB == nil {
 		return nil, errors.New("device database is unavailable")
@@ -141,7 +151,7 @@ func (a *App) DispatchRemotePendingSend(id string) (bool, error) {
 	switch response.Receipt.State {
 	case v1.OperationSent:
 		if response.Code != "" {
-			a.emitRuntimeEvent("pending-send:warning", "Message sent; helper reported "+response.Code)
+			a.emitRuntimeEvent("pending-send:warning", sendWarningText(response.Code))
 		}
 		return finish(pendingremote.StateSent, nil)
 	case v1.OperationUnknown, v1.OperationSending:
@@ -190,7 +200,7 @@ func (a *App) reconcileRemotePendingOutcomesContext(parent context.Context, stor
 		switch lookup.Response.Receipt.State {
 		case v1.OperationSent:
 			if err := store.Finish(id, pendingremote.StateSent); err == nil {
-				a.emitRuntimeEvent("pending-send:warning", "A previously uncertain message was confirmed sent by the helper.")
+				a.emitRuntimeEvent("pending-send:warning", sendWarningText("confirmed_sent"))
 			}
 		case v1.OperationFailed, v1.OperationRetry:
 			_ = store.Finish(id, pendingremote.StateFailed)

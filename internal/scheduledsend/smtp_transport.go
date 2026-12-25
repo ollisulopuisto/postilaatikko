@@ -627,20 +627,8 @@ func (t *SMTPTransport) Deliver(ctx context.Context, delivery Delivery) error {
 		own.RedactMessageMetadata = true
 		return t.deliverSMTP(ctx, acc, *own, delivery, true)
 	}
-	if acc.AuthType == account.AuthOAuth2 && strings.EqualFold(acc.IMAPHost, "imap.gmail.com") {
-		c := gmail.NewClient(func(ctx context.Context, force bool) (string, error) {
-			tokens, err := t.tokensWithForce(ctx, acc.ID, force)
-			if err != nil {
-				// Token lookup/refresh runs before submission, or after an
-				// explicit 401 rejection. It cannot mean mail was accepted.
-				return "", tokenDeliveryFailure(err)
-			}
-			if !gmail.ScopesCoverModify(tokens.Scopes) {
-				return "", gmail.ErrReauthRequired
-			}
-			return tokens.AccessToken, nil
-		})
-		_, err := c.SendInThread(ctx, delivery.GmailThreadID, delivery.RFC822, delivery.To...)
+	if usesGmailAPI(acc) {
+		_, err := t.gmailClient(acc.ID).SendInThread(ctx, delivery.GmailThreadID, delivery.RFC822, delivery.To...)
 		if err == nil {
 			return nil
 		}
@@ -666,6 +654,25 @@ func (t *SMTPTransport) Deliver(ctx context.Context, delivery Delivery) error {
 		return err
 	}
 	return t.deliverSMTP(ctx, acc, config, delivery, false)
+}
+
+func usesGmailAPI(acc *account.Account) bool {
+	return acc.AuthType == account.AuthOAuth2 && strings.EqualFold(acc.IMAPHost, "imap.gmail.com")
+}
+
+func (t *SMTPTransport) gmailClient(accountID string) *gmail.Client {
+	return gmail.NewClient(func(ctx context.Context, force bool) (string, error) {
+		tokens, err := t.tokensWithForce(ctx, accountID, force)
+		if err != nil {
+			// Token lookup/refresh runs before submission, or after an
+			// explicit 401 rejection. It cannot mean mail was accepted.
+			return "", tokenDeliveryFailure(err)
+		}
+		if !gmail.ScopesCoverModify(tokens.Scopes) {
+			return "", gmail.ErrReauthRequired
+		}
+		return tokens.AccessToken, nil
+	})
 }
 
 // deliverSMTP submits through config and stores the Sent copy when the
@@ -709,7 +716,7 @@ func (t *SMTPTransport) deliverSMTP(ctx context.Context, acc *account.Account, c
 		return &DeliveryError{Kind: kind, Err: err}
 	}
 	if ownServer || !autoSavesSent(acc.IMAPHost) {
-		if err := t.saveSent(ctx, acc, delivery.RFC822); err != nil {
+		if err := t.saveSent(ctx, acc, delivery); err != nil {
 			log := logging.WithComponent("scheduledsend")
 			log.Warn().Str("code", "sent_copy_failed").Msg("Mail accepted; Sent copy needs attention")
 			return &DeliveryError{Kind: AcceptedWithoutSentCopy, Err: err}
@@ -817,8 +824,14 @@ func autoSavesSent(host string) bool {
 	}
 }
 
-func (t *SMTPTransport) saveSent(ctx context.Context, acc *account.Account, raw []byte) error {
+func (t *SMTPTransport) saveSent(ctx context.Context, acc *account.Account, delivery Delivery) error {
 	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if usesGmailAPI(acc) {
+		// The synced Sent folder is named by its Gmail label, which IMAP
+		// does not know.
+		_, err := t.gmailClient(acc.ID).SaveSent(ctx, delivery.GmailThreadID, delivery.RFC822)
 		return err
 	}
 	if acc.IMAPSecurity != account.SecurityTLS && acc.IMAPSecurity != account.SecurityStartTLS {
@@ -867,7 +880,7 @@ func (t *SMTPTransport) saveSent(ctx context.Context, acc *account.Account, raw 
 	if err := client.Login(); err != nil {
 		return err
 	}
-	_, err = client.AppendMessage(sent.Path, []goimap.Flag{goimap.FlagSeen}, time.Now(), raw)
+	_, err = client.AppendMessage(sent.Path, []goimap.Flag{goimap.FlagSeen}, time.Now(), delivery.RFC822)
 	return err
 }
 
