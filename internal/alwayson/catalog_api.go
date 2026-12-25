@@ -150,6 +150,9 @@ func (o *catalogReadOperations) ListConversationsUnifiedFolder(folderType string
 	if folderType == "readLater" || folderType == "replyLater" {
 		return o.messages.ListReadLaterConversations(offset, limit, sortOrder, filter)
 	}
+	if folderType == "snoozed" {
+		return o.messages.ListSnoozedConversations(offset, limit, sortOrder, filter)
+	}
 	typeValue, err := parseUnifiedFolderType(folderType)
 	if err != nil {
 		return nil, err
@@ -211,6 +214,9 @@ func (o *catalogReadOperations) CountConversationsUnifiedFolder(folderType, filt
 	}
 	if folderType == "readLater" || folderType == "replyLater" {
 		return o.messages.CountReadLaterConversations(filter)
+	}
+	if folderType == "snoozed" {
+		return o.messages.CountSnoozedConversations(filter)
 	}
 	typeValue, err := parseUnifiedFolderType(folderType)
 	if err != nil {
