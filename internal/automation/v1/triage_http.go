@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 
+	"github.com/ollisulopuisto/postilaatikko/internal/replyreminder"
 	"github.com/ollisulopuisto/postilaatikko/internal/triage"
 )
 
@@ -34,6 +35,8 @@ type TriageOperations interface {
 	GetReadLaterQueue() ([]triage.Ref, error)
 	GetSnoozedConversations() ([]triage.Ref, error)
 	GetSnoozedCount() (int, error)
+	// GetReplyReminders lists conversations that came back unanswered.
+	GetReplyReminders() ([]replyreminder.Ref, error)
 }
 
 // MountTriageRoutes mounts authenticated Read Later and Snooze operations.
@@ -64,6 +67,22 @@ func MountTriageRoutes(mux RouteMux, ops TriageOperations, requireCap func(http.
 		items, err := ops.GetSnoozedConversations()
 		if err != nil {
 			writeTriageError(w, r, http.StatusInternalServerError, CodeInternal, "Failed to load Snoozed conversations")
+			return
+		}
+		writeTriageResponse(w, r, items)
+	})
+	// Clients also use this route to learn that the helper keeps reminders.
+	mux.HandleFunc("/v1/triage/reply-reminders", func(w http.ResponseWriter, r *http.Request) {
+		if !requireCap(w, r, CapabilityMailRead) {
+			return
+		}
+		if r.Method != http.MethodGet {
+			writeTriageError(w, r, http.StatusMethodNotAllowed, CodeInvalidRequest, "Method not allowed")
+			return
+		}
+		items, err := ops.GetReplyReminders()
+		if err != nil {
+			writeTriageError(w, r, http.StatusInternalServerError, CodeInternal, "Failed to load reply reminders")
 			return
 		}
 		writeTriageResponse(w, r, items)

@@ -135,7 +135,7 @@ func (a *App) scheduleMessageViaService(ctx context.Context, accountID string, m
 	}
 	defer clear(raw)
 	result.Job, err = sendlaterservice.Schedule(ctx, a.mailboxService, func() string { return idempotencyKey }, sendlaterservice.Message{
-		AccountID: accountID, DraftID: draftID, From: message.From.Address, To: message.AllRecipients(), RFC822: raw, Due: when, Repeat: rule,
+		AccountID: accountID, DraftID: draftID, From: message.From.Address, To: message.AllRecipients(), RFC822: raw, Due: when, Repeat: rule, RemindAt: message.RemindAt,
 	})
 	if err != nil {
 		return result, err

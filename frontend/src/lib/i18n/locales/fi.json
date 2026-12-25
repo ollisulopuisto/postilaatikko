@@ -1791,6 +1791,23 @@
       "close": "sulje"
     }
   },
+  "replyReminder": {
+    "title": "Muistuta, jos kukaan ei vastaa",
+    "tomorrow": "Huomenna",
+    "threeDays": "3 päivän päästä",
+    "week": "Viikon päästä",
+    "custom": "Valitse päivä ja kellonaika…",
+    "customTitle": "Muistuta, jos kukaan ei vastaa",
+    "customHelp": "Viesti palaa saapuneisiin, jos kukaan ei ole vastannut siihen mennessä.",
+    "time": "Muistutusaika",
+    "set": "Muistuta",
+    "chip": "Muistuta {when}",
+    "remove": "Poista muistutus",
+    "tooEarly": "Muistutuksen on oltava lähetysajan jälkeen.",
+    "noRepeat": "Toistuvalle viestille ei voi asettaa muistutusta.",
+    "noReply": "Ei vastausta {days, plural, one {päivään} other {# päivään}}",
+    "noReplyYet": "Ei vastausta vielä"
+  },
   "sendLater": {
     "cancelledKept": "Viestiä ei lähetetä. Se on luonnoksissa.",
     "textAtRisk": "Viesti on yhä ajastettu, koska sitä ei saatu ensin tallennettua luonnokseksi. Jos perut silti, teksti katoaa.",

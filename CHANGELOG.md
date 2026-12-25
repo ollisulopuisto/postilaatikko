@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- **Get a reminder when nobody replies.** A bell beside Send later: choose tomorrow, in 3 days, in a week or your own time. If nobody has replied by then, your sent mail comes back to the inbox as unread, also on your phone, with a note such as "No reply in 3 days". A reply cancels the reminder. It works while your computer is off, and needs an updated helper. Ideas from Velo and monday.
+- Snooze shows its times in the app's language.
 - **Unsubscribe from a mailing list.** Mail from a list that says how to leave it has an Unsubscribe link beside the sender. One click sends the request, or a mail if the list wants one; if the list only has a web page, it opens. Nothing is sent before you click. Afterwards you can archive the sender's mail in the inbox, with Undo. Not offered in Spam or Trash. If it sends a mail, point at the link to see the address. With a helper, it needs an updated helper. Idea from Petrel.
 - A notification with a long button shows its whole text; the button is on its own line.
 - Undo of a deleted virtual folder now also brings back its star, badge and place in the sidebar if you changed other favourites in between. Before, the star was lost.
@@ -15,6 +17,7 @@
 - Read receipts: the sender of a mail can no longer add their own headers or recipients to the receipt you send. An account with a separate login for its sending server now uses it for receipts too. From Aerion v0.3.7.
 - Signing in to an account: a request that does not belong to the sign-in no longer interrupts it. Idea from Aerion v0.3.7.
 - Work taken from other projects is now listed in docs/CREDITS.md.
+- Mac: the download is about a fifth smaller (31 MB is now 24 MB on Apple silicon), so updates arrive faster too.
 
 ## Postilaatikko 2026.12.24.3
 

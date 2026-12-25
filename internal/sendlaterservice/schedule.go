@@ -26,6 +26,8 @@ type Message struct {
 	RFC822    []byte
 	Due       time.Time // carries the user's zone
 	Repeat    *scheduledsend.Repeat
+	// RemindAt (RFC 3339) brings the mail back then if nobody replied.
+	RemindAt string
 }
 
 // Schedule queues m on the helper under a fresh job ID (newID returns a UUID)
@@ -37,6 +39,7 @@ func Schedule(ctx context.Context, api Scheduler, newID func() string, m Message
 		To:        m.To,
 		RFC822:    m.RFC822,
 		DueAt:     m.Due.Format(time.RFC3339),
+		RemindAt:  m.RemindAt,
 	}
 	if m.Repeat != nil {
 		repeat := &v1.ScheduledSendRepeat{Unit: m.Repeat.Unit, Every: m.Repeat.Every, Zone: m.Repeat.Zone, Count: m.Repeat.Count}

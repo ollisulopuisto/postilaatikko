@@ -75,6 +75,7 @@ func relayMailboxEvents(ctx context.Context, subscribe subscribeFunc, emit func(
 		case v1.EventTriageChanged:
 			emit("readLater:refresh", nil)
 			emit("replyLater:refresh", nil)
+			emit("replyReminders:refresh", nil)
 		}
 		return nil
 	}

@@ -141,6 +141,8 @@ For encrypted drafts, the desktop encrypts the draft body and attachments locall
   - The helper updates the hidden Gmail label when its local OAuth grant includes Gmail modify scope. Non-Gmail and read-only Gmail accounts keep app-local Read Later membership.
 - `GET /v1/triage/snoozes` and `GET /v1/triage/snoozes/count` (Requires `mail.read`)
   - Return active Snooze references, including their UTC wake deadlines, or the active count.
+- `GET /v1/triage/reply-reminders` (Requires `mail.read`): conversations that came back because nobody replied. Set one with `remindAt` in `POST /v1/send` or `POST /v1/scheduled-sends`.
+
 - `POST /v1/triage/snoozes/mutations` (Requires `mail.write`)
   - Request body: `{ "operation": "snooze", "ref": { "accountId": "acc-1", "conversationId": "thread-1" }, "wakeAt": "2026-11-09T09:00:00Z" }`; use `"operation": "unsnooze"` to remove one deadline.
   - The helper expires due Snoozes every minute even when mailbox sync is disabled.

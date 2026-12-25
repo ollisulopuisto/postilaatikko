@@ -85,6 +85,10 @@ type ComposeMessage struct {
 	References    []string `json:"references,omitempty"`      // Thread references
 	GmailThreadID string   `json:"gmail_thread_id,omitempty"` // Gmail conversation ID for API sends
 
+	// RemindAt (RFC 3339) asks the helper to bring the sent mail back then if
+	// nobody has replied. Metadata only: never emitted as an email header.
+	RemindAt string `json:"remind_at,omitempty"`
+
 	// Options
 	RequestReadReceipt bool `json:"request_read_receipt"`
 	SignMessage        bool `json:"sign_message"`        // S/MIME sign this message
