@@ -74,3 +74,8 @@ test('the reader uses this code', async () => {
   assert.match(reader, /placeholdCidImages\(html, loadingPlaceholder\)/)
   assert.match(reader, /mailHasRemoteImages\(bodyHtml\)/)
 })
+
+test("the mail's own data attribute is not taken for the picture's address", () => {
+  const blocked = blockRemoteImages('<img src="https://t.example/p.gif" data-original-src="https://a.example/p.gif">')
+  assert.doesNotMatch(blocked, /\ssrc="https:/)
+})

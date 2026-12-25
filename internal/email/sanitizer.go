@@ -15,10 +15,11 @@ import (
 var (
 	scriptTagRe = regexp.MustCompile(`(?is)<script[^>]*>.*?</script>`)
 	styleTagRe  = regexp.MustCompile(`(?is)<style[^>]*>.*?</style>`)
-	imgRemoteRe = regexp.MustCompile(`(?i)<img([^>]*)\ssrc=["'](https?://[^"']+)["']([^>]*)>`)
-	imgSrcRe    = regexp.MustCompile(`(?i)src=["'](https?://[^"']+)["']`)
-	cssURLRe    = regexp.MustCompile(`(?i)url\(\s*(?:['"]|&#(?:39|x27|34|x22);|&(?:apos|quot);)?\s*https?://[^)]*?(?:['"]|&#(?:39|x27|34|x22);|&(?:apos|quot);)?\s*\)`)
-	bgAttrRe    = regexp.MustCompile(`(?i)\bbackground\s*=\s*["'](https?://[^"']+)["']`)
+	// Browsers need no slashes after "https:", so neither do these.
+	imgRemoteRe = regexp.MustCompile(`(?i)<img([^>]*)\ssrc=["'](\s*https?:[^"']+)["']([^>]*)>`)
+	imgSrcRe    = regexp.MustCompile(`(?i)\ssrc=["'](\s*https?:[^"']+)["']`)
+	cssURLRe    = regexp.MustCompile(`(?i)url\(\s*(?:['"]|&#(?:39|x27|34|x22);|&(?:apos|quot);)?\s*https?:[^)]*?(?:['"]|&#(?:39|x27|34|x22);|&(?:apos|quot);)?\s*\)`)
+	bgAttrRe    = regexp.MustCompile(`(?i)\bbackground\s*=\s*["'](\s*https?:[^"']+)["']`)
 	blockTagsRe = regexp.MustCompile(`(?i)</(p|div|br|h[1-6]|li|tr)>`)
 	brTagsRe    = regexp.MustCompile(`(?i)<br[^>]*>`)
 	tagRe       = regexp.MustCompile(`<[^>]*>`)
@@ -289,14 +290,14 @@ func hasBackgroundAttr(s string) bool {
 	}
 }
 
-const imagePlaceholderPrefix = `src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='100'%3E%3Crect fill='%23ddd' width='100' height='100'/%3E%3Ctext x='50%25' y='50%25' text-anchor='middle' dy='.3em' fill='%23666' font-size='12'%3EImage blocked%3C/text%3E%3C/svg%3E" data-original-src="`
+const imagePlaceholderPrefix = ` src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='100'%3E%3Crect fill='%23ddd' width='100' height='100'/%3E%3Ctext x='50%25' y='50%25' text-anchor='middle' dy='.3em' fill='%23666' font-size='12'%3EImage blocked%3C/text%3E%3C/svg%3E" data-original-src="`
 
 // BlockRemoteImages replaces remote image sources with a placeholder SVG,
 // storing the original URL in a data-original-src attribute for later restoration.
 func BlockRemoteImages(html string) string {
-	// Performance optimization: Remote images only match http:// or https:// schemes.
+	// Performance optimization: Remote images only match the http and https schemes.
 	// If neither scheme is present in the HTML, return immediately with 0 allocations.
-	if !containsFoldASCII(html, "http://") && !containsFoldASCII(html, "https://") {
+	if !containsFoldASCII(html, "http:") && !containsFoldASCII(html, "https:") {
 		return html
 	}
 
