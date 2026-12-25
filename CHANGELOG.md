@@ -35,8 +35,9 @@
 - Contacts work again with a helper paired by code over its own certificate. They used a connection that did not trust it.
 - The Later list opens at once in a large mailbox. With 620,000 mails, finding seven marked conversations took 4 seconds; it now takes about a millisecond.
 - The Snoozed folder shows your snoozed mail again. It gave an error with a remote helper, and in many cases without one. With a helper, it needs the updated helper too.
-- Mail sent from an address with its own outgoing server gets its copy in Gmail's Sent again. The mail went out, but the copy was never saved. If saving a copy fails, the draft is now kept, and the message about it is written in plain words.
+- A deleted Gmail message with several labels no longer stays behind in the lists of the other labels. Rows left there earlier go away by themselves within a few days.
 - Address suggestions come faster in a large mailbox. A common word, such as your own name, no longer reads all mail that has it (in a test with 200,000 mails 0.16 s instead of 0.58 s, other names 0.01 s instead of 0.06 s).
+- Mail sent from an address with its own outgoing server gets its copy in Gmail's Sent again. The mail went out, but the copy was never saved. If saving a copy fails, the draft is now kept, and the message about it is written in plain words.
 
 ## Postilaatikko 2026.12.24.3
 
