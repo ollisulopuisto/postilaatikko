@@ -8,10 +8,10 @@
   import { refreshVirtualView, isExpectedSearchCancellation } from './virtualFolderRefresh'
   import ListLoadError from './ListLoadError.svelte'
   import { AutoRetry } from './autoRetry.svelte'
-  import { freezeOrder, updateFrozenOrder, frozenRows, appendFrozenRows, dropFrozenRows, restoreFrozenRows, type FrozenOrder, type FrozenRules } from './frozenOrder'
+  import { FolderRows, type LoadMode, type Removal } from './folderRows.svelte'
   import { focusedRowKey, findFocusedRow } from './focusedRow'
   import { selectionAfterFolderSwitch, selectionSurvivesRefresh } from './selectionReconcile'
-  import { mailRowKey, captureScrollAnchor, anchoredScrollTop, extendAnchorWindow } from './scrollAnchor'
+  import { captureScrollAnchor, anchoredScrollTop, extendAnchorWindow } from './scrollAnchor'
   import { folderDependencies } from '$lib/sidebar/folderVisibility'
   import { recallFolder, rememberFolder } from './folderMemory'
   import { BackendEvents } from './backendEvents'
@@ -133,9 +133,13 @@
   }: Props = $props()
 
   // State
-  let conversations = $state<message.Conversation[]>([])
+  const folderRows = new FolderRows(
+    () => ({ accountId, folderId, filterMode, isVirtual: isVirtualFolderView, bySender: grouping.mode === 'categories' }),
+    scheduleReload,
+  )
+  const conversations = $derived(folderRows.rows)
   let laterQueueMutationInFlight = $state(false)
-  let totalCount = $state(0)
+  const totalCount = $derived(folderRows.total)
   let virtualCursor = $state('')
   let onlineCountRevision = $state(0)
   let virtualIssues = $state('')
@@ -282,72 +286,20 @@
   let filterViaTriage = $state(false)
 
   const grouping = new InboxGrouping(releaseFrozenOrder)
-  let frozen = $state<FrozenOrder<message.Conversation> | null>(null)
-  const rowKey = (row: message.Conversation) => mailRowKey(row, accountId)
-  // Snapshot only header fields. Never recursively copy any hydrated message bodies.
-  const cloneHeader = (row: message.Conversation): message.Conversation => new message.Conversation({
-    ...row, messages: undefined, messageIds: [...(row.messageIds ?? [])],
-    participants: (row.participants ?? []).map(person => ({ ...person })),
-  })
-  const frozenRules: FrozenRules<message.Conversation> = {
-    // Cards by sender keep read mail apart, so there reading does move a row.
-    place: row => JSON.stringify([row.latestDate, grouping.mode === 'categories' && (row.unreadCount || 0) > 0]),
-    newer: (row, before) => Date.parse(String(row.latestDate)) > Date.parse(String(before.latestDate)),
-    expected: row => removals.some(item => item.keys.has(rowKey(row))) || (filterMode === 'unread' || filterMode === 'needsMe') && (row.unreadCount || 0) === 0,
-    clone: cloneHeader,
-  }
-  type LoadMode = 'passive' | 'replace' | 'append'
   let deferredLoad: { limit?: number; mode: LoadMode } | null = null
-  const frozenGroupBasis = $derived(new Map((frozen?.baseline ?? []).map(row => [rowKey(row), row])))
-  const newMailCount = $derived(frozen?.fresh.length ?? 0)
-  const orderChanged = $derived((frozen?.changed.length ?? 0) > 0)
 
-  // A deliberate mutation/context action releases the whole view, never merely
-  // the selected thread. Reading and j/k navigation do not call this.
+  // A deliberate action shows the rows in their present order. Reading and j/k
+  // navigation do not call this.
   export function releaseFrozenOrder() {
-    if (frozen) conversations = frozen.latest
-    frozen = freezeOrder(conversations, cloneHeader)
+    folderRows.settleOrder()
   }
 
-  // Rows the user removed (archive, bin, move, spam) leave at once; the server's
-  // answer takes up to seconds. Until it is in, results that still hold them are
-  // out of date. A failure, or a view the message stays in, brings them back.
-  interface Removal {
-    ids: Set<string>
-    view: string
-    rows: { row: message.Conversation; index: number }[]
-    keys: Set<string> // rows of the folder's list
-    threads: Set<string> // every removed row, also of search results
-    search: string // the search the rows were removed from, if any
-    started: number
-    settled: boolean
-    reconciled: boolean // the provider has the change
-    operation: string
-    timer: ReturnType<typeof setTimeout> | null
-    drop: () => void
-  }
-  // A virtual folder asks the provider, which can go on returning a removed row
-  // after the action. Such an answer counts only when this has passed.
-  const REMOVAL_EXPIRY_MS = 30_000
-  let removals: Removal[] = []
-  let settledRemovals: Removal[] = [] // those the running load can already know about
-  const folderView = () => `${accountId}:${folderId}:${filterMode}`
   const searchView = () => isSearchMode ? `${searchSource}:${searchQuery}` : ''
-  // The rows of virtual folders and searches can name messages the action did not
-  // touch, such as the user's own replies, so there one message decides.
-  const removedBy = (row: message.Conversation, ids: ReadonlySet<string>, loose = isVirtualFolderView) =>
-    !!row.messageIds?.length && (loose ? row.messageIds.some(id => ids.has(id)) : row.messageIds.every(id => ids.has(id)))
-  const removalsOf = (ids: readonly string[]) => removals.filter(item => ids.some(id => item.ids.has(id)))
 
   function handleRemoval(phase: RemovalPhase, ids: string[], delay = MESSAGE_EXIT_ANIM_DURATION_MS) {
-    if (phase === 'start') { beginRemoval(new Set(ids), delay); return }
-    for (const removal of removalsOf(ids)) {
-      if (phase === 'failed') { cancelRemoval(removal); continue }
-      if (removal.settled) continue
-      removal.settled = true
-      scheduleReload()
-      if (isVirtualFolderView) setTimeout(() => { if (removals.includes(removal)) scheduleReload() }, Math.max(0, removal.started + REMOVAL_EXPIRY_MS - Date.now()))
-    }
+    if (phase === 'start') beginRemoval(ids, delay)
+    else if (phase === 'failed') folderRows.removalsOf(ids).forEach(cancelRemoval)
+    else folderRows.settle(ids)
   }
 
   // Archives announce themselves here too, also from places without the exit animation.
@@ -356,59 +308,22 @@
   }
 
   function cancelRemoval(removal: Removal) {
-    if (removal.timer) clearTimeout(removal.timer)
-    removals = removals.filter(item => item !== removal)
-    if (frozen && removal.rows.length && removal.view === folderView()) {
-      frozen = restoreFrozenRows(frozen, removal.rows, rowKey, cloneHeader)
-      conversations = frozenRows(frozen, rowKey)
-      totalCount += removal.rows.length
-    }
+    folderRows.cancel(removal)
     if (removal.search) restoreSearchSnapshots(takeSearchSnapshots(removal.ids))
-    scheduleReload()
   }
 
-  function rowsWithPlaces(keys: ReadonlySet<string>): Removal['rows'] {
-    const shown = new Map(conversations.map(row => [rowKey(row), row]))
-    return (frozen?.baseline ?? []).flatMap((row, index) => keys.has(rowKey(row)) ? [{ row: shown.get(rowKey(row)) ?? row, index }] : [])
-  }
-
-  function beginRemoval(ids: Set<string>, delay: number) {
-    const pending = removals.filter(item => !item.settled)
-    if (!frozen && conversations.length) frozen = freezeOrder(conversations, cloneHeader)
-    const rows = conversations.filter(row => removedBy(row, ids) && !pending.some(item => item.keys.has(rowKey(row))))
-    const search = searchView()
-    const found = search ? activeList.filter(row => removedBy(row, ids, true) && !pending.some(item => item.search === search && item.threads.has(row.threadId))) : []
-    if (!rows.length && !found.length) return
+  function beginRemoval(ids: string[], delay: number) {
     const selection = captureAutoSelectNext(activeList, selectedThreadId, checkedThreadIds)
-    const removal: Removal = {
-      ids, view: folderView(), rows: rowsWithPlaces(new Set(rows.map(rowKey))), keys: new Set(rows.map(rowKey)), threads: new Set([...rows, ...found].map(row => row.threadId)),
-      search: found.length ? search : '', started: Date.now(), settled: false, reconciled: false, operation: '', timer: null,
-      drop: () => { removal.timer = null; dropRemovedRows(removal, selection) },
-    }
-    removals = [...removals, removal]
-    if (delay) removal.timer = setTimeout(removal.drop, delay)
-    else removal.drop()
-  }
-
-  /** The action was quicker than the exit animation: what follows needs the rows gone. */
-  function finishRemovalAnimation(ids: readonly string[]) {
-    for (const removal of removalsOf(ids)) if (removal.timer) { clearTimeout(removal.timer); removal.drop() }
+    folderRows.remove(ids, delay, searchView(), activeList, removal => dropRemovedRows(removal, selection))
   }
 
   function dropRemovedRows(removal: Removal, selection: ReturnType<typeof captureAutoSelectNext>) {
-    const gone = (row: message.Conversation) => isSearchMode ? removedBy(row, removal.ids, true) : removal.keys.has(rowKey(row))
-    const visible = isSearchMode ? removal.search === searchView() : removal.view === folderView()
+    const gone = (row: message.Conversation) => isSearchMode ? folderRows.takesOutResult(removal, row) : folderRows.takesOut(removal, row)
+    const visible = isSearchMode ? removal.search === searchView() : folderRows.isOpen(removal)
     const openRow = activeList.find(row => isOpenRow(row))
     const openGone = visible && !!openRow && gone(openRow)
     const activeGone = visible && activeList.some(row => gone(row) && focusedRowIdentity === focusedRowKey(row, accountId || '', folderId || ''))
-    if (frozen && removal.view === folderView()) {
-      // A load that landed during the animation has left them out already.
-      const present = rowsWithPlaces(removal.keys)
-      if (present.length) removal.rows = present
-      frozen = dropFrozenRows(frozen, removal.keys, rowKey)
-      conversations = frozenRows(frozen, rowKey)
-      totalCount = Math.max(conversations.length, totalCount - present.length)
-    }
+    folderRows.takeOut(removal)
     if (!visible) return
     if (isSearchMode) {
       invalidateActiveSearchResults(removal.ids)
@@ -425,55 +340,6 @@
     if (!next || isNarrow) onRowActionComplete?.(true, true)
     if (isNarrow) hideViewer()
     if (next) selectAutoSelectedConversation(next, activeIndexOf(next as message.Conversation), isNarrow)
-  }
-
-  /** True when the rows of a finished action were already taken off the list. */
-  function removalInProgress(affectedThreadIds?: readonly string[]): boolean {
-    return removals.some(item => !item.settled && (!affectedThreadIds?.length || affectedThreadIds.some(id => item.threads.has(id))))
-  }
-
-  /** A search answered while an action runs can still hold the rows it removes. */
-  const withoutRemoved = (rows: any[]) => rows.filter(row => !removals.some(item => !item.settled && removedBy(row, item.ids, true)))
-
-  /** The removals this result settles; the others keep hiding their rows. */
-  function answeredRemovals(received: message.Conversation[], mode: LoadMode): Removal[] {
-    if (!isVirtualFolderView) return settledRemovals
-    return settledRemovals.filter(item => item.view !== folderView() || Date.now() - item.started >= REMOVAL_EXPIRY_MS ||
-      (mode !== 'append' && item.reconciled && !received.some(row => removedBy(row, item.ids))))
-  }
-
-  function reconcilePassiveRows(received: message.Conversation[], mode: LoadMode): message.Conversation[] {
-    // An unchanged row keeps its object, so it is not drawn again.
-    const shown = new Map(conversations.map(row => [rowKey(row), row]))
-    const answered = answeredRemovals(received, mode)
-    const next = received
-      .filter(row => !removals.some(item => !answered.includes(item) && removedBy(row, item.ids)))
-      .map(row => {
-        const same = shown.get(rowKey(row))
-        return same && JSON.stringify(same) === JSON.stringify(row) ? same : row
-      })
-    settledRemovals = []
-    // A virtual folder can hold the rest of a conversation whose message left.
-    const returning = isVirtualFolderView ? removals : answered
-    removals = removals.filter(item => !answered.includes(item))
-    if (frozen && mode !== 'replace') {
-      // Still here after the action, as archived mail is in All Mail.
-      const keys = new Set(next.map(rowKey))
-      const staying = returning.filter(item => item.view === folderView()).flatMap(item => item.rows.filter(({ row }) => keys.has(rowKey(row))))
-      if (staying.length) frozen = restoreFrozenRows(frozen, staying, rowKey, cloneHeader)
-    }
-    if (!frozen || mode === 'replace') {
-      frozen = freezeOrder(next, cloneHeader)
-      return frozenRows(frozen, rowKey)
-    }
-    frozen = mode === 'append'
-      ? appendFrozenRows(frozen, next, rowKey, cloneHeader)
-      : updateFrozenOrder(frozen, next, rowKey, frozenRules)
-    return frozenRows(frozen, rowKey)
-  }
-
-  function flagChangesPending() {
-    if (frozen) frozen = updateFrozenOrder(frozen, frozen.latest, rowKey, frozenRules)
   }
 
   const headerTitle = $derived(folderType === 'inbox' && !folderName ? $_('sidebar.inbox') : folderName)
@@ -510,7 +376,7 @@
     accountId,
     language: getLanguage() || 'en',
     text: $_,
-    settledRow: row => frozenGroupBasis.get(rowKey(row)) ?? row,
+    settledRow: folderRows.settledRow,
     recipientOf: recipientForConversation,
   })
 
@@ -615,7 +481,7 @@
     }) => {
       if (data.state === 'undone' && data.operationId) undoRemovals(data.operationId)
       if (data.state === 'reset_required') {
-        if (isVirtualFolderView) removals.forEach(cancelRemoval)
+        if (isVirtualFolderView) folderRows.removals.forEach(cancelRemoval)
         scheduleReload()
         return
       }
@@ -634,7 +500,7 @@
         )
       }
       if (data.state !== 'sent' && data.state !== 'undone' && data.state !== 'outcome_unknown') return
-      for (const removal of removalsOf((data.affected || []).flatMap(ref => ref.messageId ? [ref.messageId] : []))) {
+      for (const removal of folderRows.removalsOf((data.affected || []).flatMap(ref => ref.messageId ? [ref.messageId] : []))) {
         if (data.state === 'outcome_unknown' && isVirtualFolderView) cancelRemoval(removal)
         else removal.reconciled = true
       }
@@ -674,18 +540,15 @@
     // Listen for message read-state changes. Star changes ride their own
     // `messages:starredChanged` event and don't affect unread counts here.
     events.on('messages:readChanged', (data: { messageIds: string[], isRead: boolean }) => {
-      // Update conversations locally instead of reloading from DB
-      let anyUpdated: boolean
-      // Search rows are separate cached arrays with their own unread counts. Keep them in
+      // Update the rows in place instead of reading the folder again. Search
+      // rows are separate cached arrays with their own unread counts. Keep them in
       // step, or the unread snapshot taken for archive-and-mark-read (and the unread dots)
       // would use a count that is already out of date.
       const touched = new Set<object>()
-      anyUpdated = applyReadDelta(conversations, data.messageIds, data.isRead, touched)
-      if (applyReadDelta(searchResults, data.messageIds, data.isRead, touched)) searchResults = searchResults
-      if (applyReadDelta(serverSearchResults, data.messageIds, data.isRead, touched)) serverSearchResults = serverSearchResults
-      if (anyUpdated) {
-        conversations = conversations
-        flagChangesPending()
+      const listed = folderRows.countRead(data.messageIds, data.isRead, touched)
+      applyReadDelta(searchResults, data.messageIds, data.isRead, touched)
+      applyReadDelta(serverSearchResults, data.messageIds, data.isRead, touched)
+      if (listed) {
         if (isVirtualFolderView) scheduleReload()
         return
       }
@@ -700,11 +563,11 @@
     // deleting its local message makes that row invalid immediately; waiting
     // for another IMAP SEARCH leaves a stale, clickable result behind.
     events.on('messages:moved', (data: { messageIds: string[] }) => {
-      finishRemovalAnimation(data.messageIds)
+      folderRows.finishAnimation(data.messageIds)
       invalidateActiveSearchResults(data.messageIds)
     })
     events.on('messages:deleted', (messageIds: string[]) => {
-      finishRemovalAnimation(messageIds)
+      folderRows.finishAnimation(messageIds)
       invalidateActiveSearchResults(messageIds)
     })
 
@@ -763,9 +626,7 @@
       rememberListState()
       prevAccountId = null
       prevFolderId = null
-      conversations = []
-      frozen = null
-      totalCount = 0
+      folderRows.clear()
       checkedThreadIds = new Set()
       return
     }
@@ -805,13 +666,11 @@
     // index reloads. Never leave the previous folder's rows under the new name.
     const remembered = recallFolder(`${currentAccount}:${currentFolder}`, filterMode)
     if (remembered) {
-      conversations = remembered.conversations
-      totalCount = remembered.totalCount
+      folderRows.show(remembered.conversations, remembered.totalCount)
       focusConversation(selectionAfterFolderSwitch(conversations, remembered, accountId || '', folderId || ''))
     }
     if (!remembered) {
-      conversations = []
-      totalCount = 0
+      folderRows.show([])
       focusConversation(undefined)
     }
     listError = null
@@ -958,7 +817,7 @@
 
     loading = true
     listError = null
-    settledRemovals = removals.filter(item => item.settled && !item.timer)
+    folderRows.loadStarted()
 
     // Capture offset and generation at start — both may change during async operations
     const currentOffset = offset
@@ -981,8 +840,7 @@
             if (generation !== loadGeneration || isSearchMode || !view) return
             virtualCacheRefreshedAt = view.refreshedAt ? new Date(view.refreshedAt) : null
             if (conversations.length === 0 && (view.conversations?.length ?? 0) > 0) {
-              conversations = withoutRemoved(view.conversations)
-              totalCount = conversations.length
+              folderRows.show(folderRows.withoutRemoved(view.conversations))
             }
           }).catch((cacheError: unknown) => console.warn('Virtual folder cache view failed:', cacheError))
         }
@@ -993,7 +851,7 @@
         virtualIssues = (response.issues || []).filter(item => !item.warning).map(item => `${item.accountName}: ${item.message}`).join(' · ')
         let items = response.conversations || []
         if (currentOffset === 0 && lastLoadedFolderId === folderId && virtualCursor) {
-          items = await extendAnchorWindow(items, viewportAnchorKey(), row => mailRowKey(row, accountId), async () => {
+          items = await extendAnchorWindow(items, viewportAnchorKey(), row => folderRows.key(row), async () => {
             if (!virtualCursor || generation !== loadGeneration || isSearchMode) return []
             const page = await SearchMail(new mailservice.MailSearchRequest({sessionId: virtualSearchSession, query: '', accountIds: [], virtualFolderId: folderId!, filter: filterMode, cursor: virtualCursor, limit: 100}))
             virtualCursor = page.cursor || ''
@@ -1002,7 +860,7 @@
           if (generation !== loadGeneration || isSearchMode) return
         }
         // A page of known mail only would make "load more" do nothing.
-        while (currentOffset !== 0 && virtualCursor && items.every(item => frozen?.latest.some(row => rowKey(row) === rowKey(item)))) {
+        while (currentOffset !== 0 && virtualCursor && items.every(item => folderRows.inLatest(item))) {
           const page = await SearchMail(new mailservice.MailSearchRequest({sessionId: virtualSearchSession, query: '', accountIds: [], virtualFolderId: folderId!, filter: filterMode, cursor: virtualCursor, limit: 100}))
           if (generation !== loadGeneration || isSearchMode) return
           virtualCursor = page.cursor || ''
@@ -1011,9 +869,9 @@
         // A quiet refresh asks for the first page only. It says nothing about
         // the older mail loaded below it, which stays.
         const oldest = items.at(-1)
-        if (currentOffset === 0 && mode === 'passive' && virtualCursor && oldest && frozen && lastLoadedFolderId === folderId) {
-          const keys = new Set(items.map(rowKey)), end = Date.parse(String(oldest.latestDate))
-          items = [...items, ...frozen.latest.filter(row => !keys.has(rowKey(row)) && Date.parse(String(row.latestDate)) < end)]
+        if (currentOffset === 0 && mode === 'passive' && virtualCursor && oldest && lastLoadedFolderId === folderId) {
+          const keys = new Set(items.map(folderRows.key)), end = Date.parse(String(oldest.latestDate))
+          items = [...items, ...folderRows.latest.filter(row => !keys.has(folderRows.key(row)) && Date.parse(String(row.latestDate)) < end)]
         }
         // Keep already visible mail during provider failures; errors are not an
         // empty mailbox. Accounts that returned successfully still contribute.
@@ -1022,10 +880,10 @@
           const keys = new Set(items.map(item => `${item.accountId}:${item.threadId}`))
           for (const prior of conversations) if (failedAccounts.has(prior.accountId || '') && !keys.has(`${prior.accountId}:${prior.threadId}`)) items.push(prior)
         }
-        await replaceConversationRows(currentOffset === 0 ? items : [...new Map([...(frozen?.latest ?? conversations), ...items].map(c => [rowKey(c), c])).values()], currentOffset === 0, mode)
+        await replaceConversationRows(currentOffset === 0 ? items : [...new Map([...folderRows.latest, ...items].map(c => [folderRows.key(c), c])).values()], currentOffset === 0, mode)
 
         listError = conversations.length === 0 && virtualIssues ? virtualIssues : null
-        totalCount = (frozen?.latest.length ?? conversations.length) + (virtualCursor ? 1 : 0)
+        folderRows.total = folderRows.latest.length + (virtualCursor ? 1 : 0)
         lastLoadedFolderId = folderId
         return
       }
@@ -1045,7 +903,7 @@
         if (count === null || generation !== loadGeneration || countRequest !== countRequestSequence) return
         resolvedCount = count
         if (listRendered) {
-          totalCount = count
+          folderRows.total = count
         }
       })
       let convList = await withLoadTimeout(
@@ -1060,16 +918,15 @@
       }
 
       if (currentOffset !== 0) {
-        conversations = reconcilePassiveRows(convList || [], 'append')
-        totalCount = Math.max(totalCount, currentOffset + (convList?.length ?? 0))
+        folderRows.receive(convList || [], 'append')
+        folderRows.total = resolvedCount ?? Math.max(totalCount, currentOffset + (convList?.length ?? 0))
         listRendered = true
-        if (resolvedCount !== null) totalCount = resolvedCount
         return
       }
 
       if (lastLoadedFolderId === folderId && convList?.length) {
         let nextOffset = convList.length
-        convList = await extendAnchorWindow(convList, viewportAnchorKey(), row => mailRowKey(row, accountId), async () => {
+        convList = await extendAnchorWindow(convList, viewportAnchorKey(), row => folderRows.key(row), async () => {
           if (generation !== loadGeneration || isSearchMode) return []
           const rows = await withLoadTimeout(
             isUnifiedView
@@ -1083,27 +940,13 @@
         if (generation !== loadGeneration || isSearchMode) return
       }
       await replaceConversationRows(convList || [], true, mode)
-      totalCount = (frozen?.latest.length ?? conversations.length) + ((convList?.length ?? 0) >= limit ? 1 : 0)
+      folderRows.total = resolvedCount ?? folderRows.latest.length + ((convList?.length ?? 0) >= limit ? 1 : 0)
       listRendered = true
-      if (resolvedCount !== null) totalCount = resolvedCount
 
       // Apply any flag changes that arrived while we were loading.
       // This fixes the race where MarkAsRead fires before the new array is ready.
-      if (pendingFlagChanges.length > 0) {
-        for (const change of pendingFlagChanges) {
-          for (const c of conversations) {
-            const affectedCount = (c.messageIds || []).filter(
-              (id: string) => change.messageIds.includes(id)
-            ).length
-            if (affectedCount > 0) {
-              const delta = change.isRead ? -affectedCount : affectedCount
-              c.unreadCount = Math.max(0, (c.unreadCount || 0) + delta)
-            }
-          }
-        }
-        pendingFlagChanges = []
-        flagChangesPending()
-      }
+      for (const change of pendingFlagChanges) folderRows.countRead(change.messageIds, change.isRead)
+      pendingFlagChanges = []
 
       lastLoadedFolderId = folderId
 
@@ -1372,7 +1215,7 @@
         return
       }
       const received = results || []
-      results = withoutRemoved(received)
+      results = folderRows.withoutRemoved(received)
       count = Math.max(results.length, count - (received.length - results.length))
       searchResults = sortSearchRows(results, searchSort)
       if (import.meta.env.DEV && allMailSearch) console.debug('[search timing]', {phase: 'list-first-page', query, requestMs: Math.round(performance.now() - started), inputToResultsMs: Math.round(performance.now() - searchTypedAt), count: searchResults.length})
@@ -1432,7 +1275,7 @@
       }
 
       if (generation !== localSearchGeneration || query !== searchQuery.trim()) return
-      results = withoutRemoved(results || [])
+      results = folderRows.withoutRemoved(results || [])
       if (results.length > 0) {
         const seen = new Set(searchResults.map(item => `${item.accountId}:${item.threadId}`))
         searchResults = sortSearchRows([...searchResults, ...results.filter(item => !seen.has(`${item.accountId}:${item.threadId}`))], searchSort)
@@ -1559,7 +1402,7 @@
         return
       }
       const receivedItems = (response?.results || []).map(serverResultRow)
-      const { results: items, suppressed } = serverSearchRequestState.filter(withoutRemoved(receivedItems))
+      const { results: items, suppressed } = serverSearchRequestState.filter(folderRows.withoutRemoved(receivedItems))
       serverSearchResults = items
       serverSearchCount = items.length
       serverSearchTotalCount = Math.max(items.length, (response?.totalCount ?? receivedItems.length) - suppressed)
@@ -1623,7 +1466,7 @@
   const searchRowKeys = $derived.by(() => {
     const seen = new Map<string, number>()
     return (serverSearchMode ? serverSearchResults : searchResults).map(row => {
-      const key = rowKey(row), nth = seen.get(key) ?? 0
+      const key = folderRows.key(row), nth = seen.get(key) ?? 0
       seen.set(key, nth + 1)
       return `${key}#${nth}`
     })
@@ -1683,7 +1526,7 @@
   // Opening is shared by mouse and keyboard. Only mouse selection resets checks.
   function openConversation(conversation: any) {
     if (!conversation) return
-    if (!isSearchMode && frozen && !frozen.latest.some(row => rowKey(row) === rowKey(conversation))) {
+    if (!isSearchMode && folderRows.isRetained(conversation)) {
       const view = currentListView()
       const selected = selectedThreadId
       const id = conversation.messageIds?.[0]
@@ -1695,10 +1538,7 @@
           // The backend answers null only when the row is gone (moved or
           // deleted elsewhere): drop it now rather than asking for a re-sort
           // on every click (owner 2026-12-15).
-          if (view === currentListView() && frozen) {
-            frozen = dropFrozenRows(frozen, new Set([rowKey(conversation)]), rowKey)
-            conversations = frozenRows(frozen, rowKey)
-          }
+          if (view === currentListView()) folderRows.forget(conversation)
           toasts.info($_('messageList.retainedGone'))
           return
         }
@@ -1892,7 +1732,7 @@
     if (person) personReload = true // the list behind it changed too
     // The list and the reader moved on when the action started; the answer only
     // needs a quiet comparison, which `settled` starts.
-    if (autoSelectNext && removalInProgress(affectedThreadIds)) return
+    if (autoSelectNext && folderRows.removing(affectedThreadIds)) return
     if (messageAnimations.isAnyAnimating()) {
       // Allow the exit animation to visibly conclude before the backend reload
       // removes the elements from the DOM.
@@ -2067,8 +1907,7 @@
     filterViaTriage = false
     loadGeneration++
     virtualCursor = ''; virtualQueryCursor = ''; virtualIssues = ''
-    conversations = []
-    totalCount = 0
+    folderRows.show([])
     checkedThreadIds = new Set()
     offset = 0
     void CancelMailSearch(virtualSearchSession)
@@ -2136,7 +1975,7 @@
     const anchor = refresh && lastLoadedFolderId === folderId && !isSearchMode && container
       ? captureScrollAnchor(rows.map(row => ({ key: row.dataset.mailRowKey!, top: row.getBoundingClientRect().top, bottom: row.getBoundingClientRect().bottom })), viewportTop, container.scrollTop)
       : null
-    conversations = reconcilePassiveRows(next, mode)
+    folderRows.receive(next, mode)
     // A same-folder refresh can drop the selected conversation (snoozed or
     // moved from another client): clear the phantom so Space can't open a
     // bulk action on a row that no longer exists. Never auto-select a
@@ -2165,7 +2004,7 @@
   }
 
   function loadNextPage() {
-    const loaded = frozen?.latest.length ?? conversations.length
+    const loaded = folderRows.latest.length
     if (loading || loaded >= totalCount) return
     // Fetch a complete header prefix again: retained rows are not backend
     // offsets, and arrivals/removals can shift even the last known window.
@@ -2188,7 +2027,7 @@
 
   // Get current selected index
   function activeIndexOf(row: message.Conversation): number {
-    return activeList.findIndex(item => rowKey(item as message.Conversation) === rowKey(row))
+    return activeList.findIndex(item => folderRows.key(item as message.Conversation) === folderRows.key(row))
   }
 
   function getSelectedIndex(): number {
@@ -2649,8 +2488,8 @@
   }
 
   function handleUndoOperationCreated(event: CustomEvent<UndoOperationCreatedDetail>) {
-    finishRemovalAnimation(event.detail.messageIds)
-    for (const removal of removalsOf(event.detail.messageIds)) removal.operation = event.detail.operationId
+    folderRows.finishAnimation(event.detail.messageIds)
+    for (const removal of folderRows.removalsOf(event.detail.messageIds)) removal.operation = event.detail.operationId
     associateSearchSnapshot(event.detail.operationId, event.detail.messageIds)
   }
 
@@ -2663,7 +2502,7 @@
   }
 
   function undoRemovals(operationID: string) {
-    for (const removal of removals.filter(item => item.operation === operationID)) cancelRemoval(removal)
+    folderRows.removals.filter(item => item.operation === operationID).forEach(cancelRemoval)
   }
 
   function restoreSearchSnapshot(operationID: string) {
@@ -3032,10 +2871,10 @@
   {/if}
   {#if isVirtualFolderView && virtualCursor && !loading && !isSearchMode && !virtualIssues}<button type="button" class="px-3 py-2 text-sm text-primary" onclick={loadNextPage}>{$_('search.loadMore')}</button>{/if}
   <div class="relative flex flex-col flex-1 min-h-0">
-  {#if orderChanged && !isSearchMode}
+  {#if folderRows.orderChanged && !isSearchMode}
     <div class="shrink-0 px-2 py-1.5" role="status">
-      <button type="button" class="w-full rounded-full border px-3 py-1.5 text-xs font-medium leading-snug {newMailCount ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-background text-foreground hover:bg-muted'} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2" onclick={showNewestMail}>
-        {newMailCount ? $_('messageList.newMail', { values: { count: newMailCount } }) : $_('messageList.orderChanged')}
+      <button type="button" class="w-full rounded-full border px-3 py-1.5 text-xs font-medium leading-snug {folderRows.newMailCount ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-background text-foreground hover:bg-muted'} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2" onclick={showNewestMail}>
+        {folderRows.newMailCount ? $_('messageList.newMail', { values: { count: folderRows.newMailCount } }) : $_('messageList.orderChanged')}
       </button>
     </div>
   {/if}
@@ -3390,7 +3229,7 @@
       {/each}
       {/key}
 
-      {#if (frozen?.latest.length ?? conversations.length) < totalCount}
+      {#if folderRows.latest.length < totalCount}
         {#if loading}<div class="flex justify-center py-4 text-sm text-muted-foreground"><Icon icon="lucide:loader-circle" class="mr-2 h-4 w-4 animate-spin" />{$_('common.loading')}</div>{/if}
       {/if}
     {/if}
