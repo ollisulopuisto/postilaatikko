@@ -18,7 +18,7 @@ var readRoutes = map[string]bool{
 	"GET /v1/views/vf1/cache": true, "GET /v1/views/unread-counts": true,
 	"POST /v1/filters/evaluate": true, "GET /v1/filters": true, "GET /v1/filter-jobs": true,
 	"GET /v1/drafts": true, "GET /v1/drafts/d1": true,
-	"POST /v1/reply-later": true, "POST /v1/triage/read-later": true, "POST /v1/triage/snoozes": true, "GET /v1/triage/snoozes/count": true,
+	"POST /v1/reply-later": true, "POST /v1/triage/read-later": true, "POST /v1/triage/snoozes": true, "GET /v1/triage/reply-reminders": true, "GET /v1/triage/snoozes/count": true,
 	"POST /v1/messages/headers": true, "POST /v1/conversations": true, "POST /v1/conversations/count": true,
 	"POST /v1/conversations/search": true, "POST /v1/workspace/bootstrap": true, "GET /v1/events": true, "POST /v1/search": true,
 	"POST /v1/people/threads": true, "POST /v1/people/attachments": true,
