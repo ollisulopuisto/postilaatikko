@@ -7,6 +7,7 @@
 - Undo of a deleted virtual folder now also brings back its star, badge and place in the sidebar if you changed other favourites in between. Before, the star was lost.
 - A draft marked for encryption is no longer saved readable if encryption fails, for example because the key is missing. You get an error, and the text stays in the window. Found through Aerion v0.3.7.
 - Read receipts and unsubscribe mails go to one address only, also when the address in the mail is written in an unusual way.
+- Answering or forwarding a mail does not load pictures from the internet that its tables or colours point to, and the quoted mail cannot be drawn over the rest of the window.
 - Read receipts: the sender of a mail can no longer add their own headers or recipients to the receipt you send. An account with a separate login for its sending server now uses it for receipts too. From Aerion v0.3.7.
 - Signing in to an account: a request that does not belong to the sign-in no longer interrupts it. Idea from Aerion v0.3.7.
 - Work taken from other projects is now listed in docs/CREDITS.md.
