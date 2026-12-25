@@ -50,6 +50,7 @@ test('queue buttons share existing APIs, labels, ready/busy guards, hints and op
   }
 })
 
+const { selectionActions } = await loadModule('components/list/selectionActions.ts')
 const { serverResultRow } = await loadModule('components/list/searchRows.ts')
 
 test('unresolved IMAP result queue actions are disabled and excluded from bulk targets', () => {
@@ -88,7 +89,9 @@ test('queue readiness never removes ordinary checked message refs and disables m
   const ordinary = list.slice(list.indexOf('  const selectedMessageRefs'), list.indexOf('  const selectedQueueReady'))
   assert.doesNotMatch(ordinary, /_queueCanonical/)
   assert.match(list, /if \(!selectedQueueReady \|\| laterQueueMutationInFlight/)
-  assert.equal((list.match(/disabled: !selectedQueueReady/g)||[]).length, 1)
+  assert.equal((list.match(/queueReady: selectedQueueReady/g)||[]).length, 1)
+  const later = queueReady => selectionActions({hasUnread:true,hasUnstarred:true,allReadLater:false,queueReady,queueCount:2,folderType:'inbox',allMailSearch:false},key=>key).filter(item=>item.disabled).map(item=>item.id)
+  assert.deepEqual([later(true), later(false)], [[], ['mail.readLater','mail.snooze']])
   assert.equal((list.match(/\{selectedQueueReady\}/g)||[]).length,3)
   assert.match(row,/laterActionsEnabled=\{useMultiSelect \? selectedQueueReady : queueActionsEnabled\}/)
   const bar = await read(base+'kit/ActionBar.svelte')

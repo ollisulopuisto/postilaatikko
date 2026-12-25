@@ -54,6 +54,7 @@
   import { accountStore } from '$lib/stores/accounts.svelte'
   import PersonAttachments from './PersonAttachments.svelte'
   import { personRows, type Person } from './personRows'
+  import { selectionActions } from './selectionActions'
   import { serverResultRow, sortSearchRows, type SearchOrder } from './searchRows'
   import { virtualFoldersStore } from '$lib/stores/virtualFolders.svelte'
   import { laterQueue as replyLaterQueue } from '$lib/stores/later.svelte'
@@ -2981,53 +2982,15 @@
     }
   }
 
-  const selectionActions = $derived.by(() => {
-    const actions = [
-      {
-        id: selectedHasUnread ? 'mail.markRead' : 'mail.markUnread',
-        label: $_(selectedHasUnread ? 'shortcuts.action.markRead' : 'shortcuts.action.markUnread'),
-        icon: selectedHasUnread ? 'lucide:mail-open' : 'lucide:mail',
-        shortcut: selectedHasUnread ? 'mail.markRead' : 'mail.markUnread',
-      },
-      {
-        id: 'mail.readLater',
-        label: $_(selectedAllReadLater ? 'readLater.remove' : 'shortcuts.action.readLater'),
-        icon: 'lucide:bookmark',
-        shortcut: 'mail.readLater',
-        disabled: !selectedQueueReady,
-      },
-      {
-        id: 'mail.snooze',
-        label: $_('snooze.title'),
-        icon: 'lucide:clock',
-        shortcut: 'mail.snooze',
-        disabled: selectedQueueRefs.length === 0 || folderType === 'snoozed' || !selectedQueueReady,
-      },
-      {
-        id: 'mail.star',
-        label: $_(selectedHasUnstarred ? 'viewer.star' : 'viewer.removeStar'),
-        icon: selectedHasUnstarred ? 'lucide:star' : 'lucide:star-off',
-        shortcut: 'mail.star',
-      },
-      { id: 'mail.moveTo', label: $_('shortcuts.action.moveTo'), icon: 'lucide:folder-input', shortcut: 'mail.moveTo' },
-    ]
-    if (folderType !== 'trash') {
-      actions.push({ id: 'mail.archiveAndMarkRead', label: $_('shortcuts.action.archiveAndMarkRead'), icon: 'lucide:package-check', shortcut: 'mail.archiveAndMarkRead' })
-      actions.push({
-        id: 'mail.spam',
-        label: $_(!allMailSearch && folderType === 'spam' ? 'contextMenu.markAsNotSpam' : 'shortcuts.action.spam'),
-        icon: !allMailSearch && folderType === 'spam' ? 'lucide:shield-check' : 'lucide:octagon-alert',
-        shortcut: 'mail.spam',
-      })
-    }
-    actions.push({
-      id: 'mail.trash',
-      label: $_((!allMailSearch && folderType === 'trash') ? 'shortcuts.action.deletePermanently' : 'viewer.delete'),
-      icon: (!allMailSearch && folderType === 'trash') ? 'lucide:trash' : 'lucide:trash-2',
-      shortcut: (!allMailSearch && folderType === 'trash') ? 'mail.deletePermanently' : 'mail.trash',
-    })
-    return actions
-  })
+  const barActions = $derived(selectionActions({
+    hasUnread: selectedHasUnread,
+    hasUnstarred: selectedHasUnstarred,
+    allReadLater: selectedAllReadLater,
+    queueReady: selectedQueueReady,
+    queueCount: selectedQueueRefs.length,
+    folderType,
+    allMailSearch,
+  }, key => $_(key)))
 
   // Scroll to a specific index in the list
   function scrollToIndex(index: number) {
@@ -3234,9 +3197,7 @@
     <ActionBar
       attached
       count={checkedThreadIds.size}
-      actions={(!allMailSearch && folderType === 'trash')
-        ? [{ id: 'mail.moveToInbox', label: $_('viewer.moveToInbox'), icon: 'lucide:inbox' }, ...selectionActions]
-        : selectionActions}
+      actions={barActions}
       disabled={moveMutationInFlight || laterQueueMutationInFlight}
       onAction={runSelectedAction}
       onMove={toggleMoveToDialog}
