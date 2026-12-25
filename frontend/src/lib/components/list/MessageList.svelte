@@ -1,15 +1,4 @@
 <script lang="ts" module>
-  // Session-only memory of how far the user paginated ("Load more"), where
-  // they scrolled, and which thread was selected (the keyboard-nav anchor),
-  // per folder view. Module scope so it survives folder switches and
-  // component remounts for the life of the app session; gone on quit.
-  // Keyed "accountId:folderId" ("unified:inbox" for the unified view).
-  const sessionListState = new Map<
-    string,
-    { loadedCount: number; scrollTop: number; selectedThreadId: string | null; focusedRowIdentity: string | null; conversations: unknown[]; totalCount: number; filter: string }
-  >()
-  const MAX_CACHED_FOLDER_LISTS = 8
-  const MAX_CACHED_FOLDER_ROWS = 50
   const partialActionNotices = new Set<string>()
 </script>
 
@@ -23,6 +12,7 @@
   import { selectionAfterFolderSwitch, selectionSurvivesRefresh } from './selectionReconcile'
   import { mailRowKey, captureScrollAnchor, anchoredScrollTop, extendAnchorWindow } from './scrollAnchor'
   import { folderDependencies } from '$lib/sidebar/folderVisibility'
+  import { recallFolder, rememberFolder } from './folderMemory'
   import { BackendEvents } from './backendEvents'
   import { SearchIndexStatus } from './searchIndexStatus.svelte'
   import { ViewCounts } from './viewCounts.svelte'
@@ -798,20 +788,14 @@
   // returning to it restores the view (follow-up to #348).
   function rememberListState() {
     if (prevAccountId === null || prevFolderId === null) return
-    sessionListState.set(`${prevAccountId}:${prevFolderId}`, {
-      loadedCount: conversations.length,
+    rememberFolder(`${prevAccountId}:${prevFolderId}`, {
       scrollTop: listContainerRef?.scrollTop ?? 0,
       selectedThreadId,
       focusedRowIdentity,
-      conversations: conversations.slice(0, MAX_CACHED_FOLDER_ROWS),
+      conversations,
       totalCount,
       filter: filterMode,
     })
-    while (sessionListState.size > MAX_CACHED_FOLDER_LISTS) {
-      const oldestKey = sessionListState.keys().next().value
-      if (oldestKey === undefined) break
-      sessionListState.delete(oldestKey)
-    }
   }
 
   // Clear selection and search when folder changes
@@ -863,12 +847,9 @@
     serverSearchRequestState.cancel()
     // Show only this folder's own small, session-only header cache while its
     // index reloads. Never leave the previous folder's rows under the new name.
-    const cached = sessionListState.get(`${currentAccount}:${currentFolder}`)
-    const remembered = cached?.filter === filterMode ? cached : undefined
+    const remembered = recallFolder(`${currentAccount}:${currentFolder}`, filterMode)
     if (remembered) {
-      sessionListState.delete(`${currentAccount}:${currentFolder}`)
-      sessionListState.set(`${currentAccount}:${currentFolder}`, remembered)
-      conversations = remembered.conversations as message.Conversation[]
+      conversations = remembered.conversations
       totalCount = remembered.totalCount
       focusConversation(selectionAfterFolderSwitch(conversations, remembered, accountId || '', folderId || ''))
     }
