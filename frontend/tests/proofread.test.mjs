@@ -48,13 +48,11 @@ test('the composer loads Punakynä next to the built-in checker; detached compos
   assert.match(editor, /Proofread,/)
   const client = await read('../src/lib/proofread/client.ts')
   assert.match(client, /ComposerApp/)
-  const settings = await read('../src/lib/components/settings/ComposeTab.svelte').catch(() => '')
-  const dialog = settings || await read('../src/lib/components/settings/SettingsDialog.svelte')
-  assert.match(dialog, /SetProofreaderEnabled/)
+  assert.match(await read('../src/lib/settings/appSettings.svelte.ts'), /SetProofreaderEnabled/)
 })
 
 test('Settings installs or updates Punakynä.app without Terminal', async () => {
-  const tab = await read('../src/lib/components/settings/ComposerTab.svelte')
+  const tab = await read('../src/lib/components/settings/WritingPane.svelte')
   assert.match(tab, /InstallOrUpdatePunakyna\(\)/)
   assert.match(tab, /proofreader\.install/)
   assert.match(tab, /proofreader\.checkUpdates/)

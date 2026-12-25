@@ -4,13 +4,23 @@
   import { accountStore } from '$lib/stores/accounts.svelte'
   import AccountDialog from './AccountDialog.svelte'
   import DeleteAccountDialog from './DeleteAccountDialog.svelte'
-  import AerionCoreOAuthSection from './AerionCoreOAuthSection.svelte'
+  import SettingsRow from './SettingsRow.svelte'
+  import SettingsSheet from './SettingsSheet.svelte'
+  import OAuthCredentials from './OAuthCredentials.svelte'
+  import MacOSContacts from './MacOSContacts.svelte'
+  import ContactSources from './ContactSources.svelte'
+  import MailboxServiceSummary from './MailboxServiceSummary.svelte'
+  import MailboxServiceAccess from './MailboxServiceAccess.svelte'
   // @ts-ignore - wailsjs path
   import type { account } from '../../../../wailsjs/go/models'
   import { _ } from '$lib/i18n'
 
   // Filter out shared mailboxes — they're managed from the parent account's Identity tab
   const regularAccounts = $derived(accountStore.accounts.filter(acc => !acc.account.sharedMailboxParentId))
+
+  let credentialsOpen = $state(false)
+  let contactsOpen = $state(false)
+  let serviceOpen = $state(false)
 
   // Dialog state
   let showAccountDialog = $state(false)
@@ -47,51 +57,25 @@
     deletingAccount = null
   }
 
-  async function moveUp(index: number) {
-    if (index <= 0) return
-    const ids = accountStore.accounts.map(a => a.account.id)
-    // Swap with previous
-    ;[ids[index - 1], ids[index]] = [ids[index], ids[index - 1]]
-    await accountStore.reorderAccounts(ids)
-  }
-
-  async function moveDown(index: number) {
-    if (index >= accountStore.accounts.length - 1) return
-    const ids = accountStore.accounts.map(a => a.account.id)
-    // Swap with next
-    ;[ids[index], ids[index + 1]] = [ids[index + 1], ids[index]]
-    await accountStore.reorderAccounts(ids)
+  // Swaps two rows. Shared mailboxes have no row, so a row's number is not its
+  // place among all the accounts.
+  async function move(index: number, step: 1 | -1) {
+    const [one, other] = [regularAccounts[index], regularAccounts[index + step]].map(item => item?.account.id)
+    if (!one || !other) return
+    await accountStore.reorderAccounts(accountStore.accounts.map(({ account: { id } }) => id === one ? other : id === other ? one : id))
   }
 </script>
 
-<div class="space-y-4">
-  <h3 class="text-sm font-medium flex items-center gap-2">
-    <Icon icon="lucide:mails" class="w-4 h-4" />
-    {$_('settingsAccounts.emailAccounts')}
-  </h3>
-
+<SettingsRow id="accounts" label={$_('settingsPanes.email')} wide>
   {#if accountStore.loading}
-    <div class="flex items-center justify-center py-4">
-      <Icon icon="lucide:loader-circle" class="w-5 h-5 animate-spin text-muted-foreground" />
-    </div>
+    <Icon icon="lucide:loader-circle" class="w-5 h-5 animate-spin text-muted-foreground" />
   {:else if regularAccounts.length === 0}
-    <div class="text-sm text-muted-foreground py-4 text-center">
-      <p class="mb-3">{$_('settingsAccounts.noAccountsConfigured')}</p>
-      <Button size="sm" onclick={openAdd}>
-        <Icon icon="lucide:plus" class="w-4 h-4 mr-1" />
-        {$_('settingsAccounts.addAccount')}
-      </Button>
-    </div>
+    <p class="settings-help">{$_('settingsAccounts.noAccountsConfigured')}</p>
   {:else}
-    <div class="space-y-2">
+    <div class="settings-table">
       {#each regularAccounts as accWithFolders, index (accWithFolders.account.id)}
         {@const acc = accWithFolders.account}
-        <div class="p-3 border border-border rounded-lg flex items-center gap-3">
-          <!-- Order number -->
-          <div class="w-6 h-6 rounded-full bg-muted flex items-center justify-center text-xs font-medium text-muted-foreground">
-            {index + 1}
-          </div>
-
+        <div class="flex items-center gap-3">
           <!-- Account color dot -->
           <div
             class="w-3 h-3 rounded-full shrink-0"
@@ -99,9 +83,9 @@
           ></div>
 
           <!-- Account info -->
-          <div class="flex-1 min-w-0">
-            <div class="font-medium text-sm truncate">{acc.name}</div>
-            <div class="text-xs text-muted-foreground truncate">{acc.email}</div>
+          <div class="flex min-w-0 flex-1 items-baseline gap-2">
+            <span class="max-w-[60%] shrink-0 truncate text-sm font-medium">{acc.name}</span>
+            <span class="truncate text-xs text-muted-foreground">{acc.email}</span>
           </div>
 
           <!-- Up/Down buttons -->
@@ -110,7 +94,7 @@
               size="icon"
               variant="ghost"
               class="h-7 w-7"
-              onclick={() => moveUp(index)}
+              onclick={() => move(index, -1)}
               disabled={index === 0}
               title={$_('settingsAccounts.moveUp')}
             >
@@ -120,8 +104,8 @@
               size="icon"
               variant="ghost"
               class="h-7 w-7"
-              onclick={() => moveDown(index)}
-              disabled={index === accountStore.accounts.length - 1}
+              onclick={() => move(index, 1)}
+              disabled={index === regularAccounts.length - 1}
               title={$_('settingsAccounts.moveDown')}
             >
               <Icon icon="lucide:chevron-down" class="w-4 h-4" />
@@ -151,18 +135,36 @@
           </Button>
         </div>
       {/each}
-
-      <!-- Add button -->
-      <Button size="sm" variant="outline" class="w-full" onclick={openAdd}>
-        <Icon icon="lucide:plus" class="w-4 h-4 mr-1" />
-        {$_('settingsAccounts.addAccount')}
-      </Button>
     </div>
   {/if}
+  <Button size="sm" variant="outline" class="mt-2" onclick={openAdd}>{$_('settingsPanes.addAccount')}</Button>
+</SettingsRow>
+<hr />
+<SettingsRow id="signIn" label={$_('settingsPanes.signIn')}>
+  <Button variant="outline" size="sm" onclick={() => { credentialsOpen = true }}>{$_('settingsPanes.signInButton')}</Button>
+</SettingsRow>
+<SettingsRow id="contacts" label={$_('settings.contacts')}>
+  <Button variant="outline" size="sm" onclick={() => { contactsOpen = true }}>{$_('settingsPanes.contactsButton')}</Button>
+</SettingsRow>
+<hr />
+<SettingsRow id="mailService" label={$_('settingsPanes.mailFrom')}>
+  <div class="settings-line">
+    <!-- Asked anew after the sheet closes: the answer may have changed there. -->
+    {#key serviceOpen}<MailboxServiceSummary short />{/key}
+    <Button variant="outline" size="sm" onclick={() => { serviceOpen = true }}>{$_('settingsPanes.changeService')}</Button>
+  </div>
+</SettingsRow>
 
-  <!-- Aerion core OAuth credentials (advanced, collapsed by default) -->
-  <AerionCoreOAuthSection />
-</div>
+<SettingsSheet bind:open={credentialsOpen} title={$_('oauthCreds.title')}>
+  <OAuthCredentials />
+</SettingsSheet>
+<SettingsSheet bind:open={contactsOpen} title={$_('settingsPanes.contactsTitle')}>
+  <MacOSContacts />
+  <ContactSources />
+</SettingsSheet>
+<SettingsSheet bind:open={serviceOpen} title={$_('settingsGeneral.mailboxService')}>
+  <MailboxServiceAccess />
+</SettingsSheet>
 
 <!-- Account Dialog -->
 <AccountDialog

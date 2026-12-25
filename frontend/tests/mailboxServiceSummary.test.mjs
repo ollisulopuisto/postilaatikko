@@ -15,10 +15,10 @@ test('a remote endpoint is named by its machine, the local one is "this computer
   assert.deepEqual(describeMailboxService('', false), { where: 'local', host: '', connected: false })
 })
 
-test('the card is the first thing in General settings and heads the mail-service section', async () => {
-  const general = await read('../src/lib/components/settings/GeneralTab.svelte')
-  const markup = general.slice(general.indexOf('</script>'))
-  assert.ok(markup.indexOf('<MailboxServiceSummary') > 0 && markup.indexOf('<MailboxServiceSummary') < markup.indexOf('<Label'), 'summary before the first setting')
+test('Accounts tells where the mail comes from, and so does the dialog that changes it', async () => {
+  const accounts = await read('../src/lib/components/settings/AccountsPane.svelte')
+  const row = accounts.slice(accounts.indexOf('id="mailService"'), accounts.indexOf('</SettingsRow>', accounts.indexOf('id="mailService"')))
+  assert.match(row, /<MailboxServiceSummary/)
   const section = await read('../src/lib/components/settings/MailboxServiceAccess.svelte')
   assert.match(section, /<MailboxServiceSummary/)
 })

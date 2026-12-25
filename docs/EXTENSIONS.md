@@ -148,7 +148,7 @@ This shape is **subprocess-ready**: if community-extension demand emerges and a 
 |---|---|
 | `id` | Canonical extension id. Must match the key used by `settings.AllExtensionKeys` and Settings flag (`extension_<id>_enabled`). |
 | `name` | User-facing display name (Settings UI, rail-tab tooltip). |
-| `version` | Semver. Surfaced in Settings → Extensions. |
+| `version` | Semver. Returned by `App.ListExtensions`. |
 | `description` | 1–2 sentence summary shown in the Settings listing. |
 | `author` | Display name only. No URL. |
 | `minEterno MailVersion` | Semver. Future host versions will refuse to load an extension whose minEterno MailVersion is higher than the running build. |
@@ -1233,7 +1233,7 @@ Extension-relevant subset. Many other `App.*` methods exist for mail-side concer
 | `App.ListEnabledExtensions() ([]string, error)` | All currently-enabled extension names (iterates `settings.AllExtensionKeys`). The frontend rail renders when `len() >= 1` (one enabled extension + always-on Mail = two rail items to switch between). |
 | `App.ListExtensionRailTabs() ([]v1.RailTabRequest, error)` | Rail tabs for currently-enabled extensions only. Source: [`app/extension_ui.go`](../app/extension_ui.go). |
 | `App.ListAccountSetupHooksForProvider(provider string) ([]v1.AccountSetupHookRequest, error)` | Hooks matching a provider, returned regardless of enable state (hooks are the discovery surface that enables an extension). Called by `AccountDialog.svelte` after a new account is created. |
-| `App.ListExtensions() ([]app.ExtensionInfo, error)` | Full extension listing for Settings → Extensions tab. Returns manifest fields + current `enabled` state per extension. Iterates `a.knownExtensions`. Source: [`app/extension_ui.go`](../app/extension_ui.go). |
+| `App.ListExtensions() ([]app.ExtensionInfo, error)` | Full extension listing for Settings → General. Returns manifest fields + current `enabled` state per extension. Iterates `a.knownExtensions`. Source: [`app/extension_ui.go`](../app/extension_ui.go). |
 | `App.SetContactSourceWritable(sourceID string, writable bool) error` | Flip a contact source's writable flag. Used by the Contacts extension's settings UI to enable/disable write access on CardDAV sources (a pure flag flip) and to disable previously-enabled OAuth sources. Enabling OAuth sources goes through `<Extension>_StartIncrementalConsent` (which calls `SetSourceWritable` server-side after consent). |
 | `App.GetOAuthCredsStatus(configID string) (app.OAuthCredsStatus, error)` | Reports per-slot config presence (`hasUserOverride`, `hasShipped`, last-4-char fingerprint of the active client_id). Never returns secret values. Used by the OAuth Credentials editor in each extension's settings dialog. |
 | `App.SetOAuthCreds(configID, clientID, clientSecret string) error` | Persist user-supplied client_id + secret for a slot (overrides any shipped defaults). |
@@ -1320,7 +1320,7 @@ Eterno Mail's testing style is integration-flavored: a real SQLite at `t.TempDir
 | Area | Path |
 |---|---|
 | Extension rail (host UI) | [`frontend/src/lib/components/rail/`](../frontend/src/lib/components/rail) |
-| Settings → Extensions tab (host UI) | [`frontend/src/lib/components/settings/ExtensionsTab.svelte`](../frontend/src/lib/components/settings/ExtensionsTab.svelte) |
+| Settings → General, "Show in the bar" (host UI) | [`frontend/src/lib/components/settings/ExtensionChecks.svelte`](../frontend/src/lib/components/settings/ExtensionChecks.svelte) |
 | Contacts extension components | [`extensions/contacts/frontend/components/`](../extensions/contacts/frontend/components) |
 | Contacts extension stores | [`extensions/contacts/frontend/stores/`](../extensions/contacts/frontend/stores) |
 | Contacts account-setup hook panel | [`extensions/contacts/frontend/hooks/`](../extensions/contacts/frontend/hooks) |
@@ -2019,7 +2019,7 @@ Mixed-scope calls (some routing to core, some to extension) are REJECTED — the
 
 Users can paste their own Client ID + Secret per slot via Eterno Mail's settings:
 
-- **Eterno Mail core's `*-mail` slots** → Settings → Accounts → "OAuth Credentials (advanced)" disclosure (collapsed by default). See [`Eterno MailCoreOAuthSection.svelte`](../frontend/src/lib/components/settings/Eterno MailCoreOAuthSection.svelte).
+- **Eterno Mail core's `*-mail` slots** → Settings → Accounts → "Google and Microsoft credentials…". See [`OAuthCredentials.svelte`](../frontend/src/lib/components/settings/OAuthCredentials.svelte).
 - **Per-extension slots** → that extension's own settings dialog. See [`ContactsSettingsDialog.svelte`](../extensions/contacts/frontend/components/ContactsSettingsDialog.svelte) for the canonical layout.
 
 Both UIs use the same shared primitive [`kit/OAuthCredsSlotEditor.svelte`](../frontend/src/lib/components/kit/OAuthCredsSlotEditor.svelte) (composed from existing `ui/input`, `ui/button`, `ui/select`, `ui/confirm-dialog` — no new low-level inputs). The picker shows an enumerated set of choices returned by `App.GetOAuthCredsChoices(configID, extensionID)`. The choice IDs are stable and persisted via `App.SetOAuthCredsChoice(configID, choiceID)`:
@@ -2044,7 +2044,7 @@ Storage: encrypted via `credentials.Store` (OS keyring primary, encrypted DB fal
 Extensions register their settings dialog via `core.UI().RegisterSettingsTab(...)`. The host dispatcher [`ExtensionSettingsDialog.svelte`](../frontend/src/lib/components/settings/ExtensionSettingsDialog.svelte) opens the matching dialog (static dispatch by extension ID — same pattern as account-setup hooks).
 
 Two entry paths:
-1. **Explicit Edit button** in Settings → Extensions → row (when the extension is enabled)
+1. **The Settings… button** in Settings → General, beside the extension (when the extension is enabled)
 2. **Extension-driven auto-open** via `openExtensionSettings(extensionId)` — the extension's frontend code can open its own settings dialog when needed (e.g., on pane mount when the extension detects it's missing OAuth creds for write capability)
 
 ### Write-access grant flow (account-picker model)
@@ -2077,7 +2077,7 @@ The host's `StartIncrementalConsent` implementation:
 ```go
 slotCreds, slotOK := oauth2.ClientConfigForID(string(clientConfigID))
 if !slotOK || slotCreds.ClientID == "" {
-    return fmt.Errorf("no OAuth credentials configured for %q — set them up in Settings → Extensions → … → OAuth Credentials", clientConfigID)
+    return fmt.Errorf("no OAuth credentials configured for %q — set them up in Settings → General → … → OAuth Credentials", clientConfigID)
 }
 ```
 
@@ -2143,7 +2143,7 @@ When Calendar lands, its `coreapi.Calendar` interface gains `CreateEvent`/`Updat
 
 `contact_sources.writable` is a boolean tracking whether the user has write capability enabled on a given source. **New CardDAV sources default to `writable = true`** at creation time — adding a CardDAV source signals intent to use it. New OAuth-linked sources (Google/Microsoft) default to `writable = false`; the user opts in via the incremental-consent flow.
 
-**The canonical Enable/Disable lever lives in the extension's own settings dialog**, NOT in the core source-edit dialog. For Contacts that's Settings → Extensions → Contacts → "Write Access" section (see [`ContactsSettingsDialog.svelte`](../extensions/contacts/frontend/components/ContactsSettingsDialog.svelte)). The section lists every external source (CardDAV + OAuth) regardless of state; per-row button flips between Enable / Disable based on `source.writable`. CardDAV is a pure flag flip via `App.SetContactSourceWritable`; Google / Microsoft route through the incremental-consent flow (which itself flips writable on success via `coreapi.Contacts.SetSourceWritable`).
+**The canonical Enable/Disable lever lives in the extension's own settings dialog**, NOT in the core source-edit dialog. For Contacts that's Settings → General → Contacts → "Write Access" section (see [`ContactsSettingsDialog.svelte`](../extensions/contacts/frontend/components/ContactsSettingsDialog.svelte)). The section lists every external source (CardDAV + OAuth) regardless of state; per-row button flips between Enable / Disable based on `source.writable`. CardDAV is a pure flag flip via `App.SetContactSourceWritable`; Google / Microsoft route through the incremental-consent flow (which itself flips writable on success via `coreapi.Contacts.SetSourceWritable`).
 
 **Optional contextual surface** — extensions can also surface a banner in their main pane for the discoverable enable case (see [`WriteAccessBanner.svelte`](../extensions/contacts/frontend/components/WriteAccessBanner.svelte)). The banner shows enable-only rows and auto-hides once a source is writable; its visibility tracks the sidebar selection so it stays contextual. The canonical Disable lever stays in the settings dialog.
 

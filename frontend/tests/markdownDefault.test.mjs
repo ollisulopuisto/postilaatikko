@@ -32,7 +32,7 @@ test('a quoted original keeps links, emphasis and lists as Markdown; images are 
 test('the composer has no format menu; Settings offers Markdown and HTML only', async () => {
   const toolbar = await read('../src/lib/components/composer/EditorToolbar.svelte')
   assert.doesNotMatch(toolbar, /onSetFormat/)
-  const settings = await read('../src/lib/components/settings/ComposerTab.svelte')
+  const settings = await read('../src/lib/components/settings/WritingPane.svelte')
   assert.doesNotMatch(settings, /value: 'plain'/)
   assert.match(settings, /value: 'markdown'/)
   assert.match(settings, /value: 'rich'/)

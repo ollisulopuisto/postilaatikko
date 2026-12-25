@@ -2,7 +2,6 @@
   import { onMount } from 'svelte'
   import Icon from '@iconify/svelte'
   import { Button } from '$lib/components/ui/button'
-  import Switch from '$lib/components/ui/switch/Switch.svelte'
   import {
     GetFilterRules,
     UpdateFilterRule,
@@ -60,6 +59,16 @@
     if (rule.actionArchive) parts.push($_('filters.actionArchive'))
     if (rule.actionTrash) parts.push($_('filters.actionTrash'))
     return parts.join(' · ')
+  }
+
+  function summary(rule: mailfilter.Rule): string {
+    return [criteriaSummary(rule), actionSummary(rule)].filter(Boolean).join(' → ')
+  }
+
+  async function toggle(rule: mailfilter.Rule, box: HTMLInputElement) {
+    await toggleEnabled(rule, box.checked)
+    // A change that was not saved is not shown as made.
+    box.checked = rules.find(item => item.id === rule.id)?.enabled ?? false
   }
 
   async function toggleEnabled(rule: mailfilter.Rule, enabled: boolean) {
@@ -136,16 +145,8 @@
   }
 </script>
 
-<div class="flex flex-col gap-3">
-  <div class="flex items-start justify-between gap-2">
-    <p class="text-sm text-muted-foreground">{$_('filters.listDescription')}</p>
-    <Button size="sm" variant="outline" onclick={openCreate}>
-      <Icon icon="lucide:plus" class="mr-1 h-4 w-4" />
-      {$_('filters.newFilter')}
-    </Button>
-  </div>
-
-  <p class="text-xs text-muted-foreground">{$_('gmailFilters.eligibility')}</p>
+<div class="flex flex-col gap-2">
+  <p class="settings-help">{$_('filters.listDescription')}</p>
 
   <div role="status" class={deleted ? 'flex items-center gap-2 text-sm text-foreground' : 'hidden'}>
     {#if deleted}
@@ -159,15 +160,15 @@
       <Icon icon="lucide:loader-circle" class="h-5 w-5 animate-spin text-muted-foreground" />
     </div>
   {:else if rules.length === 0}
-    <p class="py-4 text-sm text-muted-foreground">{$_('filters.empty')}</p>
+    <p class="settings-help">{$_('filters.empty')}</p>
   {:else}
-    <div class="flex flex-col gap-2">
+    <div class="settings-table">
       {#each rules as rule, index (rule.id)}
-        <div class="flex items-center gap-2 rounded-md border border-border px-3 py-2 {!rule.enabled ? 'opacity-60' : ''}">
+        <div class="flex items-center gap-2 {!rule.enabled ? 'opacity-60' : ''}">
+          <input type="checkbox" class="h-4 w-4 shrink-0 accent-primary" checked={rule.enabled} disabled={busy} aria-label={rule.name} onchange={event => void toggle(rule, event.currentTarget)} />
           <div class="flex min-w-0 flex-1 flex-col">
             <span class="truncate text-sm font-medium">{rule.name}</span>
-            <span class="truncate text-xs text-muted-foreground">{criteriaSummary(rule)}</span>
-            <span class="truncate text-xs text-muted-foreground">{actionSummary(rule)}</span>
+            <span class="truncate text-xs text-muted-foreground" title={summary(rule)}>{summary(rule)}</span>
           </div>
           <div class="flex shrink-0 items-center gap-1">
             {#if !rule.enabled && !rule.destFolderId && !rule.folderIds?.length && filterAccountIDs(rule).length === 1}
@@ -181,7 +182,6 @@
             <Button variant="ghost" size="icon" class="h-7 w-7" disabled={busy || index === rules.length - 1} title={$_('filters.moveDown')} onclick={() => void move(index, 1)}>
               <Icon icon="lucide:arrow-down" class="h-4 w-4" />
             </Button>
-            <Switch disabled={busy} checked={rule.enabled} onCheckedChange={(value) => void toggleEnabled(rule, value)} />
             <Button variant="ghost" size="icon" class="h-7 w-7" disabled={busy} title={$_('filters.edit')} onclick={() => openEdit(rule)}>
               <Icon icon="lucide:pencil" class="h-4 w-4" />
             </Button>
@@ -193,6 +193,10 @@
       {/each}
     </div>
   {/if}
+  <div class="flex items-center gap-3">
+    <Button size="sm" variant="outline" class="h-7 px-2.5 text-[13px]" onclick={openCreate}>{$_('filters.newFilter')}</Button>
+    {#if rules.length > 0}<p class="settings-help min-w-0 flex-1">{$_('gmailFilters.eligibility')}</p>{/if}
+  </div>
 </div>
 
 {#if showEditor}

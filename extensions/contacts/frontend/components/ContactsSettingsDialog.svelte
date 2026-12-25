@@ -5,7 +5,7 @@
   // (per-OAuth-source enable/disable buttons; OAuth sources route through
   // the WriteAccessAccountPicker flow).
   //
-  // Opens via Settings → Extensions → Edit button on the Contacts row.
+  // Opens via the Settings… button of Contacts in Settings → General.
 
   import { Contacts_ReauthorizeSource, Contacts_CancelSourceAuthorization } from '$wailsjs/go/app/App'
   import { _ } from 'svelte-i18n'
