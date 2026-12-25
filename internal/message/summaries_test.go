@@ -305,3 +305,79 @@ func TestBackgroundSummaryRebuildYieldsToForegroundWrites(t *testing.T) {
 		t.Fatalf("rebuild ran after %v while a foreground write was in flight", waited)
 	}
 }
+
+// A Gmail message can be listed in several folders. Deleting it must take it
+// off all of their lists, not only off the list of the folder its row is in.
+func TestDeletedGmailMessageLeavesEveryFolderList(t *testing.T) {
+	s, account, inbox := newBodyFailedTestStore(t)
+	if _, err := CollapseGmailCopies(context.Background(), s.db); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.db.Exec(`INSERT INTO folders (id, account_id, name, path, folder_type) VALUES ('work', ?, 'Work', 'Work', 'folder')`, account); err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{"gone", "kept"} {
+		for _, folder := range []string{inbox, "work"} {
+			if err := s.UpsertGmail(&Message{AccountID: account, FolderID: folder, ThreadID: "gmail:" + account + ":" + id, MessageID: "<" + id + "@example.test>",
+				Subject: id, FromEmail: "mirja@example.test", Date: time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)}, "provider-"+id); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	lists := func() string {
+		t.Helper()
+		rebuildAllSummaries(t, s)
+		out := ""
+		for _, folder := range []string{inbox, "work"} {
+			rows, err := s.ConversationSummaries(folder)
+			if err != nil {
+				t.Fatal(err)
+			}
+			total, unread, err := s.FolderConversationCounts(folder)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, row := range rows {
+				out += row.Subject + " "
+			}
+			out += fmt.Sprintf("(%d, %d unread); ", total, unread)
+		}
+		return out
+	}
+	if got := lists(); strings.Count(got, "gone") != 2 || strings.Count(got, "kept") != 2 {
+		t.Fatalf("fixture: %s", got)
+	}
+	if err := s.DeleteGmailProviderCopies(account, "provider-gone"); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := lists(), "kept (1, 1 unread); kept (1, 1 unread); "; got != want {
+		t.Errorf("after deleting: %q, want %q", got, want)
+	}
+}
+
+// One leftover row found by the drift check means there may be more, and they
+// belong to no message. The repair finds them from the summaries themselves.
+func TestDriftRepairClearsEveryLeftoverSummary(t *testing.T) {
+	s, inbox, _ := summaryFixture(t)
+	rebuildAllSummaries(t, s)
+	for i := range 5 {
+		if _, err := s.db.Exec(`INSERT INTO conversation_summaries (folder_id, account_id, thread_key, latest_date, subject, snippet, message_count, unread_count, has_attachments, is_starred, is_encrypted, message_ids, participants_json)
+			SELECT folder_id, account_id, ?, latest_date, subject, snippet, 1, 1, 0, 0, 0, 'no-such-message', participants_json FROM conversation_summaries WHERE folder_id = ? LIMIT 1`, fmt.Sprintf("leftover-%d", i), inbox); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.db.Exec(`UPDATE folder_conversation_counts SET conversations = conversations + 1, unread_conversations = unread_conversations + 1 WHERE folder_id = ?`, inbox); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for range 200 { // a small random sample meets a leftover sooner or later
+		report, err := s.CheckSummaryDrift(context.Background(), 1, 1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if report.Mismatched > 0 {
+			break
+		}
+	}
+	rebuildAllSummaries(t, s)
+	assertSummaryParity(t, s, inbox)
+}
