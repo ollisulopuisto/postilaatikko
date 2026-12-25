@@ -35,7 +35,7 @@
 - Contacts work again with a helper paired by code over its own certificate. They used a connection that did not trust it.
 - Address suggestions come faster in a large mailbox. A common word, such as your own name, no longer reads all mail that has it (in a test with 200,000 mails 0.16 s instead of 0.58 s, other names 0.01 s instead of 0.06 s).
 - With the HTML composer, an answer you had started could lose its text when a signature was added to it: when the list of senders arrived late, or when you changed to a sender who has a signature. The text now stays.
-- A draft you open again, or move to its own window, no longer gets a second signature. A signature you edited is not joined by a new one when you add recipients, and one you removed stays away.
+- A draft you open again, or move to its own window, no longer gets a second signature. A signature you edited is not joined by a new one when you add recipients, and one you removed stays away while the composer is open.
 - Undo in the composer no longer drops the files you had attached. A draft opened again no longer shows the same file twice, or says that files could not be restored when they are there.
 - When the list of senders was slow to load, closing a mail could leave two drafts of it, and a mail you had discarded could come back as a draft.
 - A draft that was saved, sent or moved to its own window in the first moments after it was opened could lose its files, its text and its encryption, when the helper was slow to answer. The composer now waits until the whole mail and its encryption settings are there. The same goes for a mail saved right after a change of sender.

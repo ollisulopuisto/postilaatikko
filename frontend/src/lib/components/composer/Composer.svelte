@@ -9,7 +9,7 @@
   import { renderMarkdownEmail, styleMarkdownEmail } from '$lib/composer/markdown'
   import { effectiveComposerFormat } from '$lib/composer/htmlToMarkdown'
   // @ts-ignore - Wails generated imports
-  import { smtp, account, app, settings } from '../../../../wailsjs/go/models'
+  import { smtp, settings } from '../../../../wailsjs/go/models'
   // @ts-ignore - Wails runtime for events
   import { EventsOn, EventsOff } from '../../../../wailsjs/runtime/runtime.js'
   import { type ComposerApi, COMPOSER_API_KEY, createMainWindowApi } from '$lib/composerApi'
@@ -34,6 +34,8 @@
   import { SignatureKeeper } from './signatureKeeper'
   import { MailSecurity } from './composerSecurity.svelte'
   import SecurityBar from './SecurityBar.svelte'
+  import { ComposerSenders } from './composerSenders.svelte'
+  import SenderPicker from './SenderPicker.svelte'
   import MissingKeys from './MissingKeys.svelte'
   import { FileIntake } from './fileIntake.svelte'
   import FlatpakDropDialog from './FlatpakDropDialog.svelte'
@@ -51,7 +53,6 @@
     toSmtpAddress,
     type ComposerFields,
   } from './composeMessage'
-  import * as Select from '$lib/components/ui/select'
   import * as AlertDialog from '$lib/components/ui/alert-dialog'
   import { ThreeOptionDialog } from '$lib/components/ui/confirm-dialog'
   import { addToast } from '$lib/stores/toast'
@@ -59,7 +60,6 @@
   import { getIsDarkActive } from '$lib/stores/theme.svelte'
   import { withShortcut, ariaKeyshortcuts, formatShortcut } from '$lib/keyboard/format'
   import { _ } from '$lib/i18n'
-  import { pickSuggestedIdentity, senderFollowsRecipients } from '$lib/composer/senderSuggestion'
 
   // Keep the composer message body white in dark mode unless the user opted into
   // a dark composer body — mirrors the "Dark mail content" viewer setting.
@@ -137,22 +137,8 @@
   setContext(COMPOSER_API_KEY, resolvedApi)
 
   // State
-  let allGroups = $state<app.AccountIdentityGroup[]>([])  // All accounts + identities (main window only)
-  let identities = $state<account.Identity[]>([])  // Flat list of all identities (union)
-  let selectedIdentityId = $state<string>('')
+  const senders = new ComposerSenders(resolvedApi, { accountId: () => accountId, opened: () => initialMessage })
   let signatureSelectionReady = $state(false)
-  // Derive the active account ID from the selected identity's accountId.
-  // Falls back to the prop accountId if no identity is selected yet.
-  let activeAccountId = $derived.by(() => {
-    if (!selectedIdentityId) return accountId
-    const identity = identities.find(i => i.id === selectedIdentityId)
-    return identity?.accountId || accountId
-  })
-  // Sender from correspondence: a new message's From follows its recipients
-  // until the user picks a sender by hand.
-  let senderTouched = $state(false)
-  let senderNote = $state('')
-  let senderSuggestionSeq = 0
   let toRecipients = $state<smtp.Address[]>([])
   let ccRecipients = $state<smtp.Address[]>([])
   let bccRecipients = $state<smtp.Address[]>([])
@@ -190,7 +176,7 @@
   let canRemind = $state(false)
   let showReadReceiptOption = $state(false)  // Show checkbox when policy is 'ask'
 
-  const security = new MailSecurity(resolvedApi, () => activeAccountId, () =>
+  const security = new MailSecurity(resolvedApi, () => senders.accountId, () =>
     [...toRecipients, ...ccRecipients, ...bccRecipients].map(r => r.address).filter(Boolean))
 
   // Owner 2026-12-05: the Markdown composer by default; HTML only when chosen
@@ -209,7 +195,7 @@
 
   $effect(() => {
     const id = currentDraftId
-    const account = activeAccountId
+    const account = senders.accountId
     if (showSendLaterDialog) return
     if (!id) {
       scheduledDraftState = ''
@@ -217,7 +203,7 @@
     }
     untrack(() => {
       api.listScheduledMessages(account).then(jobs => {
-        if (currentDraftId !== id || activeAccountId !== account) return
+        if (currentDraftId !== id || senders.accountId !== account) return
         scheduledDraftState = jobs.find(job => job.draftId === id && !['cancelled', 'failed'].includes(job.state))?.state || ''
       }).catch(() => { scheduledDraftState = '' })
     })
@@ -228,14 +214,14 @@
   // signature, so editing the inserted signature turns it into a manual override.
   $effect(() => {
     const signatureInputs = [
-      selectedIdentityId,
+      senders.selectedId,
       displayMode,
       ...[...toRecipients, ...ccRecipients, ...bccRecipients].map(item => item.address || ''),
     ]
     void signatureInputs
     if (!signatureSelectionReady || !body.isReady) return
     untrack(() => {
-      const identity = identities.find(item => item.id === selectedIdentityId)
+      const identity = senders.selected
       if (identity) signature.update(identity)
     })
   })
@@ -280,7 +266,7 @@
   let composeDirty = false
 
   function historyDraftKey(): string {
-    return `${activeAccountId || accountId}:${currentDraftId || draftId || 'new-' + composerInstanceId}`
+    return `${senders.accountId}:${currentDraftId || draftId || 'new-' + composerInstanceId}`
   }
 
   function historySnapshot(): string {
@@ -450,9 +436,9 @@
   }
 
   function composerFields(): ComposerFields {
-    const identity = identities.find(i => i.id === selectedIdentityId)
+    const identity = senders.selected
     return {
-      sender: { id: selectedIdentityId, name: identity?.name || '', email: identity?.email || '' },
+      sender: { id: senders.selectedId, name: identity?.name || '', email: identity?.email || '' },
       to: toRecipients, cc: ccRecipients, bcc: bccRecipients, subject,
       inReplyTo, references, gmailThreadId, remindAt, requestReadReceipt,
       ...security.choices,
@@ -523,8 +509,14 @@
 
   async function mailReady(): Promise<void> {
     await opened
-    await retryIdentitiesIfMissing()
+    await senders.ensure(loadSecurity)
     await security.settled()
+  }
+
+  // The policies of the sender's account, and then what the draft was marked for.
+  async function loadSecurity(): Promise<void> {
+    if (senders.selected) await security.load(senders.selected.email)
+    restoreSecurityChoices()
   }
 
   // Guard to prevent concurrent save requests (which cause orphaned drafts)
@@ -566,7 +558,7 @@
 
     // Without a sender identity the helper rejects the save anyway; fail
     // here so the visible error names the real problem.
-    if (!identities.some(i => i.id === selectedIdentityId)) {
+    if (!senders.selected) {
       lastSaveError = new Error($_('composer.selectSenderIdentity'))
       saveStatus = 'error'
       return 'failed'
@@ -576,7 +568,7 @@
     try {
       const currentHash = getContentHash()
       const message = buildMessage()
-      const result = await api.saveDraft(activeAccountId, message, currentDraftId || '')
+      const result = await api.saveDraft(senders.accountId, message, currentDraftId || '')
       const hadNoDraftId = !currentDraftId
       currentDraftId = result.id
       if (hadNoDraftId && result.id) historyCtl?.moveKey(historyDraftKey())
@@ -642,7 +634,7 @@
   const pictures = new QuotedPictures(body, {
     isSavedDraft: () => !!draftId,
     shownInReader: () => imagesLoaded,
-    signatures: () => identities.flatMap(identity =>
+    signatures: () => senders.all.flatMap(identity =>
       [identity.signatureHtml, ...(identity.signatureRules || []).map(rule => rule.signatureHtml)]),
   })
 
@@ -736,9 +728,9 @@
     // 2026-12-16: aliases loaded late or never). A new message shows its
     // sender as soon as the list arrives; a reopened draft waits for its
     // restored state below.
-    const identitiesFetched = fetchIdentities()
-    identitiesFetched.catch(() => {})
-    if (!draftId) void identitiesFetched.then(selectLoadedIdentity, () => {})
+    const sendersFetched = senders.fetch()
+    sendersFetched.catch(() => {})
+    if (!draftId) void sendersFetched.then(() => senders.choose(), () => {})
     // Reopened draft: its last step (survives restarts) comes before what is on
     // screen now, so Undo can go back to it. Without the draft itself, that step
     // is the mail. A new mail has no earlier steps.
@@ -760,8 +752,8 @@
     historyRefreshNav().catch(err => console.error('Failed to list the draft history:', err))
     // Load identities — try cross-account first (main window), fall back to single-account (detached)
     try {
-      await identitiesFetched
-      selectLoadedIdentity()
+      await sendersFetched
+      senders.choose()
       pictures.sendersKnown()
     } catch (err) {
       console.error('Failed to load identities:', err)
@@ -770,29 +762,23 @@
       addToast({ type: 'error', message: String(err) })
     }
 
-    // Load account's read receipt request policy (use activeAccountId which derives from selected identity)
+    // Load account's read receipt request policy (use senders.accountId which derives from selected identity)
     try {
-      const acc = await api.getAccount(activeAccountId)
+      const acc = await api.getAccount(senders.accountId)
       applyReadReceiptPolicy(acc.readReceiptRequestPolicy || 'never')
     } catch (err) {
       console.error('Failed to load account settings:', err)
     }
 
     // Load S/MIME and PGP availability for the selected identity's email
-    {
-      const selectedIdentity = identities.find(i => i.id === selectedIdentityId)
-      if (selectedIdentity) {
-        await security.load(selectedIdentity.email)
-      }
-      restoreSecurityChoices()
-    }
+    await loadSecurity()
 
     // Append signature for the selected identity (after editor is ready)
     // Only if signature doesn't already exist in content (e.g., from loaded draft)
     // Then focus the To field once everything is initialized
     setTimeout(() => {
       try {
-        const identity = identities.find(i => i.id === selectedIdentityId)
+        const identity = senders.selected
         if (identity) signature.start(identity, !!draftId)
         signatureSelectionReady = true
         if (initialMessage) {
@@ -829,29 +815,6 @@
     })
   })
 
-  // Prefer the canonical draft identity. Replies/forwards and legacy drafts
-  // fall back to an exact From-address match.
-  function selectIdentityForReply(): account.Identity | null {
-    if (!initialMessage) return null
-
-    const draftIdentityId = (initialMessage as any).identity_id || ''
-    if (draftIdentityId) {
-      const storedIdentity = identities.find(identity =>
-        identity.id === draftIdentityId && identity.accountId === accountId
-      )
-      if (storedIdentity) return storedIdentity
-    }
-
-    // PrepareReply already determines the correct From based on the account
-    // that owns the message. Match it to a local identity.
-    const fromEmail = openedFrom(initialMessage)
-    if (!fromEmail) return null
-
-    return identities.find(identity =>
-      identity.email.toLowerCase() === fromEmail
-    ) || null
-  }
-
   // Insert a quick reply at the cursor in whichever surface is active.
   function insertQuickReply(text: string) {
     body.insertText(text)
@@ -867,37 +830,22 @@
   }
 
   function pickIdentityByHand(newIdentityId: string) {
-    senderTouched = true
-    senderNote = ''
+    senders.pickByHand()
     handleIdentityChange(newIdentityId)
   }
 
   $effect(() => {
     const recipients = [...toRecipients, ...ccRecipients].map(r => (r.address || '').trim().toLowerCase()).filter(Boolean)
-    if (senderTouched || !api.suggestSender || !senderFollowsRecipients(initialMessage as any) || recipients.length === 0) return
-    const seq = ++senderSuggestionSeq
-    const timer = setTimeout(async () => {
-      try {
-        const suggestion = await api.suggestSender!(recipients)
-        if (seq !== senderSuggestionSeq || senderTouched) return
-        const identity = pickSuggestedIdentity(identities, suggestion)
-        if (!identity || !suggestion) return
-        if (identity.id !== selectedIdentityId) handleIdentityChange(identity.id)
-        senderNote = $_(suggestion.reason === 'sent' ? 'composer.senderFromHistory.sent' : 'composer.senderFromHistory.received', { values: { recipient: suggestion.email } })
-      } catch (err) {
-        console.warn('Sender suggestion unavailable', err)
-      }
-    }, 300)
-    return () => clearTimeout(timer)
+    return senders.suggestFor(recipients, handleIdentityChange)
   })
 
   // Handle identity change from the From dropdown
   function handleIdentityChange(newIdentityId: string) {
-    if (newIdentityId === selectedIdentityId) return
+    if (newIdentityId === senders.selectedId) return
 
-    const newIdentity = identities.find(i => i.id === newIdentityId)
-    const oldAccountId = activeAccountId
-    selectedIdentityId = newIdentityId
+    const newIdentity = senders.all.find(i => i.id === newIdentityId)
+    const oldAccountId = senders.accountId
+    senders.selectedId = newIdentityId
 
     if (!newIdentity) return
 
@@ -923,7 +871,7 @@
       }
     }
 
-    // Update security bars for the new identity (uses activeAccountId which is now updated)
+    // Update security bars for the new identity (uses senders.accountId which is now updated)
     void security.load(newIdentity.email)
 
     signature.changeSender(newIdentity)
@@ -1036,77 +984,6 @@
     await validateAndSend()
   }
 
-  // Loads every identity and picks the sender. Used both when the composer
-  // opens and when Send/draft save retry a failed load, so the choice is the same.
-  async function loadAndSelectIdentity(): Promise<void> {
-    await fetchIdentities()
-    selectLoadedIdentity()
-  }
-
-  // When replying or forwarding on a no-outgoing account, honor that
-  // account's configured Reply/Forward-with identity (if any). Captured
-  // from the pre-filter list because no-outgoing accounts are removed
-  // before the picker sees them.
-  let replyForwardIdentity: account.Identity | null = null
-
-  async function fetchIdentities(): Promise<void> {
-    replyForwardIdentity = null
-
-    if (api.getAllAccountIdentities) {
-      const groups = await api.getAllAccountIdentities()
-      const sourceGroup = (groups || []).find(g => g.account?.id === accountId)
-      // Exclude receive-only accounts: their identities can't actually
-      // be used as a From address, so they don't belong in the picker.
-      allGroups = (groups || []).filter(g => !g.account?.noOutgoingServer)
-      identities = allGroups.flatMap(g => g.identities || [])
-
-      const sourceReplyForwardId = sourceGroup?.account?.noOutgoingServer
-        ? ((sourceGroup.account as any).replyForwardIdentityId || '')
-        : ''
-      if (sourceReplyForwardId) {
-        replyForwardIdentity = identities.find(i => i.id === sourceReplyForwardId) || null
-      }
-    }
-    if (!api.getAllAccountIdentities) {
-      // Detached window — single account only
-      identities = await api.getIdentities(accountId)
-    }
-  }
-
-  function selectLoadedIdentity(): void {
-    // Select identity: explicit recipient match wins; then the source
-    // account's Reply/Forward-with preference (no-outgoing accounts
-    // only); then this account's default identity; then the first
-    // available identity as the ultimate fallback.
-    const matchedIdentity = selectIdentityForReply()
-    const accountIdentities = identities.filter(i => i.accountId === accountId)
-    const defaultIdentity = accountIdentities.find(i => i.isDefault) || accountIdentities[0]
-    const selectedIdentity = matchedIdentity || replyForwardIdentity || defaultIdentity || identities[0]
-    if (selectedIdentity) {
-      selectedIdentityId = selectedIdentity.id
-    }
-  }
-
-  // Identities that failed to load at open (for example a slow or briefly
-  // unreachable remote helper) leave no sender, so Send and draft save would
-  // both fail. Try the load again at the point of use, and report the real error.
-  let identityRetry: Promise<void> | null = null
-  async function retryIdentitiesIfMissing(): Promise<void> {
-    if (selectedIdentityId && identities.some(i => i.id === selectedIdentityId)) return
-    if (identityRetry) return identityRetry
-    identityRetry = (async () => {
-      try {
-        await loadAndSelectIdentity()
-        const identity = identities.find(i => i.id === selectedIdentityId)
-        if (identity) await security.load(identity.email)
-        restoreSecurityChoices()
-      } catch (err) {
-        addToast({ type: 'error', message: String(err) })
-      }
-    })().finally(() => { identityRetry = null })
-    return identityRetry
-  }
-
   let sendRequest = 0
   async function validateAndSend() {
     const request = ++sendRequest
@@ -1122,7 +999,7 @@
       return
     }
 
-    const selectedIdentity = identities.find(i => i.id === selectedIdentityId)
+    const selectedIdentity = senders.selected
     if (!selectedIdentity) {
       addToast({
         type: 'error',
@@ -1168,10 +1045,10 @@
         let scheduled = buildMessage()
         if (scheduledListMode !== 'off') {
           // Mailing-list mode: one identical message, sender in To, the rest in Cc or Bcc.
-          const identity = identities.find(i => i.id === selectedIdentityId)
+          const identity = senders.selected
           scheduled = applyListMode(scheduled, scheduledListMode, new smtp.Address({ name: identity?.name || '', address: identity?.email || '' }))
         }
-        const result = await api.scheduleMessage(activeAccountId, scheduled, currentDraftId, due, scheduledRepeat)
+        const result = await api.scheduleMessage(senders.accountId, scheduled, currentDraftId, due, scheduledRepeat)
         if (result.error || !['queued', 'retry', 'sending', 'sent'].includes(result.job.state)) {
           addToast({ type: 'error', message: result.error || $_('sendLater.awaitingConfirmation') })
           showSendLaterDialog = true
@@ -1192,7 +1069,7 @@
         if (saved === 'failed' || saved === 'discarding' || !currentDraftId) {
           throw lastSaveError instanceof Error ? lastSaveError : new Error(String(lastSaveError ?? '') || $_('composer.failedToSaveDraft'))
         }
-        await api.queuePendingSend(activeAccountId, currentDraftId, JSON.stringify(message))
+        await api.queuePendingSend(senders.accountId, currentDraftId, JSON.stringify(message))
         addToast({
           type: 'success',
           message: $_('composer.sendQueued'),
@@ -1200,7 +1077,7 @@
         onClose?.()
         return
       }
-      await api.sendMessage(activeAccountId, message, currentDraftId || '')
+      await api.sendMessage(senders.accountId, message, currentDraftId || '')
 
       // Delete the draft on successful send (fire-and-forget - don't block UI)
       if (currentDraftId) {
@@ -1262,7 +1139,7 @@
   async function handleDiscardAndClose() {
     if (currentDraftId) {
       try {
-        const jobs = await api.listScheduledMessages(activeAccountId)
+        const jobs = await api.listScheduledMessages(senders.accountId)
         if (jobs.some(job => job.draftId === currentDraftId && !['sent', 'cancelled', 'failed'].includes(job.state))) {
           showCloseConfirm = false
           showSendLaterDialog = true
@@ -1354,7 +1231,7 @@
       // Save draft first to get a draft ID
       const contentHash = getContentHash()
       const message = buildMessage()
-      const result = await api.saveDraft(activeAccountId, message, currentDraftId || '')
+      const result = await api.saveDraft(senders.accountId, message, currentDraftId || '')
       const savedDraftId = result.id
       const hadNoDraftId = !currentDraftId
       currentDraftId = savedDraftId
@@ -1364,7 +1241,7 @@
       // Resolves once the new window has the draft. Until then this panel
       // stays, locked; if the window fails, it is the editor again.
       await api.openComposerWindow(
-        activeAccountId,
+        senders.accountId,
         displayMode,
         messageId || '',
         savedDraftId
@@ -1718,48 +1595,10 @@
       <div class="flex items-center gap-2 px-4 py-2 border-b border-border">
       <span class="text-sm text-muted-foreground w-16">{$_('composer.from')}:</span>
       <div class="flex-1">
-        <Select.Root value={selectedIdentityId} onValueChange={pickIdentityByHand}>
-          <Select.Trigger data-native-action="composer.identity" class="h-8 px-0 border-0 bg-transparent shadow-none focus:ring-0">
-            <Select.Value placeholder={$_('composer.selectIdentity')}>
-              {#if selectedIdentityId}
-                {@const identity = identities.find(i => i.id === selectedIdentityId)}
-                {#if identity}
-                  {@const group = allGroups.find(g => g.account?.id === identity.accountId)}
-                  {#if group?.account?.color}
-                    <span class="inline-block w-2 h-2 rounded-full mr-1.5 flex-shrink-0" style="background-color: {group.account.color}"></span>
-                  {/if}
-                  {identity.name} &lt;{identity.email}&gt;
-                {/if}
-              {/if}
-            </Select.Value>
-          </Select.Trigger>
-          <Select.Content>
-            {#if allGroups.length > 0}
-              <!-- Cross-account: grouped by account -->
-              {#each allGroups as group (group.account?.id)}
-                <Select.Group>
-                  <Select.GroupHeading class="flex items-center gap-1.5 px-2 py-1 text-xs font-medium text-muted-foreground">
-                    {#if group.account?.color}
-                      <span class="inline-block w-2 h-2 rounded-full flex-shrink-0" style="background-color: {group.account.color}"></span>
-                    {/if}
-                    {group.account?.name || group.account?.email}
-                  </Select.GroupHeading>
-                  {#each group.identities || [] as identity (identity.id)}
-                    <Select.Item value={identity.id} label="{identity.name} <{identity.email}>" />
-                  {/each}
-                </Select.Group>
-              {/each}
-            {:else}
-              <!-- Single-account fallback (detached window) -->
-              {#each identities as identity (identity.id)}
-                <Select.Item value={identity.id} label="{identity.name} <{identity.email}>" />
-              {/each}
-            {/if}
-          </Select.Content>
-        </Select.Root>
+        <SenderPicker {senders} onPick={pickIdentityByHand} />
       </div>
-      {#if senderNote}
-        <span class="max-w-[45%] truncate text-xs text-muted-foreground" role="status" title={senderNote}>{senderNote}</span>
+      {#if senders.note}
+        <span class="max-w-[45%] truncate text-xs text-muted-foreground" role="status" title={senders.note}>{senders.note}</span>
       {/if}
       </div>
     {/if}
@@ -1942,34 +1781,7 @@
       <div class="flex-1"></div>
       {#if isCompact}
         <div class="max-w-[260px] min-w-0">
-          <Select.Root value={selectedIdentityId} onValueChange={pickIdentityByHand}>
-            <Select.Trigger data-native-action="composer.identity" class="h-7 max-w-full px-1 border-0 bg-transparent shadow-none focus:ring-0 text-xs text-muted-foreground">
-              <Select.Value placeholder={$_('composer.selectIdentity')}>
-                {#if selectedIdentityId}
-                  {@const identity = identities.find(i => i.id === selectedIdentityId)}
-                  {#if identity}
-                    <span class="truncate" title="{identity.name} <{identity.email}>">{identity.email}</span>
-                  {/if}
-                {/if}
-              </Select.Value>
-            </Select.Trigger>
-            <Select.Content side="top" align="end">
-              {#if allGroups.length > 0}
-                {#each allGroups as group (group.account?.id)}
-                  <Select.Group>
-                    <Select.GroupHeading class="px-2 py-1 text-xs font-medium text-muted-foreground">{group.account?.name || group.account?.email}</Select.GroupHeading>
-                    {#each group.identities || [] as identity (identity.id)}
-                      <Select.Item value={identity.id} label="{identity.name} <{identity.email}>" />
-                    {/each}
-                  </Select.Group>
-                {/each}
-              {:else}
-                {#each identities as identity (identity.id)}
-                  <Select.Item value={identity.id} label="{identity.name} <{identity.email}>" />
-                {/each}
-              {/if}
-            </Select.Content>
-          </Select.Root>
+          <SenderPicker {senders} onPick={pickIdentityByHand} compact />
         </div>
       {/if}
       {#if showReadReceiptOption}
@@ -2014,7 +1826,7 @@
   {/if}
 </div>
 
-<SendLaterDialog bind:open={showSendLaterDialog} accountId={activeAccountId} {api}
+<SendLaterDialog bind:open={showSendLaterDialog} accountId={senders.accountId} {api}
   canSchedule={toRecipients.length > 0} {sending} onSchedule={handleScheduledSend} />
 
 <!-- Empty Subject Confirmation Dialog -->
