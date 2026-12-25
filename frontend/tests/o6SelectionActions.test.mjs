@@ -5,7 +5,7 @@ const row=readFileSync(new URL('../src/lib/components/list/ConversationRow.svelt
 const list=readFileSync(new URL('../src/lib/components/list/MessageList.svelte',import.meta.url),'utf8')
 test('all row render paths receive the checked-set state even while message IDs are unresolved',()=>{
   const rows=[...list.matchAll(/<ConversationRow\b[\s\S]*?\/>/g)]
-  assert.equal(rows.length,4)
+  assert.equal(rows.length,3) // folder list, local search, server search
   for(const [tag]of rows)assert.match(tag,/selectionActive=\{checkedThreadIds.size > 0\}/)
 })
 test('O6 unmounts row action buttons during selection rather than hiding tabbable controls',()=>{

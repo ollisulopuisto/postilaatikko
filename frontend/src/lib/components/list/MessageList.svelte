@@ -21,7 +21,7 @@
   import { freezeOrder, updateFrozenOrder, frozenRows, appendFrozenRows, dropFrozenRows, restoreFrozenRows, type FrozenOrder, type FrozenRules } from './frozenOrder'
   import { focusedRowKey, findFocusedRow } from './focusedRow'
   import { selectionAfterFolderSwitch, selectionSurvivesRefresh } from './selectionReconcile'
-  import { mailRowKey, captureScrollAnchor, anchoredScrollTop, newRowsBeforeAnchor, extendAnchorWindow } from './scrollAnchor'
+  import { mailRowKey, captureScrollAnchor, anchoredScrollTop, extendAnchorWindow } from './scrollAnchor'
   import { folderDependencies } from '$lib/sidebar/folderVisibility'
   import { RowPrefetch } from './rowPrefetch'
   import { ensureSenderPictures, ownAddresses } from './senderPictures'
@@ -44,7 +44,7 @@
   import { cn } from '$lib/utils'
   import { Button } from '$lib/components/ui/button'
   // @ts-ignore - wailsjs bindings
-  import { GetMessage, GetPersonThreads, RefreshViewHeaders, SearchMail, CancelMailSearch, MoveToInboxWithUndo, GetConversations, GetConversationCount, SyncFolder, ForceSyncFolder, CancelFolderSync, SetMessageListSortOrder, GetUnifiedFolderConversations, GetUnifiedFolderCount, SearchConversations, SearchUnifiedFolder, GetSearchCount, GetSearchCountUnifiedFolder, SyncUnifiedFolder, SyncVirtualFolder, EmptyUnifiedTrash, GetFTSIndexStatus, IsFTSIndexing, TrashWithUndo, DeletePermanently, EmptyTrash, UndoOperation, IMAPSearchFolder, IMAPSearchUnifiedInbox, FetchServerMessage, GetVirtualFolderConversations, GetVirtualFolderCount, GetVirtualFolderCachedView } from '../../../../wailsjs/go/app/App'
+  import { GetMessage, GetPersonThreads, RefreshViewHeaders, SearchMail, CancelMailSearch, MoveToInboxWithUndo, GetConversations, GetConversationCount, SyncFolder, ForceSyncFolder, CancelFolderSync, SetMessageListSortOrder, GetUnifiedFolderConversations, GetUnifiedFolderCount, SearchConversations, SearchUnifiedFolder, GetSearchCount, GetSearchCountUnifiedFolder, SyncUnifiedFolder, SyncVirtualFolder, EmptyUnifiedTrash, GetFTSIndexStatus, IsFTSIndexing, TrashWithUndo, DeletePermanently, EmptyTrash, UndoOperation, IMAPSearchFolder, IMAPSearchUnifiedInbox, FetchServerMessage, GetVirtualFolderCachedView } from '../../../../wailsjs/go/app/App'
   import { toasts } from '$lib/stores/toast'
   import { snoozeDialog } from '$lib/stores/snoozeDialog.svelte'
   import { withShortcut, ariaKeyshortcuts, formatShortcut } from '$lib/keyboard/format'
@@ -245,9 +245,6 @@
   const PAGE_SIZE = 50
   let offset = $state(0)
 
-  // Debounce timer for reloading after flag changes
-  let reloadTimer: ReturnType<typeof setTimeout> | null = null
-
   // Debounce timer for coalescing sync event reloads (fixes event flooding with 3+ accounts)
   let syncReloadTimer: ReturnType<typeof setTimeout> | null = null
 
@@ -273,7 +270,6 @@
   let beforePerson: { row: string | null; thread: string | null; scrollTop: number } | null = null
   let searchSort = $state('newest')
   let searchTypedAt = 0
-  let searchLatencyMs = $state<number | null>(null)
   let showSearch = $state(false)
   let searchQuery = $state('')
   let searchResults = $state<any[]>([])  // ConversationSearchResult from backend
@@ -316,7 +312,6 @@
   export function releaseFrozenOrder() {
     if (frozen) conversations = frozen.latest
     frozen = freezeOrder(conversations, cloneHeader)
-    newAboveKeys = new Set()
   }
 
   // Rows the user removed (archive, bin, move, spam) leave at once; the server's
@@ -848,7 +843,6 @@
     EventsOff('fts:indexing')
     window.removeEventListener(UNDO_OPERATION_CREATED_EVENT, handleUndoOperationCreated as (e: Event) => void)
     window.removeEventListener(UNDO_OPERATION_COMPLETED_EVENT, handleUndoOperationCompleted as (e: Event) => void)
-    if (reloadTimer) clearTimeout(reloadTimer)
     if (syncReloadTimer) clearTimeout(syncReloadTimer)
     if (searchDebounceTimer) clearTimeout(searchDebounceTimer)
     stopDialogGuardListener?.()
@@ -1263,11 +1257,9 @@
       let resolvedCount: number | null = null
       let listRendered = false
       const countPromise = withLoadTimeout(
-        isVirtualFolderView
-          ? GetVirtualFolderCount(folderId!)
-          : isUnifiedView
-            ? GetUnifiedFolderCount(folderId!, filterMode)
-            : GetConversationCount(accountId!, folderId!, filterMode),
+        isUnifiedView
+          ? GetUnifiedFolderCount(folderId!, filterMode)
+          : GetConversationCount(accountId!, folderId!, filterMode),
         'conversation count',
         4_000,
       ).catch((countError) => {
@@ -1282,11 +1274,9 @@
         }
       })
       let convList = await withLoadTimeout(
-        isVirtualFolderView
-          ? GetVirtualFolderConversations(folderId!, currentOffset, limit, getMessageListSortOrder())
-          : isUnifiedView
-            ? GetUnifiedFolderConversations(folderId!, currentOffset, limit, getMessageListSortOrder(), filterMode)
-            : GetConversations(accountId!, folderId!, currentOffset, limit, getMessageListSortOrder(), filterMode),
+        isUnifiedView
+          ? GetUnifiedFolderConversations(folderId!, currentOffset, limit, getMessageListSortOrder(), filterMode)
+          : GetConversations(accountId!, folderId!, currentOffset, limit, getMessageListSortOrder(), filterMode),
         'conversation list',
       )
       // Discard stale result — folder was switched while this load was in-flight (#200)
@@ -1611,8 +1601,7 @@
       results = withoutRemoved(received)
       count = Math.max(results.length, count - (received.length - results.length))
       searchResults = sortSearchRows(results)
-      searchLatencyMs = Math.round(performance.now() - started)
-      if (import.meta.env.DEV && allMailSearch) console.debug('[search timing]', {phase: 'list-first-page', query, requestMs: searchLatencyMs, inputToResultsMs: Math.round(performance.now() - searchTypedAt), count: searchResults.length})
+      if (import.meta.env.DEV && allMailSearch) console.debug('[search timing]', {phase: 'list-first-page', query, requestMs: Math.round(performance.now() - started), inputToResultsMs: Math.round(performance.now() - searchTypedAt), count: searchResults.length})
       searchTotalCount = count
       // A list action chooses its own successor. Ordinary local searches
       // retain the existing keyboard-navigation anchor behavior.
@@ -1870,9 +1859,7 @@
   const activeList = $derived(
     isSearchMode
       ? (serverSearchMode ? serverSearchResults : searchResults)
-      : canUseInboxDisplay
-        ? grouping.visibleRows(inboxGroups())
-        : conversations
+      : grouping.visibleRows(inboxGroups())
   )
   // What every row shares needs no mark on each (Selkeä, marks on the content).
   // The inboxes of several accounts count as one folder.
@@ -2398,14 +2385,7 @@
   // Reference to the list container for scrolling
   let listContainerRef = $state<HTMLDivElement | null>(null)
 
-
-  let newAboveKeys = $state<Set<string>>(new Set())
-  let newAboveView = ''
   const currentListView = () => `${accountId}:${folderId}:${filterMode}:${isSearchMode}`
-  $effect(() => {
-    const view = `${accountId}:${folderId}:${filterMode}:${isSearchMode}`
-    if (view !== newAboveView) { newAboveKeys = new Set(); newAboveView = view }
-  })
 
   function viewportAnchorKey(): string | null {
     if (!listContainerRef) return null
@@ -2421,7 +2401,6 @@
     const anchor = refresh && lastLoadedFolderId === folderId && !isSearchMode && container
       ? captureScrollAnchor(rows.map(row => ({ key: row.dataset.mailRowKey!, top: row.getBoundingClientRect().top, bottom: row.getBoundingClientRect().bottom })), viewportTop, container.scrollTop)
       : null
-    const previousKeys = conversations.map(row => mailRowKey(row, accountId))
     conversations = reconcilePassiveRows(next, mode)
     // A same-folder refresh can drop the selected conversation (snoozed or
     // moved from another client): clear the phantom so Space can't open a
@@ -2439,13 +2418,6 @@
     const target = anchoredScrollTop(anchor, row.getBoundingClientRect().top, container.getBoundingClientRect().top, container.scrollTop)
     if (target === null) return
     container.scrollTop = target
-    const nextKeys = next.map(row => mailRowKey(row, accountId))
-    const validKeys = new Set(nextKeys)
-    newAboveKeys = new Set([...newAboveKeys].filter(key => validKeys.has(key)))
-    if (container.scrollTop > 1) {
-      for (const key of newRowsBeforeAnchor(previousKeys, nextKeys, anchor.key)) newAboveKeys.add(key)
-      newAboveKeys = new Set(newAboveKeys)
-    }
   }
 
   function showNewestMail() {
@@ -2454,7 +2426,6 @@
     void loadConversations(Math.max(conversations.length, PAGE_SIZE), 'replace')
     // Navigation only: never change the selected/open message or mark anything read.
     listContainerRef?.scrollTo({ top: 0, behavior: 'instant' })
-    newAboveKeys = new Set()
     listContainerRef?.focus({ preventScroll: true })
   }
 
@@ -2565,12 +2536,6 @@
 
   function handleListScroll(event: Event) {
     const container = event.currentTarget as HTMLDivElement
-    if (container.scrollTop <= 1) newAboveKeys = new Set()
-    else if (newAboveKeys.size) {
-      const top = container.getBoundingClientRect().top
-      const above = new Set([...container.querySelectorAll<HTMLElement>('[data-mail-row-key]')].filter(row => row.getBoundingClientRect().bottom <= top).map(row => row.dataset.mailRowKey!))
-      newAboveKeys = new Set([...newAboveKeys].filter(key => above.has(key)))
-    }
     // Start loading shortly before the user reaches the end so scrolling is
     // continuous rather than stopping at a manual "Load more" control.
     if (container.scrollHeight - container.scrollTop - container.clientHeight < 180) {
@@ -4016,44 +3981,6 @@
       {/each}
       {/key}
 
-      {#if (frozen?.latest.length ?? conversations.length) < totalCount}
-        {#if loading}<div class="flex justify-center py-4 text-sm text-muted-foreground"><Icon icon="lucide:loader-circle" class="mr-2 h-4 w-4 animate-spin" />{$_('common.loading')}</div>{/if}
-      {/if}
-    {:else}
-      {#each conversations as conv, index (conv.threadId + '-' + (conv.accountId || accountId || ''))}
-        {@const convAccountId = (conv as any).accountId || accountId}
-        {@const convFolderId = (conv as any).folderId || folderId}
-        <ConversationRow
-          bind:this={rowRefs[conv.threadId]}
-          showFolder={foldersDiffer}
-          conversation={conv}
-          density={getMessageListDensity()}
-          selected={focusedRowIdentity === focusedRowKey(conv, accountId || '', folderId || '')}
-                  open={isOpenRow(conv)}
-                  onPointerActivate={() => focusConversation(conv)}
-          checked={checkedThreadIds.has(conv.threadId)}
-              selectionFooter={selectionFooterThread === conv.threadId}
-              selectionActive={checkedThreadIds.size > 0}
-          accountId={isUnifiedView || isVirtualFolderView ? convAccountId : accountId!}
-          folderId={isUnifiedView || isVirtualFolderView ? convFolderId : folderId!}
-          folderType={isVirtualFolderView ? folderTypesByID[convFolderId] || 'folder' : folderType}
-          onOpenInTab={onOpenInTab}
-          {selectedMessageIds}
-          {selectedQueueRefs}
-          {selectedQueueReady}
-          selectedIsStarred={!selectedHasUnstarred}
-          selectedIsRead={!selectedHasUnread}
-          onSelect={(e) => selectConversation(conv.threadId, index, e)}
-          onCheck={(checked, e) => handleCheck(conv.threadId, checked, index, e)}
-          onClearSelection={clearSelection}
-          onActionComplete={handleActionComplete}
-          {onReply}
-          onDelete={(ids) => requestDelete(ids)}
-          onHover={() => prefetch.hover(conv)}
-        />
-      {/each}
-
-      <!-- Load more button for pagination -->
       {#if (frozen?.latest.length ?? conversations.length) < totalCount}
         {#if loading}<div class="flex justify-center py-4 text-sm text-muted-foreground"><Icon icon="lucide:loader-circle" class="mr-2 h-4 w-4 animate-spin" />{$_('common.loading')}</div>{/if}
       {/if}
