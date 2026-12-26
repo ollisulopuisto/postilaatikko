@@ -13,6 +13,8 @@
 - When you pick another sender in a reply or a forward, the signature changes with it. The old sender's signature stayed in the mail.
 - You can start writing at once. The cursor stays where it is when the signature arrives; it used to jump, so that the rest of a word could land before its beginning or in the To field.
 - A Markdown reply without a signature has an empty line to write on above the quoted mail.
+- Undo works the same way everywhere. After snoozing, Later or "back to inbox" it says when it is done, and the mail comes back to the list at once. Pressing Undo twice, or in the notification and in the undo history at once, no longer gives a false "Undo failed".
+- A separate mail window tells when mail is marked as spam, with an Undo button, and offers Undo only when there is something to undo.
 
 ## Postilaatikko 2026.12.26.1
 

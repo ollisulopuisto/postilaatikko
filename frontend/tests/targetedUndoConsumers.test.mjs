@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import ts from 'typescript'
-import { readFile } from 'node:fs/promises'
+import { readdir, readFile } from 'node:fs/promises'
+import { join } from 'node:path'
 
 const menuSource = await readFile(
   new URL('../src/lib/components/common/MessageContextMenu.svelte', import.meta.url),
@@ -40,61 +40,6 @@ function extractFunction(source, name) {
   throw new Error(`${name} has no closing brace`)
 }
 
-function createUndoHarness(source, setName) {
-  const functionSource = extractFunction(source, 'handleTargetedUndo')
-  const { outputText } = ts.transpileModule(
-    `const ${setName} = new Set<string>()\n${functionSource}`,
-    { compilerOptions: { module: ts.ModuleKind.None, target: ts.ScriptTarget.ES2022 } },
-  )
-  const replacements = []
-  const undoCalls = []
-  const completed = []
-  let resolveUndo
-  let deferredUndo = null
-  const dependencies = {
-    toasts: {
-      replace: (id, patch) => {
-        replacements.push({ id, patch })
-        return true
-      },
-    },
-    UndoOperation: async operationID => {
-      undoCalls.push(operationID)
-      if (deferredUndo) await deferredUndo
-      return `description-${operationID}`
-    },
-    publishUndoOperationCompleted: operationID => completed.push(operationID),
-    translate: (key, options) => options?.values?.description
-      ? `${key}:${options.values.description}`
-      : key,
-  }
-  const handler = new Function(
-    'toasts',
-    'UndoOperation',
-    'publishUndoOperationCompleted',
-    '$_',
-    `${outputText}\nreturn handleTargetedUndo`,
-  )(
-    dependencies.toasts,
-    dependencies.UndoOperation,
-    dependencies.publishUndoOperationCompleted,
-    dependencies.translate,
-  )
-
-  return {
-    handler,
-    replacements,
-    undoCalls,
-    completed,
-    defer() {
-      deferredUndo = new Promise(resolve => { resolveUndo = resolve })
-    },
-    resolve() {
-      resolveUndo?.()
-    },
-  }
-}
-
 test('MessageContextMenu uses targeted mutation APIs and no global/lookup Undo path', () => {
   for (const api of [
     'archiveWithUndo',
@@ -111,8 +56,7 @@ test('MessageContextMenu uses targeted mutation APIs and no global/lookup Undo p
   }
   assert.doesNotMatch(menuSource, /GetUndoOperationForMessages/)
   assert.doesNotMatch(menuSource, /\bUndo\s*\(/)
-  assert.match(menuSource, /await UndoOperation\(operationID\)/)
-  assert.match(menuSource, /showTargetedUndoToast\([^;]*result\.operationId/s)
+  assert.match(menuSource, /undoable\([^;]*result\.operationId/s)
 })
 
 test('every MessageContextMenu message mutation uses the shared in-flight guard', () => {
@@ -176,39 +120,10 @@ test('remaining explicit row, list, and viewer mutations use the shared guard', 
   assert.match(readOnLeave, /take\(\) is single-consumer/)
 })
 
-for (const [owner, source, setName] of [
-  ['MessageContextMenu', menuSource, 'undoInFlight'],
-  ['App', appSource, 'targetedUndoInFlight'],
-]) {
-  test(`${owner} double-click invokes UndoOperation once and replaces the same toast`, async () => {
-    const harness = createUndoHarness(source, setName)
-    harness.defer()
-
-    const first = harness.handler('toast-A', 'token-A')
-    const second = harness.handler('toast-A', 'token-A')
-    await second
-
-    assert.deepEqual(harness.undoCalls, ['token-A'])
-    assert.equal(harness.replacements[0].id, 'toast-A')
-    assert.deepEqual(harness.replacements[0].patch.actions, [])
-    assert.equal(harness.replacements[0].patch.message, 'toast.undoing')
-
-    harness.resolve()
-    await first
-    assert.deepEqual(harness.completed, ['token-A'])
-    assert.equal(harness.replacements.at(-1).id, 'toast-A')
-    assert.deepEqual(harness.replacements.at(-1).patch.actions, [])
-  })
-
-  test(`${owner} targeted Undo keeps Archive/Spam and Trash/Move tokens isolated`, async () => {
-    for (const tokens of [['archive-A', 'spam-B'], ['trash-A', 'move-B']]) {
-      const harness = createUndoHarness(source, setName)
-      await harness.handler(`toast-${tokens[0]}`, tokens[0])
-      await harness.handler(`toast-${tokens[1]}`, tokens[1])
-      assert.deepEqual(harness.undoCalls, tokens)
-      assert.deepEqual(harness.completed, tokens)
-      assert.equal(harness.replacements[0].id, `toast-${tokens[0]}`)
-      assert.equal(harness.replacements[2].id, `toast-${tokens[1]}`)
-    }
-  })
-}
+test('undo is written once: nothing else calls the backend for it', async () => {
+  const src = new URL('../src/', import.meta.url).pathname
+  const files = (await readdir(src, { recursive: true })).filter(file => /\.(svelte|ts)$/.test(file))
+  const callers = []
+  for (const file of files) if (/\bUndoOperation\(/.test(await readFile(join(src, file), 'utf8'))) callers.push(file)
+  assert.deepEqual(callers, ['lib/components/list/undoToast.ts'])
+})

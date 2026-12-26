@@ -18,12 +18,13 @@
   import { KEY, PANE_KEY } from './lib/keyboard/shortcuts'
   import { createMailWindowState, navigateMailWindow, selectMailWindowConversation, type MailScope } from './lib/windows/mailWindow'
   import { toasts } from './lib/stores/toast'
-  import { laterQueue as readLaterQueue, undoLaterChange } from './lib/stores/later.svelte'
+  import { laterQueue as readLaterQueue } from './lib/stores/later.svelte'
   import { laterQueue as replyLaterQueue } from './lib/stores/later.svelte'
-  import { publishUndoOperationCreated, publishUndoOperationCompleted, rememberUnreadForUndo, setUnreadRestorer } from './lib/components/list/undoMutationEvents'
+  import { rememberUnreadForUndo, setUnreadRestorer } from './lib/components/list/undoMutationEvents'
+  import { undoable } from './lib/components/list/undoToast'
   import { runMessageMutation, runArchiveMutation } from './lib/components/list/mutationInFlight'
   import type { virtualfolder } from '../wailsjs/go/models'
-  import { GetAccounts, GetFolders, GetFolderTree, GetMessage, OpenMailWindow, OpenComposerWindow, MarkAsRead, MarkAsUnread, Star, Unstar, MarkAsSpamWithUndo, MarkAsNotSpamWithUndo, UndoOperation } from '../wailsjs/go/app/App'
+  import { GetAccounts, GetFolders, GetFolderTree, GetMessage, OpenMailWindow, OpenComposerWindow, MarkAsRead, MarkAsUnread, Star, Unstar, MarkAsSpamWithUndo, MarkAsNotSpamWithUndo } from '../wailsjs/go/app/App'
   import { actingFolderFor, actingFolderId, archiveAndMarkReadWithUndo, archiveWithUndo } from './lib/actions/actingFolder'
   import { EventsEmit, WindowSetTitle, Quit } from '../wailsjs/runtime/runtime'
 
@@ -179,13 +180,8 @@
   async function archive(ids: string[]) {
     await run(() => runArchiveMutation(ids, async () => {
       const result = await archiveWithUndo(ids)
-      const operation = result.operationId
-      publishUndoOperationCreated(operation, ids, 'archive')
-      toasts.success($_('toast.archived'), [{ label: $_('common.undo'), onClick: () => run(async () => {
-        await UndoOperation(operation)
-        publishUndoOperationCompleted(operation)
-        refresh()
-      }) }])
+      if (result.coalesced) return
+      undoable($_('toast.archived'), result.operationId, { messageIds: ids, action: 'archive', after: refresh })
       list?.handleActionComplete(true, list?.threadIdsForMessages(ids))
     }))
   }
@@ -208,13 +204,7 @@
         // unread ids must be restored from the snapshot taken before.
         rememberUnreadForUndo(result.operationId, unreadIds)
       }
-      const operation = result.operationId
-      publishUndoOperationCreated(operation, ids, 'archive')
-      toasts.success($_('toast.archived'), [{ label: $_('common.undo'), onClick: () => run(async () => {
-        await UndoOperation(operation)
-        publishUndoOperationCompleted(operation)
-        refresh()
-      }) }])
+      undoable($_('toast.archived'), result.operationId, { messageIds: ids, action: 'archive', after: refresh })
       if (result.readFailed) toasts.error($_('toast.failedToUpdateReadStatus'))
       const affected = list?.threadIdsForMessages(ids)
       list?.clearChecked()
@@ -249,8 +239,15 @@
     if (id === 'mail.spam') {
       await run(() => runMessageMutation(ids, async () => {
         const spamFolder = !searchActive && windowState.scope.folderType === 'spam'
-        const result = spamFolder ? await MarkAsNotSpamWithUndo(ids) : await MarkAsSpamWithUndo(ids)
-        publishUndoOperationCreated(result.operationId, ids, spamFolder ? 'mark-as-not-spam' : 'mark-as-spam')
+        if (spamFolder) {
+          const result = await MarkAsNotSpamWithUndo(ids)
+          if (result.coalesced) return
+          undoable($_('toast.markedAsNotSpam'), result.operationId, { messageIds: ids, action: 'mark-as-not-spam', after: refresh })
+        } else {
+          const result = await MarkAsSpamWithUndo(ids)
+          if (result.coalesced) return
+          undoable($_(result.movedToSpam ? 'toast.markedAsSpam' : 'toast.deletedFromFolder'), result.movedToSpam ? result.operationId : '', { messageIds: ids, action: 'mark-as-spam', after: refresh })
+        }
         list?.clearChecked()
         refresh()
       }))
@@ -313,17 +310,14 @@
             await readLaterQueue.load()
             const inQueue = !readLaterQueue.has(thread.accountId, thread.threadId)
             const result = await readLaterQueue.setWithUndo(thread.accountId, thread.threadId, inQueue)
-            if (result?.changed) toasts.success($_(inQueue ? 'readLater.added' : 'readLater.removed'), result.operationId ? [{
-              label: $_('common.undo'),
-              onClick: () => { void undoLaterChange(result).then(() => list?.handleActionComplete(false)).catch(() => toasts.error($_('toast.undoFailed'))) },
-            }] : undefined)
+            if (result?.changed) undoable($_(inQueue ? 'readLater.added' : 'readLater.removed'), result.operationId, { after: () => list?.handleActionComplete(false) })
             list?.handleActionComplete(false)
             return
           }
           await replyLaterQueue.load()
           const inQueue = !replyLaterQueue.has(thread.accountId, thread.threadId)
           const result = await replyLaterQueue.set(thread.accountId, thread.threadId, inQueue)
-          if (result?.changed) toasts.success($_(inQueue ? 'replyLater.added' : 'replyLater.removed'), result.operationId ? [{ label: $_('common.undo'), onClick: () => { void undoLaterChange(result).then(() => list?.handleActionComplete(false)).catch(() => toasts.error($_('toast.undoFailed'))) } }] : undefined)
+          if (result?.changed) undoable($_(inQueue ? 'replyLater.added' : 'replyLater.removed'), result.operationId, { after: () => list?.handleActionComplete(false) })
           list?.handleActionComplete(false)
         } catch (error) {
           toasts.error(String(error))

@@ -43,7 +43,7 @@ test('HTML-body menus receive the conversation target and include one Later acti
   assert.equal((body.match(/<LaterQueueButton /g)||[]).length, 1)
 })
 test('queue buttons share existing APIs, labels, ready/busy guards, hints and operation-specific Undo', async () => {
-  for (const part of ['laterQueue.setWithUndo(accountId, conversationId, target)', 'undoLaterChange(result)', 'aria-pressed={inQueue}', '!queue.ready', 'withShortcut(label, shortcut)', 'ariaKeyshortcuts(shortcut)']) assert.ok(button.includes(part), part)
+  for (const part of ['laterQueue.setWithUndo(accountId, conversationId, target)', 'result.operationId, { after: onComplete }', 'aria-pressed={inQueue}', '!queue.ready', 'withShortcut(label, shortcut)', 'ariaKeyshortcuts(shortcut)']) assert.ok(button.includes(part), part)
   for (const locale of ['en','fi']) {
     const values = JSON.parse(await read('../src/lib/i18n/locales/'+locale+'.json'))
     for (const kind of ['readLater','replyLater']) for (const key of ['remove','added','removed','failed']) assert.ok(values[kind][key], `${locale}.${kind}.${key}`)
@@ -97,13 +97,13 @@ test('one failed selected conversation does not skip later targets or lose succe
     calls.push([account,conversation]); if (conversation === 'B') throw new Error('offline')
     return {changed:true,operationId:'op-'+conversation}
   } }
-  const factory = new Function('queueTargets','laterActionsEnabled','laterBusy','readLaterQueue','replyLaterQueue','toasts','$_','UndoOperation','onActionComplete', outputText.replace(/export \{ toggleLater \};?/, '')+'; return toggleLater;')
-  const handler = factory(['A','B','C'].map(conversationId=>({accountId:'one',conversationId})),true,false,queue,{}, {success:(...args)=>notices.push(args),error:(...args)=>notices.push(args)},x=>x,async()=>{},()=>{})
+  const factory = new Function('queueTargets','laterActionsEnabled','laterBusy','readLaterQueue','replyLaterQueue','toasts','$_','undoable','onActionComplete', outputText.replace(/export \{ toggleLater \};?/, '')+'; return toggleLater;')
+  const handler = factory(['A','B','C'].map(conversationId=>({accountId:'one',conversationId})),true,false,queue,{}, {error:(...args)=>notices.push(args)},x=>x,(...args)=>notices.push(args),()=>{})
   await handler('readLater')
   assert.deepEqual(calls.map(c=>c[1]), ['A','B','C'])
   assert.equal(notices.filter(n=>n[0]==='readLater.added').length,2)
   assert.equal(notices.filter(n=>n[0]==='readLater.failed').length,1)
-  assert.ok(notices.filter(n=>n[0]==='readLater.added').every(n=>n[1][0].onClick))
+  assert.deepEqual(notices.filter(n=>n[0]==='readLater.added').map(n=>n[1]), ['op-A','op-C'])
 })
 
 test('queue readiness never removes ordinary checked message refs and disables mixed selections', async () => {
