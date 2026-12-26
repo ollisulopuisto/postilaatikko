@@ -294,8 +294,7 @@ type IdentityConfig struct {
 	SMTPPassword string `json:"smtpPassword,omitempty"`
 }
 
-// IdentitySMTP is an identity's own outgoing server (owner 2026-12-16: Gmail
-// ends "Send as" for third-party addresses in January 2027). Only encrypted
+// IdentitySMTP is an identity's own outgoing server. Only encrypted
 // connections are accepted.
 type IdentitySMTP struct {
 	Host     string       `json:"host"`

@@ -5,7 +5,7 @@ import ts from 'typescript'
 
 const source = await readFile(new URL('../src/lib/components/settings/account/identityServer.ts', import.meta.url), 'utf8')
 const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } })
-const { ownServer, serverSummary, gmailSendAsEnding, identityServerChange } = await import(`data:text/javascript;base64,${Buffer.from(outputText).toString('base64')}`)
+const { ownServer, serverSummary, identityServerChange } = await import(`data:text/javascript;base64,${Buffer.from(outputText).toString('base64')}`)
 
 const own = { host: 'smtp.example.test', port: 587, security: 'starttls', username: 'alias' }
 
@@ -18,16 +18,6 @@ test('an identity has its own server only with a host', () => {
 test('the list shows where each address sends from', () => {
   assert.equal(serverSummary({ smtp: own }), 'smtp.example.test:587')
   assert.equal(serverSummary({}), null, 'null: the account server, labelled by the caller')
-})
-
-// Owner 2026-12-16: the January 2027 warning shows only on addresses outside
-// Gmail that still go out through a Gmail account.
-test('Gmail send-as warning only for non-Gmail addresses through a Gmail account', () => {
-  assert.equal(gmailSendAsEnding(true, { email: 'alias@example.test' }), true)
-  assert.equal(gmailSendAsEnding(true, { email: 'Me@GMAIL.com' }), false)
-  assert.equal(gmailSendAsEnding(true, { email: 'me@googlemail.com' }), false)
-  assert.equal(gmailSendAsEnding(true, { email: 'alias@example.test', smtp: own }), false, 'own server: no warning')
-  assert.equal(gmailSendAsEnding(false, { email: 'alias@example.test' }), false, 'not a Gmail account')
 })
 
 test('the editor sends a server, a clear, or nothing', () => {

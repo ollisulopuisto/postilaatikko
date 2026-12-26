@@ -502,8 +502,7 @@ func (ops *composeOps) sendMessage(ctx context.Context, accountID string, msg sm
 	}
 
 	// An identity with its own server sends there, never through the
-	// account's server or the Gmail API (owner 2026-12-16: Gmail ends
-	// third-party "Send as" in January 2027). Fails closed.
+	// account's server or the Gmail API. Fails closed.
 	identities, err := ops.accountStore.GetIdentities(accountID)
 	if err != nil {
 		return false, fmt.Errorf("failed to read sender identities: %w", err)

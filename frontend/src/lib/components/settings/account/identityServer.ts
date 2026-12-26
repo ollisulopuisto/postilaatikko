@@ -1,5 +1,4 @@
-// An identity's outgoing server (owner 2026-12-16: Gmail ends "Send as" for
-// third-party addresses in January 2027). Pure logic for the identity editor
+// An identity's outgoing server. Pure logic for the identity editor
 // and list; the backend validates again.
 
 export interface IdentitySMTPFields {
@@ -20,8 +19,6 @@ export type ServerChange =
   | { ok: true; smtp: IdentitySMTPFields | undefined; smtpPassword: string | undefined }
   | { ok: false; error: 'host' | 'port' | 'username' | 'security' | 'password' }
 
-const gmailDomains = new Set(['gmail.com', 'googlemail.com'])
-
 export function ownServer(identity: IdentityLike | null | undefined): boolean {
   return !!identity?.smtp?.host?.trim()
 }
@@ -29,13 +26,6 @@ export function ownServer(identity: IdentityLike | null | undefined): boolean {
 /** "host:port" for an identity with its own server, else null (account server). */
 export function serverSummary(identity: IdentityLike): string | null {
   return ownServer(identity) ? `${identity.smtp!.host!.trim()}:${identity.smtp!.port}` : null
-}
-
-/** True when Gmail will stop sending this address (January 2027). */
-export function gmailSendAsEnding(isGmailAccount: boolean, identity: IdentityLike): boolean {
-  if (!isGmailAccount || ownServer(identity)) return false
-  const domain = (identity.email || '').trim().toLowerCase().split('@').pop() || ''
-  return !gmailDomains.has(domain)
 }
 
 /**

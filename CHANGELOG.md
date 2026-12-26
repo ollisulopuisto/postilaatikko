@@ -47,6 +47,7 @@
 - Gmail: mail that was deleted elsewhere while the app was off for more than about a week no longer stays in the lists.
 - Gmail: after many changes at once, more than about a hundred, the rest arrives within minutes instead of one part for each sync interval.
 - Deleting mail for good no longer removes other mail in the folder that another mail program has marked as deleted. This happened on older mail servers that can only remove everything that is marked. Gmail is not one of them.
+- Settings no longer warn that Gmail stops sending from other addresses in January 2027. Google has taken that back, and those addresses keep working. An own outgoing server for an address is still possible.
 
 ## Postilaatikko 2026.12.26.1
 
