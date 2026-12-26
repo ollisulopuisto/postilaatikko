@@ -29,6 +29,7 @@ test('the online count is shown only where something counts',{skip:!browserModul
     await page.locator('[role=status]',{hasText:'12'}).waitFor()
     await show({unavailable:true})
     await page.locator('[role=status]').waitFor({state:'detached'})
+    assert.equal((await page.locator('#fixture').innerText()).trim(),'')
   }finally{
     await browser.close()
     await server.close()
