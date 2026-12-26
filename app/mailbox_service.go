@@ -1187,6 +1187,14 @@ func (c *mailboxServiceConnector) readLaterQueue(ctx context.Context) ([]triage.
 	return client.GetReadLaterQueue(ctx)
 }
 
+func (c *mailboxServiceConnector) queueFolderCounts(ctx context.Context) (*v1.QueueFolderCounts, error) {
+	client, err := c.getClient()
+	if err != nil {
+		return nil, err
+	}
+	return client.GetQueueFolderCounts(ctx)
+}
+
 func (c *mailboxServiceConnector) setReadLaterWithReceipt(ctx context.Context, ref triage.Ref, inQueue bool) (*v1.TriageMutationResponse, error) {
 	client, err := c.getClient()
 	if err != nil {

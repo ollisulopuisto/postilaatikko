@@ -723,6 +723,19 @@ func (c *Client) GetReadLaterQueue(ctx context.Context) ([]triage.Ref, error) {
 	return resp.Data, nil
 }
 
+// GetQueueFolderCounts tells which folders have mail that is in the queues.
+func (c *Client) GetQueueFolderCounts(ctx context.Context) (*v1.QueueFolderCounts, error) {
+	data, err := c.doRequest(ctx, http.MethodGet, "/v1/triage/folder-counts", nil, "")
+	if err != nil {
+		return nil, err
+	}
+	var resp v1.Response[v1.QueueFolderCounts]
+	if err := json.Unmarshal(data, &resp); err != nil {
+		return nil, err
+	}
+	return &resp.Data, nil
+}
+
 // SetReadLaterWithKey changes membership using a caller-stable receipt key.
 func (c *Client) SetReadLaterWithKey(ctx context.Context, ref triage.Ref, inQueue bool, idempotencyKey string) (*v1.TriageMutationResponse, error) {
 	bytes, err := c.doRequest(ctx, http.MethodPost, "/v1/triage/read-later/mutations", v1.ReadLaterMutationRequest{Ref: ref, InQueue: inQueue}, idempotencyKey)
