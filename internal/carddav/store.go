@@ -561,24 +561,6 @@ func (s *Store) DeleteAddressbookByID(id string) error {
 	return nil
 }
 
-// DeleteRecordsForAddressbook removes every contact_records row held by the
-// given addressbook (cascading through contact_emails + sub-tables AND
-// carddav_record_state via the FK ON DELETE CASCADE), but LEAVES the
-// addressbook row itself in place. Used by the OAuth full-sync path to clear
-// the local cache before re-landing the provider's current record set.
-func (s *Store) DeleteRecordsForAddressbook(addressbookID string) error {
-	if addressbookID == "" {
-		return nil
-	}
-	if _, err := s.db.Exec(`
-		DELETE FROM contact_records
-		WHERE id IN (SELECT record_id FROM carddav_record_state WHERE addressbook_id = ?)
-	`, addressbookID); err != nil {
-		return fmt.Errorf("delete records for addressbook: %w", err)
-	}
-	return nil
-}
-
 // ============================================================================
 // Contact CRUD — Phase 2b.2.a
 //
@@ -600,7 +582,7 @@ func (s *Store) DeleteRecordsForAddressbook(addressbookID string) error {
 // Two delete semantics are now distinct:
 //   - DeleteContactByHref / DeleteContactsByHrefs: delete the entire RECORD
 //     (and cascade-delete all its emails). Used by sync's delta-deletion path.
-//   - DeleteContactsForAddressbook: delete all records for an addressbook.
+//   - ReplaceAddressbookRecords: delete the records the server no longer has.
 // ============================================================================
 
 // execQueryer is satisfied by both *sql.DB and *sql.Tx; lets upsertContactTx
@@ -701,8 +683,7 @@ type RecordSyncEntry struct {
 	ETag          string
 }
 
-// UpsertRecordsBatch is the Phase 2b.2.a multi-field replacement for
-// UpsertContactsBatch. For each entry it:
+// UpsertRecordsBatch writes multi-field contact records. For each entry it:
 //
 //  1. Looks up an existing record by (addressbook_id, href) in
 //     carddav_record_state; if found, reuses that record_id (so re-sync hits
@@ -725,8 +706,66 @@ func (s *Store) UpsertRecordsBatch(entries []RecordSyncEntry) error {
 	}
 	defer func() { _ = tx.Rollback() }()
 
+	if err := s.upsertRecordsTx(tx, entries); err != nil {
+		return err
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("commit batch upsert: %w", err)
+	}
+	return nil
+}
+
+// ReplaceAddressbookRecords makes the address book hold what the server has:
+// it writes entries over the records with the same href and removes the others,
+// in one transaction. A record that stays keeps its id and send counts.
+func (s *Store) ReplaceAddressbookRecords(addressbookID string, entries []RecordSyncEntry) error {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return fmt.Errorf("begin transaction: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	if err := s.upsertRecordsTx(tx, entries); err != nil {
+		return err
+	}
+	onServer := make(map[string]bool, len(entries))
+	for _, e := range entries {
+		onServer[e.Href] = true
+	}
+	rows, err := tx.Query("SELECT record_id, href FROM carddav_record_state WHERE addressbook_id = ?", addressbookID)
+	if err != nil {
+		return fmt.Errorf("list the records of the address book: %w", err)
+	}
+	defer rows.Close()
+	var gone []string
+	for rows.Next() {
+		var id, href string
+		if err := rows.Scan(&id, &href); err != nil {
+			return fmt.Errorf("read a record of the address book: %w", err)
+		}
+		if !onServer[href] {
+			gone = append(gone, id)
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return fmt.Errorf("list the records of the address book: %w", err)
+	}
+	for _, id := range gone {
+		if _, err := tx.Exec("DELETE FROM contact_records WHERE id = ?", id); err != nil {
+			return fmt.Errorf("delete a record the server no longer has: %w", err)
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("commit the address book: %w", err)
+	}
+	return nil
+}
+
+// upsertRecordsTx skips a record that cannot be written, and fails when none can.
+func (s *Store) upsertRecordsTx(tx *sql.Tx, entries []RecordSyncEntry) error {
 	now := time.Now()
 	inserted := 0
+	var lastErr error
 	for _, e := range entries {
 		if e.Record == nil {
 			continue
@@ -750,6 +789,7 @@ func (s *Store) UpsertRecordsBatch(entries []RecordSyncEntry) error {
 			}
 		case err != nil:
 			s.log.Warn().Err(err).Str("href", e.Href).Msg("Failed to look up existing record")
+			lastErr = err
 			continue
 		default:
 			e.Record.ID = existingID
@@ -760,6 +800,7 @@ func (s *Store) UpsertRecordsBatch(entries []RecordSyncEntry) error {
 
 		if err := contact.UpsertRecordTx(tx, e.Record); err != nil {
 			s.log.Warn().Err(err).Str("href", e.Href).Msg("Failed to upsert record in batch")
+			lastErr = err
 			continue
 		}
 
@@ -773,13 +814,13 @@ func (s *Store) UpsertRecordsBatch(entries []RecordSyncEntry) error {
 				synced_at = excluded.synced_at
 		`, e.Record.ID, e.AddressbookID, e.Href, e.ETag, now); err != nil {
 			s.log.Warn().Err(err).Str("href", e.Href).Msg("Failed to upsert carddav_record_state")
+			lastErr = err
 			continue
 		}
 		inserted++
 	}
-
-	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("commit batch upsert: %w", err)
+	if inserted == 0 && lastErr != nil {
+		return fmt.Errorf("none of %d records could be written: %w", len(entries), lastErr)
 	}
 	s.log.Debug().Int("inserted", inserted).Int("total", len(entries)).Msg("Batch record upsert complete")
 	return nil
@@ -1148,17 +1189,6 @@ func ParsedRecordToContactRecord(p *ParsedRecord, recordID, addressbookID string
 		})
 	}
 	return rec
-}
-
-// DeleteContactsForAddressbook deletes all CardDAV contact records belonging to
-// an addressbook. Cascades to contact_emails and carddav_record_state via FK.
-func (s *Store) DeleteContactsForAddressbook(addressbookID string) error {
-	_, err := s.db.Exec(`
-		DELETE FROM contact_records
-		WHERE source = 'carddav'
-		  AND id IN (SELECT record_id FROM carddav_record_state WHERE addressbook_id = ?)
-	`, addressbookID)
-	return err
 }
 
 // DeleteContactByHref deletes a CardDAV contact (entire record) by its href.

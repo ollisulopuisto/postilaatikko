@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Contacts synced from Google, Microsoft or a CardDAV server stay when a full sync cannot be stored. The address book was emptied first, and stayed empty if writing failed.
+- A full contact sync no longer forgets how often you have written to someone, so the address suggestions keep their order.
 - A mail marked for encryption or a signature goes out with it or not at all. If the key or certificate was missing or had expired, the mail was sent without the protection, and nothing said so. A key that belongs to one sender address only was treated as missing too; it is now used. This concerns mail that this computer sends itself; with a remote helper, such mail was already refused.
 - Messages that were in English in every language are now in Finnish too: undoing, searching the mail server, saving a search as a folder, and the settings for Google and Microsoft credentials.
 - The calendar and the contacts call the app Postilaatikko in every language. They still used the name of the app it is based on.

@@ -316,48 +316,48 @@ func (s *Syncer) getOrCreateOAuthAddressbook(source *Source) (*Addressbook, erro
 // valid record (this is what makes phone-only contacts land instead of being
 // dropped). Change detection keys on (addressbook_id, href=RemoteID).
 func (s *Syncer) storeOAuthContactsDelta(ab *Addressbook, result *contact.SyncResult) error {
-	switch {
-	case result.IsFullSync:
-		// Full sync: clear all existing records for this addressbook first.
-		if err := retryDBOperation(func() error {
-			return s.store.DeleteRecordsForAddressbook(ab.ID)
-		}, 5, 100*time.Millisecond, s.log); err != nil {
-			s.log.Warn().Err(err).Msg("Failed to clear existing records after retries")
+	entries := make([]RecordSyncEntry, 0, len(result.Records))
+	for _, sr := range result.Records {
+		if sr.Record == nil {
+			continue
 		}
-	case len(result.DeletedIDs) > 0:
-		// Incremental sync: delete the records the provider reported removed.
-		s.log.Debug().Int("count", len(result.DeletedIDs)).Msg("Deleting removed OAuth contacts")
-		if err := retryDBOperation(func() error {
-			return s.store.DeleteContactsByHrefs(ab.ID, result.DeletedIDs)
-		}, 5, 100*time.Millisecond, s.log); err != nil {
-			s.log.Warn().Err(err).Msg("Failed to delete removed records after retries")
-		}
+		entries = append(entries, RecordSyncEntry{
+			Record:        sr.Record,
+			AddressbookID: ab.ID,
+			Href:          sr.RemoteID, // provider id doubles as href for change detection
+			ETag:          sr.ETag,
+		})
 	}
-
-	if len(result.Records) > 0 {
-		entries := make([]RecordSyncEntry, 0, len(result.Records))
-		for _, sr := range result.Records {
-			if sr.Record == nil {
-				continue
-			}
-			entries = append(entries, RecordSyncEntry{
-				Record:        sr.Record,
-				AddressbookID: ab.ID,
-				Href:          sr.RemoteID, // provider id doubles as href for change detection
-				ETag:          sr.ETag,
-			})
-		}
-		if err := retryDBOperation(func() error {
-			return s.store.UpsertRecordsBatch(entries)
-		}, 5, 100*time.Millisecond, s.log); err != nil {
-			return fmt.Errorf("failed to batch upsert records: %w", err)
-		}
+	if result.IsFullSync {
+		return s.replaceRecords(ab, entries, result.NextSyncToken)
 	}
+	return s.applyChanges(ab, entries, result.DeletedIDs, result.NextSyncToken)
+}
 
-	// Store the sync token for future incremental syncs
-	s.store.UpdateAddressbookSyncToken(ab.ID, result.NextSyncToken)
+// replaceRecords stores a full sync. The marker for the next sync moves only
+// when the records are in place: after that the server sends just the changes.
+func (s *Syncer) replaceRecords(ab *Addressbook, entries []RecordSyncEntry, nextToken string) error {
+	if err := retryDBOperation(func() error {
+		return s.store.ReplaceAddressbookRecords(ab.ID, entries)
+	}, 5, 100*time.Millisecond, s.log); err != nil {
+		return fmt.Errorf("failed to store the contacts: %w", err)
+	}
+	return s.store.UpdateAddressbookSyncToken(ab.ID, nextToken)
+}
 
-	return nil
+// applyChanges stores what changed since the last sync.
+func (s *Syncer) applyChanges(ab *Addressbook, changed []RecordSyncEntry, deleted []string, nextToken string) error {
+	if err := retryDBOperation(func() error {
+		return s.store.DeleteContactsByHrefs(ab.ID, deleted)
+	}, 5, 100*time.Millisecond, s.log); err != nil {
+		return fmt.Errorf("failed to delete contacts: %w", err)
+	}
+	if err := retryDBOperation(func() error {
+		return s.store.UpsertRecordsBatch(changed)
+	}, 5, 100*time.Millisecond, s.log); err != nil {
+		return fmt.Errorf("failed to store the changed contacts: %w", err)
+	}
+	return s.store.UpdateAddressbookSyncToken(ab.ID, nextToken)
 }
 
 // syncAddressbook syncs a single addressbook
@@ -389,31 +389,9 @@ func (s *Syncer) syncAddressbookIncremental(client *Client, ab *Addressbook) err
 		return err
 	}
 
-	// Process deleted contacts
-	if len(result.Deleted) > 0 {
-		s.log.Debug().Int("count", len(result.Deleted)).Msg("Processing deleted contacts")
-		deleteErr := retryDBOperation(func() error {
-			return s.store.DeleteContactsByHrefs(ab.ID, result.Deleted)
-		}, 5, 100*time.Millisecond, s.log)
-		if deleteErr != nil {
-			s.log.Warn().Err(deleteErr).Msg("Failed to delete contacts after retries")
-		}
+	if err := s.applyChanges(ab, buildRecordSyncEntries(ab.ID, result.Updated), result.Deleted, result.SyncToken); err != nil {
+		return err
 	}
-
-	// Process updated/new records (multi-field).
-	if len(result.Updated) > 0 {
-		s.log.Debug().Int("count", len(result.Updated)).Msg("Processing updated records")
-		entries := buildRecordSyncEntries(ab.ID, result.Updated)
-		upsertErr := retryDBOperation(func() error {
-			return s.store.UpsertRecordsBatch(entries)
-		}, 5, 100*time.Millisecond, s.log)
-		if upsertErr != nil {
-			return fmt.Errorf("failed to upsert records: %w", upsertErr)
-		}
-	}
-
-	// Update sync token
-	s.store.UpdateAddressbookSyncToken(ab.ID, result.SyncToken)
 
 	s.log.Info().
 		Str("addressbook", ab.Name).
@@ -508,27 +486,9 @@ func (s *Syncer) syncAddressbookFull(client *Client, ab *Addressbook) error {
 		return s.syncAddressbookLegacy(client, ab)
 	}
 
-	// Delete all existing contacts and replace with synced ones
-	deleteErr := retryDBOperation(func() error {
-		return s.store.DeleteContactsForAddressbook(ab.ID)
-	}, 5, 100*time.Millisecond, s.log)
-	if deleteErr != nil {
-		s.log.Warn().Err(deleteErr).Msg("Failed to delete existing contacts after retries")
+	if err := s.replaceRecords(ab, buildRecordSyncEntries(ab.ID, result.Updated), result.SyncToken); err != nil {
+		return err
 	}
-
-	// Insert all records (multi-field).
-	if len(result.Updated) > 0 {
-		entries := buildRecordSyncEntries(ab.ID, result.Updated)
-		upsertErr := retryDBOperation(func() error {
-			return s.store.UpsertRecordsBatch(entries)
-		}, 5, 100*time.Millisecond, s.log)
-		if upsertErr != nil {
-			s.log.Warn().Err(upsertErr).Msg("Failed to batch upsert records after retries")
-		}
-	}
-
-	// Store the sync token for future incremental syncs
-	s.store.UpdateAddressbookSyncToken(ab.ID, result.SyncToken)
 
 	s.log.Info().Str("addressbook", ab.Name).Int("records", len(result.Updated)).Msg("Full sync completed")
 	return nil
@@ -552,27 +512,11 @@ func (s *Syncer) syncAddressbookLegacy(client *Client, ab *Addressbook) error {
 
 	s.log.Debug().Int("count", len(parsedContacts)).Str("addressbook", ab.Name).Msg("Fetched contacts")
 
-	// Delete all existing contacts and re-add
-	deleteErr := retryDBOperation(func() error {
-		return s.store.DeleteContactsForAddressbook(ab.ID)
-	}, 5, 100*time.Millisecond, s.log)
-	if deleteErr != nil {
-		s.log.Warn().Err(deleteErr).Msg("Failed to delete existing contacts after retries")
-	}
-
-	// Convert to RecordSyncEntry for the multi-field upsert.
+	// This way of syncing has no marker, so the next one is a full sync too.
 	entries := buildRecordSyncEntries(ab.ID, parsedContacts)
-
-	// Batch insert all records.
-	upsertErr := retryDBOperation(func() error {
-		return s.store.UpsertRecordsBatch(entries)
-	}, 5, 100*time.Millisecond, s.log)
-	if upsertErr != nil {
-		s.log.Warn().Err(upsertErr).Msg("Failed to batch upsert records after retries")
+	if err := s.replaceRecords(ab, entries, ""); err != nil {
+		return err
 	}
-
-	// No sync token available with legacy method
-	s.store.UpdateAddressbookSyncToken(ab.ID, "")
 
 	s.log.Info().Str("addressbook", ab.Name).Int("records", len(entries)).Msg("Legacy sync completed")
 	return nil
