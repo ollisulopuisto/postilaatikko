@@ -80,7 +80,7 @@
       "namePlaceholder": "esim. Henkilökohtainen Nextcloud",
       "urlLabel": "Palvelimen URL-osoite",
       "urlPlaceholder": "https://cloud.example.com/remote.php/dav",
-      "urlHelp": "Anna perus-URL tai kalenterin täysi URL-osoite. Aerion kokeilee yleisiä polkuja.",
+      "urlHelp": "Anna perus-URL tai kalenterin täysi URL-osoite. Postilaatikko kokeilee yleisiä polkuja.",
       "usernameLabel": "Käyttäjätunnus",
       "passwordLabel": "Salasana",
       "authMethod": "Todennus",
@@ -110,7 +110,7 @@
       "providerLabelMicrosoft": "Outlook",
       "organizerEmailLabel": "Järjestäjän sähköposti",
       "organizerEmailPlaceholder": "you@example.com",
-      "organizerEmailPrompt": "Palvelimesi ei julkaissut kalenterikäyttäjän osoitetta. Anna sähköpostiosoite, jota Aerionin tulee käyttää kokouksen järjestäjänä tämän lähteen tapahtumissa.",
+      "organizerEmailPrompt": "Palvelimesi ei julkaissut kalenterikäyttäjän osoitetta. Anna sähköpostiosoite, jota Postilaatikon tulee käyttää kokouksen järjestäjänä tämän lähteen tapahtumissa.",
       "organizerEmailHelp": "Tämä osoite näkyy ORGANIZER-kentässä täällä luomissasi tapahtumissa.",
       "organizerEmailInvalid": "Anna kelvollinen sähköpostiosoite."
     },
@@ -182,7 +182,7 @@
       "providerDefaultsLabel": "Tilikohtaiset oletukset",
       "noDefaultsHint": "Lisää kalenteri asettaaksesi oletukset.",
       "oauthSection": "OAuth-tunnistetiedot (lisäasetukset)",
-      "oauthHelp": "Valitse tämän laajennuksen käyttämä Google- tai Microsoft-OAuth-asiakasohjelma. Oletusasetus (Googlelle Aerion testing, Microsoftille Aerion - Microsoft) sopii useimmille käyttäjille.",
+      "oauthHelp": "Valitse tämän laajennuksen käyttämä Google- tai Microsoft-OAuth-asiakasohjelma. Oletusasetus sopii useimmille käyttäjille.",
       "oauthGoogleLabel": "Google",
       "oauthMicrosoftLabel": "Microsoft",
       "intervalMinutes": "{n} minuuttia",
@@ -242,7 +242,7 @@
       "renameTitle": "Nimeä lähde uudelleen",
       "renameToastSuccess": "Uudelleennimetty: ”{name}”",
       "timezoneSection": "Näytettävä aikavyöhyke",
-      "timezoneHelp": "Valitse aikavyöhyke, jota Aerion käyttää tapahtuma-aikojen näyttämiseen. Automaattinen tunnistus käyttää järjestelmän aikavyöhykettä."
+      "timezoneHelp": "Valitse aikavyöhyke, jota Postilaatikko käyttää tapahtuma-aikojen näyttämiseen. Automaattinen tunnistus käyttää järjestelmän aikavyöhykettä."
     },
     "localCalendar": {
       "title": "Lisää paikallinen kalenteri",

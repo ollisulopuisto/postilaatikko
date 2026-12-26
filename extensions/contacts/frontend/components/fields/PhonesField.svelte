@@ -23,7 +23,7 @@
   const atMax = $derived(
     constraint.kind === 'max' && phones.length >= constraint.max,
   )
-  const maxReason = $derived(constraint.kind === 'max' ? constraint.reason : '')
+  const maxReason = $derived(constraint.kind === 'max' ? $_(constraint.reason) : '')
 
   // Phones whose type matches a maxByType constraint and exceed the cap.
   // Index-keyed; used to render the inline warning badge.
@@ -42,7 +42,7 @@
     })
     return result
   })
-  const overByTypeReason = $derived(constraint.kind === 'maxByType' ? constraint.reason : '')
+  const overByTypeReason = $derived(constraint.kind === 'maxByType' ? $_(constraint.reason) : '')
 
   function add() {
     phones = [...phones, { number: '', type: '', isPrimary: phones.length === 0 }]

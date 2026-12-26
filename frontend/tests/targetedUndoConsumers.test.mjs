@@ -191,7 +191,7 @@ for (const [owner, source, setName] of [
     assert.deepEqual(harness.undoCalls, ['token-A'])
     assert.equal(harness.replacements[0].id, 'toast-A')
     assert.deepEqual(harness.replacements[0].patch.actions, [])
-    assert.equal(harness.replacements[0].patch.message, 'Undoing...')
+    assert.equal(harness.replacements[0].patch.message, 'toast.undoing')
 
     harness.resolve()
     await first

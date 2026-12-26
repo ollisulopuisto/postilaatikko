@@ -122,11 +122,11 @@
     try {
       await SetOAuthCredsChoice(configID, next)
       const labelText = choices?.choices.find(c => c.id === next)?.label ?? next
-      toasts.success(`${label} is now using ${labelText}`)
+      toasts.success($_('oauthCreds.nowUsing', { values: { label, choice: labelText } }))
       await refresh()
     } catch (err) {
       console.error('Failed to switch OAuth choice:', err)
-      toasts.error(`Failed to switch credentials: ${(err as Error)?.message ?? err}`)
+      toasts.error($_('oauthCreds.switchFailed', { values: { error: (err as Error)?.message ?? String(err) } }))
       await refresh()
     }
   }
@@ -146,11 +146,11 @@
     }
 
     if (!id) {
-      toasts.error('Client ID is required')
+      toasts.error($_('oauthCreds.clientIdRequired'))
       return
     }
     if (secretRequired && !secret) {
-      toasts.error('Client Secret is required')
+      toasts.error($_('oauthCreds.clientSecretRequired'))
       return
     }
     saving = true
@@ -164,13 +164,13 @@
       } catch (err) {
         console.warn('Failed to record active choice after Custom save:', err)
       }
-      toasts.success(`${label} credentials saved`)
+      toasts.success($_('oauthCreds.saved', { values: { label } }))
       clientID = ''
       clientSecret = ''
       await refresh()
     } catch (err) {
       console.error('Failed to save OAuth creds:', err)
-      toasts.error('Failed to save credentials')
+      toasts.error($_('oauthCreds.saveFailed'))
     } finally {
       saving = false
     }
@@ -182,18 +182,18 @@
   // only path that actually wipes the user_oauth_clients row.
   async function clearSavedCustom() {
     if (!choices?.hasUserOverride) return
-    if (!confirm(`Clear your saved Custom credentials for ${label}? You'll need to re-paste them to use Custom again.`)) {
+    if (!confirm($_('oauthCreds.clearConfirm', { values: { label } }))) {
       return
     }
     try {
       await ClearOAuthCreds(configID)
-      toasts.success(`${label} saved Custom credentials cleared`)
+      toasts.success($_('oauthCreds.cleared', { values: { label } }))
       clientID = ''
       clientSecret = ''
       await refresh()
     } catch (err) {
       console.error('Failed to clear saved Custom credentials:', err)
-      toasts.error('Failed to clear saved credentials')
+      toasts.error($_('oauthCreds.clearFailed'))
     }
   }
 </script>
@@ -221,7 +221,7 @@
   </div>
 
   <div class="mt-3 flex items-center gap-2">
-    <Label class="text-xs text-muted-foreground">Client ID/Secret:</Label>
+    <Label class="text-xs text-muted-foreground">{$_('oauthCreds.clientIdOrSecret')}</Label>
     <Select.Root value={mode} onValueChange={setMode}>
       <Select.Trigger class="h-8 w-[220px] text-sm">
         <Select.Value placeholder={$_('oauthCreds.custom')}>
@@ -244,7 +244,7 @@
           id={`${configID}-client-id`}
           type="text"
           bind:value={clientID}
-          placeholder={choices?.hasUserOverride ? 'Leave empty to keep current' : 'Paste Client ID'}
+          placeholder={choices?.hasUserOverride ? $_('account.leaveEmptyToKeep') : $_('oauthCreds.pasteClientId')}
           disabled={saving}
           autocomplete="off"
         />
@@ -256,7 +256,7 @@
             id={`${configID}-client-secret`}
             type="password"
             bind:value={clientSecret}
-            placeholder={choices?.hasUserOverride ? 'Leave empty to keep current' : 'Paste Client Secret'}
+            placeholder={choices?.hasUserOverride ? $_('account.leaveEmptyToKeep') : $_('oauthCreds.pasteClientSecret')}
             disabled={saving}
             autocomplete="new-password"
           />
@@ -269,7 +269,7 @@
                it's visually separated from Save on the right. -->
           <Button size="sm" variant="outline" class="mr-auto border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive" onclick={clearSavedCustom} disabled={saving}>
             <Icon icon="lucide:trash-2" class="w-4 h-4 mr-1" />
-            Clear saved Custom credentials
+            {$_('oauthCreds.clear')}
           </Button>
         {:else}
           <!-- Keep Save right-aligned in the no-override case too. -->
@@ -279,7 +279,7 @@
           {#if saving}
             <Icon icon="lucide:loader-circle" class="w-4 h-4 mr-1 animate-spin" />
           {/if}
-          Save
+          {$_('common.save')}
         </Button>
       </div>
     </div>
@@ -289,7 +289,7 @@
          user knows their data wasn't wiped by the switch and can route
          back to it cheaply. -->
     <p class="mt-3 text-xs text-muted-foreground">
-      You also have a saved Custom override — switch to Custom to use it.
+      {$_('oauthCreds.ownSaved')}
     </p>
   {/if}
 </div>

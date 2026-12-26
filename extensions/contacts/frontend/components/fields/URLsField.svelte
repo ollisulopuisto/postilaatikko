@@ -22,7 +22,7 @@
 
   let { urls = $bindable([]), disabled = false, constraint = { kind: 'none' } }: Props = $props()
 
-  const infoMessage = $derived(constraint.kind === 'info' ? constraint.message : '')
+  const infoMessage = $derived(constraint.kind === 'info' ? $_(constraint.message) : '')
 
   function add() {
     urls = [...urls, { url: '', type: '' }]

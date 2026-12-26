@@ -265,7 +265,7 @@
                 onclick={() => runCommand(searchFallbackItem())}
               >
                 <Icon icon="lucide:search" class="w-3.5 h-3.5" />
-                <span>Search messages for "{query.trim()}"</span>
+                <span>{$_('commandPalette.searchMessagesFor', { values: { query: query.trim() } })}</span>
               </button>
             {/if}
           </div>

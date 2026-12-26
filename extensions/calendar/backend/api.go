@@ -29,7 +29,7 @@ import (
 // Probe failures (network / 4xx / parse) are reported as
 // ErrCalDAVOrganizerEmailRequired too, since the practical outcome is
 // the same: we need the user to supply an email.
-var ErrCalDAVOrganizerEmailRequired = errors.New("calendar: organizer email required (server did not publish a calendar user address — please enter the email Aerion should use as the meeting organizer)")
+var ErrCalDAVOrganizerEmailRequired = errors.New("calendar: organizer email required (server did not publish a calendar user address — please enter the email Postilaatikko should use as the meeting organizer)")
 
 // emailRegex is the minimal validator used to reject obviously-bad
 // organizer email input. The plan intentionally avoids over-engineering
@@ -453,7 +453,7 @@ func (a *API) DeleteCalendar(calendarID string) error {
 		return errors.New("calendar: source not found for calendar")
 	}
 	if src.Type != SourceTypeLocal {
-		return fmt.Errorf("calendar: only local calendars can be deleted from Aerion (source type=%q)", src.Type)
+		return fmt.Errorf("calendar: only local calendars can be deleted from Postilaatikko (source type=%q)", src.Type)
 	}
 	return a.store.DeleteCalendar(calendarID)
 }
