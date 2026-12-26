@@ -444,8 +444,6 @@ export function GetOAuthBuildStatus():Promise<app.OAuthBuildStatus>;
 
 export function GetOAuthCredsChoices(arg1:string,arg2:string):Promise<app.OAuthCredsChoices>;
 
-export function GetOAuthStatus(arg1:string):Promise<app.OAuthStatus>;
-
 export function GetOAuthWarningDisabled():Promise<boolean>;
 
 export function GetOpenReaderInTabPreference():Promise<boolean>;
@@ -989,8 +987,6 @@ export function SyncUnifiedFolder(arg1:string):Promise<void>;
 export function SyncVirtualFolder(arg1:string):Promise<void>;
 
 export function TestConnection(arg1:account.AccountConfig):Promise<app.ConnectionTestResult>;
-
-export function TestOAuthConnection(arg1:string):Promise<void>;
 
 export function TestSMTPConnection(arg1:string,arg2:number,arg3:string,arg4:string,arg5:string,arg6:string):Promise<void>;
 

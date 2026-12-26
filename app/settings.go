@@ -448,6 +448,9 @@ func (a *App) GetImageAllowlist() ([]*settings.AllowlistEntry, error) {
 
 // SendReadReceipt sends a read receipt (MDN) for the specified message
 func (a *App) SendReadReceipt(accountID, messageID string) error {
+	if err := a.requireLocalMail(); err != nil {
+		return err
+	}
 	log := logging.WithComponent("app")
 
 	// Get the message
@@ -562,6 +565,9 @@ func (a *App) SendReadReceipt(accountID, messageID string) error {
 
 // IgnoreReadReceipt marks a message's read receipt request as ignored (handled without sending)
 func (a *App) IgnoreReadReceipt(accountID, messageID string) error {
+	if err := a.requireLocalMail(); err != nil {
+		return err
+	}
 	msg, err := a.messageStore.Get(messageID)
 	if err != nil {
 		return err

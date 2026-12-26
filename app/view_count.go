@@ -25,6 +25,8 @@ type VirtualFolderOnlineCount struct {
 	Running         bool              `json:"running"`
 	Complete        bool              `json:"complete"`
 	Issues          []MailSearchIssue `json:"issues"`
+	// Unavailable: the mail is on another computer, whose helper has no such count.
+	Unavailable bool `json:"unavailable,omitempty"`
 }
 type viewCountJob struct {
 	cancel      context.CancelFunc
@@ -41,6 +43,9 @@ type viewCountJob struct {
 func (a *App) StartVirtualFolderOnlineCount(sessionID, virtualFolderID string) error {
 	if sessionID == "" || len(sessionID) > 128 {
 		return fmt.Errorf("invalid count session")
+	}
+	if a.remoteServiceMode {
+		return nil
 	}
 	vf, err := a.virtualFolderStore.Get(virtualFolderID)
 	if err != nil {
@@ -120,6 +125,9 @@ func (a *App) StartVirtualFolderOnlineCount(sessionID, virtualFolderID string) e
 
 // GetVirtualFolderOnlineCount returns an isolated snapshot of the window count job.
 func (a *App) GetVirtualFolderOnlineCount(sessionID string) (VirtualFolderOnlineCount, error) {
+	if a.remoteServiceMode {
+		return VirtualFolderOnlineCount{SessionID: sessionID, Unavailable: true}, nil
+	}
 	a.viewCountMu.Lock()
 	defer a.viewCountMu.Unlock()
 	job := a.viewCountJobs[sessionID]

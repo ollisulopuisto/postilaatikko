@@ -42,16 +42,18 @@
   })
 </script>
 
-<div class="px-3 py-1 text-xs text-muted-foreground" role="status" aria-live="polite">
-  {#if refreshing}
-    {$_('onlineCount.counting')}
-  {:else if countState?.complete}
-    {$_('onlineCount.complete', { values: { total: countState.total, unread: countState.unread } })}
-  {:else}
-    {$_('onlineCount.incomplete')}
-  {/if}
-  {#if error}<span class="text-destructive"> {error}</span>{/if}
-  {#each countState?.issues || [] as issue (issue.accountId)}
-    <span class="text-destructive"> {issue.accountName}: {issue.message}</span>
-  {/each}
-</div>
+{#if !countState?.unavailable}
+  <div class="px-3 py-1 text-xs text-muted-foreground" role="status" aria-live="polite">
+    {#if refreshing}
+      {$_('onlineCount.counting')}
+    {:else if countState?.complete}
+      {$_('onlineCount.complete', { values: { total: countState.total, unread: countState.unread } })}
+    {:else}
+      {$_('onlineCount.incomplete')}
+    {/if}
+    {#if error}<span class="text-destructive"> {error}</span>{/if}
+    {#each countState?.issues || [] as issue (issue.accountId)}
+      <span class="text-destructive"> {issue.accountName}: {issue.message}</span>
+    {/each}
+  </div>
+{/if}

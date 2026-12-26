@@ -104,6 +104,9 @@ type GmailAPIStatusInfo struct {
 // what the last call told us. It reads in-memory state only; it does not contact
 // Google.
 func (a *App) GetGmailAPIStatus(accountID string) (GmailAPIStatusInfo, error) {
+	if a.remoteServiceMode { // the helper makes the calls
+		return GmailAPIStatusInfo{Applicable: false, State: string(sync.GmailStateNotUsed)}, nil
+	}
 	acc, err := a.accountStore.Get(accountID)
 	if err != nil {
 		return GmailAPIStatusInfo{}, fmt.Errorf("failed to get account: %w", err)

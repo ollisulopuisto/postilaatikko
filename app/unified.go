@@ -262,6 +262,9 @@ func (a *App) SyncUnifiedFolder(folderType string) error {
 }
 
 func (a *App) EmptyUnifiedTrash() error {
+	if err := a.requireLocalMail(); err != nil {
+		return err
+	}
 	folders, err := a.unifiedSpecialFolders(string(folder.TypeTrash))
 	if err != nil {
 		return err

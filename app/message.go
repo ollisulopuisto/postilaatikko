@@ -731,6 +731,9 @@ type SMIMEViewResult struct {
 // ProcessSMIMEMessage decrypts and/or verifies an S/MIME message on-view.
 // Returns the plaintext body and signature status, computed fresh each time.
 func (a *App) ProcessSMIMEMessage(messageID string) (*SMIMEViewResult, error) {
+	if err := a.requireLocalCrypto(); err != nil {
+		return nil, err
+	}
 	log := logging.WithComponent("app")
 
 	// Load message metadata to get accountID and encryption flag
@@ -850,6 +853,9 @@ type PGPViewResult struct {
 // ProcessPGPMessage decrypts and/or verifies a PGP message on-view.
 // Returns the plaintext body and signature status, computed fresh each time.
 func (a *App) ProcessPGPMessage(messageID string) (*PGPViewResult, error) {
+	if err := a.requireLocalCrypto(); err != nil {
+		return nil, err
+	}
 	log := logging.WithComponent("app")
 
 	// Load message metadata to get accountID and encryption flag

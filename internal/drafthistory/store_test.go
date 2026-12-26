@@ -9,34 +9,12 @@ import (
 
 func newTestStore(t *testing.T) *Store {
 	t.Helper()
-	db, err := sql.Open("sqlite", ":memory:")
+	db, err := sql.Open("sqlite", ":memory:?_pragma=foreign_keys(ON)") // as the app opens it
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	_, err = db.Exec(`
-		CREATE TABLE draft_history_states (
-		  hash TEXT PRIMARY KEY, payload TEXT NOT NULL, byte_size INTEGER NOT NULL,
-		  created_at TEXT NOT NULL DEFAULT (datetime('now')));
-		CREATE TABLE draft_history_nodes (
-		  node_id TEXT PRIMARY KEY, draft_key TEXT NOT NULL,
-		  parent_id TEXT REFERENCES draft_history_nodes(node_id),
-		  preferred_child_id TEXT, label TEXT NOT NULL DEFAULT '',
-		  state_hash TEXT NOT NULL REFERENCES draft_history_states(hash),
-		  created_at TEXT NOT NULL DEFAULT (datetime('now')));
-		CREATE TABLE draft_history_heads (
-		  draft_key TEXT PRIMARY KEY,
-		  current_node_id TEXT NOT NULL REFERENCES draft_history_nodes(node_id));
-		CREATE TABLE draft_attachment_blobs (
-		  hash TEXT PRIMARY KEY, name TEXT NOT NULL DEFAULT '',
-		  mime TEXT NOT NULL DEFAULT '', size INTEGER NOT NULL DEFAULT 0,
-		  content BLOB NOT NULL,
-		  created_at TEXT NOT NULL DEFAULT (datetime('now')));
-		CREATE TABLE draft_history_node_blobs (
-		  node_id TEXT NOT NULL REFERENCES draft_history_nodes(node_id) ON DELETE CASCADE,
-		  blob_hash TEXT NOT NULL REFERENCES draft_attachment_blobs(hash),
-		  PRIMARY KEY (node_id, blob_hash));`)
-	if err != nil {
+	if err := CreateTables(db); err != nil {
 		t.Fatal(err)
 	}
 	return NewStore(db)

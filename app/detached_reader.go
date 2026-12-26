@@ -235,9 +235,13 @@ func (a *App) handleReaderCall(clientID string, msg ipc.Message) {
 			methods = a.mailWindowMethods()
 		}
 		if msg.Type == composerCallType {
-			result, err = readerbridge.DispatchLimit(methods, request.Operation, request.Args, composerMaxBytes)
+			result, err = answerWindowCall(request.Operation, func() (any, error) {
+				return readerbridge.DispatchLimit(methods, request.Operation, request.Args, composerMaxBytes)
+			})
 		} else {
-			result, err = readerbridge.Dispatch(methods, request.Operation, request.Args)
+			result, err = answerWindowCall(request.Operation, func() (any, error) {
+				return readerbridge.Dispatch(methods, request.Operation, request.Args)
+			})
 		}
 	}
 	reply, marshalErr := ipc.NewReply(msg, msg.Type, result)

@@ -6,12 +6,10 @@ import {
   StartOAuthFlow,
   StartCustomOAuthFlow,
   CancelOAuthFlow,
-  GetOAuthStatus,
   IsOAuthConfigured,
   GetConfiguredOAuthProviders,
   SavePendingOAuthTokens,
   ReauthorizeAccount,
-  TestOAuthConnection,
   GetAccount,
 } from '../../../wailsjs/go/app/App'
 // @ts-ignore - wailsjs runtime
@@ -29,15 +27,6 @@ export interface OAuthFlowResult {
   provider: FlowProvider
   email: string
   expiresIn: number
-}
-
-export interface OAuthStatus {
-  isOAuth: boolean
-  provider: string
-  email: string
-  expiresAt: string
-  isExpired: boolean
-  needsReauth: boolean
 }
 
 class OAuthStore {
@@ -254,13 +243,6 @@ class OAuthStore {
   }
 
   /**
-   * Get OAuth status for an account.
-   */
-  async getAccountStatus(accountId: string): Promise<OAuthStatus> {
-    return await GetOAuthStatus(accountId)
-  }
-
-  /**
    * Re-authorize an account (when tokens have expired).
    * Starts OAuth flow and waits for completion, then saves new tokens.
    */
@@ -281,13 +263,6 @@ class OAuthStore {
       }, 5 * 60 * 1000)
       this.reauthorizeWaiter = { accountId, resolve, reject, timeout }
     })
-  }
-
-  /**
-   * Test OAuth connection for an account.
-   */
-  async testConnection(accountId: string): Promise<void> {
-    await TestOAuthConnection(accountId)
   }
 
   /**

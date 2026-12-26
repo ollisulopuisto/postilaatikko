@@ -205,8 +205,7 @@ func (s *Store) Checkout(draftKey, nodeID string) error {
 	return tx.Commit()
 }
 
-// ClearDraftHistory deletes a draft's whole tree. Lifetime policy is
-// undecided; nothing calls this yet.
+// Clear deletes a draft's whole tree, after the draft is sent or discarded.
 func (s *Store) Clear(draftKey string) error {
 	tx, err := s.db.BeginTx(context.Background(), nil)
 	if err != nil {
@@ -219,10 +218,11 @@ func (s *Store) Clear(draftKey string) error {
 		`DELETE FROM draft_history_node_blobs WHERE node_id IN (SELECT node_id FROM draft_history_nodes WHERE draft_key = ?)`, draftKey); err != nil {
 		return err
 	}
-	if _, err := tx.Exec(`DELETE FROM draft_history_nodes WHERE draft_key = ?`, draftKey); err != nil {
+	// The head points at a node, so it goes first.
+	if _, err := tx.Exec(`DELETE FROM draft_history_heads WHERE draft_key = ?`, draftKey); err != nil {
 		return err
 	}
-	if _, err := tx.Exec(`DELETE FROM draft_history_heads WHERE draft_key = ?`, draftKey); err != nil {
+	if _, err := tx.Exec(`DELETE FROM draft_history_nodes WHERE draft_key = ?`, draftKey); err != nil {
 		return err
 	}
 	// States are shared by hash across nodes of potentially other drafts;

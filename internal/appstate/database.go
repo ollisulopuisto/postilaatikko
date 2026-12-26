@@ -4,6 +4,8 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+
+	"github.com/ollisulopuisto/postilaatikko/internal/drafthistory"
 )
 
 const (
@@ -92,7 +94,8 @@ func InitializeDeviceDatabaseSchema(deviceDB *sql.DB) error {
 	`); err != nil {
 		return fmt.Errorf("create device database migration table: %w", err)
 	}
-	return nil
+	// Used when the mail is on another computer: the steps of a draft written here.
+	return drafthistory.CreateTables(deviceDB)
 }
 
 // ImportLegacyDeviceDatabase copies device-owned rows from the legacy mailbox

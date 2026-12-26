@@ -55,18 +55,25 @@ func (a *App) GetSearchCount(accountID, folderID, query, filter string) (int, er
 
 // GetFTSIndexStatus returns the indexing status for a specific folder
 func (a *App) GetFTSIndexStatus(folderID string) (*message.FTSIndexStatus, error) {
+	if a.remoteServiceMode {
+		// The helper keeps the index, and does not tell how far it is.
+		return &message.FTSIndexStatus{FolderID: folderID, IsComplete: true}, nil
+	}
 	return a.ftsIndexer.GetIndexStatus(folderID)
 }
 
 // IsFTSIndexing returns true if any folder is currently being indexed
 func (a *App) IsFTSIndexing() bool {
-	return a.ftsIndexer.IsAnyIndexing()
+	return a.ftsIndexer != nil && a.ftsIndexer.IsAnyIndexing()
 }
 
 // IMAPSearchFolder performs a server-side IMAP SEARCH query on a specific folder.
 // Returns results with local message data where available, envelope data for non-local messages.
 // When limit > 0, only the newest `limit` results are returned but totalCount reflects all matches.
 func (a *App) IMAPSearchFolder(accountID, folderID, query string, limit int) (*sync.IMAPSearchResponse, error) {
+	if err := a.requireLocalMail(); err != nil {
+		return nil, err
+	}
 	ctx, cancel := context.WithTimeout(a.ctx, 60*time.Second)
 	defer cancel()
 	return a.searchFolderOnServer(ctx, accountID, folderID, query, limit)
@@ -108,6 +115,9 @@ func (a *App) searchFolderOnServer(ctx context.Context, accountID, folderID, que
 // server. This is the fallback for unified search when a message is outside
 // the locally synced/indexed date range.
 func (a *App) IMAPSearchUnifiedInbox(query string, limit int) (*sync.IMAPSearchResponse, error) {
+	if err := a.requireLocalMail(); err != nil {
+		return nil, err
+	}
 	ctx, cancel := context.WithTimeout(a.ctx, 60*time.Second)
 	defer cancel()
 	log := logging.WithComponent("app.search")
@@ -155,6 +165,9 @@ func (a *App) IMAPSearchUnifiedInbox(query string, limit int) (*sync.IMAPSearchR
 // FetchServerMessage fetches a full message by UID from the IMAP server, saves it locally,
 // and returns it. Used when interacting with non-local server search results.
 func (a *App) FetchServerMessage(accountID, folderID string, uid int) (*message.Message, error) {
+	if err := a.requireLocalMail(); err != nil {
+		return nil, err
+	}
 	ctx, cancel := context.WithTimeout(a.ctx, 30*time.Second)
 	defer cancel()
 	return a.syncEngine.FetchServerMessage(ctx, accountID, folderID, uint32(uid))
