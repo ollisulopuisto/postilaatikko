@@ -8,6 +8,8 @@ Go compile/test jobs create a disposable `frontend/dist/index.html` fixture sole
 
 Compared with the previous full PR workflow, npm installations fall from three to one, frontend builds from two to one, and GTK/Go setup from two to one. Docs-only PRs use two short status jobs. New commits cancel superseded PR runs. These are reductions in repeated work, not measured billing or wall-clock savings; the newly enabled full frontend regression suite also takes time. The initial selector job adds one short dependency before language jobs. npm download and Go build/module caches remain enabled. Main macOS builds skip documentation-only pushes, cancel older automatic builds and cache the pinned native Wails CLI.
 
+Tests that need a Mac are not part of CI. They run in **macOS tests** (`macos-tests.yml`): on a push to main that changes the native menu or the Go modules, every night, before a draft DMG, and on demand. The server's helper is published when CI on main is green, and a Mac machine can take hours to come free. A failure there does not turn CI red, so look at that workflow's own result.
+
 ## Tagged releases: macOS and other platforms
 
 Pushing a `v*` tag starts two release workflows. **Release for macOS** builds arm64 and Intel DMGs on native runners and publishes each architecture as soon as it finishes. The Apple Silicon DMG does not wait for the Intel Mac runner. Each DMG contains `Postilaatikko.app` and an `/Applications` shortcut; the corresponding ZIP is published alongside it.

@@ -19,6 +19,7 @@
 - Built with Go 1.26.12, which fixes five known weaknesses in how Go handles network traffic.
 - The Contacts extension now says that Google contacts are read-only. They have been since September; its description claimed that you can edit them.
 - Work taken from other projects is now listed in docs/CREDITS.md.
+- For whoever runs the edge channel: a new helper build no longer waits for a free Mac at GitHub, which could take hours. The Mac menu tests run on their own: when the menu or the Go modules change, every night and before a draft DMG.
 - Mac: the download is about half the size (31 MB is now about 17 MB on Apple silicon), so updates arrive faster too. The app now contains the helper instead of a second copy of the same code. A helper that is already installed keeps working. If you use a copy of `postilaatikko-helper` taken out of the app, use the one inside the app instead.
 - Read receipts and unsubscribe mails go to one address only, also when the address in the mail is written in an unusual way.
 - Answering or forwarding a mail does not load pictures from the internet that its tables or colours point to, and the quoted mail cannot be drawn over the rest of the window.
