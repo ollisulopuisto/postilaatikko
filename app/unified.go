@@ -262,7 +262,7 @@ func (a *App) SyncUnifiedFolder(folderType string) error {
 // EmptyUnifiedTrash empties the Trash of every account in use. A failure in one
 // does not keep the others from it.
 func (a *App) EmptyUnifiedTrash() error {
-	folders, err := a.trashFolders()
+	folders, err := a.foldersOfType(folder.TypeTrash)
 	if err != nil {
 		return err
 	}
@@ -273,12 +273,13 @@ func (a *App) EmptyUnifiedTrash() error {
 	return errors.Join(faults...)
 }
 
-func (a *App) trashFolders() ([]*folder.Folder, error) {
+// foldersOfType finds the folder that each account in use has for a purpose.
+func (a *App) foldersOfType(folderType folder.Type) ([]*folder.Folder, error) {
 	accounts, err := a.GetAccounts()
 	if err != nil {
 		return nil, err
 	}
-	trash := []*folder.Folder{}
+	found := []*folder.Folder{}
 	for _, acc := range accounts {
 		if !acc.Enabled {
 			continue
@@ -287,11 +288,11 @@ func (a *App) trashFolders() ([]*folder.Folder, error) {
 		if err != nil {
 			return nil, err
 		}
-		if f := specialFolder(acc, folders, folder.TypeTrash); f != nil {
-			trash = append(trash, f)
+		if f := specialFolder(acc, folders, folderType); f != nil {
+			found = append(found, f)
 		}
 	}
-	return trash, nil
+	return found, nil
 }
 
 // replyLaterViewFilter keeps queue membership applied when quick filters or

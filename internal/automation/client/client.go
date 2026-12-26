@@ -26,6 +26,7 @@ import (
 	"github.com/ollisulopuisto/postilaatikko/internal/replylater"
 	"github.com/ollisulopuisto/postilaatikko/internal/replyreminder"
 	"github.com/ollisulopuisto/postilaatikko/internal/smtp"
+	"github.com/ollisulopuisto/postilaatikko/internal/sync"
 	"github.com/ollisulopuisto/postilaatikko/internal/triage"
 	"github.com/ollisulopuisto/postilaatikko/internal/views"
 	"github.com/ollisulopuisto/postilaatikko/internal/virtualfolder"
@@ -481,6 +482,37 @@ func (c *Client) SyncFolders(ctx context.Context, accountID string) error {
 func (c *Client) SyncMail(ctx context.Context, accountID string) error {
 	_, err := c.doRequest(ctx, http.MethodPost, "/v1/folders/sync", v1.FolderSyncRequest{AccountID: accountID, Mail: true}, "")
 	return err
+}
+
+// SearchMailServer has the helper search a folder on its mail server.
+func (c *Client) SearchMailServer(ctx context.Context, req v1.ServerSearchRequest) (*sync.IMAPSearchResponse, error) {
+	data, err := c.doRequest(ctx, http.MethodPost, "/v1/messages/server-search", req, "")
+	if err != nil {
+		return nil, err
+	}
+	var response v1.Response[*sync.IMAPSearchResponse]
+	if err := json.Unmarshal(data, &response); err != nil {
+		return nil, err
+	}
+	if response.Data == nil {
+		return nil, errors.New("the helper answered the search without results")
+	}
+	return response.Data, nil
+}
+
+// FetchFromMailServer has the helper download a message that a search on the
+// mail server found. The answer is without its text.
+func (c *Client) FetchFromMailServer(ctx context.Context, req v1.ServerMessageRequest) (*message.Message, error) {
+	data, err := c.doRequest(ctx, http.MethodPost, "/v1/messages/server-fetch", req, "")
+	if err != nil {
+		return nil, err
+	}
+	var response v1.Response[message.Message]
+	if err := json.Unmarshal(data, &response); err != nil {
+		return nil, err
+	}
+	c.clean(&response.Data.BodyHTML)
+	return &response.Data, nil
 }
 
 // DeleteForGood has the helper delete mail for good, on the mail server too.

@@ -7,13 +7,14 @@ import (
 	"sort"
 	"time"
 
+	automationclient "github.com/ollisulopuisto/postilaatikko/internal/automation/client"
+	v1 "github.com/ollisulopuisto/postilaatikko/internal/automation/v1"
 	"github.com/ollisulopuisto/postilaatikko/internal/folder"
 	"github.com/ollisulopuisto/postilaatikko/internal/gmail"
 	"github.com/ollisulopuisto/postilaatikko/internal/logging"
 	"github.com/ollisulopuisto/postilaatikko/internal/message"
 	"github.com/ollisulopuisto/postilaatikko/internal/sync"
 	"github.com/ollisulopuisto/postilaatikko/internal/views"
-	wailsRuntime "github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
 // ============================================================================
@@ -67,89 +68,67 @@ func (a *App) IsFTSIndexing() bool {
 	return a.ftsIndexer != nil && a.ftsIndexer.IsAnyIndexing()
 }
 
-// IMAPSearchFolder performs a server-side IMAP SEARCH query on a specific folder.
+// IMAPSearchFolder searches one folder on the mail server.
 // Returns results with local message data where available, envelope data for non-local messages.
 // When limit > 0, only the newest `limit` results are returned but totalCount reflects all matches.
 func (a *App) IMAPSearchFolder(accountID, folderID, query string, limit int) (*sync.IMAPSearchResponse, error) {
-	if err := a.requireLocalMail(); err != nil {
-		return nil, err
-	}
-	ctx, cancel := context.WithTimeout(a.ctx, 60*time.Second)
+	ctx, cancel := context.WithTimeout(a.accountContext(), 60*time.Second)
 	defer cancel()
 	return a.searchFolderOnServer(ctx, accountID, folderID, query, limit)
 }
 
-// searchFolderOnServer searches a folder on the mail server. Gmail accounts use
-// the Gmail API (Gmail query syntax) when it is available; every other account,
-// and any Gmail failure except a rejected login, uses IMAP SEARCH.
+// searchFolderOnServer asks the mail server, or has the helper ask it when the
+// mail is there. A refused sign-in is told to the user.
 func (a *App) searchFolderOnServer(ctx context.Context, accountID, folderID, query string, limit int) (*sync.IMAPSearchResponse, error) {
-	log := logging.WithComponent("app.search")
-
-	result, err := a.syncEngine.GmailSearch(ctx, accountID, folderID, query, limit)
-	if err == nil {
-		return result, nil
+	var found *sync.IMAPSearchResponse
+	var err error
+	signIn := false
+	if a.remoteServiceMode {
+		var client *automationclient.Client
+		if client, err = a.mailboxService.getClient(); err != nil {
+			return nil, err
+		}
+		found, err = client.WithTimeout(mailboxMutationTimeout).SearchMailServer(ctx, v1.ServerSearchRequest{AccountID: accountID, FolderID: folderID, Query: query, Limit: limit})
+		fault := (*automationclient.APIError)(nil)
+		signIn = errors.As(err, &fault) && fault.Fault.Code == v1.CodeCredentialRepairRequired
+	} else {
+		found, err = a.syncEngine.SearchServer(ctx, accountID, folderID, query, limit)
+		signIn = errors.Is(err, gmail.ErrReauthRequired) || errors.Is(err, gmail.ErrInsufficientScope)
 	}
-	if ctx.Err() != nil {
-		return nil, ctx.Err()
+	if signIn {
+		a.emitRuntimeEvent("oauth:reauth-required", map[string]string{"accountId": accountID, "provider": "google", "error": err.Error()})
 	}
-	if errors.Is(err, gmail.ErrReauthRequired) || errors.Is(err, gmail.ErrInsufficientScope) {
-		// IMAP uses the same token and would fail too; ask for re-authorization.
-		wailsRuntime.EventsEmit(a.ctx, "oauth:reauth-required", map[string]interface{}{
-			"accountId": accountID,
-			"provider":  "google",
-			"error":     err.Error(),
-		})
-		return nil, err
-	}
-	if !errors.Is(err, gmail.ErrNotCapable) {
-		log.Warn().Err(err).Str("accountID", accountID).Msg("Gmail API search failed; reporting account error")
-	}
-	if !errors.Is(err, gmail.ErrNotCapable) {
-		return nil, err
-	}
-
-	return a.syncEngine.IMAPSearch(ctx, accountID, folderID, query, limit)
+	return found, err
 }
 
 // IMAPSearchUnifiedInbox searches the Inbox of every enabled account on its
 // server. This is the fallback for unified search when a message is outside
 // the locally synced/indexed date range.
 func (a *App) IMAPSearchUnifiedInbox(query string, limit int) (*sync.IMAPSearchResponse, error) {
-	if err := a.requireLocalMail(); err != nil {
-		return nil, err
-	}
-	ctx, cancel := context.WithTimeout(a.ctx, 60*time.Second)
+	ctx, cancel := context.WithTimeout(a.accountContext(), 60*time.Second)
 	defer cancel()
 	log := logging.WithComponent("app.search")
 
-	accounts, err := a.accountStore.List()
+	inboxes, err := a.foldersOfType(folder.TypeInbox)
 	if err != nil {
-		return nil, fmt.Errorf("list accounts for unified IMAP search: %w", err)
+		return nil, fmt.Errorf("find the inboxes to search: %w", err)
 	}
-
 	response := &sync.IMAPSearchResponse{}
-	for _, account := range accounts {
-		if !account.Enabled {
-			continue
-		}
-
-		inbox, err := a.folderStore.GetByType(account.ID, folder.TypeInbox)
-		if err != nil {
-			return nil, fmt.Errorf("get inbox for account %s: %w", account.ID, err)
-		}
-		if inbox == nil {
-			continue
-		}
-
-		result, err := a.searchFolderOnServer(ctx, account.ID, inbox.ID, query, limit)
+	var faults []error
+	for _, inbox := range inboxes {
+		result, err := a.searchFolderOnServer(ctx, inbox.AccountID, inbox.ID, query, limit)
 		if err != nil {
 			// A single unavailable account should not hide results from the other
 			// inboxes. The normal per-folder search still reports these errors.
-			log.Warn().Err(err).Str("accountID", account.ID).Msg("Unified IMAP search skipped account")
+			log.Warn().Err(err).Str("accountID", inbox.AccountID).Msg("Unified IMAP search skipped account")
+			faults = append(faults, err)
 			continue
 		}
 		response.Results = append(response.Results, result.Results...)
 		response.TotalCount += result.TotalCount
+	}
+	if len(inboxes) > 0 && len(faults) == len(inboxes) {
+		return nil, errors.Join(faults...)
 	}
 
 	sort.Slice(response.Results, func(i, j int) bool {
@@ -165,8 +144,12 @@ func (a *App) IMAPSearchUnifiedInbox(query string, limit int) (*sync.IMAPSearchR
 // FetchServerMessage fetches a full message by UID from the IMAP server, saves it locally,
 // and returns it. Used when interacting with non-local server search results.
 func (a *App) FetchServerMessage(accountID, folderID string, uid int) (*message.Message, error) {
-	if err := a.requireLocalMail(); err != nil {
-		return nil, err
+	if a.remoteServiceMode {
+		client, err := a.mailboxService.getClient()
+		if err != nil {
+			return nil, err
+		}
+		return client.WithTimeout(mailboxMutationTimeout).FetchFromMailServer(a.accountContext(), v1.ServerMessageRequest{AccountID: accountID, FolderID: folderID, UID: uint32(uid)})
 	}
 	ctx, cancel := context.WithTimeout(a.ctx, 30*time.Second)
 	defer cancel()

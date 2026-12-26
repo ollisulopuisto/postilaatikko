@@ -36,6 +36,17 @@ func (e *Engine) SetGmailTokenSource(src GmailTokenSource) {
 	e.gmailTokens = src
 }
 
+// SearchServer searches a folder on the mail server: with the Gmail API and its
+// query syntax for the accounts that have it, with IMAP SEARCH for the others.
+// IMAP does not stand in when Gmail fails, as it would need the same sign-in.
+func (e *Engine) SearchServer(ctx context.Context, accountID, folderID, query string, limit int) (*IMAPSearchResponse, error) {
+	found, err := e.GmailSearch(ctx, accountID, folderID, query, limit)
+	if errors.Is(err, gmail.ErrNotCapable) && ctx.Err() == nil {
+		return e.IMAPSearch(ctx, accountID, folderID, query, limit)
+	}
+	return found, err
+}
+
 // GmailSearch searches a Gmail folder with Gmail's own query syntax (messages.list)
 // and returns results in the same shape as IMAPSearch. Matching messages are
 // mapped to IMAP UIDs by Message-ID header so local data and envelopes can be

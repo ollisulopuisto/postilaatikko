@@ -24,6 +24,7 @@ var readRoutes = map[string]bool{
 	"POST /v1/people/threads": true, "POST /v1/people/attachments": true,
 	"POST /v1/messages/attachments/list": true, "POST /v1/messages/attachments/read": true, "POST /v1/threads/read": true,
 	"GET /v1/messages/m1/header": true, "GET /v1/messages/m1/source": true, "POST /v1/messages/body": true,
+	"POST /v1/messages/server-search": true, "POST /v1/messages/server-fetch": true,
 	"POST /v1/actions/resolve": true, "GET /v1/undo/history": true, "GET /v1/action-events": true,
 	// Marks events as seen by this device; changes no mail.
 	"POST /v1/action-events/ack": true,

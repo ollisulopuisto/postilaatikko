@@ -844,6 +844,7 @@ func (r *SyncRuntime) MailboxReadAPIHandler() (http.Handler, error) {
 		attachmentRead:      readOperations,
 		actionTarget:        mailboxActions,
 		deleteMessages:      mailboxActions,
+		serverSearch:        readOperations,
 		actions:             mailboxActions,
 		receipts:            actionReceipts,
 		undoStore:           actionReceipts,
@@ -921,6 +922,7 @@ type mailboxRouteDeps struct {
 	attachmentRead      v1.AttachmentReadOperations
 	actionTarget        operations.MessageLookup
 	deleteMessages      v1.DeleteMessagesOperations
+	serverSearch        v1.ServerSearchOperations
 	actions             v1.ActionOperations
 	receipts            v1.ActionReceiptStore
 	undoStore           v1.ActionUndoStore
@@ -965,6 +967,7 @@ func mountMailboxV1Routes(mux v1.RouteMux, d *mailboxRouteDeps) {
 	v1.MountConversationSearchRoute(mux, d.conversationSearch, requireCap)
 	v1.MountWorkspaceBootstrapRoute(mux, d.bootstrap, requireCap)
 	v1.MountSearchRoute(mux, d.search, requireCap)
+	v1.MountServerSearchRoutes(mux, d.serverSearch, requireCap)
 	v1.MountThreadBodyRoutes(mux, d.messageRead, requireCap)
 	v1.MountPeopleRoutes(mux, d.people, requireCap)
 	v1.MountAttachmentRoutes(mux, d.messageRead, d.attachmentRead, requireCap)

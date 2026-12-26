@@ -100,7 +100,13 @@ The helper mounts provider-aware search and account-qualified thread/body reads:
 - `POST /v1/messages/body` (Requires `mail.read`; explicit fetch requires `mail.body.fetch`)
   - Request body: `{ "ref": { "accountId": "acc-1", "messageId": "msg-1" }, "mode": "fetch", "includeOriginal": true }`
   - `"includeMessage": true` adds `message`: the message's other fields as they are after the download, without its text.
-- Cached-only body reads never fetch provider content. Requesting `mode: "fetch"` is the only path that downloads an unfetched message body.
+- Cached-only body reads never fetch provider content. Only `mode: "fetch"` here and `POST /v1/messages/server-fetch` below download an unfetched message.
+- `POST /v1/messages/server-search` (requires `mail.read`)
+  - Searches one folder on its mail server, also the text of mail that the helper does not have: `{ "accountId": "acc-1", "folderId": "folder-inbox", "query": "invoice", "limit": 200 }`. Gmail accounts use Gmail's own search words. `limit` is at most 1,000, which is also the default.
+  - Each result tells whether the helper has the message (`isLocal`, `messageId`) or only its number on the server (`uid`). `totalCount` can be larger than the number of results.
+  - 409 `credential_repair_required` means that the user has to sign in to the account again. The mail server gets 25 seconds, after which the answer is 504.
+- `POST /v1/messages/server-fetch` (requires `mail.read` and `mail.body.fetch`)
+  - Has the helper download a message that such a search found: `{ "accountId": "acc-1", "folderId": "folder-inbox", "uid": 42 }`. The answer is the message without its text.
 
 ### 4. Contract routes not mounted by the helper yet
 
