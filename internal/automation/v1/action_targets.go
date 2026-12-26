@@ -2,6 +2,7 @@ package v1
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 
@@ -31,24 +32,12 @@ func MountActionTargetRoute(mux RouteMux, lookup operations.MessageLookup, requi
 			writeHeaderError(w, r, http.StatusBadRequest, CodeInvalidRequest, fmt.Sprintf("Malformed target: %v", err), false)
 			return
 		}
-		ids, err := operations.Resolve(request.Target, lookup)
+		messages, err := resolveActionTarget(request.Target, lookup)
 		if err != nil {
 			writeHeaderError(w, r, http.StatusBadRequest, CodeInvalidRequest, fmt.Sprintf("Target resolution failed: %v", err), false)
 			return
 		}
-		messages, err := lookup.GetByIDs(ids)
-		if err != nil || len(messages) != len(ids) {
-			writeHeaderError(w, r, http.StatusBadRequest, CodeInvalidRequest, "One or more target messages are no longer available", false)
-			return
-		}
-		result := ResolvedActionTarget{Messages: make([]operations.MessageRef, 0, len(messages))}
-		for _, msg := range messages {
-			if msg == nil || msg.ID == "" || msg.AccountID == "" {
-				writeHeaderError(w, r, http.StatusBadRequest, CodeInvalidRequest, "Target message has incomplete account identity", false)
-				return
-			}
-			result.Messages = append(result.Messages, operations.MessageRef{AccountID: msg.AccountID, MessageID: msg.ID})
-		}
+		result := ResolvedActionTarget{Messages: messages}
 		requestID := r.Header.Get("X-Request-Id")
 		if requestID == "" {
 			requestID = "req-unknown"
@@ -57,4 +46,26 @@ func MountActionTargetRoute(mux RouteMux, lookup operations.MessageLookup, requi
 		w.WriteHeader(http.StatusOK)
 		_ = json.NewEncoder(w).Encode(Response[ResolvedActionTarget]{Data: result, RequestID: requestID})
 	})
+}
+
+func resolveActionTarget(target operations.Target, lookup operations.MessageLookup) ([]operations.MessageRef, error) {
+	if folders, ok := lookup.(operations.FolderLookup); ok && target.Kind == operations.TargetFolder {
+		return operations.ResolveFolder(target, folders)
+	}
+	ids, err := operations.Resolve(target, lookup)
+	if err != nil {
+		return nil, err
+	}
+	messages, err := lookup.GetByIDs(ids)
+	if err != nil || len(messages) != len(ids) {
+		return nil, errors.New("one or more target messages are no longer available")
+	}
+	refs := make([]operations.MessageRef, 0, len(messages))
+	for _, msg := range messages {
+		if msg == nil || msg.ID == "" || msg.AccountID == "" {
+			return nil, errors.New("target message has incomplete account identity")
+		}
+		refs = append(refs, operations.MessageRef{AccountID: msg.AccountID, MessageID: msg.ID})
+	}
+	return refs, nil
 }

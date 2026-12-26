@@ -3,8 +3,10 @@ package app
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -94,5 +96,64 @@ func TestRemoteArchiveIsOneTrip(t *testing.T) {
 	}
 	if got := seen(); got != "/v1/actions/resolve" {
 		t.Errorf("a thread was resolved with: %s", got)
+	}
+}
+
+// Marking a whole folder asks the helper which messages it is about, and then
+// marks those, in steps that fit a request.
+func TestMarkingAFolderWhenTheMailIsElsewhere(t *testing.T) {
+	inFolder := map[bool]int{false: markFolderBatch + 1, true: 0} // unread and read ones
+	var asked operations.FolderRef
+	marked := []string{}
+	a, _ := remoteMailbox(t, func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/v1/accounts":
+			_ = json.NewEncoder(w).Encode(v1.Response[[]v1.AccountSummary]{Data: []v1.AccountSummary{{ID: "acc", Enabled: true}}})
+		case "/v1/actions/resolve":
+			var req struct{ Target operations.Target }
+			if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Target.Kind != operations.TargetFolder || req.Target.Folder == nil {
+				t.Errorf("asked about %+v (%v)", req, err)
+				return
+			}
+			asked = *req.Target.Folder
+			refs := make([]operations.MessageRef, inFolder[asked.IsRead])
+			for i := range refs {
+				refs[i] = operations.MessageRef{AccountID: "acc", MessageID: fmt.Sprint("m", i)}
+			}
+			_ = json.NewEncoder(w).Encode(v1.Response[v1.ResolvedActionTarget]{Data: v1.ResolvedActionTarget{Messages: refs}})
+		case "/v1/actions":
+			var req v1.ActionRequest
+			if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+				t.Error(err)
+			}
+			marked = append(marked, fmt.Sprintf("%s %d from %s", req.Action, len(req.Target.Messages), req.Target.Messages[0].MessageID))
+			_, _ = w.Write([]byte(`{"data":{"receipt":{"state":"sent","operationId":"op"},"affected":[]}}`))
+		default:
+			t.Errorf("request %s", r.URL)
+		}
+	})
+	a.mailboxService.credential = &desktopMailboxCredential{Token: "t"}
+	a.mailboxService.statusFunc = func(context.Context) MailboxServiceStatus {
+		return MailboxServiceStatus{Connected: true, WriteAuthorized: true}
+	}
+	changed := 0
+	a.runtimeEventEmitter = func(name string, data ...any) {
+		if name == "messages:readChanged" {
+			changed += len(data[0].(map[string]any)["messageIds"].([]string))
+		}
+	}
+	if err := a.MarkAllFolderMessagesAsRead("news"); err != nil {
+		t.Fatal(err)
+	}
+	want := []string{fmt.Sprintf("mark_read %d from m0", markFolderBatch), fmt.Sprintf("mark_read 1 from m%d", markFolderBatch)}
+	if asked != (operations.FolderRef{AccountID: "acc", FolderID: "news"}) || !slices.Equal(marked, want) || changed != markFolderBatch+1 {
+		t.Errorf("asked %+v, marked %v, windows told of %d", asked, marked, changed)
+	}
+	marked = nil
+	if err := a.MarkAllFolderMessagesAsUnread("news"); err != nil || !asked.IsRead || len(marked) != 0 {
+		t.Errorf("nothing to mark: error %v, asked %+v, marked %v", err, asked, marked)
+	}
+	if err := a.MarkAllFolderMessagesAsRead("nowhere"); err == nil {
+		t.Error("a folder that is gone was marked")
 	}
 }

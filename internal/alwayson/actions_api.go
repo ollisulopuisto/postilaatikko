@@ -187,7 +187,7 @@ func (o *mailboxActionOperations) executeActionGroup(ctx context.Context, req v1
 }
 
 func (o *mailboxActionOperations) GetByIDs(ids []string) ([]*message.Message, error) {
-	return o.runtime.messages.GetByIDs(ids)
+	return o.runtime.messages.GetHeadersByIDs(ids)
 }
 
 func (o *mailboxActionOperations) ActionAffectedRefs(ctx context.Context, ids []string) ([]v1.AffectedMessageRef, error) {
@@ -207,6 +207,18 @@ func (o *mailboxActionOperations) ActionAffectedRefs(ctx context.Context, ids []
 
 func (o *mailboxActionOperations) GetMessageIDsInThread(accountID, threadID string) ([]string, error) {
 	return o.runtime.messages.GetMessageIDsInThread(accountID, threadID)
+}
+
+// MessageIDsInFolder lists what "mark all as read" or "as unread" is about.
+func (o *mailboxActionOperations) MessageIDsInFolder(ref operations.FolderRef) ([]string, error) {
+	f, err := o.runtime.folders.Get(ref.FolderID)
+	if err != nil {
+		return nil, err
+	}
+	if f == nil || f.AccountID != ref.AccountID {
+		return nil, errors.New("the folder is not in this account")
+	}
+	return o.runtime.messages.IDsByReadState(ref.FolderID, ref.IsRead)
 }
 
 func (o *mailboxActionOperations) ArchiveMessages(ids []string) (string, error) {
@@ -364,7 +376,7 @@ func (o *mailboxActionOperations) loadActionMessages(ids []string) ([]*message.M
 	if len(ids) == 0 {
 		return nil, errors.New("at least one message is required")
 	}
-	messages, err := o.runtime.messages.GetByIDs(ids)
+	messages, err := o.runtime.messages.GetHeadersByIDs(ids) // an action changes no text
 	if err != nil {
 		return nil, err
 	}

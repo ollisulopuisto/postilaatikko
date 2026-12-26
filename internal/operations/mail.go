@@ -17,6 +17,10 @@ const (
 	TargetMessage         TargetKind = "message"
 	TargetMatchedMessages TargetKind = "matched_messages"
 	TargetThread          TargetKind = "thread"
+	// TargetFolder stands for the read or the unread messages of a folder. It
+	// can only be looked up (ResolveFolder): an action needs the messages named,
+	// so that it changes what was there when the user asked.
+	TargetFolder TargetKind = "folder"
 )
 
 // MessageRef identifies one local copy of a message. AccountID is required:
@@ -32,6 +36,13 @@ type ThreadRef struct {
 	ThreadID  string `json:"threadId"`
 }
 
+// FolderRef identifies the read or the unread messages of one account's folder.
+type FolderRef struct {
+	AccountID string `json:"accountId"`
+	FolderID  string `json:"folderId"`
+	IsRead    bool   `json:"isRead"`
+}
+
 // Target describes exactly what a surface intended to act on. A matched set
 // is the displayed subset of a thread (for example, a virtual-folder result);
 // a thread target explicitly opts into every locally known message in it.
@@ -39,11 +50,36 @@ type Target struct {
 	Kind     TargetKind   `json:"kind"`
 	Messages []MessageRef `json:"messages,omitempty"`
 	Thread   *ThreadRef   `json:"thread,omitempty"`
+	Folder   *FolderRef   `json:"folder,omitempty"`
 }
 
 type MessageLookup interface {
 	GetByIDs(ids []string) ([]*message.Message, error)
 	GetMessageIDsInThread(accountID, threadID string) ([]string, error)
+}
+
+// FolderLookup lists the read or the unread messages of an account's folder.
+type FolderLookup interface {
+	MessageIDsInFolder(ref FolderRef) ([]string, error)
+}
+
+// ResolveFolder names the messages of a folder target. There may be none.
+func ResolveFolder(target Target, lookup FolderLookup) ([]MessageRef, error) {
+	if target.Kind != TargetFolder || len(target.Messages) != 0 || target.Thread != nil {
+		return nil, errors.New("folder target cannot include other references")
+	}
+	if target.Folder == nil || strings.TrimSpace(target.Folder.AccountID) == "" || strings.TrimSpace(target.Folder.FolderID) == "" {
+		return nil, errors.New("folder target needs accountId and folderId")
+	}
+	ids, err := lookup.MessageIDsInFolder(*target.Folder)
+	if err != nil {
+		return nil, fmt.Errorf("resolve folder target: %w", err)
+	}
+	refs := make([]MessageRef, len(ids))
+	for i, id := range ids {
+		refs[i] = MessageRef{AccountID: target.Folder.AccountID, MessageID: id}
+	}
+	return refs, nil
 }
 
 // Resolve validates the requested target against the local message store and

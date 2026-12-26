@@ -5,42 +5,30 @@ import (
 	"strings"
 )
 
-// GetUnreadMessageIDsByFolder returns the IDs of all unread messages in a folder
-func (s *Store) GetUnreadMessageIDsByFolder(folderID string) ([]string, error) {
-	rows, err := s.db.Query("SELECT id FROM messages WHERE folder_id = ? AND is_read = 0", folderID)
+// IDsByReadState lists the read or the unread messages of a folder, newest
+// first. After the collapse a Gmail message is one row, and a ref puts it in
+// each of its other folders.
+func (s *Store) IDsByReadState(folderID string, isRead bool) ([]string, error) {
+	query, args := "SELECT id, date FROM messages WHERE folder_id = ? AND is_read = ?", []any{folderID, isRead}
+	if s.gmailCopiesCollapsed() {
+		query += ` UNION SELECT m.id, m.date FROM gmail_message_refs r JOIN messages m ON m.id = r.message_id
+			WHERE r.account_id = (SELECT account_id FROM folders WHERE id = ?) AND r.folder_id = ? AND m.is_read = ?`
+		args = append(args, folderID, folderID, isRead)
+	}
+	rows, err := s.db.Query("SELECT id FROM ("+query+") ORDER BY date DESC, id", args...)
 	if err != nil {
-		return nil, fmt.Errorf("failed to query unread messages: %w", err)
+		return nil, fmt.Errorf("list messages by read state: %w", err)
 	}
 	defer rows.Close()
-
-	var ids []string
+	ids := []string{}
 	for rows.Next() {
 		var id string
 		if err := rows.Scan(&id); err != nil {
-			return nil, fmt.Errorf("failed to scan message id: %w", err)
+			return nil, fmt.Errorf("list messages by read state: %w", err)
 		}
 		ids = append(ids, id)
 	}
-	return ids, nil
-}
-
-// GetReadMessageIDsByFolder returns the IDs of all read messages in a folder
-func (s *Store) GetReadMessageIDsByFolder(folderID string) ([]string, error) {
-	rows, err := s.db.Query("SELECT id FROM messages WHERE folder_id = ? AND is_read = 1", folderID)
-	if err != nil {
-		return nil, fmt.Errorf("failed to query read messages: %w", err)
-	}
-	defer rows.Close()
-
-	var ids []string
-	for rows.Next() {
-		var id string
-		if err := rows.Scan(&id); err != nil {
-			return nil, fmt.Errorf("failed to scan message id: %w", err)
-		}
-		ids = append(ids, id)
-	}
-	return ids, nil
+	return ids, rows.Err()
 }
 
 // UpdateFlags updates only the flags for a message

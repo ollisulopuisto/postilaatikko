@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/ollisulopuisto/postilaatikko/internal/gmail"
@@ -13,6 +14,7 @@ import (
 	"github.com/ollisulopuisto/postilaatikko/internal/imap"
 	"github.com/ollisulopuisto/postilaatikko/internal/logging"
 	"github.com/ollisulopuisto/postilaatikko/internal/message"
+	"github.com/ollisulopuisto/postilaatikko/internal/operations"
 )
 
 // MarkAsRead marks messages as read
@@ -22,32 +24,44 @@ func (a *App) MarkAsRead(messageIDs []string) error {
 
 // MarkAllFolderMessagesAsRead marks all unread messages in a folder as read
 func (a *App) MarkAllFolderMessagesAsRead(folderID string) error {
-	if err := a.requireLocalMail(); err != nil {
-		return err
-	}
-	ids, err := a.messageStore.GetUnreadMessageIDsByFolder(folderID)
-	if err != nil {
-		return fmt.Errorf("failed to get unread messages: %w", err)
-	}
-	if len(ids) == 0 {
-		return nil
-	}
-	return a.MarkAsRead(ids)
+	return a.markFolder(folderID, true)
 }
 
 // MarkAllFolderMessagesAsUnread marks all read messages in a folder as unread
 func (a *App) MarkAllFolderMessagesAsUnread(folderID string) error {
-	if err := a.requireLocalMail(); err != nil {
-		return err
-	}
-	ids, err := a.messageStore.GetReadMessageIDsByFolder(folderID)
+	return a.markFolder(folderID, false)
+}
+
+// markFolderBatch is how many messages one step marks: few enough for a request
+// to the helper and for a command to a mail server. Undo takes back one step.
+const markFolderBatch = 2000
+
+func (a *App) markFolder(folderID string, isRead bool) error {
+	ids, err := a.folderMessagesByReadState(folderID, !isRead)
 	if err != nil {
-		return fmt.Errorf("failed to get read messages: %w", err)
+		return fmt.Errorf("list the folder's messages: %w", err)
 	}
-	if len(ids) == 0 {
-		return nil
+	for batch := range slices.Chunk(ids, markFolderBatch) {
+		if err := a.setReadStatus(batch, isRead); err != nil {
+			return err
+		}
 	}
-	return a.MarkAsUnread(ids)
+	return nil
+}
+
+func (a *App) folderMessagesByReadState(folderID string, isRead bool) ([]string, error) {
+	if !a.remoteServiceMode {
+		return a.messageStore.IDsByReadState(folderID, isRead)
+	}
+	f, err := a.resolveThreadFolder(folderID)
+	if err != nil {
+		return nil, err
+	}
+	if f == nil {
+		return nil, errors.New("the folder is not there any more")
+	}
+	return a.mailboxService.resolveActionTarget(a.actionContext(), operations.Target{Kind: operations.TargetFolder,
+		Folder: &operations.FolderRef{AccountID: f.AccountID, FolderID: f.ID, IsRead: isRead}})
 }
 
 // MarkAsUnread marks messages as unread
