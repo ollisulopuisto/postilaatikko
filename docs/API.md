@@ -186,6 +186,12 @@ For encrypted drafts, the desktop encrypts the draft body and attachments locall
       }
     }
     ```
+- `POST /v1/messages/delete` (requires both `mail.write` and `account.manage`)
+  - Deletes mail for good. There is no undo, so an agent that may change mail cannot call it without the right to manage accounts.
+  - Request: `{ "accountId": "acc-1", "messageIds": ["msg-1"] }` or `{ "accountId": "acc-1", "trashFolderId": "folder-trash" }`, not both. The folder must be the account's Trash. Unknown fields are refused.
+  - The mail server's copy goes first. When that fails, the mail stays in the lists.
+  - Emptying a Gmail Trash deletes everything Gmail has there. On other servers it deletes what the helper has synced; a message that was moved a moment ago and has no server number yet is left and reported.
+  - The helper answers after at most 20 seconds. `"finished": true` means that the mail is gone; without it the deletion goes on for up to 5 minutes, and change events tell the result.
 
 ---
 

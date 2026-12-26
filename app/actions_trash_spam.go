@@ -228,8 +228,11 @@ func (a *App) markAsNotSpamWithUndo(messageIDs []string, operationID string) (st
 
 // EmptyTrash permanently deletes all messages in a trash folder
 func (a *App) EmptyTrash(accountID, folderID string) error {
-	if handled, err := a.rejectUnsupportedServiceMutation(a.actionContext(), "emptying Trash is not available through the mailbox helper yet"); handled {
-		return err
+	if service, handled, err := a.undoService(a.actionContext(), true); handled {
+		if err != nil {
+			return err
+		}
+		return service.deleteForGood(a.actionContext(), v1.DeleteMessagesRequest{AccountID: accountID, TrashFolderID: folderID})
 	}
 	if a.syncEngine != nil {
 		c, apiErr := a.syncEngine.GmailClient(a.ctx, accountID)
@@ -276,16 +279,40 @@ func (a *App) EmptyTrash(accountID, folderID string) error {
 	return a.DeletePermanently(ids)
 }
 
-// DeletePermanently permanently deletes messages
-func (a *App) DeletePermanently(messageIDs []string) error {
-	if handled, err := a.rejectUnsupportedServiceMutation(a.actionContext(), "permanent deletion is not available through the mailbox helper yet"); handled {
+// deleteThroughHelper deletes messages for good, account by account.
+func (a *App) deleteThroughHelper(service *mailboxServiceConnector, messageIDs []string) error {
+	refs, err := a.namedActionRefs(a.actionContext(), service, messageIDs)
+	if err != nil {
 		return err
 	}
-	log := logging.WithComponent("app")
+	byAccount := map[string][]string{}
+	for _, ref := range refs {
+		byAccount[ref.AccountID] = append(byAccount[ref.AccountID], ref.MessageID)
+	}
+	var faults []error
+	for accountID, ids := range byAccount {
+		if err := service.deleteForGood(a.actionContext(), v1.DeleteMessagesRequest{AccountID: accountID, MessageIDs: ids}); err != nil {
+			faults = append(faults, err)
+			continue
+		}
+		service.consumeActionRefs(ids)
+		a.emitRuntimeEvent("messages:deleted", ids)
+	}
+	return errors.Join(faults...)
+}
 
+// DeletePermanently permanently deletes messages
+func (a *App) DeletePermanently(messageIDs []string) error {
 	if len(messageIDs) == 0 {
 		return nil
 	}
+	if service, handled, err := a.undoService(a.actionContext(), true); handled {
+		if err != nil {
+			return err
+		}
+		return a.deleteThroughHelper(service, messageIDs)
+	}
+	log := logging.WithComponent("app")
 
 	messages, err := a.messageStore.GetByIDs(messageIDs)
 	if err != nil {

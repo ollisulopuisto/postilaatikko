@@ -259,20 +259,39 @@ func (a *App) SyncUnifiedFolder(folderType string) error {
 	return nil
 }
 
+// EmptyUnifiedTrash empties the Trash of every account in use. A failure in one
+// does not keep the others from it.
 func (a *App) EmptyUnifiedTrash() error {
-	if err := a.requireLocalMail(); err != nil {
-		return err
-	}
-	folders, err := a.unifiedSpecialFolders(string(folder.TypeTrash))
+	folders, err := a.trashFolders()
 	if err != nil {
 		return err
 	}
-	for _, item := range folders {
-		if err := a.EmptyTrash(item.AccountID, item.ID); err != nil {
-			return err
+	faults := make([]error, len(folders))
+	for i, item := range folders {
+		faults[i] = a.EmptyTrash(item.AccountID, item.ID)
+	}
+	return errors.Join(faults...)
+}
+
+func (a *App) trashFolders() ([]*folder.Folder, error) {
+	accounts, err := a.GetAccounts()
+	if err != nil {
+		return nil, err
+	}
+	trash := []*folder.Folder{}
+	for _, acc := range accounts {
+		if !acc.Enabled {
+			continue
+		}
+		folders, err := a.GetFolders(acc.ID)
+		if err != nil {
+			return nil, err
+		}
+		if f := specialFolder(acc, folders, folder.TypeTrash); f != nil {
+			trash = append(trash, f)
 		}
 	}
-	return nil
+	return trash, nil
 }
 
 // replyLaterViewFilter keeps queue membership applied when quick filters or

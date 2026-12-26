@@ -188,6 +188,7 @@ var classifiedRoutes = []routeClassification{
 	// Actions, undo, and action events.
 	post("/v1/actions/resolve", false),
 	post("/v1/actions", false),
+	post("/v1/messages/delete", false),
 	get("/v1/undo/history", false),
 	post("/v1/undo/latest", false),
 	{pattern: "/v1/undo/operations/", checks: []routeCheck{{http.MethodPost, "/v1/undo/operations/op1", false}}},

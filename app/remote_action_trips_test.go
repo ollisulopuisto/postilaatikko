@@ -3,15 +3,18 @@ package app
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
 	"testing"
 
 	v1 "github.com/ollisulopuisto/postilaatikko/internal/automation/v1"
+	"github.com/ollisulopuisto/postilaatikko/internal/folder"
 	"github.com/ollisulopuisto/postilaatikko/internal/operations"
 )
 
@@ -242,6 +245,86 @@ func TestOneMessageWithoutItsAccount(t *testing.T) {
 		refuse = map[string]int{c.path: c.status}
 		if m, err := a.GetMessage("m1"); m != nil || (err != nil) != c.fails {
 			t.Errorf("%s answers %d: got %+v, %v", c.path, c.status, m, err)
+		}
+	}
+}
+
+// Deleting for good names the account of the mail, or the account's Trash.
+func TestDeletingForGoodThroughTheHelper(t *testing.T) {
+	asked, broken := []v1.DeleteMessagesRequest{}, ""
+	a, _ := remoteMailbox(t, func(w http.ResponseWriter, r *http.Request) {
+		answer := func(data any) { _ = json.NewEncoder(w).Encode(v1.Response[any]{Data: data}) }
+		switch r.URL.Path {
+		case "/v1/accounts":
+			answer([]v1.AccountSummary{{ID: "a", Enabled: true}, {ID: "b", Enabled: true, TrashFolderPath: "Bin"}, {ID: "none", Enabled: true}, {ID: "off"}})
+		case "/v1/folders":
+			id := r.URL.Query().Get("accountId")
+			folders := []*folder.Folder{{ID: id + "-inbox", AccountID: id, Path: "INBOX", Type: folder.TypeInbox}}
+			if id != "none" {
+				folders = append(folders, &folder.Folder{ID: id + "-trash", AccountID: id, Path: "Trash", Type: folder.TypeTrash}, &folder.Folder{ID: id + "-bin", AccountID: id, Path: "Bin"})
+			}
+			answer(folders)
+		case "/v1/actions/resolve":
+			answer(v1.ResolvedActionTarget{Messages: []operations.MessageRef{{AccountID: "a", MessageID: "m1"}, {AccountID: "b", MessageID: "m2"}, {AccountID: "a", MessageID: "m3"}}})
+		case "/v1/messages/delete":
+			var req v1.DeleteMessagesRequest
+			if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+				t.Error(err)
+			}
+			asked = append(asked, req)
+			if req.AccountID == broken {
+				w.WriteHeader(http.StatusBadGateway)
+				_, _ = w.Write([]byte(`{"error":{"code":"internal","message":"the server said no"}}`))
+				return
+			}
+			answer(v1.DeleteMessagesResult{Finished: true})
+		default:
+			t.Errorf("asked for %s", r.URL.Path)
+		}
+	})
+	status := MailboxServiceStatus{Connected: true, WriteAuthorized: true}
+	a.mailboxService.credential = &desktopMailboxCredential{Token: "t"}
+	a.mailboxService.statusFunc = func(context.Context) MailboxServiceStatus { return status }
+	gone := []string{}
+	a.runtimeEventEmitter = func(name string, data ...any) {
+		if name == "messages:deleted" {
+			gone = append(gone, data[0].([]string)...)
+		}
+	}
+	bins := []v1.DeleteMessagesRequest{{AccountID: "a", TrashFolderID: "a-trash"}, {AccountID: "b", TrashFolderID: "b-bin"}}
+	mail := []v1.DeleteMessagesRequest{{AccountID: "a", MessageIDs: []string{"m1", "m3"}}, {AccountID: "b", MessageIDs: []string{"m2"}}}
+	one := func() error { return a.EmptyTrash("a", "a-trash") }
+	some := func() error { return a.DeletePermanently([]string{"m1", "m2", "m3"}) }
+	for _, c := range []struct {
+		name   string
+		act    func() error
+		broken string
+		asked  []v1.DeleteMessagesRequest
+		gone   []string
+	}{
+		{"one Trash", one, "", bins[:1], []string{}},
+		{"one Trash, refused", one, "a", bins[:1], []string{}},
+		{"every Trash", a.EmptyUnifiedTrash, "", bins, []string{}},
+		{"every Trash, the first refused", a.EmptyUnifiedTrash, "a", bins, []string{}},
+		{"mail of two accounts", some, "", mail, []string{"m1", "m2", "m3"}},
+		{"mail, one account refused", some, "a", mail, []string{"m2"}},
+		{"no mail", func() error { return a.DeletePermanently(nil) }, "", []v1.DeleteMessagesRequest{}, []string{}},
+	} {
+		asked, gone, broken = asked[:0], gone[:0], c.broken
+		err := c.act()
+		slices.SortFunc(asked, func(x, y v1.DeleteMessagesRequest) int { return strings.Compare(x.AccountID, y.AccountID) })
+		slices.Sort(gone)
+		if (err == nil) != (c.broken == "") || err != nil && !strings.Contains(err.Error(), "the server said no") {
+			t.Errorf("%s: error %v", c.name, err)
+		}
+		if !reflect.DeepEqual(asked, c.asked) || !slices.Equal(gone, c.gone) {
+			t.Errorf("%s: asked %+v, gone %v", c.name, asked, gone)
+		}
+	}
+	asked, status.WriteAuthorized = asked[:0], false
+	for _, act := range []func() error{one, a.EmptyUnifiedTrash, some} {
+		if err := act(); !errors.Is(err, errDesktopMailboxWriteAuthorizationRequired) || len(asked) != 0 {
+			t.Errorf("without the right to change mail: %v, asked %v", err, asked)
 		}
 	}
 }
