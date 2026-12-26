@@ -406,7 +406,7 @@ func (o *mailboxReadOperations) GetReplyContent(accountID, messageID, channel st
 }
 
 func (o *mailboxReadOperations) FetchMessageBody(ctx context.Context, accountID, messageID string) (*message.Message, error) {
-	return o.runtime.mailService.FetchMessageBody(ctx, accountID, messageID)
+	return o.runtime.mailService.FetchMessageBody(gmail.WithForeground(ctx), accountID, messageID)
 }
 
 // PersonThreads lists the conversations with an address.
@@ -433,7 +433,7 @@ func (o *mailboxReadOperations) ReadMessageSource(ctx context.Context, accountID
 	if o.runtime.syncEngine == nil {
 		return nil, errors.New("no mail provider is configured")
 	}
-	return o.runtime.syncEngine.FetchRawMessage(ctx, msg.AccountID, msg.FolderID, msg.UID)
+	return o.runtime.syncEngine.FetchRawMessage(gmail.WithForeground(ctx), msg.AccountID, msg.FolderID, msg.UID)
 }
 
 var _ v1.MessageSourceOperations = (*mailboxReadOperations)(nil)
@@ -486,6 +486,7 @@ func (o *mailboxReadOperations) readAttachmentBytes(accountID, messageID, attach
 	if len(contexts) > 0 {
 		ctx = contexts[0]
 	}
+	ctx = gmail.WithForeground(ctx)
 	content, err = o.runtime.syncEngine.FetchGmailAttachment(ctx, accountID, att.ID)
 	if !errors.Is(err, gmail.ErrNotCapable) {
 		if err != nil {

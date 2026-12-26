@@ -153,12 +153,7 @@ func (o *mailboxActionOperations) executeActionGroup(ctx context.Context, req v1
 		if err != nil {
 			return err
 		}
-		// Clear unread membership before moving into Archive/All Mail, which
-		// an all-folders dynamic unread view also searches.
-		if err := o.MarkAsRead(group.MessageIDs); err != nil {
-			return errors.Join(err, o.restoreGroupState(group, original))
-		}
-		if _, err := o.ArchiveMessages(group.MessageIDs); err != nil {
+		if err := o.archiveAsRead(group.AccountID, original); err != nil {
 			// Either leg can partially change provider/local state. Preserve
 			// compensation of both the folder and original read flags.
 			return errors.Join(err, o.restoreGroupState(group, original))
@@ -229,26 +224,9 @@ func (o *mailboxActionOperations) ArchiveMessages(ids []string) (string, error) 
 	byAccount := groupMessagesByAccount(messages)
 	destinations := make(map[string]*folder.Folder, len(byAccount))
 	for _, accountID := range sortedMessageGroupKeys(byAccount) {
-		target := folder.TypeArchive
-		_, gmailAccount, err := o.gmailClient(accountID)
+		_, destination, err := o.archiveOf(accountID)
 		if err != nil {
 			return "", err
-		}
-		if gmailAccount {
-			target = folder.TypeAll
-		}
-		destination, err := o.runtime.folders.GetByType(accountID, target)
-		if err != nil {
-			return "", err
-		}
-		if destination == nil && target == folder.TypeAll {
-			destination, err = o.runtime.folders.GetByPath(accountID, "[Gmail]/All Mail")
-			if err != nil {
-				return "", err
-			}
-		}
-		if destination == nil {
-			return "", fmt.Errorf("account %s has no archive destination", accountID)
 		}
 		destinations[accountID] = destination
 	}
@@ -258,6 +236,53 @@ func (o *mailboxActionOperations) ArchiveMessages(ids []string) (string, error) 
 		}
 	}
 	return "", nil
+}
+
+// archiveOf returns the folder that an account's archived mail goes to, and the
+// account's client when it is a Gmail account.
+func (o *mailboxActionOperations) archiveOf(accountID string) (*gmail.Client, *folder.Folder, error) {
+	client, gmailAccount, err := o.gmailClient(accountID)
+	if err != nil {
+		return nil, nil, err
+	}
+	target := folder.TypeArchive
+	if gmailAccount {
+		target = folder.TypeAll
+	}
+	destination, err := o.runtime.folders.GetByType(accountID, target)
+	if err == nil && destination == nil && gmailAccount {
+		destination, err = o.runtime.folders.GetByPath(accountID, "[Gmail]/All Mail")
+	}
+	if err != nil {
+		return nil, nil, err
+	}
+	if destination == nil {
+		return nil, nil, fmt.Errorf("account %s has no archive destination", accountID)
+	}
+	return client, destination, nil
+}
+
+// archiveAsRead marks one account's mail read and archives it. Gmail takes
+// both changes in one call.
+func (o *mailboxActionOperations) archiveAsRead(accountID string, messages []*message.Message) error {
+	client, destination, err := o.archiveOf(accountID)
+	if err != nil {
+		return err
+	}
+	if client != nil {
+		defer o.runtime.publishChange(v1.EventMailboxChanged, "", "")
+		return o.moveGmailMessages(client, messages, destination, true)
+	}
+	ids := make([]string, len(messages))
+	for i, msg := range messages {
+		ids[i] = msg.ID
+	}
+	// Clear unread membership before moving into the archive, which an
+	// all-folders dynamic unread view also searches.
+	if err := o.MarkAsRead(ids); err != nil {
+		return err
+	}
+	return o.moveToFolder(messages, destination)
 }
 
 func (o *mailboxActionOperations) MarkAsRead(ids []string) error {
@@ -398,6 +423,7 @@ func (o *mailboxActionOperations) setFlags(ids []string, kind string, enabled bo
 	if err != nil {
 		return err
 	}
+	ctx := o.gmailContext()
 	byAccount := groupMessagesByAccount(messages)
 	for _, accountID := range sortedMessageGroupKeys(byAccount) {
 		group := messagesForAccount(byAccount, accountID)
@@ -408,7 +434,7 @@ func (o *mailboxActionOperations) setFlags(ids []string, kind string, enabled bo
 		if gmailAccount {
 			providerIDs := make([]string, 0, len(group))
 			for _, msg := range group {
-				providerID, err := o.runtime.syncEngine.GmailProviderID(o.operationContext(), client, msg)
+				providerID, err := o.runtime.syncEngine.GmailProviderID(ctx, client, msg)
 				if err != nil {
 					return err
 				}
@@ -424,7 +450,7 @@ func (o *mailboxActionOperations) setFlags(ids []string, kind string, enabled bo
 			} else {
 				removes = append(removes, label)
 			}
-			if err := client.Modify(o.operationContext(), providerIDs, adds, removes); err != nil {
+			if err := client.Modify(ctx, providerIDs, adds, removes); err != nil {
 				return err
 			}
 			if err := o.persistFlagGroup(group, kind, enabled); err != nil {
@@ -595,7 +621,7 @@ func (o *mailboxActionOperations) moveToFolder(messages []*message.Message, dest
 			return err
 		}
 		if gmailAccount {
-			if err := o.moveGmailMessages(client, group, destination); err != nil {
+			if err := o.moveGmailMessages(client, group, destination, false); err != nil {
 				return err
 			}
 			continue
@@ -626,7 +652,7 @@ func (o *mailboxActionOperations) moveToFolder(messages []*message.Message, dest
 // Mirrors the desktop's Gmail path in copyMessagesAcrossAccounts
 // (app/actions.go); IMAP destinations stay on the IMAP filter mover.
 func (o *mailboxActionOperations) moveCrossAccountToGmail(destClient *gmail.Client, messages []*message.Message, destination *folder.Folder) error {
-	ctx := o.operationContext()
+	ctx := o.gmailContext()
 	addLabel, err := o.runtime.syncEngine.GmailLabelID(ctx, destClient, destination)
 	if err != nil {
 		return fmt.Errorf("resolve destination Gmail label: %w", err)
@@ -734,7 +760,7 @@ func (o *mailboxActionOperations) trashSourceAfterCrossAccountCopy(ctx context.C
 		return err
 	}
 	if srcGmail {
-		if err := o.moveGmailMessages(srcClient, []*message.Message{msg}, trash); err != nil {
+		if err := o.moveGmailMessages(srcClient, []*message.Message{msg}, trash, false); err != nil {
 			return fmt.Errorf("move source to Trash after confirmed destination copy: %w", err)
 		}
 		return nil
@@ -797,14 +823,15 @@ func gmailMoveError(err error) error {
 
 // moveGmailMessages runs a user's Gmail move ahead of background sync: it
 // takes the account lock before queued sync rounds and its Gmail calls skip
-// the background quota backlog. Each move logs where its time went.
-func (o *mailboxActionOperations) moveGmailMessages(client *gmail.Client, messages []*message.Message, destination *folder.Folder) error {
+// the background quota backlog. With markRead the same call marks the mail
+// read. Each move logs where its time went.
+func (o *mailboxActionOperations) moveGmailMessages(client *gmail.Client, messages []*message.Message, destination *folder.Folder, markRead bool) error {
 	stats := &gmail.WaitStats{}
 	ctx, cancel := context.WithTimeout(gmail.WithWaitStats(gmail.WithForeground(o.operationContext()), stats), gmailMoveTimeout)
 	defer cancel()
 	timing := &gmailMoveTiming{}
 	started := time.Now()
-	err := gmailMoveError(o.moveGmailMessagesWithin(context.WithValue(ctx, gmailMoveTimingKey{}, timing), client, messages, destination))
+	err := gmailMoveError(o.moveGmailMessagesWithin(context.WithValue(ctx, gmailMoveTimingKey{}, timing), client, messages, destination, markRead))
 	log := logging.WithComponent("alwayson.actions")
 	event := log.Info()
 	if err != nil || time.Since(started) > 5*time.Second {
@@ -822,7 +849,7 @@ type gmailMoveTimingKey struct{}
 
 type gmailMoveTiming struct{ lockWait time.Duration }
 
-func (o *mailboxActionOperations) moveGmailMessagesWithin(ctx context.Context, client *gmail.Client, messages []*message.Message, destination *folder.Folder) error {
+func (o *mailboxActionOperations) moveGmailMessagesWithin(ctx context.Context, client *gmail.Client, messages []*message.Message, destination *folder.Folder, markRead bool) error {
 	if len(messages) == 0 {
 		return nil
 	}
@@ -839,15 +866,9 @@ func (o *mailboxActionOperations) moveGmailMessagesWithin(ctx context.Context, c
 	byFolder := groupMessagesByFolder(messages)
 	for _, sourceID := range sortedMessageGroupKeys(byFolder) {
 		group := messagesForAccount(byFolder, sourceID)
-		if sourceID == destination.ID {
+		moves := sourceID != destination.ID
+		if !moves && !markRead {
 			continue
-		}
-		source, err := o.runtime.folders.Get(sourceID)
-		if err != nil {
-			return err
-		}
-		if source == nil || source.AccountID != accountID {
-			return fmt.Errorf("source folder %s is unavailable", sourceID)
 		}
 		providerIDs := make([]string, 0, len(group))
 		for _, msg := range group {
@@ -857,29 +878,25 @@ func (o *mailboxActionOperations) moveGmailMessagesWithin(ctx context.Context, c
 			}
 			providerIDs = append(providerIDs, providerID)
 		}
-		addLabel, err := o.runtime.syncEngine.GmailLabelID(ctx, client, destination)
-		if err != nil {
-			return err
-		}
-		removeLabel, err := o.runtime.syncEngine.GmailLabelID(ctx, client, source)
-		if err != nil {
-			return err
-		}
 		adds, removes := []string{}, []string{}
-		if addLabel != "" {
-			adds = append(adds, addLabel)
+		if moves {
+			if adds, removes, err = o.gmailMoveLabels(ctx, client, sourceID, destination); err != nil {
+				return err
+			}
 		}
-		if removeLabel != "" && removeLabel != addLabel {
-			removes = append(removes, removeLabel)
-		}
-		if destination.Type == folder.TypeArchive || destination.Type == folder.TypeAll {
-			removes = append(removes, "INBOX")
-		}
-		if destination.Type == folder.TypeInbox {
-			removes = append(removes, "SPAM", "TRASH")
+		if markRead {
+			removes = append(removes, "UNREAD")
 		}
 		if err := client.Modify(ctx, providerIDs, adds, removes); err != nil {
 			return err
+		}
+		if markRead { // before the move: a view of unread mail in all folders also searches the archive
+			if err := o.persistFlagGroup(group, "read", true); err != nil {
+				return err
+			}
+		}
+		if !moves {
+			continue
 		}
 		ids := make([]string, 0, len(group))
 		for _, msg := range group {
@@ -890,6 +907,39 @@ func (o *mailboxActionOperations) moveGmailMessagesWithin(ctx context.Context, c
 		}
 	}
 	return nil
+}
+
+// gmailMoveLabels gives the labels that a move adds and removes.
+func (o *mailboxActionOperations) gmailMoveLabels(ctx context.Context, client *gmail.Client, sourceID string, destination *folder.Folder) (adds, removes []string, err error) {
+	source, err := o.runtime.folders.Get(sourceID)
+	if err != nil {
+		return nil, nil, err
+	}
+	if source == nil || source.AccountID != destination.AccountID {
+		return nil, nil, fmt.Errorf("source folder %s is unavailable", sourceID)
+	}
+	addLabel, err := o.runtime.syncEngine.GmailLabelID(ctx, client, destination)
+	if err != nil {
+		return nil, nil, err
+	}
+	removeLabel, err := o.runtime.syncEngine.GmailLabelID(ctx, client, source)
+	if err != nil {
+		return nil, nil, err
+	}
+	adds, removes = []string{}, []string{}
+	if addLabel != "" {
+		adds = append(adds, addLabel)
+	}
+	if removeLabel != "" && removeLabel != addLabel {
+		removes = append(removes, removeLabel)
+	}
+	switch destination.Type {
+	case folder.TypeArchive, folder.TypeAll:
+		removes = append(removes, "INBOX")
+	case folder.TypeInbox:
+		removes = append(removes, "SPAM", "TRASH")
+	}
+	return adds, removes, nil
 }
 
 func (o *mailboxActionOperations) moveIMAPMessages(messages []*message.Message, source, destination *folder.Folder) error {
@@ -1046,6 +1096,16 @@ func (o *mailboxActionOperations) gmailClient(accountID string) (*gmail.Client, 
 		return nil, false, err
 	}
 	return client, true, nil
+}
+
+// gmailContext is for Gmail calls that a person waits for: they go ahead of the
+// helper's own. Work that the helper started itself, such as filter rules, has
+// its own context and keeps its place in the queue.
+func (o *mailboxActionOperations) gmailContext() context.Context {
+	if o.contextOverride != nil {
+		return o.contextOverride
+	}
+	return gmail.WithForeground(o.operationContext())
 }
 
 func (o *mailboxActionOperations) operationContext() context.Context {

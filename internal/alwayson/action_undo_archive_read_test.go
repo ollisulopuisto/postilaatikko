@@ -310,3 +310,27 @@ func TestArchiveReadRestoresReadStateWhenMoveFails(t *testing.T) {
 		t.Fatalf("failed archive changed original state: %+v", current[0])
 	}
 }
+
+// A mail server may not tell the number a moved mail got, and then its flags
+// cannot be set for a while. Undo does not need them when they did not change.
+func TestUndoOfArchiveLeavesUnchangedFlagsAlone(t *testing.T) {
+	operations, messages, db := setupArchiveReadUndoRuntime(t)
+	operations.moveToFolderFunc = moveToFolderInDB(db)
+	operations.setIMAPFlagsFunc = func(string, string, []*message.Message, string, bool) error {
+		return errors.New("message m1 has no stable UID in its source folder")
+	}
+	archive := v1.ActionRequest{Action: v1.ActionArchive}
+	payload, err := operations.CaptureActionUndo(context.Background(), archive, []string{"m1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := operations.ExecuteActionGroup(context.Background(), archive, archiveReadGroup()); err != nil {
+		t.Fatal(err)
+	}
+	if err := operations.UndoAction(context.Background(), v1.ActionArchive, payload); err != nil {
+		t.Fatal(err)
+	}
+	if m, err := messages.Get("m1"); err != nil || m.FolderID != "fin" || m.IsRead {
+		t.Fatalf("undone archive left %+v, %v", m, err)
+	}
+}
