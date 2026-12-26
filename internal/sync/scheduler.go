@@ -176,19 +176,18 @@ func (s *Scheduler) startAccountSync(acc *account.Account) <-chan struct{} {
 	return ended
 }
 
-// syncResult is how an account's sync ended.
+// syncResult is how the sync of an account that began at a time ended.
 type syncResult struct {
-	at  time.Time
-	err error
+	began time.Time
+	err   error
 }
 
-// syncNowFresh is how new a finished sync must be to answer a request for one.
-const syncNowFresh = 10 * time.Second
-
-// SyncNow syncs an account for someone who waits for the result. A sync that is
-// already running is waited for, and one that just ended is new enough. When ctx
-// ends first, the sync goes on.
+// SyncNow syncs an account for someone who waits for the result. Only a sync
+// that began after they asked answers them: one already on its way may have
+// passed their new mail, or look at the inbox only. Those who ask meanwhile
+// share the next one. When ctx ends first, the sync goes on.
 func (s *Scheduler) SyncNow(ctx context.Context, accountID string) error {
+	asked := time.Now() // before anything that may wait for a running sync
 	acc, err := s.accountStore.Get(accountID)
 	if err != nil {
 		return err
@@ -196,15 +195,15 @@ func (s *Scheduler) SyncNow(ctx context.Context, accountID string) error {
 	if acc == nil || !acc.Enabled {
 		return fmt.Errorf("account %s is not in use", accountID)
 	}
-	for waited := false; ; waited = true {
+	for {
 		s.syncingMu.Lock()
 		last := s.lastSync[acc.ID]
 		var running <-chan struct{} = s.syncDone[acc.ID]
 		s.syncingMu.Unlock()
+		if !last.began.Before(asked) {
+			return last.err
+		}
 		if running == nil {
-			if waited || last.err == nil && time.Since(last.at) < syncNowFresh {
-				return last.err
-			}
 			if running = s.startAccountSync(acc); running == nil {
 				return errors.New("mail sync is not running")
 			}
@@ -334,6 +333,7 @@ func (s *Scheduler) syncAccountInbox(parent context.Context, acc *account.Accoun
 		return nil
 	}
 	s.syncing[acc.ID] = true
+	began := time.Now()
 	done := make(chan struct{})
 	s.syncDone[acc.ID] = done
 	s.syncingMu.Unlock()
@@ -355,7 +355,7 @@ func (s *Scheduler) syncAccountInbox(parent context.Context, acc *account.Accoun
 		s.syncingMu.Lock()
 		delete(s.syncing, acc.ID)
 		delete(s.syncDone, acc.ID)
-		s.lastSync[acc.ID] = syncResult{at: time.Now(), err: failed}
+		s.lastSync[acc.ID] = syncResult{began: began, err: failed}
 		close(done)
 		s.syncingMu.Unlock()
 	}()
