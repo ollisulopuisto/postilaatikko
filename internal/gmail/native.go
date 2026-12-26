@@ -247,6 +247,12 @@ type HistoryPage struct {
 			ID       string `json:"id"`
 			ThreadID string `json:"threadId"`
 		} `json:"messages"`
+		// Added holds the mail that came to the mailbox, not what only changed.
+		Added []struct {
+			Message struct {
+				ID string `json:"id"`
+			} `json:"message"`
+		} `json:"messagesAdded"`
 		Deleted []struct {
 			Message struct {
 				ID       string `json:"id"`
