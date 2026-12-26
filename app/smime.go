@@ -231,7 +231,8 @@ func (a *App) HasSMIMECertificate(accountID string) bool {
 	if a.remoteServiceMode {
 		return false
 	}
-	return a.composeOps.hasSMIMECertificate(accountID)
+	has, _ := a.composeOps.hasSMIMECertificate(accountID, "")
+	return has
 }
 
 // GetSMIMECertificateForEmail returns the S/MIME certificate matching the given email.
