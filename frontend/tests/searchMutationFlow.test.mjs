@@ -132,12 +132,14 @@ test('global Ctrl+Z publishes the returned operation ID for snapshot restoration
 
 // #448: one field; the scope is a token inside it (widening to all mail is a
 // menu choice), the server is a link, and there is one close control.
-test('search is one field with a scope token, refresh, a server link and one explicit close', () => {
+test('search is one field with a scope token, refresh, a server link and one explicit close', async () => {
   const workspace = messageListSource.slice(messageListSource.indexOf('{:else if showSearch}'), messageListSource.indexOf('<!-- Header -->'))
   assert.match(workspace, /searchUI\.searchMessages/)
   assert.match(workspace, /class="min-w-\[7rem\] flex-1 bg-transparent/)
-  assert.match(workspace, /searchUI\.scope/)
-  assert.match(workspace, /onWidenSearch\?\.\(searchQuery\)/)
+  assert.match(workspace, /<SearchScopeMenu [^\n]*onAllMail=\{\(\) => onWidenSearch\?\.\(searchQuery\)\}/)
+  const scope = await readFile(new URL('../src/lib/components/list/SearchScopeMenu.svelte', import.meta.url), 'utf8')
+  assert.match(scope, /searchUI\.scope/)
+  assert.match(scope, /onSelect=\{\(\) => onAllMail\(\)\}/)
   assert.match(workspace, /onclick=\{refreshActiveSearch\}/)
   assert.match(workspace, /searchUI\.searchServerToo/)
   assert.equal((workspace.match(/onclick=\{clearSearch\}/g) || []).length, 1)
@@ -150,37 +152,25 @@ test('the single Search close control runs one reset and restores normal-list st
   assert.equal((toggleSearch.match(/clearSearch\(\)/g) ?? []).length, 1)
 
   const { outputText } = ts.transpileModule(`
-    let allMailSearch = true, virtualIssues = '', virtualQueryCursor = ''
+    let allMailSearch = true
     const releaseFrozenOrder = () => {}
-    const CancelMailSearch = () => Promise.resolve()
-    const virtualSearchSession = 'test'
+    const providers = { issues: 'one account is away', cancel() { providers.cancelled = true } }
     let searchQuery = 'needle'
-    let searchResults = ['local-result']
-    let searchTotalCount = 1
-    let searchOffset = 50
+    let localCleared = 0
+    const local = { clear() { localCleared += 1 } }
     let showSearch = true
     let searchSource = 'server'
-    let localSearchGeneration = 4
-    let isSearching = true
-    let serverSearchResults = ['server-result']
-    let serverSearchCount = 1
-    let serverSearchTotalCount = 1
-    let isServerSearching = true
-    let serverResultFetchGeneration = 8
-    let serverSearchSelectionLocked = true
     let searchDebounceTimer = null
     const onSearchQueryChange = () => {}
-    let cancelCalls = 0
-    const serverSearchRequestState = { cancel() { cancelCalls += 1 } }
+    let serverCleared = 0
+    const server = { clear() { serverCleared += 1 } }
     let searchInputRef = null
     ${clearSearch}
     ${toggleSearch}
     function state() {
       return {
-        searchQuery, searchResults, searchTotalCount, searchOffset, showSearch,
-        searchSource, localSearchGeneration, isSearching, serverSearchResults,
-        serverSearchCount, serverSearchTotalCount, isServerSearching,
-        serverResultFetchGeneration, serverSearchSelectionLocked, cancelCalls,
+        searchQuery, showSearch, searchSource, localCleared, serverCleared,
+        issues: providers.issues, providersCancelled: providers.cancelled,
       }
     }
   `, {
@@ -192,20 +182,12 @@ test('the single Search close control runs one reset and restores normal-list st
   harness.toggleSearch()
   assert.deepEqual(harness.state(), {
     searchQuery: '',
-    searchResults: [],
-    searchTotalCount: 0,
-    searchOffset: 0,
     showSearch: false,
     searchSource: 'local',
-    localSearchGeneration: 5,
-    isSearching: false,
-    serverSearchResults: [],
-    serverSearchCount: 0,
-    serverSearchTotalCount: 0,
-    isServerSearching: false,
-    serverResultFetchGeneration: 9,
-    serverSearchSelectionLocked: false,
-    cancelCalls: 1,
+    localCleared: 1,
+    serverCleared: 1,
+    issues: '',
+    providersCancelled: true,
   })
   const gmail = createHarness(true)
   gmail.toggleSearch()

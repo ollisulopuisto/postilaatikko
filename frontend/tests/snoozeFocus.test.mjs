@@ -70,7 +70,7 @@ const actionCode = ts.transpileModule(source.replaceAll('export ', '') + setter 
 const makeActionList = new Function('activeList', `
   const accountId='unified',folderId='inbox',isUnifiedView=true,isSearchMode=false,filesShown=false,activeCount=activeList.length;
   const document={activeElement:null},scrollToIndex=()=>{}; let loadMoreButtonRef=null;
-  const refsForConversation=c=>c.messageIds.map(messageId=>({accountId:c.accountId,messageId}));
+  const mailIds=c=>c.messageIds,mailRefs=c=>c.messageIds.map(messageId=>({accountId:c.accountId,messageId}));
   let selectedThreadId=null,focusedRowIdentity=null;
   ${actionCode}
   return {focus:focusConversation,${actions.join(',')}};

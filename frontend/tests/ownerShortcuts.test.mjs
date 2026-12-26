@@ -42,7 +42,7 @@ test('the native menu labels are generated from the registry', async () => {
 })
 
 test('the view bar offers Vaatii minua once, as the Later queue', () => {
-  const list = readFileSync(new URL('../src/lib/components/list/MessageList.svelte', import.meta.url), 'utf8')
+  const list = readFileSync(new URL('../src/lib/components/list/ListViewBar.svelte', import.meta.url), 'utf8')
   const options = list.slice(list.indexOf('const triageSegments = $derived(['), list.indexOf('])', list.indexOf('const triageSegments = $derived([')))
   assert.doesNotMatch(options, /value: 'needsMe'/)
   assert.match(options, /value: 'readLater', label: \$_\('messageList\.filterNeedsMe'\)/)

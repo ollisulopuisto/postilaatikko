@@ -22,7 +22,8 @@ for (const loc of ['fi', 'en']) {
 }
 
 test('menus label the L action with the command registry label', async () => {
-  for (const file of ['components/common/MessageContextMenu.svelte', 'components/list/MessageList.svelte']) {
+  assert.doesNotMatch(await src('components/list/MessageList.svelte'), /'readLater\.add'/)
+  for (const file of ['components/common/MessageContextMenu.svelte', 'components/list/selectionActions.ts']) {
     const s = await src(file)
     assert.doesNotMatch(s, /'readLater\.add'/, `${file} uses its own Later label`)
     assert.match(s, /shortcuts\.action\.readLater/, `${file} uses the registry label`)

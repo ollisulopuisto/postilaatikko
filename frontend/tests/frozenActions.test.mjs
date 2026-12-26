@@ -114,9 +114,9 @@ test('Snooze undo completion cannot invalidate or advance the next active search
     // The open message is the active row here (A was opened, then snoozed).
     openRowThreadId: () => scope.selectedThreadId,
     releaseFrozenOrder: () => {}, captureAutoSelectNext: (_, selected) => ({ originThreadId: selected }),
-    isSearchMode: true, searchSource: 'local', searchResults: results, serverSearchResults: [],
+    isSearchMode: true, found: { rows: results },
     serverSearchResultIdentity: result => result.threadId,
-    invalidateActiveSearchResults: (_, identities) => { for (const id of identities) results.splice(results.findIndex(row => row.threadId === id), 1) },
+    removeSearchResults: (_, identities) => { for (const id of identities) results.splice(results.findIndex(row => row.threadId === id), 1) },
     onRowActionComplete: () => {}, listContainerRef: null,
     finishAutoSelectAfterSearchAction: (_, autoNext) => { if (autoNext) scope.selectedThreadId = results[0]?.threadId },
   }

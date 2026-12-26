@@ -114,3 +114,14 @@ test('the common removal path preserves a local result cache without a reload', 
   assert.deepEqual(afterDelete.results.map(item => item.threadId), ['B'])
   assert.equal(afterDelete.removed, 1)
 })
+
+test('mail that left during a request is kept out of its answer only', () => {
+  const state = new ServerSearchRequestState()
+  const rows = [{ threadId: 'a', messageIds: ['m1'] }, { threadId: 'b', messageIds: ['m2'] }]
+  const request = state.begin('hei')
+  state.messagesLeft(['m2', 'elsewhere'])
+  assert.equal(state.accepts(request, 'hei'), true, 'the request goes on')
+  assert.deepEqual(state.filter(rows), { results: [rows[0]], suppressed: 1 })
+  state.begin('hei')
+  assert.deepEqual(state.filter(rows), { results: rows, suppressed: 0 }, 'the next answer is believed')
+})

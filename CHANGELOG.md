@@ -19,6 +19,7 @@
 - Built with Go 1.26.12, which fixes five known weaknesses in how Go handles network traffic.
 - The Contacts extension now says that Google contacts are read-only. They have been since September; its description claimed that you can edit them.
 - Work taken from other projects is now listed in docs/CREDITS.md.
+- For whoever runs the edge channel: a new helper build no longer waits for a free Mac at GitHub, which could take hours. The Mac menu tests run on their own: when the menu or the Go modules change, every night and before a draft DMG.
 - Mac: the download is about half the size (31 MB is now about 17 MB on Apple silicon), so updates arrive faster too. The app now contains the helper instead of a second copy of the same code. A helper that is already installed keeps working. If you use a copy of `postilaatikko-helper` taken out of the app, use the one inside the app instead.
 - Read receipts and unsubscribe mails go to one address only, also when the address in the mail is written in an unusual way.
 - Answering or forwarding a mail does not load pictures from the internet that its tables or colours point to, and the quoted mail cannot be drawn over the rest of the window.
@@ -42,6 +43,9 @@
 - Address suggestions come faster in a large mailbox. A common word, such as your own name, no longer reads all mail that has it (in a test with 200,000 mails 0.16 s instead of 0.58 s, other names 0.01 s instead of 0.06 s).
 - Searching all mail is much faster with Gmail. The app asked Gmail for every conversation it found, and Gmail allows about two a second, so a page took over ten seconds. It now uses the synced mail and asks only for what has changed since the last sync.
 - Mail sent from an address with its own outgoing server gets its copy in Gmail's Sent again. The mail went out, but the copy was never saved. If saving a copy fails, the draft is now kept, and the message about it is written in plain words.
+- Closing a mail tab where you had searched all mail no longer stops the main list, the sidebar and the other tabs from updating by themselves. Before, new mail appeared only after a restart or a manual refresh.
+- A mail you have read stays read when you change the grouping, fold a card or start another action. Before, the unread mark could come back until the next sync, and in the Unread view the list could say that it had changed only because you had read something.
+- Search no longer gets stuck on "Searching…" when you leave a folder, or choose a filter, while the mail server is still searching. Archiving or moving another mail no longer makes a running server search end with no results. Undoing while the results are being refreshed brings the mail back at once. Emptying the search box ends the search, and no longer leaves a "Load more" button that does nothing.
 - The app opens faster. It now reads only what the mail list and the reader need before it shows them; the composer, the settings, the calendar and the contacts come right after, in the background.
 - The folder that was open when you closed the app opens again also when your mail is on another computer that answers slowly. Before, All folders could open instead.
 - Moving through a long mail list with the arrow keys is smoother on a Mac.

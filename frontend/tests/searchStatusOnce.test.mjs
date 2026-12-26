@@ -11,7 +11,7 @@ test('the search field shows either "searching" or the count, never "0 results Â
   assert.ok(at > -1)
   const status = list.slice(at, list.indexOf('</span>', at))
   assert.doesNotMatch(status, /\$\{\$_\('searchUI\.searching'\)\}/, 'searching must replace the count, not trail it')
-  assert.match(status, /isSearching \|\| isServerSearching \? \$_\('searchUI\.searching'\)/)
+  assert.match(status, /local\.busy \|\| server\.busy \? \$_\('searchUI\.searching'\)/)
 })
 
 test('the switch-to-local link does not repeat that a server search is running', () => {
