@@ -88,3 +88,36 @@ test('a sender picked before the composer had started has signed the mail alread
   signature.changeSender(two)
   assert.equal(body.markdown, `Hi\n\n${M}Regards, two`)
 })
+
+test('a signature that the writer took out counts as removed, and one that never was does not', () => {
+  const { body, signature } = mail('Hi')
+  signature.start(one, false)
+  assert.equal(signature.isRemoved, false)
+  const signed = body.markdown
+  body.markdown = 'Hi'
+  assert.equal(signature.isRemoved, true)
+  signature.changeSender(two)
+  assert.equal(signature.isRemoved, true)
+  body.markdown = signed
+  assert.equal(signature.isRemoved, false, 'undo brought it back')
+
+  const plain = mail('Hi')
+  plain.signature.start(unsigned, false)
+  assert.equal(plain.signature.isRemoved, false)
+  plain.signature.changeSender(one)
+  assert.equal(plain.body.markdown, `Hi\n\n${M}Regards, one`)
+})
+
+test('a draft whose signature was removed is not signed again, and one from elsewhere is', () => {
+  const removed = mail('Hi')
+  removed.signature.start(one, true, true)
+  removed.about.recipients = [{ address: 'x@boss.test' }]
+  removed.signature.update(one)
+  removed.signature.changeSender(two)
+  assert.equal(removed.body.markdown, 'Hi')
+  assert.equal(removed.signature.isRemoved, true, 'also the next time')
+
+  const elsewhere = mail('Hi')
+  elsewhere.signature.start(one, true, false)
+  assert.equal(elsewhere.body.markdown, `Hi\n\n${M}Regards, one`)
+})
