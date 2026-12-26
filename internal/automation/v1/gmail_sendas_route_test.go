@@ -27,7 +27,7 @@ func (a *aliasReadOperations) GmailSendAs(_ context.Context, accountID string) (
 func TestGmailSendAsRoute(t *testing.T) {
 	ops := &aliasReadOperations{aliases: []gmail.SendAs{{SendAsEmail: "me@iki.example", DisplayName: "Olli"}}}
 	mux := http.NewServeMux()
-	v1.NewReadHandler(ops).MountRoutes(mux, func(http.ResponseWriter, *http.Request, v1.Capability) bool { return true })
+	v1.MountCatalogRoutes(mux, ops, func(http.ResponseWriter, *http.Request, v1.Capability) bool { return true })
 
 	rec := httptest.NewRecorder()
 	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/v1/accounts/account-a/gmail/send-as", nil))

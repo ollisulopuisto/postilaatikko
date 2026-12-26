@@ -315,34 +315,6 @@ func undoActionDescription(action v1.ActionKind) string {
 	}
 }
 
-// CanUndo returns true if there's an action that can be undone
-func (a *App) CanUndo() bool {
-	ctx := a.ctx
-	if ctx == nil {
-		ctx = context.Background()
-	}
-	service, handled, err := a.undoService(ctx, true)
-	if handled {
-		if err != nil {
-			return false
-		}
-		rows, err := service.undoHistory(ctx, 100)
-		if err != nil {
-			return false
-		}
-		for _, row := range rows {
-			if row.UndoAvailable {
-				return true
-			}
-		}
-		return false
-	}
-	if a.undoStack == nil {
-		return false
-	}
-	return a.undoStack.CanUndo()
-}
-
 func parseUndoTime(value string) time.Time {
 	if value == "" {
 		return time.Time{}

@@ -82,10 +82,6 @@ export function GetNativeTitleBar() {
   return window['go']['app']['ComposerApp']['GetNativeTitleBar']();
 }
 
-export function GetOriginalMessage() {
-  return window['go']['app']['ComposerApp']['GetOriginalMessage']();
-}
-
 export function GetPGPEncryptPolicy(arg1) {
   return window['go']['app']['ComposerApp']['GetPGPEncryptPolicy'](arg1);
 }

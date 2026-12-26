@@ -149,32 +149,6 @@ func (a *App) archiveWithUndoUsingService(messageIDs []string, operationID strin
 	return a.removeFromInboxWithService(messageIDs, operationID, useService)
 }
 
-// RemoveFromInboxWithUndo removes Inbox and atomically returns its undo operation.
-func (a *App) RemoveFromInboxWithUndo(messageIDs []string) (UndoableActionResult, error) {
-	if a.mailboxService != nil {
-		response, handled, err := a.mutateResolvedAction(a.actionContext(), messageIDs, v1.ActionArchive, "")
-		if handled {
-			if err != nil {
-				return UndoableActionResult{}, err
-			}
-			if response == nil || response.Receipt.OperationID == "" {
-				return UndoableActionResult{}, errors.New("mailbox service returned no action receipt")
-			}
-			a.publishRemoteMove(messageIDs, "")
-			return UndoableActionResult{OperationID: response.Receipt.OperationID}, nil
-		}
-	}
-	_, operationID, coalesced, err := a.runMoveMutation(messageIDs, "remove-from-inbox", func() (bool, string, error) {
-		op, removeErr := a.removeFromInboxWithUndo(messageIDs, "")
-		return false, op, removeErr
-	})
-	return UndoableActionResult{OperationID: operationID, Coalesced: coalesced}, err
-}
-
-func (a *App) removeFromInboxWithUndo(messageIDs []string, operationID string) (string, error) {
-	return a.removeFromInboxWithService(messageIDs, operationID, true)
-}
-
 func (a *App) removeFromInboxWithService(messageIDs []string, operationID string, useService bool) (string, error) {
 	if len(messageIDs) == 0 {
 		return operationID, nil

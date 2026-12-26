@@ -166,9 +166,6 @@ func TestLocalModeMatchesHelperConversationRoutes(t *testing.T) {
 		if got, err := app.GetUnifiedFolderCount("inbox", filter); err != nil || got != helperCount || got == 0 {
 			t.Fatalf("all-inboxes count filter=%q: desktop %d (%v), helper %d", filter, got, err, helperCount)
 		}
-		if got, err := app.GetUnifiedInboxCount(filter); err != nil || got != helperCount {
-			t.Fatalf("unified inbox count filter=%q: desktop %d (%v), helper %d", filter, got, err, helperCount)
-		}
 		post("/v1/conversations/count", v1.ConversationCountRequest{Scope: views.Scope{Kind: views.ScopeUnifiedFolder, FolderType: "archive"}, Filter: filter}, &helperCount)
 		if got, err := app.GetUnifiedFolderCount("archive", filter); err != nil || got != helperCount || got == 0 {
 			t.Fatalf("archive count filter=%q: desktop %d (%v), helper %d", filter, got, err, helperCount)

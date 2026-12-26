@@ -26,10 +26,6 @@ export function AddPGPKeyServer(arg1) {
   return window['go']['app']['App']['AddPGPKeyServer'](arg1);
 }
 
-export function AddReplyLater(arg1, arg2) {
-  return window['go']['app']['App']['AddReplyLater'](arg1, arg2);
-}
-
 export function AddSpellcheckCustomWord(arg1) {
   return window['go']['app']['App']['AddSpellcheckCustomWord'](arg1);
 }
@@ -104,10 +100,6 @@ export function Calendar_DeleteSource(arg1) {
 
 export function Calendar_DetectDateTimes(arg1) {
   return window['go']['app']['App']['Calendar_DetectDateTimes'](arg1);
-}
-
-export function Calendar_DismissAlarm(arg1) {
-  return window['go']['app']['App']['Calendar_DismissAlarm'](arg1);
 }
 
 export function Calendar_ForceSyncSource(arg1) {
@@ -202,10 +194,6 @@ export function Calendar_UpdateMyAttendeeStatus(arg1, arg2, arg3) {
   return window['go']['app']['App']['Calendar_UpdateMyAttendeeStatus'](arg1, arg2, arg3);
 }
 
-export function CanUndo() {
-  return window['go']['app']['App']['CanUndo']();
-}
-
 export function CancelAllSyncs() {
   return window['go']['app']['App']['CancelAllSyncs']();
 }
@@ -240,10 +228,6 @@ export function CancelVirtualFolderOnlineCount(arg1) {
 
 export function ChangeLaterWithUndo(arg1, arg2, arg3) {
   return window['go']['app']['App']['ChangeLaterWithUndo'](arg1, arg2, arg3);
-}
-
-export function ChangeReadLater(arg1, arg2, arg3) {
-  return window['go']['app']['App']['ChangeReadLater'](arg1, arg2, arg3);
 }
 
 export function ChangeReadLaterWithUndo(arg1, arg2, arg3) {
@@ -614,10 +598,6 @@ export function GetComposerMode() {
   return window['go']['app']['App']['GetComposerMode']();
 }
 
-export function GetComposerOriginalMessage(arg1, arg2) {
-  return window['go']['app']['App']['GetComposerOriginalMessage'](arg1, arg2);
-}
-
 export function GetComposerSendReceipt(arg1) {
   return window['go']['app']['App']['GetComposerSendReceipt'](arg1);
 }
@@ -714,10 +694,6 @@ export function GetIdentities(arg1) {
   return window['go']['app']['App']['GetIdentities'](arg1);
 }
 
-export function GetIdentity(arg1) {
-  return window['go']['app']['App']['GetIdentity'](arg1);
-}
-
 export function GetImageAllowlist() {
   return window['go']['app']['App']['GetImageAllowlist']();
 }
@@ -794,10 +770,6 @@ export function GetMessageListSortOrder() {
   return window['go']['app']['App']['GetMessageListSortOrder']();
 }
 
-export function GetMessageSource(arg1) {
-  return window['go']['app']['App']['GetMessageSource'](arg1);
-}
-
 export function GetMessageSourceForAccount(arg1, arg2) {
   return window['go']['app']['App']['GetMessageSourceForAccount'](arg1, arg2);
 }
@@ -824,14 +796,6 @@ export function GetOAuthCredsChoices(arg1, arg2) {
 
 export function GetOAuthWarningDisabled() {
   return window['go']['app']['App']['GetOAuthWarningDisabled']();
-}
-
-export function GetOpenReaderInTabPreference() {
-  return window['go']['app']['App']['GetOpenReaderInTabPreference']();
-}
-
-export function GetOriginalMessage(arg1) {
-  return window['go']['app']['App']['GetOriginalMessage'](arg1);
 }
 
 export function GetPGPEncryptPolicy(arg1) {
@@ -884,10 +848,6 @@ export function GetReaderIdentityEmails() {
 
 export function GetReplyContent(arg1, arg2, arg3, arg4) {
   return window['go']['app']['App']['GetReplyContent'](arg1, arg2, arg3, arg4);
-}
-
-export function GetReplyLaterCount() {
-  return window['go']['app']['App']['GetReplyLaterCount']();
 }
 
 export function GetReplyLaterQueue() {
@@ -1034,32 +994,12 @@ export function GetUnifiedFolderCount(arg1, arg2) {
   return window['go']['app']['App']['GetUnifiedFolderCount'](arg1, arg2);
 }
 
-export function GetUnifiedInboxConversations(arg1, arg2, arg3, arg4) {
-  return window['go']['app']['App']['GetUnifiedInboxConversations'](arg1, arg2, arg3, arg4);
-}
-
-export function GetUnifiedInboxCount(arg1) {
-  return window['go']['app']['App']['GetUnifiedInboxCount'](arg1);
-}
-
-export function GetUnifiedInboxUnreadCount() {
-  return window['go']['app']['App']['GetUnifiedInboxUnreadCount']();
-}
-
 export function GetUnsubscribe(arg1) {
   return window['go']['app']['App']['GetUnsubscribe'](arg1);
 }
 
 export function GetVirtualFolderCachedView(arg1) {
   return window['go']['app']['App']['GetVirtualFolderCachedView'](arg1);
-}
-
-export function GetVirtualFolderConversations(arg1, arg2, arg3, arg4) {
-  return window['go']['app']['App']['GetVirtualFolderConversations'](arg1, arg2, arg3, arg4);
-}
-
-export function GetVirtualFolderCount(arg1) {
-  return window['go']['app']['App']['GetVirtualFolderCount'](arg1);
 }
 
 export function GetVirtualFolderOnlineCount(arg1) {
@@ -1154,16 +1094,8 @@ export function IsOAuthConfigured(arg1) {
   return window['go']['app']['App']['IsOAuthConfigured'](arg1);
 }
 
-export function IsReadLater(arg1, arg2) {
-  return window['go']['app']['App']['IsReadLater'](arg1, arg2);
-}
-
 export function IsReady() {
   return window['go']['app']['App']['IsReady']();
-}
-
-export function IsReplyLater(arg1, arg2) {
-  return window['go']['app']['App']['IsReplyLater'](arg1, arg2);
 }
 
 export function LinkAccountContactSource(arg1, arg2, arg3) {
@@ -1304,10 +1236,6 @@ export function MoveToInboxWithUndo(arg1) {
 
 export function NotifyStartupComplete() {
   return window['go']['app']['App']['NotifyStartupComplete']();
-}
-
-export function OpenAttachment(arg1) {
-  return window['go']['app']['App']['OpenAttachment'](arg1);
 }
 
 export function OpenAttachmentForAccount(arg1, arg2, arg3) {
@@ -1454,20 +1382,12 @@ export function RemoveAccount(arg1) {
   return window['go']['app']['App']['RemoveAccount'](arg1);
 }
 
-export function RemoveFromInboxWithUndo(arg1) {
-  return window['go']['app']['App']['RemoveFromInboxWithUndo'](arg1);
-}
-
 export function RemoveImageAllowlist(arg1) {
   return window['go']['app']['App']['RemoveImageAllowlist'](arg1);
 }
 
 export function RemovePGPKeyServer(arg1) {
   return window['go']['app']['App']['RemovePGPKeyServer'](arg1);
-}
-
-export function RemoveReplyLater(arg1, arg2) {
-  return window['go']['app']['App']['RemoveReplyLater'](arg1, arg2);
 }
 
 export function RemoveSpellcheckCustomWord(arg1) {
@@ -1516,10 +1436,6 @@ export function ResolveMailActionTarget(arg1) {
 
 export function RestoreLaterMembership(arg1, arg2, arg3) {
   return window['go']['app']['App']['RestoreLaterMembership'](arg1, arg2, arg3);
-}
-
-export function RestoreMessageAttachmentRepair(arg1, arg2, arg3) {
-  return window['go']['app']['App']['RestoreMessageAttachmentRepair'](arg1, arg2, arg3);
 }
 
 export function SaveAllAttachments(arg1) {
@@ -1606,10 +1522,6 @@ export function SearchUnifiedFolder(arg1, arg2, arg3, arg4, arg5) {
   return window['go']['app']['App']['SearchUnifiedFolder'](arg1, arg2, arg3, arg4, arg5);
 }
 
-export function SearchVirtualFolder(arg1, arg2, arg3, arg4, arg5) {
-  return window['go']['app']['App']['SearchVirtualFolder'](arg1, arg2, arg3, arg4, arg5);
-}
-
 export function SendMessageWithDraftGuard(arg1, arg2, arg3) {
   return window['go']['app']['App']['SendMessageWithDraftGuard'](arg1, arg2, arg3);
 }
@@ -1628,10 +1540,6 @@ export function SetAccentBarUnread(arg1) {
 
 export function SetAccountEnabled(arg1, arg2) {
   return window['go']['app']['App']['SetAccountEnabled'](arg1, arg2);
-}
-
-export function SetAddressbookEnabled(arg1, arg2) {
-  return window['go']['app']['App']['SetAddressbookEnabled'](arg1, arg2);
 }
 
 export function SetAlwaysLoadImages(arg1) {

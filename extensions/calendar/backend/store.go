@@ -1307,18 +1307,6 @@ func (s *Store) MarkAlarmFired(alarmID string, firedAt int64) error {
 	return nil
 }
 
-// MarkAlarmDismissed transitions a pending alarm to 'dismissed'.
-func (s *Store) MarkAlarmDismissed(alarmID string) error {
-	_, err := s.DB().Exec(`
-		UPDATE event_alarms
-		SET status = 'dismissed'
-		WHERE id = ? AND status = 'pending'`, alarmID)
-	if err != nil {
-		return fmt.Errorf("mark alarm dismissed: %w", err)
-	}
-	return nil
-}
-
 // MarkPastAlarmsFired sweeps any pending alarms with trigger_unix in the
 // past to 'fired' status without sending a notification. Used on app
 // resume / startup so missed alarms don't fire-after-the-fact.

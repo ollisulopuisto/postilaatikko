@@ -55,8 +55,6 @@ export function GetIdentities(arg1:string):Promise<Array<account.Identity>>;
 
 export function GetNativeTitleBar():Promise<boolean>;
 
-export function GetOriginalMessage():Promise<message.Message>;
-
 export function GetPGPEncryptPolicy(arg1:string):Promise<string>;
 
 export function GetPGPKeyForEmail(arg1:string,arg2:string):Promise<pgp.Key>;

@@ -46,8 +46,6 @@ export function AddMicrosoftSharedMailbox(arg1:string,arg2:string,arg3:string):P
 
 export function AddPGPKeyServer(arg1:string):Promise<void>;
 
-export function AddReplyLater(arg1:string,arg2:string):Promise<boolean>;
-
 export function AddSpellcheckCustomWord(arg1:string):Promise<void>;
 
 export function ApplyFilterRuleToExisting(arg1:string):Promise<number>;
@@ -85,8 +83,6 @@ export function Calendar_DeleteEvent(arg1:string,arg2:string):Promise<void>;
 export function Calendar_DeleteSource(arg1:string):Promise<void>;
 
 export function Calendar_DetectDateTimes(arg1:string):Promise<Array<backend.DateTimeMention>>;
-
-export function Calendar_DismissAlarm(arg1:string):Promise<void>;
 
 export function Calendar_ForceSyncSource(arg1:string):Promise<void>;
 
@@ -134,8 +130,6 @@ export function Calendar_UpdateEvent(arg1:backend.EventUpdateInput,arg2:string):
 
 export function Calendar_UpdateMyAttendeeStatus(arg1:string,arg2:Array<string>,arg3:string):Promise<void>;
 
-export function CanUndo():Promise<boolean>;
-
 export function CancelAllSyncs():Promise<void>;
 
 export function CancelContactSourceOAuthFlow():Promise<void>;
@@ -153,8 +147,6 @@ export function CancelQuitAppRequest():Promise<void>;
 export function CancelVirtualFolderOnlineCount(arg1:string):Promise<void>;
 
 export function ChangeLaterWithUndo(arg1:string,arg2:string,arg3:boolean):Promise<app.TriageChangeResult>;
-
-export function ChangeReadLater(arg1:string,arg2:string,arg3:boolean):Promise<boolean>;
 
 export function ChangeReadLaterWithUndo(arg1:string,arg2:string,arg3:boolean):Promise<app.TriageChangeResult>;
 
@@ -340,8 +332,6 @@ export function GetComposerFormat():Promise<string>;
 
 export function GetComposerMode():Promise<string>;
 
-export function GetComposerOriginalMessage(arg1:string,arg2:string):Promise<message.Message>;
-
 export function GetComposerSendReceipt(arg1:string):Promise<v1.SendReceiptLookup>;
 
 export function GetConfiguredOAuthProviders():Promise<Array<string>>;
@@ -390,8 +380,6 @@ export function GetIMAPConnectionForUndo(arg1:context.Context,arg2:string):Promi
 
 export function GetIdentities(arg1:string):Promise<Array<account.Identity>>;
 
-export function GetIdentity(arg1:string):Promise<account.Identity>;
-
 export function GetImageAllowlist():Promise<Array<settings.AllowlistEntry>>;
 
 export function GetInboxIDsFromSameSender(arg1:string):Promise<Array<string>>;
@@ -430,8 +418,6 @@ export function GetMessageListID(arg1:string):Promise<string>;
 
 export function GetMessageListSortOrder():Promise<string>;
 
-export function GetMessageSource(arg1:string):Promise<string>;
-
 export function GetMessageSourceForAccount(arg1:string,arg2:string):Promise<string>;
 
 export function GetMicrosoftSharedMailboxes(arg1:string):Promise<Array<account.Account>>;
@@ -445,10 +431,6 @@ export function GetOAuthBuildStatus():Promise<app.OAuthBuildStatus>;
 export function GetOAuthCredsChoices(arg1:string,arg2:string):Promise<app.OAuthCredsChoices>;
 
 export function GetOAuthWarningDisabled():Promise<boolean>;
-
-export function GetOpenReaderInTabPreference():Promise<boolean>;
-
-export function GetOriginalMessage(arg1:string):Promise<message.Message>;
 
 export function GetPGPEncryptPolicy(arg1:string):Promise<string>;
 
@@ -475,8 +457,6 @@ export function GetReadReceiptResponsePolicy():Promise<string>;
 export function GetReaderIdentityEmails():Promise<Array<string>>;
 
 export function GetReplyContent(arg1:string,arg2:string,arg3:string,arg4:boolean):Promise<replycontent.Reply>;
-
-export function GetReplyLaterCount():Promise<number>;
 
 export function GetReplyLaterQueue():Promise<Array<replylater.Ref>>;
 
@@ -550,19 +530,9 @@ export function GetUnifiedFolderConversations(arg1:string,arg2:number,arg3:numbe
 
 export function GetUnifiedFolderCount(arg1:string,arg2:string):Promise<number>;
 
-export function GetUnifiedInboxConversations(arg1:number,arg2:number,arg3:string,arg4:string):Promise<Array<message.Conversation>>;
-
-export function GetUnifiedInboxCount(arg1:string):Promise<number>;
-
-export function GetUnifiedInboxUnreadCount():Promise<number>;
-
 export function GetUnsubscribe(arg1:string):Promise<unsubscribe.Way>;
 
 export function GetVirtualFolderCachedView(arg1:string):Promise<app.VirtualFolderCachedView>;
-
-export function GetVirtualFolderConversations(arg1:string,arg2:number,arg3:number,arg4:string):Promise<Array<message.Conversation>>;
-
-export function GetVirtualFolderCount(arg1:string):Promise<number>;
 
 export function GetVirtualFolderOnlineCount(arg1:string):Promise<app.VirtualFolderOnlineCount>;
 
@@ -610,11 +580,7 @@ export function IsImageAllowed(arg1:string):Promise<boolean>;
 
 export function IsOAuthConfigured(arg1:string):Promise<boolean>;
 
-export function IsReadLater(arg1:string,arg2:string):Promise<boolean>;
-
 export function IsReady():Promise<boolean>;
-
-export function IsReplyLater(arg1:string,arg2:string):Promise<boolean>;
 
 export function LinkAccountContactSource(arg1:string,arg2:string,arg3:number):Promise<carddav.Source>;
 
@@ -685,8 +651,6 @@ export function MoveFromFolderWithUndo(arg1:Array<string>,arg2:string,arg3:strin
 export function MoveToInboxWithUndo(arg1:Array<string>):Promise<app.UndoableActionResult>;
 
 export function NotifyStartupComplete():Promise<void>;
-
-export function OpenAttachment(arg1:string):Promise<void>;
 
 export function OpenAttachmentForAccount(arg1:string,arg2:string,arg3:string):Promise<void>;
 
@@ -760,13 +724,9 @@ export function RefreshWindowConstraints():Promise<void>;
 
 export function RemoveAccount(arg1:string):Promise<void>;
 
-export function RemoveFromInboxWithUndo(arg1:Array<string>):Promise<app.UndoableActionResult>;
-
 export function RemoveImageAllowlist(arg1:number):Promise<void>;
 
 export function RemovePGPKeyServer(arg1:number):Promise<void>;
-
-export function RemoveReplyLater(arg1:string,arg2:string):Promise<boolean>;
 
 export function RemoveSpellcheckCustomWord(arg1:string):Promise<void>;
 
@@ -791,8 +751,6 @@ export function ResolveLinkViaCloudflareDNS(arg1:string):Promise<app.LinkChainRe
 export function ResolveMailActionTarget(arg1:operations.Target):Promise<Array<string>>;
 
 export function RestoreLaterMembership(arg1:triage.Ref,arg2:triage.LaterState,arg3:triage.LaterState):Promise<void>;
-
-export function RestoreMessageAttachmentRepair(arg1:string,arg2:string,arg3:string):Promise<void>;
 
 export function SaveAllAttachments(arg1:string):Promise<string>;
 
@@ -836,8 +794,6 @@ export function SearchMail(arg1:mailservice.MailSearchRequest):Promise<mailservi
 
 export function SearchUnifiedFolder(arg1:string,arg2:string,arg3:number,arg4:number,arg5:string):Promise<Array<message.ConversationSearchResult>>;
 
-export function SearchVirtualFolder(arg1:string,arg2:string,arg3:number,arg4:number,arg5:string):Promise<Array<message.ConversationSearchResult>>;
-
 export function SendMessageWithDraftGuard(arg1:string,arg2:smtp.ComposeMessage,arg3:string):Promise<boolean>;
 
 export function SendPreparedComposerMessage(arg1:v1.SendRequest,arg2:string):Promise<v1.SendResponse>;
@@ -847,8 +803,6 @@ export function SendReadReceipt(arg1:string,arg2:string):Promise<void>;
 export function SetAccentBarUnread(arg1:boolean):Promise<void>;
 
 export function SetAccountEnabled(arg1:string,arg2:boolean):Promise<void>;
-
-export function SetAddressbookEnabled(arg1:string,arg2:boolean):Promise<void>;
 
 export function SetAlwaysLoadImages(arg1:boolean):Promise<void>;
 

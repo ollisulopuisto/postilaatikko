@@ -18,7 +18,7 @@ func TestCleanupLogsDatabaseFailure(t *testing.T) {
 	db.Close()
 	var output bytes.Buffer
 	s := &Store{db: db, log: zerolog.New(&output)}
-	s.clearDBPassword("account")
+	s.execCleanup("UPDATE accounts SET encrypted_password = NULL WHERE id = ?", "account")
 	if !strings.Contains(output.String(), "Failed to clear credential") {
 		t.Fatal("cleanup error hidden")
 	}
