@@ -70,7 +70,20 @@ test('native menu dispatch: stale selections, busy controls, modal isolation, fo
     assert.equal(await page.locator('#other').inputValue(),'')
     assert.equal(await page.locator('#editor').inputValue(),'PASTEDbefore')
     await page.screenshot({path:join(captureDir,'postilaatikko-native-menu-dispatch.png')})
-    await page.evaluate(()=>window.cancel())
+    // Edit > Undo in a text field undoes text there. It never undoes a mail
+    // action behind the field, not even when there is no text left to undo.
+    await page.evaluate(()=>{
+      window.fixture.innerHTML='<textarea id="note"></textarea><button id="away">x</button>'
+      window.removeUndo=window.menu.registerMenuAction('edit.undo',()=>window.calls.push('mail-undo'))
+    })
+    const mailUndos=()=>page.evaluate(()=>window.calls.filter(call=>call==='mail-undo').length)
+    await page.locator('#note').focus();await page.keyboard.type('draft');await page.waitForTimeout(70)
+    for(let i=0;i<8;i++)await invoke('edit.undo')
+    assert.equal(await page.locator('#note').inputValue(),'','the text is undone')
+    assert.equal(await mailUndos(),0,'an empty text history does not reach the mail')
+    await page.locator('#away').focus();await page.waitForTimeout(70)
+    await invoke('edit.undo');assert.equal(await mailUndos(),1,'outside a text field it undoes the mail action')
+    await page.evaluate(()=>{window.removeUndo();window.cancel()})
   } finally {await browser.close();await server.close()}
 })
 

@@ -314,24 +314,6 @@ func (a *App) SearchVirtualFolder(virtualFolderID, query string, offset, limit i
 	return results, err
 }
 
-// GetVirtualFolderSearchCount returns the matching message-search count.
-func (a *App) GetVirtualFolderSearchCount(virtualFolderID, query, _ string) (int, error) {
-	vf, err := a.virtualFolderStore.Get(virtualFolderID)
-	if err != nil {
-		return 0, fmt.Errorf("failed to get virtual folder: %w", err)
-	}
-	if vf == nil {
-		return 0, fmt.Errorf("virtual folder not found: %s", virtualFolderID)
-	}
-	folderIDs, err := a.virtualFolderStore.QueryFolderIDs(vf)
-	if err != nil {
-		return 0, fmt.Errorf("failed to resolve virtual folder members: %w", err)
-	}
-	query = combineVirtualFolderQueries(vf.SearchQuery, query)
-	_, count, err := a.messageStore.SearchVirtualFolderConversations(folderIDs, query, 0, 0, virtualFolderMessageCriteria(vf))
-	return count, err
-}
-
 func virtualFolderMessageCriteria(vf *virtualfolder.VirtualFolder) message.VirtualFolderCriteria {
 	return message.VirtualFolderCriteria{
 		ReadStatus:  vf.ReadStatus,

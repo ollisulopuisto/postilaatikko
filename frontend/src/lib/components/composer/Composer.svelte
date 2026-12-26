@@ -332,13 +332,6 @@
     await historyRefreshNav()
   }
 
-  function handleNativeUndoEvent() {
-    if (!document.hasFocus()) return
-    const active = document.activeElement
-    if (!(active instanceof HTMLElement) || !active.closest('[data-composer-root]')) return
-    void historyUndo()
-  }
-
   let historyCanUndo = $state(false)
   let historyCanRedo = $state(false)
   let historyPanelOpen = $state(false)
@@ -691,7 +684,6 @@
   onMount(async () => {
     // Offered only when the mail service keeps reminders.
     api.canRemind?.().then(can => { canRemind = can }).catch(() => {})
-    window.addEventListener('postilaatikko:composer-undo', handleNativeUndoEvent)
 
     historyCtl = new DraftHistoryController(
       historyDraftKey(),
@@ -876,7 +868,6 @@
   }
 
   onDestroy(() => {
-    window.removeEventListener('postilaatikko:composer-undo', handleNativeUndoEvent)
     // Unsubscribe from draft sync events
     EventsOff('draft:syncStatusChanged')
     // Clear any pending save timeout

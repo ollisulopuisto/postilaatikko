@@ -8,7 +8,6 @@ import (
 
 	v1 "github.com/ollisulopuisto/postilaatikko/internal/automation/v1"
 	"github.com/ollisulopuisto/postilaatikko/internal/imap"
-	"github.com/ollisulopuisto/postilaatikko/internal/ipc"
 	"github.com/ollisulopuisto/postilaatikko/internal/logging"
 	undoPkg "github.com/ollisulopuisto/postilaatikko/internal/undo"
 	wailsRuntime "github.com/wailsapp/wails/v2/pkg/runtime"
@@ -316,46 +315,6 @@ func undoActionDescription(action v1.ActionKind) string {
 	}
 }
 
-// RequestUndoHistoryFromMenu routes the native Edit menu item to the active UI.
-func (a *App) RequestUndoHistoryFromMenu() {
-	a.emitRuntimeEvent("undo:history-open")
-}
-
-// RequestUndoFromMenu routes the native Edit > Undo item through the same UI
-// path as Cmd-Z so selection reconciliation and feedback remain consistent.
-func (a *App) RequestUndoFromMenu() {
-	if a.ipcServer != nil {
-		if msg, err := ipc.NewMessage(ipc.TypeUndoRequested, nil); err == nil {
-			_ = a.ipcServer.Broadcast(msg)
-		}
-	}
-	a.emitRuntimeEvent("undo:requested")
-}
-
-// RunEditMenuCommand preserves standard text editing actions in the custom
-// native Edit menu. Commands are a fixed allowlist, never caller-provided JS.
-func (a *App) RunEditMenuCommand(command string) {
-	switch command {
-	case "paste":
-		text, err := wailsRuntime.ClipboardGetText(a.ctx)
-		if err != nil {
-			log := logging.WithComponent("app")
-			log.Warn().Err(err).Msg("Failed to read clipboard for native Paste menu")
-			return
-		}
-		a.emitRuntimeEvent("native:paste-text", text)
-		if a.ipcServer != nil {
-			if msg, err := ipc.NewMessage(ipc.TypePasteRequested, nil); err == nil {
-				_ = a.ipcServer.Broadcast(msg)
-			}
-		}
-	case "cut", "copy", "selectAll":
-		// Reader selections belong to a sandboxed iframe, not the parent
-		// document. Route native Edit menu commands to that focused frame.
-		wailsRuntime.WindowExecJS(a.ctx, "(() => { const active = document.activeElement; if (active instanceof HTMLIFrameElement && active.contentWindow) { active.contentWindow.postMessage({ type: 'native-edit-command', command: '"+command+"' }, '*'); } else { document.execCommand('"+command+"'); } })()")
-	}
-}
-
 // CanUndo returns true if there's an action that can be undone
 func (a *App) CanUndo() bool {
 	ctx := a.ctx
@@ -382,38 +341,6 @@ func (a *App) CanUndo() bool {
 		return false
 	}
 	return a.undoStack.CanUndo()
-}
-
-// GetUndoDescription returns the description of what would be undone
-func (a *App) GetUndoDescription() string {
-	ctx := a.ctx
-	if ctx == nil {
-		ctx = context.Background()
-	}
-	service, handled, err := a.undoService(ctx, false)
-	if handled {
-		if err != nil {
-			return ""
-		}
-		rows, err := service.undoHistory(ctx, 100)
-		if err != nil {
-			return ""
-		}
-		for _, row := range rows {
-			if row.UndoAvailable {
-				return string(row.Action)
-			}
-		}
-		return ""
-	}
-	if a.undoStack == nil {
-		return ""
-	}
-	cmd := a.undoStack.Peek()
-	if cmd == nil {
-		return ""
-	}
-	return cmd.Description()
 }
 
 func parseUndoTime(value string) time.Time {

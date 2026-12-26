@@ -1038,10 +1038,6 @@ func (a *App) IsReady() bool {
 	return a.ready
 }
 
-// IsRemoteServiceMode reports whether this desktop is connected to an
-// explicitly configured remote mailbox helper.
-func (a *App) IsRemoteServiceMode() bool { return a.remoteServiceMode }
-
 // BeforeClose is called when the window is about to close (e.g., OS close signal)
 func (a *App) BeforeClose(ctx context.Context) bool {
 	if shuttingDown.Load() {
@@ -1164,11 +1160,6 @@ func (a *App) GetStartHiddenActive() bool {
 	}
 	runBg, _ := a.settingsStore.GetRunBackground()
 	return runBg
-}
-
-// InitiateShutdown requests that the frontend finish pending sends before quitting.
-func (a *App) InitiateShutdown() {
-	a.RequestQuitApp()
 }
 
 // Shutdown is called when the app is closing
@@ -1320,11 +1311,6 @@ func (a *App) getIMAPCredentials(accountID string) (*imap.ClientConfig, error) {
 // If refresh fails, emits an event for the frontend to prompt re-authorization.
 func (a *App) getValidOAuthToken(accountID string) (*credentials.OAuthTokens, error) {
 	return a.composeOps.getValidOAuthToken(a.ctx, accountID)
-}
-
-// GetContext returns the app context
-func (a *App) GetContext() context.Context {
-	return a.ctx
 }
 
 // getValidContactSourceOAuthToken returns a valid OAuth token for a standalone contact source

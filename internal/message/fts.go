@@ -305,45 +305,6 @@ func (f *FTSIndexer) GetIndexStatus(folderID string) (*FTSIndexStatus, error) {
 	return &status, nil
 }
 
-// GetAllIndexStatuses returns indexing status for all folders
-func (f *FTSIndexer) GetAllIndexStatuses() (map[string]*FTSIndexStatus, error) {
-	rows, err := f.db.Query(`
-		SELECT folder_id, indexed_count, total_count, is_complete, last_indexed_at
-		FROM fts_index_status
-	`)
-	if err != nil {
-		return nil, fmt.Errorf("failed to get index statuses: %w", err)
-	}
-	defer rows.Close()
-
-	statuses := make(map[string]*FTSIndexStatus)
-	for rows.Next() {
-		var status FTSIndexStatus
-		var lastIndexedAt sql.NullString
-
-		if err := rows.Scan(&status.FolderID, &status.IndexedCount, &status.TotalCount, &status.IsComplete, &lastIndexedAt); err != nil {
-			return nil, fmt.Errorf("failed to scan index status: %w", err)
-		}
-
-		if lastIndexedAt.Valid {
-			status.LastIndexedAt = lastIndexedAt.String
-		}
-
-		statuses[status.FolderID] = &status
-	}
-
-	return statuses, rows.Err()
-}
-
-// IsIndexComplete checks if a folder is fully indexed
-func (f *FTSIndexer) IsIndexComplete(folderID string) bool {
-	status, err := f.GetIndexStatus(folderID)
-	if err != nil || status == nil {
-		return false
-	}
-	return status.IsComplete
-}
-
 // IsAnyIndexing returns true if any folder is currently being indexed
 func (f *FTSIndexer) IsAnyIndexing() bool {
 	f.mu.Lock()
@@ -375,20 +336,6 @@ func (f *FTSIndexer) updateIndexStatus(ctx context.Context, folderID string, ind
 			last_indexed_at = excluded.last_indexed_at
 	`, folderID, indexed, total, complete)
 	return err
-}
-
-// RebuildIndex forces a complete rebuild of the FTS index for a folder
-func (f *FTSIndexer) RebuildIndex(ctx context.Context, folderID string) error {
-	logging.Info().Str("folderID", folderID).Msg("Rebuilding FTS index for folder")
-
-	// Clear existing index status to force re-index
-	_, err := f.db.ExecContext(ctx, `DELETE FROM fts_index_status WHERE folder_id = ?`, folderID)
-	if err != nil {
-		return fmt.Errorf("failed to clear index status: %w", err)
-	}
-
-	// Re-index the folder
-	return f.IndexFolder(ctx, folderID)
 }
 
 // RebuildAllIndexes forces a complete rebuild of all FTS indexes

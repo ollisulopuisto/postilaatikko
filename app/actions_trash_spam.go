@@ -142,25 +142,6 @@ func (a *App) gmailTrashOrSpamWithService(messageIDs []string, destFolder *folde
 	return true, operationID, nil
 }
 
-// MarkAsSpam moves messages to the Spam folder.
-// Returns true if at least one message was moved to spam (show undo toast).
-// Returns false if all messages were just label-removed on Gmail (no undo).
-func (a *App) MarkAsSpam(messageIDs []string) (bool, error) {
-	if a.mailboxService != nil {
-		response, handled, err := a.mutateResolvedAction(a.actionContext(), messageIDs, v1.ActionMoveToSpam, "")
-		if handled {
-			if err == nil && response != nil {
-				a.publishRemoteMove(messageIDs, "")
-			}
-			return err == nil && response != nil, err
-		}
-	}
-	moved, _, _, err := a.runMoveMutation(messageIDs, "mark-as-spam", func() (bool, string, error) {
-		return a.markAsSpamWithUndo(messageIDs, "")
-	})
-	return moved, err
-}
-
 // MarkAsSpamWithUndo marks messages as spam and atomically returns its undo operation.
 func (a *App) MarkAsSpamWithUndo(messageIDs []string) (SpamUndoResult, error) {
 	if a.mailboxService != nil {
@@ -217,24 +198,6 @@ func (a *App) markAsSpamWithUndo(messageIDs []string, operationID string) (bool,
 
 	// Gmail: partition messages into copies (label-remove) vs sole copies (move to spam)
 	return a.gmailTrashOrSpam(messageIDs, spamFolder, operationID)
-}
-
-// MarkAsNotSpam moves messages from Spam to Inbox
-func (a *App) MarkAsNotSpam(messageIDs []string) error {
-	if a.mailboxService != nil {
-		response, handled, err := a.mutateResolvedAction(a.actionContext(), messageIDs, v1.ActionMoveToInbox, "")
-		if handled {
-			if err == nil && response != nil {
-				a.publishRemoteMove(messageIDs, "")
-			}
-			return err
-		}
-	}
-	_, _, _, err := a.runMoveMutation(messageIDs, "mark-as-not-spam", func() (bool, string, error) {
-		operationID, notSpamErr := a.markAsNotSpamWithUndo(messageIDs, "")
-		return false, operationID, notSpamErr
-	})
-	return err
 }
 
 // MarkAsNotSpamWithUndo moves messages to Inbox and atomically returns its undo operation.
