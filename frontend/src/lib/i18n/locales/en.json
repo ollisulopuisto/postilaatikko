@@ -1823,7 +1823,9 @@
     "error": {
       "refused": "The message was not sent: the mail provider did not accept it. It is still in Drafts.",
       "try_again": "The message was not sent because of a temporary problem. It is still in Drafts, so you can try again.",
-      "uncertain": "It is not certain whether the message was sent. The app keeps checking and tells you when it knows. Until then the draft cannot be sent again. If you are in a hurry and the message is not in Sent, copy the text into a new message."
+      "uncertain": "It is not certain whether the message was sent. The app keeps checking and tells you when it knows. Until then the draft cannot be sent again. If you are in a hurry and the message is not in Sent, copy the text into a new message.",
+      "queued": "This message is already being sent. If you want to change it, choose Undo in the send notice first.",
+      "scheduled": "This message is already scheduled to be sent. Cancel the scheduled sending first."
     },
     "warning": {
       "sent_copy_failed": "The message was sent, but no copy could be saved in Sent. The draft was kept so that you still have the text. Don't send it again.",

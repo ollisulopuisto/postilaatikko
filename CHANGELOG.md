@@ -13,6 +13,7 @@
 - When you pick another sender in a reply or a forward, the signature changes with it. The old sender's signature stayed in the mail.
 - You can start writing at once. The cursor stays where it is when the signature arrives; it used to jump, so that the rest of a word could land before its beginning or in the To field.
 - A Markdown reply without a signature has an empty line to write on above the quoted mail.
+- Pressing Send on a draft that is already being sent, may already have gone, or is scheduled says so in your language.
 
 ## Postilaatikko 2026.12.26.1
 

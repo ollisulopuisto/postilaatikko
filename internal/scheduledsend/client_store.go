@@ -159,6 +159,9 @@ func (s *ClientStore) Schedule(ctx context.Context, accountID, draftID, draftFin
 	return job, submitErr
 }
 
+// ErrDraftScheduled refuses Send Now for a draft that Send Later still holds.
+var ErrDraftScheduled = errors.New("this draft already has a Send Later job; inspect or cancel it before sending again")
+
 // BeginImmediateSend atomically arbitrates Send Now against scheduling in other
 // windows/processes. Keep this small durable marker even after a failed send:
 // ordinary SMTP errors can be ambiguous, so switching that draft to Send Later
@@ -178,7 +181,7 @@ func (s *ClientStore) BeginImmediateSend(ctx context.Context, accountID, draftID
 		return err
 	}
 	if count != 1 {
-		return errors.New("this draft already has a Send Later job; inspect or cancel it before sending again")
+		return ErrDraftScheduled
 	}
 	return nil
 }

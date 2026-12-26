@@ -13,7 +13,7 @@ test('send failure toast carries the underlying error text', () => {
   const catchStart = composer.indexOf("console.error('Failed to send message:'")
   assert.ok(catchStart > 0, 'handleSend catch not found')
   const region = composer.slice(catchStart, catchStart + 600)
-  assert.match(region, /message: String\(err \?\? ''\) \|\| \$_\('composer\.failedToSend'\)/)
+  assert.match(region, /message: sendErrorMessage\(err \?\? '', \$_\) \|\| \$_\('composer\.failedToSend'\)/)
   assert.doesNotMatch(region, /includes\('Send Later'\)/)
 })
 
