@@ -12,7 +12,6 @@ import { mount } from 'svelte'
 import { IsReady } from '../wailsjs/go/app/App'
 // @ts-ignore - wailsjs path
 import { EventsOn } from '../wailsjs/runtime/runtime'
-import { insertClipboardTextAtFocus } from './lib/nativePaste'
 
 // Linear bootstrap. Each step waits for the previous to complete; no
 // concurrent retries woven between them. The inline splash markup in
@@ -23,7 +22,6 @@ import { insertClipboardTextAtFocus } from './lib/nativePaste'
 async function bootstrap(): Promise<void> {
   installWindowPolicy()
   await waitForRuntime()
-  EventsOn('native:paste-text', (text: string) => insertClipboardTextAtFocus(text))
   await initI18n()
   await waitForBackendReady()
   installNativeMenu()

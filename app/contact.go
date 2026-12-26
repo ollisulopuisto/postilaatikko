@@ -99,29 +99,6 @@ func (a *App) GetContact(id string) (*contact.Contact, error) {
 	return a.contactStore.Get(id)
 }
 
-// AddContact adds or updates a contact
-func (a *App) AddContact(email, displayName string) error {
-	if a.remoteContactsActive() {
-		client, err := a.remoteContactsClient()
-		if err != nil {
-			return err
-		}
-		req := v1.ContactsMutationRequest{Operation: "add_legacy", Email: email, DisplayName: displayName}
-		body := contactsCanonicalBody(req)
-		key, err := contactsIdempotencyKey("mutate", body)
-		if err != nil {
-			return err
-		}
-		_, err = client.MutateContact(a.ctx, req, key)
-		settleContactsMutation(err, "mutate", body)
-		return remoteContactsError(err, v1.CapabilityContactsWrite)
-	}
-	if err := a.requireLocalContacts(); err != nil {
-		return err
-	}
-	return a.contactStore.AddOrUpdate(email, displayName)
-}
-
 // DeleteContact deletes a contact
 func (a *App) DeleteContact(id string) error {
 	if a.remoteContactsActive() {

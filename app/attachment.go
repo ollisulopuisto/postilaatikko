@@ -74,14 +74,6 @@ func (a *App) GetMessageAttachments(accountID, messageID string) ([]*message.Att
 	return result, nil
 }
 
-// GetAttachment returns a single attachment by ID
-func (a *App) GetAttachment(attachmentID string) (*message.Attachment, error) {
-	if a.attachmentStore == nil {
-		return nil, errors.New("attachment reads are not available from the remote mailbox service")
-	}
-	return a.attachmentStore.Get(attachmentID)
-}
-
 // GetInlineAttachments returns a map of content-id to data URL for all inline attachments
 // This is used to resolve cid: references in HTML email bodies
 // Content is read from the database (stored during sync) for fast offline access

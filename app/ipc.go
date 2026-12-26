@@ -221,19 +221,3 @@ func (a *App) BroadcastThemeChange(theme string) {
 
 	_ = a.ipcServer.Broadcast(msg)
 }
-
-// GetIPCAddress returns the IPC server address (for testing/debugging).
-func (a *App) GetIPCAddress() string {
-	if a.ipcServer == nil {
-		return ""
-	}
-	return a.ipcServer.Address()
-}
-
-// GetConnectedComposers returns the number of connected composer windows.
-func (a *App) GetConnectedComposers() int {
-	if a.ipcServer == nil {
-		return 0
-	}
-	return len(a.ipcServer.Clients())
-}

@@ -29,22 +29,6 @@ import (
 // Message API - Exposed to frontend via Wails bindings
 // ============================================================================
 
-// GetMessages returns messages for a folder with pagination
-func (a *App) GetMessages(accountID, folderID string, offset, limit int) ([]*message.MessageHeader, error) {
-	if a.messageStore == nil {
-		return nil, errors.New("message headers are not available from the remote mailbox service")
-	}
-	return a.messageStore.ListByFolder(folderID, offset, limit)
-}
-
-// GetMessageCount returns the total message count for a folder
-func (a *App) GetMessageCount(accountID, folderID string) (int, error) {
-	if a.messageStore == nil {
-		return 0, errors.New("message counts are not available from the remote mailbox service")
-	}
-	return a.messageStore.CountByFolder(folderID)
-}
-
 // GetMessage returns a full message by ID
 func (a *App) GetMessage(id string) (*message.Message, error) {
 	if a.messageStore == nil {
