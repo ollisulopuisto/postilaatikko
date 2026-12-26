@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## Postilaatikko 2026.12.26.2
+
+- In Gmail, a folder's list has all of its mail again when a background service keeps each mail only once. A mail with several labels was in the list of one of them only. Filtered lists, search and the numbers were right.
+- A mail marked for encryption or a signature goes out with it or not at all. If the key or certificate was missing or had expired, the mail was sent without the protection, and nothing said so. A key that belongs to one sender address only was treated as missing too; it is now used. This concerns mail that this computer sends itself; with a remote helper, such mail was already refused.
 - When the mail is on another computer, searching inside a folder of a Gmail account works. Such a search asks Gmail, and it never ended. "Search on the server" works there for the other accounts too. The service on the other computer needs this version. When no account's inbox could be searched, the app says so; it used to say that nothing was found.
 - With a background service: new mail in the inbox opens at once. The service downloads its text when the mail arrives, up to 5 MB. It used to wait until you opened it.
 - When the mail is on another computer, Refresh gets new mail from the mail server at once, every time you press it. It showed again what the other computer already had, and new mail waited for the next regular sync. The service on the other computer needs this version too.
@@ -10,7 +14,6 @@
 - Every sync of a Gmail account is some seconds shorter in a large mailbox, and Done or Delete no longer waits for that part.
 - The unread number beside a saved view counts mail that is in one of its Gmail folders and also somewhere else, such as the inbox.
 - Programs that read a folder's mail through the service get all mail of a Gmail label too.
-- In Gmail, a folder's list has all of its mail again when a background service keeps each mail only once. A mail with several labels was in the list of one of them only. Filtered lists, search and the numbers were right.
 - When the mail is on another computer, the numbers beside the folders follow what you do: reading, moving and archiving mail, Undo, and new mail. They stayed as they were when the window opened. The service on the other computer needs this version too.
 - When the mail is on another computer, pointing at a mail in the list has its text fetched before you click. This worked only with the mail on the same computer. The folder menu's choice of whether to download texts ahead now works there too; it did nothing before.
 - When the mail is on another computer, Undo, Redo and the earlier versions of a draft work while you write. They did nothing there, and a reopened draft could be left without its sender. The versions are kept on the computer you write on.
@@ -34,7 +37,6 @@
 - Contacts synced from Google, Microsoft or a CardDAV server stay when a full sync cannot be stored. The address book was emptied first, and stayed empty if writing failed.
 - A full contact sync no longer forgets how often you have written to someone, so the address suggestions keep their order.
 - With "Always encrypt by default" or "Always sign by default", you can turn it off for one mail, and its draft keeps the choice. The switch moved, but the mail was encrypted or signed all the same. With PGP chosen for one mail in an account that always uses S/MIME, the mail was protected with both; now only with the one you chose.
-- A mail marked for encryption or a signature goes out with it or not at all. If the key or certificate was missing or had expired, the mail was sent without the protection, and nothing said so. A key that belongs to one sender address only was treated as missing too; it is now used. This concerns mail that this computer sends itself; with a remote helper, such mail was already refused.
 - Messages that were in English in every language are now in Finnish too: undoing, searching the mail server, saving a search as a folder, and the settings for Google and Microsoft credentials.
 - The calendar and the contacts call the app Postilaatikko in every language. They still used the name of the app it is based on.
 - An empty file can be attached, and is still there when the draft is opened again. It was left out without a word.
@@ -59,6 +61,7 @@
 - Gmail: after many changes at once, more than about a hundred, the rest arrives within minutes instead of one part for each sync interval.
 - Deleting mail for good no longer removes other mail in the folder that another mail program has marked as deleted. This happened on older mail servers that can only remove everything that is marked. Gmail is not one of them.
 - Settings no longer warn that Gmail stops sending from other addresses in January 2027. Google has taken that back, and those addresses keep working. An own outgoing server for an address is still possible.
+- An older version cannot open the mail database once this one has.
 
 ## Postilaatikko 2026.12.26.1
 
