@@ -1111,6 +1111,14 @@ func (c *mailboxServiceConnector) virtualFolderUnreadCounts(ctx context.Context)
 	return client.VirtualFolderUnreadCounts(ctx)
 }
 
+func (c *mailboxServiceConnector) folderUnreadCounts(ctx context.Context) (map[string]int, error) {
+	client, err := c.getClient()
+	if err != nil {
+		return nil, err
+	}
+	return client.FolderUnreadCounts(ctx)
+}
+
 func (c *mailboxServiceConnector) mutateVirtualFolder(ctx context.Context, req v1.VirtualFolderMutationRequest) error {
 	client, err := c.getClient()
 	if err != nil {

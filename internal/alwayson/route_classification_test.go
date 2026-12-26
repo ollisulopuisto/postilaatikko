@@ -115,6 +115,7 @@ var classifiedRoutes = []routeClassification{
 	// Saved-view cache and unread counts.
 	get("GET /v1/views/{virtualFolderID}/cache", true),
 	get("GET /v1/views/unread-counts", true),
+	get("GET /v1/folders/unread-counts", true),
 	// Account mutations.
 	post("POST /v1/accounts/{accountID}/oauth", false),
 	post("POST /v1/accounts", false),

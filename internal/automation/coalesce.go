@@ -71,7 +71,7 @@ func coalescibleRead(method, path string) bool {
 	switch method {
 	case http.MethodGet:
 		switch path {
-		case "/v1/accounts", "/v1/folders", "/v1/views", "/v1/views/unread-counts":
+		case "/v1/accounts", "/v1/folders", "/v1/folders/unread-counts", "/v1/views", "/v1/views/unread-counts":
 			return true
 		}
 		// Saved-view cache reads: GET /v1/views/{virtualFolderID}/cache.

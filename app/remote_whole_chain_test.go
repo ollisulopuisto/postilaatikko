@@ -484,6 +484,48 @@ func TestEachCommandOnMailOnAnotherComputer(t *testing.T) {
 				c.t.Errorf("%d unread beside the inbox, want 3", unread())
 			}
 		},
+		"the numbers beside the folders": func(c *wholeChain) {
+			told := make(chan map[string]int, 20)
+			c.runtimeEventEmitter = func(name string, data ...any) {
+				if name == "folders:countsChanged" {
+					told <- data[0].(map[string]int)
+				}
+			}
+			numbers := map[string]int{} // as the window has them
+			folders, err := c.GetFolders("acc")
+			c.do("folders", err)
+			for _, f := range folders {
+				numbers[f.Path] = f.UnreadCount
+			}
+			ctx, stop := context.WithCancel(context.Background())
+			c.t.Cleanup(stop)
+			c.startMailboxEventRelay(ctx)
+			become := func(after string, inbox, work int) {
+				c.t.Helper()
+				for deadline := time.After(5 * time.Second); numbers["INBOX"] != inbox || numbers["Work"] != work; {
+					select {
+					case changed := <-told:
+						for _, f := range folders {
+							if n, ok := changed[f.ID]; ok {
+								numbers[f.Path] = n
+							}
+						}
+					case <-deadline:
+						c.t.Fatalf("after %s: %d beside the inbox and %d beside Work, want %d and %d", after, numbers["INBOX"], numbers["Work"], inbox, work)
+					}
+				}
+			}
+			become("start", 3, 1)
+			c.do("read", c.MarkAsRead(c.ids("INBOX", "one")))
+			become("reading one", 2, 1)
+			c.do("move", c.MoveToFolder(c.ids("INBOX", "two"), c.folder("Work")))
+			become("moving two", 1, 2)
+			c.arrives("INBOX", "four")
+			c.do("refresh", c.SyncFolder("acc", c.folder("INBOX")))
+			become("new mail", 2, 2)
+			c.do("read all", c.MarkAsRead(append(c.ids("INBOX", "three"), c.ids("INBOX", "four")...)))
+			become("reading the rest", 0, 2)
+		},
 		"an attachment": func(c *wholeChain) {
 			raw := "From: mirja@example.test\r\nTo: me@example.test\r\nMessage-ID: <file@x>\r\nSubject: file\r\nMIME-Version: 1.0\r\nContent-Type: multipart/mixed; boundary=b\r\n\r\n" +
 				"--b\r\nContent-Type: text/plain\r\n\r\nSee the file\r\n--b\r\nContent-Type: text/csv; name=a.csv\r\nContent-Disposition: attachment; filename=a.csv\r\n\r\n1;2\r\n--b--\r\n"

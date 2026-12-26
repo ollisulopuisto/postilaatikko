@@ -48,7 +48,9 @@ acknowledgement.
 ### 2. Accounts & Folders
 - `GET /v1/accounts` (Requires `mail.read`)
 - `GET /v1/folders?accountId={id}` (Requires `mail.read`)
-  - Returns folder identity, hierarchy, provider cursor and subscription metadata, and cached counts for the selected account.
+  - Returns folder identity, hierarchy, provider cursor and subscription metadata, and counts for the selected account. The unread count is that of the stored mail at the time of the request; in Gmail, mail in the trash or spam counts only there.
+- `GET /v1/folders/unread-counts` (Requires `mail.read`)
+  - Returns the unread count of each folder that has unread mail, in every account: `{ "folder-1": 3 }`. All Mail is left out.
 - `POST /v1/folders/sync` (Requires `mail.write`)
   - Request body: `{ "accountId": "acc-1" }`.
   - Refreshes provider folders through helper-local credentials.

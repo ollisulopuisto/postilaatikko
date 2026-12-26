@@ -14,7 +14,7 @@ import (
 // read capabilities and no other.
 var readRoutes = map[string]bool{
 	"GET /v1/accounts": true, "GET /v1/accounts/acc1": true, "GET /v1/accounts/acc1/identities": true,
-	"GET /v1/folders": true, "GET /v1/folders/notification": true, "GET /v1/views": true,
+	"GET /v1/folders": true, "GET /v1/folders/unread-counts": true, "GET /v1/folders/notification": true, "GET /v1/views": true,
 	"GET /v1/views/vf1/cache": true, "GET /v1/views/unread-counts": true,
 	"POST /v1/filters/evaluate": true, "GET /v1/filters": true, "GET /v1/filter-jobs": true,
 	"GET /v1/drafts": true, "GET /v1/drafts/d1": true,
