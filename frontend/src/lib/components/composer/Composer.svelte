@@ -797,6 +797,8 @@
         toInputRef?.focus()
         return
       }
+      // Already writing: the cursor stays.
+      if (editedDuringStartup) return
       switch (mode) {
         case 'reply':
         case 'reply-all':

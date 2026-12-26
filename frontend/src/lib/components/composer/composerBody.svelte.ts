@@ -1,4 +1,5 @@
 import type { Editor } from '@tiptap/core'
+import { TextSelection } from '@tiptap/pm/state'
 import { plainTextToHtml } from './composerUtils'
 import { plainTextOf } from './heldImages'
 
@@ -56,6 +57,25 @@ export class ComposerBody {
   /** The state undo comes back to. */
   get snapshot(): { html: unknown; plain: string | null } {
     return this.isMarkdown ? { html: null, plain: this.markdown } : { html: this.editor?.getJSON() ?? null, plain: null }
+  }
+
+  /** Put another version of the text in the HTML editor. The cursor stays where the writer had it. */
+  replaceHtml(html: string): void {
+    const { editor } = this
+    if (!editor) return
+    const { doc: old, selection } = editor.state
+    editor.chain().setContent(html).command(({ tr }) => {
+      const start = old.content.findDiffStart(tr.doc.content)
+      const end = old.content.findDiffEnd(tr.doc.content)
+      let move = (at: number) => at
+      if (start !== null && end) {
+        // Text that is the same on both sides of the change is counted once.
+        const overlap = Math.max(0, start - Math.min(end.a, end.b))
+        move = at => at <= start ? at : at >= end.a + overlap ? at + end.b - end.a : start
+      }
+      tr.setSelection(TextSelection.between(tr.doc.resolve(move(selection.anchor)), tr.doc.resolve(move(selection.head))))
+      return true
+    }).run()
   }
 
   /** Insert text at the cursor. */

@@ -126,6 +126,21 @@ export function insertSignatureIntoContent(
   return content + '<p></p>' + signatureHtml
 }
 
+/** The line above a quoted or forwarded mail. */
+const CITATION = /wrote:\s*(<br[^>]*>)?\s*<\/p>|---------- Forwarded message ----------/i
+
+/** Where the quoted or forwarded mail starts after `from`, its citation line
+ * included, or the end of the text. */
+function quotedFrom(content: string, from: number): number {
+  const rest = content.slice(from)
+  const starts = [rest.indexOf('<blockquote')]
+  const citation = rest.search(CITATION)
+  // The paragraph that the citation is in.
+  if (citation > -1) starts.push(rest.lastIndexOf('<p', citation))
+  const found = starts.filter(index => index > -1)
+  return found.length > 0 ? from + Math.min(...found) : content.length
+}
+
 /**
  * Remove signature from content using the marker, preserving quoted content (replies/forwards)
  */
@@ -133,47 +148,12 @@ export function removeSignatureFromContent(content: string): string {
   const markerIndex = content.indexOf(SIGNATURE_MARKER)
   if (markerIndex === -1) return content
 
-  // Find the start of the element containing the marker (the <p> tag)
-  const beforeMarker = content.substring(0, markerIndex)
-  const sigElementStart = beforeMarker.lastIndexOf('<p')
-  if (sigElementStart === -1) {
-    // Fallback: remove marker to end
-    return content.substring(0, markerIndex).replace(/(<br\s*\/?>)+\s*$/, '')
-  }
-
-  const afterMarker = content.substring(markerIndex)
-
-  // Look for quoted content after the signature marker:
-  // 1. Citation line ("wrote:" pattern)
-  const wroteMatch = afterMarker.match(/<p[^>]*>(?:(?!<\/p>).)*wrote:\s*(<br[^>]*>)?\s*<\/p>/i)
-  // 2. Blockquote
-  const blockquoteMatch = afterMarker.match(/<blockquote/)
-
-  // Find the earliest quoted content boundary
-  let quotedStart = -1
-  if (wroteMatch?.index !== undefined) {
-    quotedStart = markerIndex + wroteMatch.index
-  }
-  if (blockquoteMatch?.index !== undefined) {
-    const bqStart = markerIndex + blockquoteMatch.index
-    if (quotedStart === -1 || bqStart < quotedStart) {
-      quotedStart = bqStart
-    }
-  }
-
-  if (quotedStart === -1) {
-    // No quoted content found - remove from signature start to end
-    let result = content.substring(0, sigElementStart)
-    result = result.replace(/(<p>\s*<\/p>\s*)+$/, '')
-    result = result.replace(/(<br\s*\/?>)+\s*$/, '')
-    return result
-  }
-
-  // Preserve quoted content, remove only the signature between
-  const beforeSig = content.substring(0, sigElementStart)
-  const quotedContent = content.substring(quotedStart)
-
-  return beforeSig + quotedContent
+  const quoted = content.slice(quotedFrom(content, markerIndex))
+  // The paragraph that the marker is in.
+  const start = content.lastIndexOf('<p', markerIndex)
+  const before = content.slice(0, start > -1 ? start : markerIndex)
+  if (quoted) return before + quoted
+  return before.replace(/(<p>\s*<\/p>\s*)+$/, '').replace(/(<br\s*\/?>)+\s*$/, '')
 }
 
 /**
@@ -233,10 +213,7 @@ export function signatureText(html: string): string {
 export function htmlSignatureIsUntouched(content: string, inserted: string): boolean {
   const markerIndex = content.indexOf(SIGNATURE_MARKER)
   if (!inserted || markerIndex < 0) return false
-  const quoteIndexes = [content.indexOf('<blockquote'), content.search(/wrote:\s*(<br[^>]*>)?\s*<\/p>/i)]
-    .filter(index => index > markerIndex)
-  const quoteBoundary = quoteIndexes.length ? Math.min(...quoteIndexes) : content.length
-  const visible = signatureText(content.slice(markerIndex, quoteBoundary))
+  const visible = signatureText(content.slice(markerIndex, quotedFrom(content, markerIndex)))
     .replace(/\u200B/g, '').replace(/^--\s*/, '').trim()
   return visible === inserted
 }

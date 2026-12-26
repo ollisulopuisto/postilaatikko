@@ -3,7 +3,10 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { loadSource } from './fixtures/loadSource.mjs'
 
-const { insertSignatureIntoContent } = await loadSource('components/composer/composerSignature.ts')
+// Enough of a browser to read the words of these short texts.
+globalThis.DOMParser ??= class { parseFromString(html) { return { body: { textContent: html.split('<').map(part => part.slice(part.indexOf('>') + 1)).join(''), querySelectorAll: () => [] } } } }
+
+const { htmlSignatureIsUntouched, insertSignatureIntoContent, removeSignatureFromContent } = await loadSource('components/composer/composerSignature.ts')
 
 const SIGNATURE = '<p>\u200B\u200B\u200BRegards</p>'
 const quotes = {
@@ -22,6 +25,20 @@ for (const [kind, quote] of Object.entries(quotes)) {
   test(`an untouched mail gets two lines to write on (${kind})`, () => {
     for (const blank of ['', '<p></p>', '<p></p><p><br></p>']) {
       assert.equal(insertSignatureIntoContent(blank + quote, SIGNATURE, 'reply', 'above'), `<p></p><p></p>${SIGNATURE}<p></p><p></p>${quote}`)
+    }
+  })
+}
+
+for (const [kind, quote] of Object.entries({ ...quotes, 'forward in one paragraph': '<p>---------- Forwarded message ----------<br>From: Anna</p><p></p><p>Hello</p><blockquote><p>older</p></blockquote>', 'long name': '<p>On Monday, "Anna &lt;b&gt;" <a href="mailto:a@example.test">a@example.test</a> wrote:<br></p><blockquote><p>Hello</p></blockquote>' })) {
+  test(`our signature above a quote can be taken out and replaced (${kind})`, () => {
+    for (const written of ['<p>Hi</p>', '<p></p>']) {
+      const signed = insertSignatureIntoContent(written + quote, SIGNATURE, 'reply', 'above')
+      assert.ok(htmlSignatureIsUntouched(signed, 'Regards'))
+      const bare = removeSignatureFromContent(signed)
+      assert.ok(bare.endsWith(quote) && bare.startsWith(written) && !bare.includes('Regards'), bare)
+      assert.equal(insertSignatureIntoContent(bare, SIGNATURE, 'reply', 'above'), signed)
+      assert.ok(!htmlSignatureIsUntouched(signed.replace('Regards', 'Regards and thanks'), 'Regards'))
+      assert.ok(!htmlSignatureIsUntouched(signed.replace(`${SIGNATURE}<p></p>`, `${SIGNATURE}<p>PS. Bye</p>`), 'Regards'), 'the text after it belongs to the writer')
     }
   })
 }
