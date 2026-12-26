@@ -1738,16 +1738,8 @@ export function SearchVirtualFolder(arg1, arg2, arg3, arg4, arg5) {
   return window['go']['app']['App']['SearchVirtualFolder'](arg1, arg2, arg3, arg4, arg5);
 }
 
-export function SendMessage(arg1, arg2) {
-  return window['go']['app']['App']['SendMessage'](arg1, arg2);
-}
-
 export function SendMessageWithDraftGuard(arg1, arg2, arg3) {
   return window['go']['app']['App']['SendMessageWithDraftGuard'](arg1, arg2, arg3);
-}
-
-export function SendMessageWithRequestID(arg1, arg2, arg3) {
-  return window['go']['app']['App']['SendMessageWithRequestID'](arg1, arg2, arg3);
 }
 
 export function SendPreparedComposerMessage(arg1, arg2) {

@@ -413,8 +413,3 @@ func (c *ComposerApp) RescheduleMessage(id, due string) (ScheduleResult, error) 
 func (c *ComposerApp) GetScheduledPage(accountID string, history bool, limit, offset int) (scheduledsend.ClientPage, error) {
 	return callParentValue[scheduledsend.ClientPage](c, "GetScheduledPage", accountID, history, limit, offset)
 }
-
-// SendMessageWithDraftGuard prevents Send Now from an already scheduled draft.
-func (c *ComposerApp) SendMessageWithDraftGuard(accountID string, message smtp.ComposeMessage, draftID string) (keepDraft bool, err error) {
-	return callParentValue[bool](c, "SendMessageWithDraftGuard", accountID, message, draftID)
-}

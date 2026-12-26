@@ -56,7 +56,7 @@ test('the composer keeps what is written, attached and marked', { skip: !browser
       window.done = []
       const { mount } = await import('/test-mount.js')
       const Composer = (await import('/src/lib/components/composer/Composer.svelte')).default
-      mount(Composer, { target: document.querySelector('#fixture'), props: { accountId: 'one', api: window.be.api, onClose: () => window.done.push('close'), onSent: () => window.done.push('sent'), onCloseHandled: () => window.done.push('handled'), onTitleChange: (...title) => { window.title = title }, ...props } })
+      mount(Composer, { target: document.querySelector('#fixture'), props: { accountId: 'one', api: window.be.api, onClose: () => window.done.push('close'), onCloseHandled: () => window.done.push('handled'), onTitleChange: (...title) => { window.title = title }, ...props } })
     }, { format, props, backend: { groups: plainGroups, ...backend }, before, late })
     await page.locator('[data-composer-root]').waitFor()
     if (settled) {
@@ -127,7 +127,7 @@ test('the composer keeps what is written, attached and marked', { skip: !browser
       const [[account, id, payload]] = await count(page, 'queuePendingSend', 1)
       assert.equal(account, 'one'); assert.equal(id, 'd1')
       assert.deepEqual(kept(JSON.parse(payload)), wanted)
-      const names = await page.evaluate(() => window.be.calls.map(c => c[0]).filter(n => ['saveDraft', 'queuePendingSend', 'sendMessage', 'deleteDraft'].includes(n)))
+      const names = await page.evaluate(() => window.be.calls.map(c => c[0]).filter(n => ['saveDraft', 'queuePendingSend', 'deleteDraft'].includes(n)))
       assert.deepEqual(names, ['saveDraft', 'queuePendingSend'])
       assert.deepEqual(kept((await of(page, 'saveDraft'))[0][1]), wanted)
       await page.waitForFunction(() => window.done.length > 0)
@@ -165,18 +165,6 @@ test('the composer keeps what is written, attached and marked', { skip: !browser
       await page.waitForFunction(() => window.toasts.some(x => x.message.includes('the disk is full')))
       assert.deepEqual(await of(page, 'queuePendingSend'), [])
       assert.deepEqual(await done(page), [])
-    })
-
-    await check('without Undo Send the mail goes at once and its draft goes away', async open => {
-      const page = await open({ props: { draftId: 'd1', initialMessage: full }, backend: { drafts: { d1: full }, answers: certs, omit: ['queuePendingSend'] } })
-      await write(page, 'More. ')
-      await button(page, 'Send').click()
-      const [[account, message, id]] = await count(page, 'sendMessage', 1)
-      assert.equal(account, 'one'); assert.equal(id, 'd1')
-      assert.deepEqual(kept(message), wanted)
-      assert.deepEqual(await count(page, 'deleteDraft', 1), [['d1']])
-      await count(page, 'clearDraftHistory', 1)
-      assert.deepEqual(await done(page), ['sent', 'close'])
     })
 
     await check('Send Later keeps the draft and passes the time and the mailing-list choice', async open => {

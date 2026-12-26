@@ -143,10 +143,6 @@ export function ScheduleMessage(arg1:string,arg2:smtp.ComposeMessage,arg3:string
 
 export function SearchContacts(arg1:string,arg2:number):Promise<Array<contact.Contact>>;
 
-export function SendMessage(arg1:string,arg2:smtp.ComposeMessage):Promise<void>;
-
-export function SendMessageWithDraftGuard(arg1:string,arg2:smtp.ComposeMessage,arg3:string):Promise<boolean>;
-
 export function Shutdown(arg1:context.Context):Promise<void>;
 
 export function Startup(arg1:context.Context):Promise<void>;

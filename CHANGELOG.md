@@ -17,6 +17,7 @@
 - A separate mail window tells when mail is marked as spam, with an Undo button, and offers Undo only when there is something to undo.
 - Pressing Send on a draft that is already being sent, may already have gone, or is scheduled says so in your language.
 - Without the background service: when a mail was sent but its copy could not be saved in Sent, the app says so and keeps the draft. Before, the draft was deleted and nothing was said.
+- Every mail now goes out through the main window, after the time to undo. An older way to send, which nothing used, is removed, and separate mail windows can no longer ask for it.
 
 ## Postilaatikko 2026.12.26.1
 

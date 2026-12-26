@@ -665,16 +665,6 @@ func pickAttachmentFiles(ctx context.Context) ([]ComposerAttachment, error) {
 // Compose API - Exposed to frontend via Wails bindings
 // ============================================================================
 
-// SendMessage sends an email via SMTP.
-// The message is composed in the frontend and sent to the backend.
-func (a *App) SendMessage(accountID string, msg smtp.ComposeMessage) error {
-	if a.remoteServiceMode {
-		return errors.New("remote compose requires a stable send request ID")
-	}
-	_, err := a.sendLocally(accountID, msg)
-	return err
-}
-
 // sendLocally sends without the mailbox helper. copied is false when the mail
 // was sent but no copy of it is in Sent.
 func (a *App) sendLocally(accountID string, msg smtp.ComposeMessage) (copied bool, err error) {
@@ -694,11 +684,12 @@ func (a *App) sendLocally(accountID string, msg smtp.ComposeMessage) (copied boo
 	return copied, nil
 }
 
-// SendMessageWithRequestID sends through the mailbox helper in remote mode.
+// sendWithRequestID sends through the mailbox helper in remote mode.
 // The caller must retain and reuse requestID after any ambiguous transport error.
-func (a *App) SendMessageWithRequestID(accountID string, msg smtp.ComposeMessage, requestID string) error {
+func (a *App) sendWithRequestID(accountID string, msg smtp.ComposeMessage, requestID string) error {
 	if !a.remoteServiceMode {
-		return a.SendMessage(accountID, msg)
+		_, err := a.sendLocally(accountID, msg)
+		return err
 	}
 	if strings.TrimSpace(requestID) == "" {
 		return errors.New("a stable send request ID is required")

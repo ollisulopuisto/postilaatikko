@@ -15,7 +15,7 @@ import (
 func TestMailWindowAllowlist(t *testing.T) {
 	methods := (&App{}).mailWindowMethods()
 	// Detached readers host the same reply composer and Send Later dialog.
-	for _, name := range []string{"InitializeSendLaterClient", "SendMessageWithDraftGuard"} {
+	for _, name := range []string{"InitializeSendLaterClient", "QueuePendingSend"} {
 		if _, ok := methods[name]; !ok {
 			t.Errorf("reply composer operation unavailable: %s", name)
 		}
@@ -25,7 +25,7 @@ func TestMailWindowAllowlist(t *testing.T) {
 			t.Errorf("mail operation unavailable: %s", name)
 		}
 	}
-	for _, name := range []string{"SaveUIState", "SetMessageListSortOrder", "RemoveAccount", "UpdateAccount", "QuitApp"} {
+	for _, name := range []string{"SaveUIState", "SetMessageListSortOrder", "RemoveAccount", "UpdateAccount", "QuitApp", "SendMessageWithDraftGuard", "SendPreparedComposerMessage"} {
 		if _, ok := methods[name]; ok {
 			t.Errorf("child may change shared state through %s", name)
 		}
