@@ -5,7 +5,7 @@
 import { smtp } from '../../../../wailsjs/go/models'
 import { htmlToMarkdown } from '$lib/composer/htmlToMarkdown'
 import { pendingReminder } from '$lib/composer/replyReminder'
-import type { ComposeMode } from './composerSignature'
+import { withoutUnsignedMark, type ComposeMode } from './composerSignature'
 import { plainTextToHtml } from './composerUtils'
 
 /** A file that goes with the mail. */
@@ -104,7 +104,7 @@ const decodedSize = (base64: string) => Math.floor(base64.replace(/=+$/, '').len
  * URLs in the text, as the editor shows them. */
 export function openedParts(message: smtp.ComposeMessage): Omit<ComposerParts, 'text'> {
   const files: ComposerAttachment[] = [], images: InlineImage[] = []
-  let html = message.html_body || plainTextToHtml(message.text_body || '')
+  let html = withoutUnsignedMark(message.html_body) || plainTextToHtml(withoutUnsignedMark(message.text_body))
   for (const att of message.attachments || []) {
     // Go []byte is serialized as base64 string via JSON, but TS type says number[].
     // content_base64 is used for efficient Wails RPC transfer (inline images in replies/forwards)
@@ -129,7 +129,7 @@ const STARTS_WITH_QUOTE = /^(?:>|---------- Forwarded message ----------|[^\n]*w
  * or forward quotes the original converted from its HTML (links, emphasis and
  * lists kept, images left out), falling back to the plain-text quote. */
 export function openedMarkdown(message: smtp.ComposeMessage, isSavedDraft: boolean): string {
-  if (isSavedDraft) return message.text_body || ''
+  if (isSavedDraft) return withoutUnsignedMark(message.text_body)
   const text = (message.html_body && htmlToMarkdown(message.html_body)) || message.text_body || ''
   return STARTS_WITH_QUOTE.test(text) ? `\n\n${text}` : text
 }

@@ -16,6 +16,7 @@
 - Undo works the same way everywhere. After snoozing, Later or "back to inbox" it says when it is done, and the mail comes back to the list at once. Pressing Undo twice, or in the notification and in the undo history at once, no longer gives a false "Undo failed".
 - A separate mail window tells when mail is marked as spam, with an Undo button, and offers Undo only when there is something to undo.
 - Pressing Send on a draft that is already being sent, may already have gone, or is scheduled says so in your language.
+- A signature that you removed no longer comes back when the draft is opened again, after Undo Send, or in a window of its own. A draft written in the Markdown editor gets no second signature when it is opened in the other one.
 - Without the background service: when a mail was sent but its copy could not be saved in Sent, the app says so and keeps the draft. Before, the draft was deleted and nothing was said.
 - Every mail now goes out through the main window, after the time to undo. An older way to send, which nothing used, is removed, and separate mail windows can no longer ask for it.
 - 34 internal functions that nothing used can no longer be called from the app's window, among them older ways to move, snooze and mark mail as spam.
