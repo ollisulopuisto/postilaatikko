@@ -905,6 +905,9 @@ func (o *mailboxActionOperations) moveGmailMessagesWithin(ctx context.Context, c
 		if err := o.runtime.messages.MoveGmailMessages(ids, sourceID, destination.ID); err != nil {
 			return err
 		}
+		if source, err := o.runtime.folders.Get(sourceID); err == nil && source != nil && source.Type.IsBin() && o.runtime.scheduler != nil {
+			o.runtime.scheduler.SyncSoon(accountID) // its other labels show again
+		}
 	}
 	return nil
 }

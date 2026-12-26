@@ -371,10 +371,11 @@ func (e *Engine) CacheGmailResults(ctx context.Context, accountID string, items 
 
 	var out []*message.Message
 	for _, item := range items {
+		places := gmailPlaces(item.LabelIDs)
 		var target *folder.Folder
 		for _, id := range preferredFolders {
 			for _, f := range folders {
-				if f.ID == id && (slices.Contains(item.LabelIDs, labels[id]) || f.Type == folder.TypeAll || f.Type == folder.TypeArchive) {
+				if f.ID == id && (slices.Contains(places, labels[id]) || f.Type == folder.TypeAll || f.Type == folder.TypeArchive) {
 					target = f
 					break
 				}
@@ -385,7 +386,7 @@ func (e *Engine) CacheGmailResults(ctx context.Context, accountID string, items 
 		}
 		if target == nil {
 			for _, f := range folders {
-				if label := labels[f.ID]; label != "" && slices.Contains(item.LabelIDs, label) {
+				if label := labels[f.ID]; label != "" && slices.Contains(places, label) {
 					target = f
 					break
 				}
@@ -411,7 +412,7 @@ func (e *Engine) CacheGmailResults(ctx context.Context, accountID string, items 
 			return out, err
 		}
 		for _, f := range folders {
-			if f.ID != target.ID && labels[f.ID] != "" && slices.Contains(item.LabelIDs, labels[f.ID]) {
+			if f.ID != target.ID && labels[f.ID] != "" && slices.Contains(places, labels[f.ID]) {
 				if _, err = e.cacheGmailMetadata(accountID, f.ID, []gmail.Message{item}); err != nil {
 					return append(out, saved...), err
 				}
@@ -709,11 +710,26 @@ func (e *Engine) LockGmailAccountForeground(ctx context.Context, accountID strin
 	return e.folderLocks.lockForeground(ctx, "gmail-account:"+accountID)
 }
 
+// gmailPlaces are the labels that put a message in a folder. In the trash or
+// spam it keeps its other labels, but Gmail shows it only there.
+func gmailPlaces(labelIDs []string) []string {
+	bins := []string{}
+	for _, bin := range []string{"SPAM", "TRASH"} {
+		if slices.Contains(labelIDs, bin) {
+			bins = append(bins, bin)
+		}
+	}
+	if len(bins) > 0 {
+		return bins
+	}
+	return labelIDs
+}
+
 // gmailMessageIn reports whether a message with these labels belongs in a
 // folder. All Mail and Archive have no label of their own.
 func gmailMessageIn(f *folder.Folder, label string, labelIDs []string) bool {
 	if label != "" {
-		return slices.Contains(labelIDs, label)
+		return slices.Contains(gmailPlaces(labelIDs), label)
 	}
 	if slices.Contains(labelIDs, "SPAM") || slices.Contains(labelIDs, "TRASH") {
 		return false
@@ -722,7 +738,7 @@ func gmailMessageIn(f *folder.Folder, label string, labelIDs []string) bool {
 }
 
 // repairGmailTrash asks Gmail about messages filed both in Trash or Spam and
-// in All Mail, which Gmail never does, and files them as it says.
+// elsewhere, which Gmail never does, and files them as it says.
 func (e *Engine) repairGmailTrash(ctx context.Context, c *gmail.Client, accountID string) error {
 	ids, err := e.messageStore.GmailTrashConflicts(accountID, 25)
 	if err != nil || len(ids) == 0 {
@@ -730,6 +746,12 @@ func (e *Engine) repairGmailTrash(ctx context.Context, c *gmail.Client, accountI
 	}
 	items, err := c.Metadata(ctx, ids)
 	if err != nil {
+		return err
+	}
+	gone := slices.DeleteFunc(ids, func(id string) bool {
+		return slices.ContainsFunc(items, func(m gmail.Message) bool { return m.ID == id })
+	})
+	if err = e.deleteGmailCopies(accountID, gone); err != nil {
 		return err
 	}
 	if _, err = e.CacheGmailResults(ctx, accountID, items, nil); err != nil {

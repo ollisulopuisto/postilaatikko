@@ -216,6 +216,23 @@ func (s *Scheduler) SyncNow(ctx context.Context, accountID string) error {
 	}
 }
 
+// SyncSoon syncs an account in the background, for a change whose result only
+// the server knows.
+func (s *Scheduler) SyncSoon(accountID string) {
+	s.runningMu.Lock()
+	defer s.runningMu.Unlock()
+	if !s.running {
+		return
+	}
+	s.wg.Add(1)
+	go func(ctx context.Context) {
+		defer s.wg.Done()
+		if err := s.SyncNow(ctx, accountID); err != nil {
+			s.log.Debug().Err(err).Str("account_id", accountID).Msg("The sync after a change failed; the next regular one tries again")
+		}
+	}(s.ctx)
+}
+
 // run is the main scheduler loop
 func (s *Scheduler) run(ctx context.Context) {
 	defer s.wg.Done()

@@ -115,6 +115,9 @@ func (a *App) moveGmailMessages(msgs []*message.Message, dest *folder.Folder, re
 			return operationID, err
 		}
 		a.emitRuntimeEvent("messages:moved", map[string]any{"messageIds": ids, "destFolderId": dest.ID})
+		if scheduler := a.currentSyncScheduler(); source.Type.IsBin() && scheduler != nil {
+			scheduler.SyncSoon(dest.AccountID) // the mail's other labels show again
+		}
 		if recordUndo && a.undoStack != nil {
 			previous := source.ID
 			captured := append([]string(nil), ids...)
