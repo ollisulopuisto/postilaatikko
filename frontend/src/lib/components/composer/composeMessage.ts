@@ -42,6 +42,9 @@ export interface ComposerFields {
   encryptMessage: boolean
   pgpSignMessage: boolean
   pgpEncryptMessage: boolean
+  /** The writer turned off what the account does for every mail. */
+  signRuleOff: boolean
+  encryptRuleOff: boolean
 }
 
 export interface ComposerParts {
@@ -179,6 +182,8 @@ export function buildComposeMessage(fields: ComposerFields, parts: ComposerParts
     encrypt_message: fields.encryptMessage,
     pgp_sign_message: fields.pgpSignMessage,
     pgp_encrypt_message: fields.pgpEncryptMessage,
+    sign_rule_off: fields.signRuleOff,
+    encrypt_rule_off: fields.encryptRuleOff,
   })
 }
 

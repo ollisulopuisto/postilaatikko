@@ -95,6 +95,9 @@ type ComposeMessage struct {
 	EncryptMessage     bool `json:"encrypt_message"`     // S/MIME encrypt this message
 	PGPSignMessage     bool `json:"pgp_sign_message"`    // PGP sign this message
 	PGPEncryptMessage  bool `json:"pgp_encrypt_message"` // PGP encrypt this message
+	// The writer turned off what the account's rule does for every mail.
+	SignRuleOff    bool `json:"sign_rule_off,omitempty"`
+	EncryptRuleOff bool `json:"encrypt_rule_off,omitempty"`
 }
 
 // AllRecipients returns all recipients (To + Cc + Bcc)

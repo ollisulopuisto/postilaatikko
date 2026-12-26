@@ -64,6 +64,44 @@ test('only the last picked sender counts, however late the answers for another c
   }
 })
 
+test('turning off what the account always does is told; what was never on is not', async () => {
+  const off = ({ choices: c }) => [c.signRuleOff, c.encryptRuleOff]
+  const { security } = mail({ smime: ['encrypt'], pgp: ['sign', 'encrypt'] })
+  assert.deepEqual(off(security), [false, false], 'before the rules are known')
+  await security.load('me@one.test')
+  assert.deepEqual(off(security), [false, false])
+  security.toggle('smime', 'encrypt')
+  assert.deepEqual(off(security), [false, true])
+  security.toggle('pgp', 'encrypt')
+  assert.deepEqual(off(security), [false, false], 'encrypted another way')
+  security.toggle('pgp', 'sign')
+  assert.deepEqual(off(security), [true, false])
+  await security.load('me@one.test')
+  assert.deepEqual([flags(security), off(security)], [[false, true, true, false], [false, false]], 'a new sender starts from the rules')
+
+  const free = mail().security
+  await free.load('me@one.test')
+  free.toggle('pgp', 'encrypt'); free.toggle('pgp', 'encrypt')
+  assert.deepEqual(off(free), [false, false], 'an account without rules')
+  const keyless = mail({ smime: ['encrypt'], cert: null, pgpKey: null }).security
+  await keyless.load('me@one.test')
+  assert.deepEqual(off(keyless), [false, false], 'nobody turned it off')
+})
+
+test('a reopened mail has the choices it was left with', async () => {
+  for (const [left, want] of [
+    [{}, [false, true, true, false]],
+    [{ pgp_encrypt_message: true }, [false, false, true, true]],
+    [{ sign_message: true }, [true, true, false, false]],
+    [{ encrypt_rule_off: true, sign_rule_off: true }, [false, false, false, false]],
+  ]) {
+    const { security } = mail({ smime: ['encrypt'], pgp: ['sign'] })
+    await security.load('me@one.test')
+    security.restore(left)
+    assert.deepEqual(flags(security), want, JSON.stringify(left))
+  }
+})
+
 test('a mail is signed one way and encrypted one way', async () => {
   const { security } = mail()
   security.toggle('pgp', 'sign'); security.toggle('pgp', 'encrypt'); security.toggle('smime', 'encrypt')

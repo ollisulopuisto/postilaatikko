@@ -18,8 +18,9 @@ const mail = {
   in_reply_to: '<m1@example.test>', references: ['<m0@example.test>', '<m1@example.test>'], gmail_thread_id: 'g1',
   remind_at: '2026-12-30T07:00:00Z', request_read_receipt: true,
   sign_message: true, encrypt_message: true, pgp_sign_message: false, pgp_encrypt_message: false,
+  sign_rule_off: false, encrypt_rule_off: true,
 }
-const flags = { requestReadReceipt: true, signMessage: true, encryptMessage: true, pgpSignMessage: false, pgpEncryptMessage: false }
+const flags = { requestReadReceipt: true, signMessage: true, encryptMessage: true, pgpSignMessage: false, pgpEncryptMessage: false, signRuleOff: false, encryptRuleOff: true }
 const fieldsOf = message => ({ sender: { id: 'i1', name: 'Me', email: 'Me@Example.test' }, ...openedFields(message, now), ...flags })
 
 test('every field, file and picture comes back', () => {
@@ -99,7 +100,7 @@ test('the hash changes with everything that is saved, and with nothing else', ()
   assert.equal(contentHash({ ...fields, to: [{ name: ' Anna', address: 'anna@example.test ' }] }, text), hash, 'spaces around an address')
   const changes = {
     sender: { ...fields.sender, id: 'i2' }, to: [], cc: [], bcc: [], subject: 'x', inReplyTo: '', references: [], gmailThreadId: '', remindAt: '',
-    requestReadReceipt: false, signMessage: false, encryptMessage: false, pgpSignMessage: true, pgpEncryptMessage: true,
+    requestReadReceipt: false, signMessage: false, encryptMessage: false, pgpSignMessage: true, pgpEncryptMessage: true, signRuleOff: true, encryptRuleOff: false,
   }
   assert.deepEqual(Object.keys(changes).sort(), Object.keys(fields).sort(), 'a new field needs a line here')
   for (const [name, value] of Object.entries(changes)) assert.notEqual(contentHash({ ...fields, [name]: value }, text), hash, name)

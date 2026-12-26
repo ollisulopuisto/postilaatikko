@@ -4651,6 +4651,8 @@ export namespace smtp {
 	    encrypt_message: boolean;
 	    pgp_sign_message: boolean;
 	    pgp_encrypt_message: boolean;
+	    sign_rule_off?: boolean;
+	    encrypt_rule_off?: boolean;
 	
 	    static createFrom(source: any = {}) {
 	        return new ComposeMessage(source);
@@ -4678,6 +4680,8 @@ export namespace smtp {
 	        this.encrypt_message = source["encrypt_message"];
 	        this.pgp_sign_message = source["pgp_sign_message"];
 	        this.pgp_encrypt_message = source["pgp_encrypt_message"];
+	        this.sign_rule_off = source["sign_rule_off"];
+	        this.encrypt_rule_off = source["encrypt_rule_off"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {

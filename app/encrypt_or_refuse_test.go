@@ -137,3 +137,59 @@ func TestMailWaitsWhenTheRuleCannotBeRead(t *testing.T) {
 		}
 	}
 }
+
+// The account's rule is where a mail starts from. Its writer can turn it off,
+// and a mail is signed or encrypted one way, never with both.
+func TestWriterCanTurnTheRulesOffForOneMail(t *testing.T) {
+	ops, _ := newSecurityOps(t)
+	addPGPKey(t, ops, "me@example.test", pgp.Key{AccountID: "a"})
+	addPGPKey(t, ops, "anna@example.test", pgp.Key{})
+	for _, set := range []func(string, string) error{ops.pgpStore.SetSignPolicy, ops.pgpStore.SetEncryptPolicy} {
+		if err := set("a", "always"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// The test key has no secret part, so a mail that has to be signed fails.
+	raw, err := ops.prepareMessage("a", securityMail(func(m *smtp.ComposeMessage) { m.SignRuleOff, m.EncryptRuleOff = true, true }))
+	if err != nil || !strings.Contains(string(raw), "a secret") {
+		t.Errorf("both turned off: %v\n%s", err, raw)
+	}
+	raw, err = ops.prepareMessage("a", securityMail(func(m *smtp.ComposeMessage) { m.SignRuleOff = true }))
+	if err != nil || strings.Contains(string(raw), "a secret") {
+		t.Errorf("only the signature turned off, and the mail is readable or did not go: %v", err)
+	}
+	if _, err = ops.prepareMessage("a", securityMail(func(m *smtp.ComposeMessage) { m.EncryptRuleOff = true })); err == nil {
+		t.Error("only the encryption turned off, and the mail goes without a signature")
+	}
+	if raw, err = ops.prepareMessage("a", securityMail(func(m *smtp.ComposeMessage) { m.SignRuleOff, m.EncryptRuleOff, m.PGPEncryptMessage = true, true, true })); err != nil || strings.Contains(string(raw), "a secret") {
+		t.Errorf("marked for encryption, and the mail is readable or did not go: %v", err)
+	}
+}
+
+func TestMailIsProtectedOneWay(t *testing.T) {
+	taken := []string{}
+	step := func(name string, asked bool, policy string) securityStep {
+		return securityStep{name, asked, func(string) (string, error) { return policy, nil }, func(string, string) (bool, error) { return true, nil },
+			func(raw []byte) ([]byte, error) { taken = append(taken, name); return raw, nil }}
+	}
+	for _, c := range []struct {
+		name            string
+		smime, pgp      bool
+		smimeRule, rule string
+		want            string
+	}{
+		{"both rules", false, false, "always", "always", "S/MIME"},
+		{"PGP by its rule", false, false, "never", "always", "PGP"},
+		{"PGP by hand, S/MIME by rule", false, true, "always", "never", "PGP"},
+		{"S/MIME by hand, PGP by rule", true, false, "never", "always", "S/MIME"},
+		{"no rule", false, false, "never", "never", ""},
+	} {
+		taken = taken[:0]
+		if _, err := protect("a", "me@example.test", nil, false, step("S/MIME", c.smime, c.smimeRule), step("PGP", c.pgp, c.rule)); err != nil {
+			t.Fatal(err)
+		}
+		if got := strings.Join(taken, " and "); got != c.want {
+			t.Errorf("%s: protected with %q, want %q", c.name, got, c.want)
+		}
+	}
+}

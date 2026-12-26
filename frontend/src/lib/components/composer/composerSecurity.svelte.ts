@@ -2,6 +2,7 @@ import { get } from 'svelte/store'
 import type { ComposerApi } from '$lib/composerApi'
 import { _ } from '$lib/i18n'
 import { addToast } from '$lib/stores/toast'
+import type { smtp } from '../../../../wailsjs/go/models'
 import type { ComposerFields } from './composeMessage'
 
 export type SecurityKind = 'pgp' | 'smime'
@@ -55,6 +56,8 @@ class SecurityMethod {
   keyName = $state('')
   sign = $state(false)
   encrypt = $state(false)
+  /** What the account does for every mail. */
+  rules = $state<Record<Choice, boolean>>({ sign: false, encrypt: false })
   /** Which recipients have a key or a certificate, as far as is known. */
   private known = $state<Record<string, boolean>>({})
   private checkTimer: ReturnType<typeof setTimeout> | null = null
@@ -74,17 +77,19 @@ class SecurityMethod {
 
   reset(): void {
     this.available = this.sign = this.encrypt = false
+    this.rules = { sign: false, encrypt: false }
     this.keyName = ''
   }
 
   /** The sender's key, and what the account's policy says; null without a key. */
-  async load(accountId: string, email: string, isCurrent: () => boolean): Promise<{ sign: boolean; encrypt: boolean } | null> {
+  async load(accountId: string, email: string, isCurrent: () => boolean): Promise<Record<Choice, boolean> | null> {
     const key = await this.calls.ownKey(accountId, email)
     if (!key || key.isExpired || !isCurrent()) return null
     this.available = true
     this.keyName = key.fingerprint ? this.calls.keyName(key.fingerprint) : ''
     const [sign, encrypt] = await Promise.all([this.calls.signPolicy(accountId), this.calls.encryptPolicy(accountId)])
-    return { sign: sign === 'always', encrypt: encrypt === 'always' }
+    if (!isCurrent()) return null
+    return this.rules = { sign: sign === 'always', encrypt: encrypt === 'always' }
   }
 
   /** While encryption is on: find out, a moment after the last change of
@@ -150,8 +155,27 @@ export class MailSecurity {
   }
 
   /** The choices as the mail carries them. */
-  get choices(): Pick<ComposerFields, 'signMessage' | 'encryptMessage' | 'pgpSignMessage' | 'pgpEncryptMessage'> {
-    return { signMessage: this.smime.sign, encryptMessage: this.smime.encrypt, pgpSignMessage: this.pgp.sign, pgpEncryptMessage: this.pgp.encrypt }
+  get choices(): Pick<ComposerFields, 'signMessage' | 'encryptMessage' | 'pgpSignMessage' | 'pgpEncryptMessage' | 'signRuleOff' | 'encryptRuleOff'> {
+    return {
+      signMessage: this.smime.sign, encryptMessage: this.smime.encrypt, pgpSignMessage: this.pgp.sign, pgpEncryptMessage: this.pgp.encrypt,
+      signRuleOff: this.turnedOff('sign'), encryptRuleOff: this.turnedOff('encrypt'),
+    }
+  }
+
+  /** The account does this for every mail, and not for this one. */
+  private turnedOff(choice: Choice): boolean {
+    const { pgp, smime } = this
+    return (pgp.rules[choice] || smime.rules[choice]) && !pgp[choice] && !smime[choice]
+  }
+
+  /** What an opened mail was left with, whatever the account's rules say. */
+  restore(mail: Partial<smtp.ComposeMessage>): void {
+    if (mail.sign_rule_off) this.pgp.sign = this.smime.sign = false
+    if (mail.encrypt_rule_off) this.pgp.encrypt = this.smime.encrypt = false
+    if (mail.pgp_sign_message) this.set('pgp', 'sign', true)
+    if (mail.pgp_encrypt_message) this.set('pgp', 'encrypt', true)
+    if (mail.sign_message) this.set('smime', 'sign', true)
+    if (mail.encrypt_message) this.set('smime', 'encrypt', true)
   }
 
   /** Why the mail cannot go encrypted; '' when nothing is in the way. */
