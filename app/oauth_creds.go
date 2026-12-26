@@ -29,50 +29,6 @@ type AuthContextInfo struct {
 	Label string `json:"label"`
 }
 
-// OAuthCredsStatus is the metadata returned by GetOAuthCredsStatus. Secret
-// values themselves NEVER leave the credentials store via this surface — only
-// presence flags + a short fingerprint of the client_id for visual
-// confirmation in the Settings UI.
-type OAuthCredsStatus struct {
-	// ConfigID is the slot identifier (e.g., "google-mail", "google-contacts").
-	ConfigID string `json:"configId"`
-	// HasUserOverride is true when the user has supplied their own creds for
-	// this slot via Settings → OAuth Credentials.
-	HasUserOverride bool `json:"hasUserOverride"`
-	// HasShipped is true when shipped/built-in creds for this slot are
-	// populated (the build-time vars are non-empty).
-	HasShipped bool `json:"hasShipped"`
-	// ClientIDFingerprint is the last 4 characters of the currently-active
-	// client_id (whichever wins resolution — user override beats shipped).
-	// Empty when no creds exist at all. Used by the UI for visual
-	// confirmation that the saved value is what the user expects.
-	ClientIDFingerprint string `json:"clientIdFingerprint"`
-}
-
-// GetOAuthCredsStatus reports whether user-supplied AND/OR shipped creds are
-// present for the given client config id. Never exposes the secret values.
-//
-// Wails-bound. Called by Settings → Accounts → OAuth Credentials section AND
-// by each extension's settings dialog (when checking its own slots).
-func (a *App) GetOAuthCredsStatus(configID string) (OAuthCredsStatus, error) {
-	status := OAuthCredsStatus{ConfigID: configID}
-
-	if a.credStore != nil {
-		status.HasUserOverride = a.credStore.HasUserClientCreds(configID)
-	}
-
-	// Probe shipped creds via the bypass helper so we don't mutate the
-	// package-level lookup hooks (which would race against every
-	// concurrent OAuth refresh reading them on the sync path).
-	_, hasShipped := oauth2.ShippedClientConfigForID(configID)
-	status.HasShipped = hasShipped
-
-	activeCreds, ok := oauth2.ClientConfigForID(configID)
-	status.ClientIDFingerprint = fingerprintClientID(ok, activeCreds.ClientID)
-
-	return status, nil
-}
-
 func fingerprintClientID(found bool, id string) string {
 	if !found || id == "" {
 		return ""
@@ -96,8 +52,8 @@ type OAuthCredsChoice struct {
 }
 
 // OAuthCredsChoices is the payload returned by GetOAuthCredsChoices. It
-// supersedes OAuthCredsStatus's binary flags with an enumerated list of
-// what the user can pick from for a given slot, plus the current selection.
+// lists what the user can pick from for a given slot, plus the current
+// selection. Secret values never leave the credentials store this way.
 type OAuthCredsChoices struct {
 	// ConfigID is the slot id this payload describes.
 	ConfigID string `json:"configId"`
@@ -119,8 +75,8 @@ type OAuthCredsChoices struct {
 	// routing the row survives picker switches, so the two conditions
 	// are now independent.
 	HasUserOverride bool `json:"hasUserOverride"`
-	// ClientIDFingerprint mirrors OAuthCredsStatus.ClientIDFingerprint —
-	// last 4 of the currently-active client_id, for visual confirmation.
+	// ClientIDFingerprint is the last 4 characters of the currently-active
+	// client_id, for visual confirmation.
 	ClientIDFingerprint string `json:"clientIdFingerprint"`
 }
 

@@ -21,27 +21,27 @@ func TestNewMessage(t *testing.T) {
 }
 
 func TestNewMessageWithPayload(t *testing.T) {
-	payload := MessageSentPayload{AccountID: "a1", FolderID: 42}
-	msg, err := NewMessage(TypeMessageSent, payload)
+	payload := ComposerReadyPayload{DraftID: "d1", Error: "gone"}
+	msg, err := NewMessage(TypeComposerReady, payload)
 	if err != nil {
 		t.Fatalf("NewMessage failed: %v", err)
 	}
-	if msg.Type != TypeMessageSent {
-		t.Fatalf("expected type %q, got %q", TypeMessageSent, msg.Type)
+	if msg.Type != TypeComposerReady {
+		t.Fatalf("expected type %q, got %q", TypeComposerReady, msg.Type)
 	}
 	if msg.Payload == nil {
 		t.Fatal("expected non-nil payload")
 	}
 
-	var parsed MessageSentPayload
+	var parsed ComposerReadyPayload
 	if err := msg.ParsePayload(&parsed); err != nil {
 		t.Fatalf("ParsePayload failed: %v", err)
 	}
-	if parsed.AccountID != "a1" {
-		t.Fatalf("expected AccountID %q, got %q", "a1", parsed.AccountID)
+	if parsed.DraftID != "d1" {
+		t.Fatalf("expected DraftID %q, got %q", "d1", parsed.DraftID)
 	}
-	if parsed.FolderID != 42 {
-		t.Fatalf("expected FolderID %d, got %d", 42, parsed.FolderID)
+	if parsed.Error != "gone" {
+		t.Fatalf("expected Error %q, got %q", "gone", parsed.Error)
 	}
 }
 
@@ -64,21 +64,21 @@ func TestNewReply(t *testing.T) {
 }
 
 func TestParsePayload(t *testing.T) {
-	payload := MessageSentPayload{AccountID: "acc123", FolderID: 7}
-	msg, err := NewMessage(TypeMessageSent, payload)
+	payload := ComposerReadyPayload{DraftID: "d123", Error: "gone"}
+	msg, err := NewMessage(TypeComposerReady, payload)
 	if err != nil {
 		t.Fatalf("NewMessage failed: %v", err)
 	}
 
-	var parsed MessageSentPayload
+	var parsed ComposerReadyPayload
 	if err := msg.ParsePayload(&parsed); err != nil {
 		t.Fatalf("ParsePayload failed: %v", err)
 	}
-	if parsed.AccountID != "acc123" {
-		t.Fatalf("expected AccountID %q, got %q", "acc123", parsed.AccountID)
+	if parsed.DraftID != "d123" {
+		t.Fatalf("expected DraftID %q, got %q", "d123", parsed.DraftID)
 	}
-	if parsed.FolderID != 7 {
-		t.Fatalf("expected FolderID %d, got %d", 7, parsed.FolderID)
+	if parsed.Error != "gone" {
+		t.Fatalf("expected Error %q, got %q", "gone", parsed.Error)
 	}
 }
 
@@ -88,7 +88,7 @@ func TestParsePayloadNil(t *testing.T) {
 		t.Fatalf("NewMessage failed: %v", err)
 	}
 
-	var parsed MessageSentPayload
+	var parsed ComposerReadyPayload
 	if err := msg.ParsePayload(&parsed); err != nil {
 		t.Fatalf("expected nil error for nil payload, got: %v", err)
 	}

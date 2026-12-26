@@ -30,7 +30,7 @@ test('the compose panel collapses to a bar and moves, and keeps the draft', { sk
         getIdentities: async () => [identity], getAllAccountIdentities: async () => [{ account: { id: 'fixture', name: 'Fixture', email: 'me@example.test' }, identities: [identity] }],
         getAccount: async () => ({}), draftHistoryTree: async () => ({ nodes: [] }), draftHistoryState: async () => '', draftHistoryCommit: async () => '',
         getSendLaterSetup: async () => ({ configured: false }), saveDraft: async () => ({ id: 'd1', syncStatus: 'synced' }),
-        sendMessage: async () => { window.sends++ }, openComposerWindow: async () => {},
+        queuePendingSend: async () => { window.sends++ }, openComposerWindow: async () => {},
       }, { get: (target, key) => target[key] || (async () => []) })
       const { mount } = await import('/test-mount.js')
       mount((await import('/tests/fixtures/ComposerDockFixture.svelte')).default, { target: document.querySelector('#fixture'), props: { api, onClose: () => { window.closeCalls++ }, initialMessage: { from: { address: 'me@example.test' }, to: [{ address: 'to@example.test' }], cc: [], bcc: [], subject: 'Re: Retki', html_body: '<p>Moi</p>', text_body: 'Moi', attachments: [], reply_mode: 'reply' } } })

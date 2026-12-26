@@ -113,7 +113,6 @@
     // ComposerApp.BeforeClose and must use the same safe composer flow as the
     // custom titlebar button.
     EventsOn('composer:close-requested', requestClose)
-    EventsOn('composer:undo-requested', () => window.dispatchEvent(new Event('postilaatikko:composer-undo')))
 
     await loadMessage()
   })
@@ -153,7 +152,6 @@
     EventsOff('theme:changed')
     EventsOff('app:shutdown')
     EventsOff('composer:close-requested')
-    EventsOff('composer:undo-requested')
   })
 
   // Window control functions
@@ -193,13 +191,6 @@
   }
 
   // Handle message sent
-  function handleMessageSent() {
-    // The Composer component shows its own toast
-    // Close the window after a brief delay
-    setTimeout(() => {
-      CloseWindow()
-    }, 500)
-  }
 </script>
 
 <div class="h-screen flex flex-col bg-background text-foreground">
@@ -300,7 +291,6 @@
         draftId={composeMode.draftId || null}
         messageId={composeMode.messageId || null}
         onClose={handleComposerClose}
-        onSent={handleMessageSent}
         api={createComposerWindowApi(composeMode.accountId)}
         isDetached={true}
         closeRequested={closeRequested}

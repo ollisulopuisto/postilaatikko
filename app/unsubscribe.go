@@ -59,7 +59,7 @@ func (a *App) Unsubscribe(accountID, messageID, recipients string) (unsubscribe.
 			return way, fmt.Errorf("no address to send from")
 		}
 		// The request ID keeps a second click from sending a second mail.
-		return way, a.SendMessageWithRequestID(accountID, unsubscribeMail(way, from), "unsubscribe-"+messageID)
+		return way, a.sendWithRequestID(accountID, unsubscribeMail(way, from), "unsubscribe-"+messageID)
 	case unsubscribe.Page:
 		return way, nil
 	}

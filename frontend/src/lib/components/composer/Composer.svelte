@@ -79,7 +79,6 @@
     /** Original message ID for reply/forward (needed for pop-out) */
     messageId?: string | null
     onClose?: () => void
-    onSent?: () => void
     /** Optional API override - if not provided, uses context or creates main window API */
     api?: ComposerApi
     /** Whether this composer is in a detached window (hides pop-out button) */
@@ -99,7 +98,7 @@
     onCollapsedChange?: (collapsed: boolean) => void
   }
 
-  let { accountId, initialMessage = null, draftId = null, focusRecipients = false, messageId = null, onClose, onSent, api: propApi, isDetached = false, closeRequested = false, onCloseHandled, onTitleChange, imagesLoaded = false, variant = 'default', collapsed = false, onCollapsedChange }: Props = $props()
+  let { accountId, initialMessage = null, draftId = null, focusRecipients = false, messageId = null, onClose, api: propApi, isDetached = false, closeRequested = false, onCloseHandled, onTitleChange, imagesLoaded = false, variant = 'default', collapsed = false, onCollapsedChange }: Props = $props()
   const isCompact = $derived(!isDetached && variant === 'compact')
   const isCollapsed = $derived(isCompact && collapsed)
 
@@ -331,13 +330,6 @@
   async function historyRedo() {
     if (await historyCtl?.redo()) historyHeadNode = historyCtl?.currentNode || ''
     await historyRefreshNav()
-  }
-
-  function handleNativeUndoEvent() {
-    if (!document.hasFocus()) return
-    const active = document.activeElement
-    if (!(active instanceof HTMLElement) || !active.closest('[data-composer-root]')) return
-    void historyUndo()
   }
 
   let historyCanUndo = $state(false)
@@ -647,19 +639,6 @@
       [identity.signatureHtml, ...(identity.signatureRules || []).map(rule => rule.signatureHtml)]),
   })
 
-  // Delete the current draft
-  async function deleteDraft() {
-    if (!currentDraftId) return
-
-    try {
-      await api.deleteDraft(currentDraftId)
-      currentDraftId = null
-      historyCtl?.clear()
-    } catch (err) {
-      console.error('Failed to delete draft:', err)
-    }
-  }
-
   // Watch for content changes and trigger auto-save
   $effect(() => {
     // Dependencies to watch
@@ -705,7 +684,6 @@
   onMount(async () => {
     // Offered only when the mail service keeps reminders.
     api.canRemind?.().then(can => { canRemind = can }).catch(() => {})
-    window.addEventListener('postilaatikko:composer-undo', handleNativeUndoEvent)
 
     historyCtl = new DraftHistoryController(
       historyDraftKey(),
@@ -890,7 +868,6 @@
   }
 
   onDestroy(() => {
-    window.removeEventListener('postilaatikko:composer-undo', handleNativeUndoEvent)
     // Unsubscribe from draft sync events
     EventsOff('draft:syncStatusChanged')
     // Clear any pending save timeout
@@ -1075,32 +1052,15 @@
       // 30-second undo-send: the draft must exist so cancel can restore it,
       // then the send is queued; the main window's countdown bar dispatches
       // through the normal send path (or cancels back to this draft).
-      if (api.queuePendingSend) {
-        const saved = await saveDraft()
-        if (saved === 'failed' || saved === 'discarding' || !currentDraftId) {
-          throw lastSaveError instanceof Error ? lastSaveError : new Error(String(lastSaveError ?? '') || $_('composer.failedToSaveDraft'))
-        }
-        await api.queuePendingSend(senders.accountId, currentDraftId, JSON.stringify(message))
-        addToast({
-          type: 'success',
-          message: $_('composer.sendQueued'),
-        })
-        onClose?.()
-        return
+      const saved = await saveDraft()
+      if (saved === 'failed' || saved === 'discarding' || !currentDraftId) {
+        throw lastSaveError instanceof Error ? lastSaveError : new Error(String(lastSaveError ?? '') || $_('composer.failedToSaveDraft'))
       }
-      await api.sendMessage(senders.accountId, message, currentDraftId || '')
-
-      // Delete the draft on successful send (fire-and-forget - don't block UI)
-      if (currentDraftId) {
-        deleteDraft().catch(err => console.error('Failed to delete draft after send:', err))
-      }
-
+      await api.queuePendingSend(senders.accountId, currentDraftId, JSON.stringify(message))
       addToast({
         type: 'success',
-        message: $_('composer.messageSent'),
+        message: $_('composer.sendQueued'),
       })
-
-      onSent?.()
       onClose?.()
     } catch (err) {
       console.error('Failed to send message:', err)

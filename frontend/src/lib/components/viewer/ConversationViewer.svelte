@@ -1162,14 +1162,6 @@
     document.querySelector('[data-inline-reply]')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
   }
 
-  function handleInlineReplySent() {
-    const currentThreadId = threadId
-    const currentFolderId = folderId
-    inlineReplyTarget = null
-    onActionComplete?.(false)
-    if (currentThreadId && currentFolderId) void refreshConversation(currentThreadId, currentFolderId)
-  }
-
   function fallbackInlineReply(target: NonNullable<typeof inlineReplyTarget>) {
     inlineReplyTarget = null
     onReply?.(target.mode, target.messageId, target.imagesLoaded)
@@ -2642,7 +2634,6 @@
                 mode={inlineReplyTarget.mode}
                 imagesLoaded={inlineReplyTarget.imagesLoaded}
                 onClose={() => (inlineReplyTarget = null)}
-                onSent={handleInlineReplySent}
                 onFallback={() => { if (inlineReplyTarget) fallbackInlineReply(inlineReplyTarget) }}
               />
             {/key}

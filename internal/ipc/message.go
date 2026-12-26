@@ -8,33 +8,15 @@ import (
 
 // Message type constants for Composer -> Main communication
 const (
-	// TypeMessageSent indicates an email was successfully sent
-	TypeMessageSent = "message_sent"
-
-	// TypeDraftSaved indicates a draft was saved or updated
-	TypeDraftSaved = "draft_saved"
-
-	// TypeDraftDeleted indicates a draft was deleted
-	TypeDraftDeleted = "draft_deleted"
-
 	// TypeComposerReady indicates the composer finished loading
 	TypeComposerReady = "composer_ready"
 
 	// TypeComposerClosed indicates the composer window was closed
 	TypeComposerClosed = "composer_closed"
-
-	// TypePendingSendQueued indicates the composer queued a delayed send
-	TypePendingSendQueued = "pending_send_queued"
 )
 
 // Message type constants for Main -> Composer (broadcast) communication
 const (
-	// TypePasteRequested asks focused composer windows to read their own clipboard.
-	TypePasteRequested = "paste_requested"
-
-	// TypeUndoRequested asks the focused composer to undo its local draft edit.
-	TypeUndoRequested = "undo_requested"
-
 	// TypeThemeChanged indicates the system theme changed
 	TypeThemeChanged = "theme_changed"
 
@@ -59,31 +41,6 @@ const (
 	// TypeError indicates an error occurred
 	TypeError = "error"
 )
-
-// MessageSentPayload is the payload for TypeMessageSent messages.
-type MessageSentPayload struct {
-	AccountID string `json:"account_id"`
-	FolderID  int64  `json:"folder_id"`
-}
-
-// PendingSendQueuedPayload is the payload for TypePendingSendQueued messages.
-type PendingSendQueuedPayload struct {
-	ID         string `json:"id"`
-	AccountID  string `json:"account_id"`
-	DraftID    string `json:"draft_id"`
-	DispatchAt string `json:"dispatch_at"`
-}
-
-// DraftSavedPayload is the payload for TypeDraftSaved messages.
-type DraftSavedPayload struct {
-	AccountID string `json:"account_id"`
-	DraftID   string `json:"draft_id"`
-}
-
-// DraftDeletedPayload is the payload for TypeDraftDeleted messages.
-type DraftDeletedPayload struct {
-	AccountID string `json:"account_id"`
-}
 
 // ComposerReadyPayload is the payload for TypeComposerReady messages. DraftID
 // is the draft the window was opened with; Error says why it did not load.

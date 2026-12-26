@@ -70,7 +70,20 @@ test('native menu dispatch: stale selections, busy controls, modal isolation, fo
     assert.equal(await page.locator('#other').inputValue(),'')
     assert.equal(await page.locator('#editor').inputValue(),'PASTEDbefore')
     await page.screenshot({path:join(captureDir,'postilaatikko-native-menu-dispatch.png')})
-    await page.evaluate(()=>window.cancel())
+    // Edit > Undo in a text field undoes text there. It never undoes a mail
+    // action behind the field, not even when there is no text left to undo.
+    await page.evaluate(()=>{
+      window.fixture.innerHTML='<textarea id="note"></textarea><button id="away">x</button>'
+      window.removeUndo=window.menu.registerMenuAction('edit.undo',()=>window.calls.push('mail-undo'))
+    })
+    const mailUndos=()=>page.evaluate(()=>window.calls.filter(call=>call==='mail-undo').length)
+    await page.locator('#note').focus();await page.keyboard.type('draft');await page.waitForTimeout(70)
+    for(let i=0;i<8;i++)await invoke('edit.undo')
+    assert.equal(await page.locator('#note').inputValue(),'','the text is undone')
+    assert.equal(await mailUndos(),0,'an empty text history does not reach the mail')
+    await page.locator('#away').focus();await page.waitForTimeout(70)
+    await invoke('edit.undo');assert.equal(await mailUndos(),1,'outside a text field it undoes the mail action')
+    await page.evaluate(()=>{window.removeUndo();window.cancel()})
   } finally {await browser.close();await server.close()}
 })
 
@@ -101,6 +114,8 @@ test('real App native menus reuse navigation and isolate Calendar, Contacts and 
     await page.mouse.move(25,300)
     await page.waitForTimeout(250)
     const enabled=id=>page.evaluate(id=>window.states.at(-1)?.enabled.includes(id),id)
+    // A view loads its code when it first opens, which takes as long as it takes.
+    const opened=id=>page.waitForFunction(id=>window.states.at(-1)?.enabled.includes(id),id,{timeout:15000})
     const invoke=async id=>{await page.waitForFunction(id=>window.states.at(-1)?.enabled.includes(id),id);await page.evaluate(id=>{for(const cb of window.listeners.get('native-menu:invoke')||[])cb({...window.states.at(-1),id})},id);await page.waitForTimeout(150)}
     // #448: Group by Day / Sender switches the grouping link, no dialog.
     const groupingBefore=await page.locator('[data-list-grouping]').getAttribute('aria-label')
@@ -173,7 +188,7 @@ test('real App native menus reuse navigation and isolate Calendar, Contacts and 
     await page.locator('.mail-window [data-inline-reply] [data-native-action="app.close"]').click()
     await page.getByRole('button',{name:/Discard/i}).click()
     await page.locator('.mail-window [data-inline-reply]').waitFor({state:'detached'})
-    await invoke('view.calendar');await page.waitForTimeout(250)
+    await invoke('view.calendar');await opened('calendar.today')
     for(const id of ['mail.archive','mail.trash','mail.markRead','mail.unsnooze'])assert.equal(await enabled(id),false,`hidden embedded reader excludes ${id}`)
     assert.equal(await page.evaluate(()=>window.states.at(-1).view),'calendar')
     assert.equal(await enabled('mail.trash'),false)
@@ -186,15 +201,14 @@ test('real App native menus reuse navigation and isolate Calendar, Contacts and 
     assert.equal(await enabled('view.contacts'),true)
     await invoke('calendar.focus')
     await invoke('calendar.today')
-    await invoke('view.contacts');await page.waitForTimeout(250)
+    await invoke('view.contacts');await opened('contacts.new')
     assert.equal(await enabled('calendar.today'),false)
     assert.equal(await enabled('contacts.new'),true)
     await page.screenshot({path:join(captureDir,'postilaatikko-native-menus-contacts.png')})
     await invoke('view.mail');await page.keyboard.press('Control+Tab');await page.waitForTimeout(100);await invoke('app.compose')
     await page.locator('[data-composer-root]').waitFor()
-    await page.waitForTimeout(250)
+    await opened('composer.attach')
     assert.equal(await enabled('mail.trash'),false)
-    assert.equal(await enabled('composer.attach'),true)
     assert.equal(await enabled('composer.send'),false,'empty recipient list disables Send')
     await invoke('composer.identity')
     await page.getByRole('listbox').waitFor()

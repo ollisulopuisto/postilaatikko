@@ -258,14 +258,6 @@ export function SearchContacts(arg1, arg2) {
   return window['go']['app']['ComposerApp']['SearchContacts'](arg1, arg2);
 }
 
-export function SendMessage(arg1, arg2) {
-  return window['go']['app']['ComposerApp']['SendMessage'](arg1, arg2);
-}
-
-export function SendMessageWithDraftGuard(arg1, arg2, arg3) {
-  return window['go']['app']['ComposerApp']['SendMessageWithDraftGuard'](arg1, arg2, arg3);
-}
-
 export function Shutdown(arg1) {
   return window['go']['app']['ComposerApp']['Shutdown'](arg1);
 }

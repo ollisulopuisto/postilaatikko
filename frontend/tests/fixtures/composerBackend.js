@@ -47,7 +47,7 @@ export function composerBackend({ groups, drafts = {}, nodes = [], currentNodeId
     checkRecipientCerts: emails => Object.fromEntries(emails.map(e => [e, true])),
     checkRecipientPGPKeys: emails => Object.fromEntries(emails.map(e => [e, true])),
     lookupPGPKey: () => '', isFlatpak: () => false, suggestSender: () => null, queuePendingSend: () => 'q1',
-    openComposerWindow: () => undefined, sendMessage: () => undefined, moveDraftHistory: () => undefined,
+    openComposerWindow: () => undefined, moveDraftHistory: () => undefined,
   }
 
   const api = new Proxy({}, {

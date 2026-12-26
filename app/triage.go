@@ -197,10 +197,6 @@ func (a *App) GetReadLaterQueue() ([]triage.Ref, error) {
 	return a.triageStore.ListReadLater()
 }
 
-func (a *App) GetReadLaterCount() (int, error) {
-	queue, err := a.GetReadLaterQueue()
-	return len(queue), err
-}
 func (a *App) IsReadLater(accountID, conversationID string) (bool, error) {
 	queue, err := a.GetReadLaterQueue()
 	if err != nil {
@@ -262,20 +258,6 @@ func (a *App) ChangeReadLaterWithUndo(accountID, conversationID string, inQueue 
 	return TriageChangeResult{Changed: changed}, err
 }
 
-func (a *App) AddReadLater(accountID, conversationID string) (bool, error) {
-	return a.ChangeReadLater(accountID, conversationID, true)
-}
-func (a *App) RemoveReadLater(accountID, conversationID string) (bool, error) {
-	return a.ChangeReadLater(accountID, conversationID, false)
-}
-
-// SnoozeConversation stores a local wake deadline without changing provider
-// read state, labels, or folders.
-func (a *App) SnoozeConversation(accountID, conversationID, wakeAt string) error {
-	_, err := a.SnoozeConversationWithUndo(accountID, conversationID, wakeAt)
-	return err
-}
-
 // SnoozeConversationWithUndo sets a helper-owned deadline and returns its operation receipt.
 func (a *App) SnoozeConversationWithUndo(accountID, conversationID, wakeAt string) (TriageChangeResult, error) {
 	deadline, err := time.Parse(time.RFC3339Nano, wakeAt)
@@ -310,10 +292,6 @@ func (a *App) SnoozeConversationWithUndo(accountID, conversationID, wakeAt strin
 	}
 	a.emitRuntimeEvent("snooze:changed", map[string]interface{}{"accountId": accountID, "conversationId": conversationID, "wakeAt": deadline.UTC().Format(time.RFC3339Nano)})
 	return TriageChangeResult{Changed: true}, nil
-}
-func (a *App) UnsnoozeConversation(accountID, conversationID string) (bool, error) {
-	result, err := a.UnsnoozeConversationWithUndo(accountID, conversationID)
-	return result.Changed, err
 }
 
 // UnsnoozeConversationWithUndo removes a helper-owned deadline and returns its receipt.

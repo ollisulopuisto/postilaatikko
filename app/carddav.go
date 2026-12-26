@@ -45,21 +45,6 @@ func (a *App) DiscoverCardDAVAddressbooks(url, username, password string) ([]car
 	return carddav.DiscoverAddressbooks(url, username, password)
 }
 
-// TestCardDAVConnection tests connection to a CardDAV server
-func (a *App) TestCardDAVConnection(url, username, password string) error {
-	if a.remoteContactsActive() {
-		client, err := a.remoteContactsClient()
-		if err != nil {
-			return err
-		}
-		return remoteContactsError(client.TestContactConnection(a.ctx, v1.ContactsDiscoverRequest{URL: url, Username: username, Password: password}), v1.CapabilityContactsManage)
-	}
-	if err := a.requireLocalContacts(); err != nil {
-		return err
-	}
-	return carddav.TestConnection(url, username, password)
-}
-
 // DiscoverCardDAVAddressbooksOAuth discovers addressbooks from a CardDAV server using
 // a bearer token from an OAuth mail account (unified-grant path — a custom OIDC account
 // whose token also authorizes CardDAV, e.g. Stalwart). The account token getter is
@@ -109,26 +94,6 @@ func (a *App) GetContactSources() ([]*carddav.Source, error) {
 		return nil, err
 	}
 	return a.carddavStore.ListSources()
-}
-
-// GetContactSource returns a single contact source by ID
-func (a *App) GetContactSource(id string) (*carddav.Source, error) {
-	if a.remoteContactsActive() {
-		sources, err := a.GetContactSources()
-		if err != nil {
-			return nil, err
-		}
-		for _, source := range sources {
-			if source.ID == id {
-				return source, nil
-			}
-		}
-		return nil, nil
-	}
-	if err := a.requireLocalContacts(); err != nil {
-		return nil, err
-	}
-	return a.carddavStore.GetSource(id)
 }
 
 // AddContactSource creates a new contact source with addressbooks
@@ -418,41 +383,6 @@ func (a *App) GetContactSourceErrors() ([]*carddav.SourceError, error) {
 		return nil, err
 	}
 	return a.carddavStore.GetSourcesWithErrors()
-}
-
-// GetContactSourceStats returns statistics for contact sources
-func (a *App) GetContactSourceStats() (map[string]interface{}, error) {
-	if a.remoteContactsActive() {
-		client, err := a.remoteContactsClient()
-		if err != nil {
-			return nil, err
-		}
-		stats, err := client.GetContactStats(a.ctx)
-		if err != nil {
-			return nil, remoteContactsError(err, v1.CapabilityContactsRead)
-		}
-		return map[string]interface{}{
-			"total_sources":       stats.TotalSources,
-			"total_contacts":      stats.TotalContacts,
-			"sources_with_errors": stats.SourcesWithErrors,
-		}, nil
-	}
-	if err := a.requireLocalContacts(); err != nil {
-		return nil, err
-	}
-	sources, err := a.carddavStore.ListSources()
-	if err != nil {
-		return nil, err
-	}
-
-	totalContacts, _ := a.carddavStore.CountContacts()
-	sourcesWithErrors, _ := a.carddavStore.GetSourcesWithErrors()
-
-	return map[string]interface{}{
-		"total_sources":       len(sources),
-		"total_contacts":      totalContacts,
-		"sources_with_errors": len(sourcesWithErrors),
-	}, nil
 }
 
 // ============================================================================

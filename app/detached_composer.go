@@ -1,7 +1,6 @@
 package app
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -82,14 +81,10 @@ type ComposerApp struct {
 	initialMessage *smtp.ComposeMessage // draft content loaded at startup, handed out once
 
 	// Composer state
-	originalMessage           *message.Message     // For reply/forward
-	currentDraft              *draft.Draft         // Current draft being edited
-	composeMessage            *smtp.ComposeMessage // Prepared compose message
-	pendingDraftID            string               // Stable helper idempotency key across ambiguous create retries
-	pendingSendID             string               // Stable helper idempotency key across ambiguous delivery retries
-	pendingSendBody           *v1.SendRequest      // Immutable prepared MIME retained until send outcome is known
-	pendingSendForm           []byte               // Serialized composer fields used to reject changed retries
-	pendingSendReceiptChecked bool
+	originalMessage *message.Message     // For reply/forward
+	currentDraft    *draft.Draft         // Current draft being edited
+	composeMessage  *smtp.ComposeMessage // Prepared compose message
+	pendingDraftID  string               // Stable helper idempotency key across ambiguous create retries
 }
 
 // NewComposerApp creates a new ComposerApp with the given configuration.
@@ -246,12 +241,6 @@ func (c *ComposerApp) handleIPCMessage(msg ipc.Message) {
 	log.Debug().Str("type", msg.Type).Msg("Received IPC message")
 
 	switch msg.Type {
-	case ipc.TypePasteRequested:
-		wailsRuntime.EventsEmit(c.ctx, "native:paste-requested")
-
-	case ipc.TypeUndoRequested:
-		wailsRuntime.EventsEmit(c.ctx, "composer:undo-requested")
-
 	case ipc.TypeThemeChanged:
 		var payload ipc.ThemeChangedPayload
 		if err := msg.ParsePayload(&payload); err == nil {
@@ -609,109 +598,6 @@ func (c *ComposerApp) PrepareReply() (*smtp.ComposeMessage, error) {
 // SearchContacts searches for contacts matching the query.
 func (c *ComposerApp) SearchContacts(query string, limit int) ([]*contact.Contact, error) {
 	return callParentValue[[]*contact.Contact](c, "SearchContacts", query, limit)
-}
-
-// SendMessage sends the composed email.
-func (c *ComposerApp) SendMessage(accountID string, msg smtp.ComposeMessage) error {
-	c.waitInit()
-	if c.pendingSendID == "" {
-		if c.currentDraft != nil && c.currentDraft.StorageVersion != "" {
-			key := "postilaatikko-send:" + c.currentDraft.ID + ":" + c.currentDraft.StorageVersion
-			c.pendingSendID = uuid.NewSHA1(uuid.NameSpaceURL, []byte(key)).String()
-		} else {
-			c.pendingSendID = uuid.NewString()
-		}
-	}
-	form, err := json.Marshal(msg)
-	if err != nil {
-		return err
-	}
-	if c.pendingSendBody != nil && !bytes.Equal(form, c.pendingSendForm) {
-		return fmt.Errorf("the previous send outcome is unresolved; retry the unchanged message first")
-	}
-	if c.pendingSendBody == nil {
-		if !c.pendingSendReceiptChecked {
-			key := c.pendingSendID
-			for attempt := 0; attempt < 100; attempt++ {
-				lookup, err := callParentValue[*v1.SendReceiptLookup](c, "GetComposerSendReceipt", key)
-				if err != nil {
-					return err
-				}
-				if lookup == nil || !lookup.Found {
-					c.pendingSendID = key
-					c.pendingSendReceiptChecked = true
-					break
-				}
-				if lookup.Response == nil {
-					return fmt.Errorf("helper returned an empty send receipt")
-				}
-				switch lookup.Response.Receipt.State {
-				case v1.OperationSent:
-					c.currentDraft = nil
-					c.pendingSendID = ""
-					c.pendingSendReceiptChecked = false
-					if lookup.Response.Code != "" {
-						return fmt.Errorf("message was already sent, but helper reported %s", lookup.Response.Code)
-					}
-					return nil
-				case v1.OperationUnknown, v1.OperationSending:
-					return fmt.Errorf("a prior send has an unresolved delivery outcome; do not send this draft again")
-				case v1.OperationRetry, v1.OperationFailed:
-					key = uuid.NewSHA1(uuid.NameSpaceURL, []byte("postilaatikko-send-retry:"+lookup.Response.Receipt.OperationID)).String()
-				default:
-					return fmt.Errorf("helper returned an invalid send state %q", lookup.Response.Receipt.State)
-				}
-			}
-			if !c.pendingSendReceiptChecked {
-				return fmt.Errorf("too many prior send attempts to resolve safely")
-			}
-		}
-		draftID, revision := "", ""
-		if c.currentDraft != nil {
-			draftID, revision = c.currentDraft.ID, c.currentDraft.StorageVersion
-		}
-		c.pendingSendBody, err = callParentValue[*v1.SendRequest](c, "PrepareComposerSend", accountID, msg, draftID, revision)
-		if err != nil {
-			return err
-		}
-		if c.pendingSendBody == nil {
-			return fmt.Errorf("desktop returned no prepared message")
-		}
-		c.pendingSendForm = append(c.pendingSendForm[:0], form...)
-	}
-	result, err := callParentValue[*v1.SendResponse](c, "SendPreparedComposerMessage", *c.pendingSendBody, c.pendingSendID)
-	if err != nil {
-		return err
-	}
-	if result == nil {
-		return fmt.Errorf("desktop returned no send receipt")
-	}
-	switch result.Receipt.State {
-	case v1.OperationSent:
-		c.currentDraft = nil
-		c.pendingDraftID = ""
-		c.pendingSendID = ""
-		c.pendingSendBody = nil
-		c.pendingSendForm = nil
-		c.pendingSendReceiptChecked = false
-		if result.Code != "" {
-			return fmt.Errorf("message was sent, but helper reported %s", result.Code)
-		}
-		return nil
-	case v1.OperationUnknown:
-		return fmt.Errorf("message delivery outcome is unknown; retry with the unchanged message to retrieve the same receipt")
-	case v1.OperationRetry, v1.OperationFailed:
-		c.pendingSendID = ""
-		c.pendingSendBody = nil
-		c.pendingSendForm = nil
-		c.pendingSendReceiptChecked = false
-		if result.Code != "" {
-			return fmt.Errorf("message was not sent (%s)", result.Code)
-		}
-		return fmt.Errorf("message was not sent (%s)", result.Receipt.State)
-	default:
-		return fmt.Errorf("helper returned an invalid send state %q", result.Receipt.State)
-	}
 }
 
 // SaveDraft saves the current compose state as a draft.

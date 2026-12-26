@@ -7,10 +7,8 @@ import (
 	"os"
 	"os/exec"
 
-	"github.com/ollisulopuisto/postilaatikko/internal/folder"
 	"github.com/ollisulopuisto/postilaatikko/internal/ipc"
 	"github.com/ollisulopuisto/postilaatikko/internal/logging"
-	wailsRuntime "github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
 // ============================================================================
@@ -78,38 +76,6 @@ func (a *App) handleIPCMessage(clientID string, msg ipc.Message) {
 			a.handleReaderCall(clientID, msg)
 		}()
 
-	case ipc.TypeMessageSent:
-		var payload ipc.MessageSentPayload
-		if err := msg.ParsePayload(&payload); err != nil {
-			log.Error().Err(err).Msg("Failed to parse message_sent payload")
-			return
-		}
-		a.handleComposerMessageSent(payload)
-
-	case ipc.TypeDraftSaved:
-		var payload ipc.DraftSavedPayload
-		if err := msg.ParsePayload(&payload); err != nil {
-			log.Error().Err(err).Msg("Failed to parse draft_saved payload")
-			return
-		}
-		a.handleComposerDraftSaved(payload)
-
-	case ipc.TypeDraftDeleted:
-		var payload ipc.DraftDeletedPayload
-		if err := msg.ParsePayload(&payload); err != nil {
-			log.Error().Err(err).Msg("Failed to parse draft_deleted payload")
-			return
-		}
-		a.handleComposerDraftDeleted(payload)
-
-	case ipc.TypePendingSendQueued:
-		var payload ipc.PendingSendQueuedPayload
-		if err := msg.ParsePayload(&payload); err != nil {
-			log.Error().Err(err).Msg("Failed to parse pending_send_queued payload")
-			return
-		}
-		a.handlePendingSendQueued(payload)
-
 	case ipc.TypeComposerReady:
 		var payload ipc.ComposerReadyPayload
 		if err := msg.ParsePayload(&payload); err != nil {
@@ -128,85 +94,6 @@ func (a *App) handleIPCMessage(clientID string, msg ipc.Message) {
 	default:
 		log.Warn().Str("type", msg.Type).Msg("Unknown IPC message type")
 	}
-}
-
-// handleComposerMessageSent is called when a composer successfully sends a message.
-// Emits an event to the main window frontend to show a toast and refresh folders.
-func (a *App) handleComposerMessageSent(payload ipc.MessageSentPayload) {
-	log := logging.WithComponent("app.ipc")
-
-	log.Info().
-		Str("accountID", payload.AccountID).
-		Int64("folderID", payload.FolderID).
-		Msg("Composer sent message notification")
-
-	// Emit event to frontend for toast notification and folder refresh
-	wailsRuntime.EventsEmit(a.ctx, "composer:messageSent", map[string]interface{}{
-		"accountId": payload.AccountID,
-		"folderId":  payload.FolderID,
-	})
-
-	// Sync Sent folder to pick up the new message
-	go func() {
-		defer recoverPanic("app.ipc", "sync sent folder")
-		if err := a.syncSentFolder(payload.AccountID); err != nil {
-			log.Warn().Err(err).Msg("Failed to sync Sent folder after composer send")
-		}
-	}()
-}
-
-// handleComposerDraftSaved is called after a detached composer has persisted a
-// draft locally. The main process owns its IMAP upload so the sync survives a
-// child window closing immediately after Save & Close.
-func (a *App) handleComposerDraftSaved(payload ipc.DraftSavedPayload) {
-	log := logging.WithComponent("app.ipc")
-
-	log.Debug().
-		Str("accountID", payload.AccountID).
-		Str("draftID", payload.DraftID).
-		Msg("Composer saved draft notification")
-
-	go func() {
-		defer recoverPanic("app.ipc", "sync detached pending drafts")
-		if err := a.SyncPendingDrafts(payload.AccountID); err != nil {
-			log.Warn().Err(err).Str("accountID", payload.AccountID).Msg("Failed to sync detached pending drafts")
-			return
-		}
-		log.Debug().Str("accountID", payload.AccountID).Msg("Synced detached pending drafts")
-	}()
-}
-
-// handleComposerDraftDeleted is called when a composer deletes a draft.
-// Emits messages:updated for immediate UI refresh and syncs the Drafts folder
-// so the main window's folder view reflects the deletion.
-func (a *App) handleComposerDraftDeleted(payload ipc.DraftDeletedPayload) {
-	log := logging.WithComponent("app.ipc")
-
-	log.Debug().
-		Str("accountID", payload.AccountID).
-		Msg("Composer deleted draft notification")
-
-	draftsFolder, err := a.GetSpecialFolder(payload.AccountID, folder.TypeDrafts)
-	if err != nil || draftsFolder == nil {
-		log.Warn().Err(err).Str("accountID", payload.AccountID).Msg("Could not find Drafts folder for sync")
-		return
-	}
-
-	// Notify frontend to refresh the message list immediately
-	wailsRuntime.EventsEmit(a.ctx, "messages:updated", map[string]interface{}{
-		"accountId": payload.AccountID,
-		"folderId":  draftsFolder.ID,
-	})
-
-	// Sync the Drafts folder in background to reconcile with IMAP
-	go func() {
-		defer recoverPanic("app.ipc", "sync drafts folder")
-		if err := a.SyncFolder(payload.AccountID, draftsFolder.ID); err != nil {
-			log.Warn().Err(err).Str("folderID", draftsFolder.ID).Msg("Failed to sync Drafts folder after deletion")
-			return
-		}
-		log.Debug().Str("folderID", draftsFolder.ID).Msg("Synced Drafts folder after composer draft delete")
-	}()
 }
 
 // OpenComposerWindow spawns a new detached composer window.
@@ -333,20 +220,4 @@ func (a *App) BroadcastThemeChange(theme string) {
 	}
 
 	_ = a.ipcServer.Broadcast(msg)
-}
-
-// GetIPCAddress returns the IPC server address (for testing/debugging).
-func (a *App) GetIPCAddress() string {
-	if a.ipcServer == nil {
-		return ""
-	}
-	return a.ipcServer.Address()
-}
-
-// GetConnectedComposers returns the number of connected composer windows.
-func (a *App) GetConnectedComposers() int {
-	if a.ipcServer == nil {
-		return 0
-	}
-	return len(a.ipcServer.Clients())
 }
