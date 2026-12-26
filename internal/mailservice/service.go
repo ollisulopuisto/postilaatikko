@@ -40,6 +40,8 @@ type Service struct {
 	syncEngine         *mailSync.Engine
 	replyContent       *replycontent.Service
 	syncTriageQueues   func(string)
+	bodyMu             sync.Mutex
+	bodyDownloads      map[string]chan struct{} // closed when the download of that message ends
 	mailSearchMu       sync.Mutex
 	mailSearchJobs     map[string]*mailSearchJob
 }

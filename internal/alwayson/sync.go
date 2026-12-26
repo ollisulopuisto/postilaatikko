@@ -87,6 +87,7 @@ type SyncRuntime struct {
 	cancel                      context.CancelFunc
 	filterCancel                context.CancelFunc
 	filterWG                    sync.WaitGroup
+	textsAhead                  chan message.Message // ids of new mail, see queueTextAhead
 	lifecycleWG                 sync.WaitGroup
 	maintenanceWG               sync.WaitGroup
 	maintenanceCancel           context.CancelFunc
@@ -177,7 +178,7 @@ func OpenSyncRuntime(dataDirectory string, credentials IMAPConfigSource) (*SyncR
 	virtualFolders := virtualfolder.NewStore(db)
 	replyLater := replylater.NewStore(db)
 	triageStore := triage.NewStore(db)
-	runtime := &SyncRuntime{db: db, attachmentCacheRoot: filepath.Join(dataDirectory, "attachments"), schemaOwner: schemaOwner, accounts: accounts, messages: messages, drafts: drafts, attachments: attachments, virtualFolders: virtualFolders, replyLater: replyLater, triage: triageStore, reminders: replyreminder.NewStore(db), replyContent: replycontent.NewService(replycontent.ServiceOptions{}), ctx: context.Background(), syncLockPath: filepath.Join(dataDirectory, "mail-sync.owner.lock")}
+	runtime := &SyncRuntime{db: db, textsAhead: make(chan message.Message, maxTextsAhead), attachmentCacheRoot: filepath.Join(dataDirectory, "attachments"), schemaOwner: schemaOwner, accounts: accounts, messages: messages, drafts: drafts, attachments: attachments, virtualFolders: virtualFolders, replyLater: replyLater, triage: triageStore, reminders: replyreminder.NewStore(db), replyContent: replycontent.NewService(replycontent.ServiceOptions{}), ctx: context.Background(), syncLockPath: filepath.Join(dataDirectory, "mail-sync.owner.lock")}
 	oauthManager := oauth2.NewManager()
 	runtime.oauth = oauthManager
 	contacts, contactsErr := newContactsRuntime(db, dataDirectory, accounts, oauthManager)
@@ -957,6 +958,14 @@ func (r *SyncRuntime) runSyncLifecycle(ctx context.Context) {
 	r.ctxMu.Unlock()
 	r.filterWG.Add(1)
 	go r.runFilterQueue(filterContext)
+	textsDone := make(chan struct{})
+	go func() {
+		defer close(textsDone)
+		r.runTextsAhead(ctx, func(ctx context.Context, accountID, messageID string) error {
+			_, err := r.mailService.FetchMessageBody(ctx, accountID, messageID)
+			return err
+		})
+	}()
 	r.scheduler.Start(ctx)
 	var gmailPushDone chan struct{}
 	r.ctxMu.RLock()
@@ -972,6 +981,7 @@ func (r *SyncRuntime) runSyncLifecycle(ctx context.Context) {
 	<-ctx.Done()
 	r.scheduler.Stop()
 	r.stopFilterWorker()
+	<-textsDone
 	if gmailPushDone != nil {
 		<-gmailPushDone
 	}

@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- With a background service: new mail in the inbox opens at once. The service downloads its text when the mail arrives, up to 5 MB. It used to wait until you opened it.
+- When the mail is on another computer, pointing at a mail in the list has its text fetched before you click. This worked only with the mail on the same computer. The folder menu's choice of whether to download texts ahead now works there too; it did nothing before.
 - Filter rules now run on new mail of a Gmail account when the regular sync finds it. They ran only if you opened or refreshed the folder first. Mail that was there before is left alone.
 - Contacts synced from Google, Microsoft or a CardDAV server stay when a full sync cannot be stored. The address book was emptied first, and stayed empty if writing failed.
 - A full contact sync no longer forgets how often you have written to someone, so the address suggestions keep their order.

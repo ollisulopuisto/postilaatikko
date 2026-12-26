@@ -509,6 +509,8 @@ func (c *mailboxServiceConnector) getCapabilities(ctx context.Context, client *a
 	return client.GetCapabilities(ctx)
 }
 
+// fetchMessageBody has the helper download a text if it does not have it. The
+// text itself stays there.
 func (c *mailboxServiceConnector) fetchMessageBody(ctx context.Context, accountID, messageID string) error {
 	client, err := c.getClient()
 	if err != nil {
@@ -517,9 +519,6 @@ func (c *mailboxServiceConnector) fetchMessageBody(ctx context.Context, accountI
 	_, err = client.ReadBody(ctx, v1.BodyReadRequest{
 		Ref:  v1.MessageRef{AccountID: accountID, MessageID: messageID},
 		Mode: v1.FetchExplicit,
-		// The desktop reader needs the original display body, not only the
-		// derived reply excerpt returned by default.
-		IncludeOriginal: true,
 	})
 	return err
 }
