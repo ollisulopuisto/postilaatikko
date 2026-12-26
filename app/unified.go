@@ -234,9 +234,7 @@ func (a *App) searchRemoteScope(scope views.Scope, query string, offset, limit i
 // synthetic navigation ID to the sync engine.
 func (a *App) SyncUnifiedFolder(folderType string) error {
 	if a.remoteServiceMode {
-		// The remote helper owns mailbox sync, so a manual refresh only
-		// reloads what the helper already has: nothing to do here.
-		return nil
+		return a.syncAllMailThroughHelper()
 	}
 	if folderType == "replyLater" || folderType == "readLater" || folderType == "snoozed" {
 		if folderType == "snoozed" {

@@ -648,6 +648,30 @@ func (r *SyncRuntime) SyncFolders(ctx context.Context, accountID string) error {
 	return err
 }
 
+// mailSyncWait is how long a client waits for a sync it asked for. It must stay
+// under the server's time limit for writing an answer.
+const mailSyncWait = 20 * time.Second
+
+// SyncMail gets an account's new mail for someone who pressed Refresh.
+func (r *SyncRuntime) SyncMail(ctx context.Context, accountID string) (bool, error) {
+	if r == nil || r.scheduler == nil {
+		return false, errors.New("always-on runtime is not open")
+	}
+	return waitForSync(ctx, mailSyncWait, func(ctx context.Context) error { return r.scheduler.SyncNow(ctx, accountID) })
+}
+
+// waitForSync tells if the sync ended in time. Only the limit makes a late one
+// no error; the client going away or a timeout of the sync's own is one.
+func waitForSync(ctx context.Context, limit time.Duration, sync func(context.Context) error) (bool, error) {
+	wait, stop := context.WithTimeout(ctx, limit)
+	defer stop()
+	err := sync(wait)
+	if err != nil && wait.Err() != nil && ctx.Err() == nil {
+		return false, nil
+	}
+	return err == nil, err
+}
+
 // SetFolderSubscription applies provider subscription state and updates the helper cache.
 func (r *SyncRuntime) SetFolderSubscription(ctx context.Context, accountID, folderID string, subscribed bool) error {
 	defer r.publishChange(v1.EventFoldersChanged, accountID, "")
