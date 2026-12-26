@@ -96,12 +96,3 @@ type SourceError struct {
 	Error      string    `json:"error"`
 	ErrorAt    time.Time `json:"error_at"`
 }
-
-// SyncStatus represents the current sync status of a source
-type SyncStatus struct {
-	SourceID     string     `json:"source_id"`
-	IsSyncing    bool       `json:"is_syncing"`
-	LastSyncedAt *time.Time `json:"last_synced_at,omitempty"`
-	LastError    string     `json:"last_error,omitempty"`
-	LastErrorAt  *time.Time `json:"last_error_at,omitempty"`
-}

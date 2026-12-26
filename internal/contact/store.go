@@ -510,38 +510,6 @@ func (s *Store) DeleteRecord(id string) error {
 	return nil
 }
 
-// UpdateRecordName sets the display name on a record and marks ALL emails on
-// it as name_overridden, so future AddOrUpdate calls don't clobber the edit
-// for any of them. Used by the extension API when the caller has a record id.
-//
-// Returns nil silently when the record doesn't exist (idempotent).
-func (s *Store) UpdateRecordName(id, newName string) error {
-	if id == "" {
-		return nil
-	}
-	newName = strings.TrimSpace(newName)
-	now := time.Now()
-	if _, err := s.db.Exec(`UPDATE contact_records SET fn = ?, updated_at = ? WHERE id = ?`, newName, now, id); err != nil {
-		return fmt.Errorf("update contact_records.fn: %w", err)
-	}
-	if _, err := s.db.Exec(`UPDATE contact_emails SET name_overridden = 1 WHERE record_id = ?`, id); err != nil {
-		return fmt.Errorf("set name_overridden: %w", err)
-	}
-	return nil
-}
-
-// AddFromSentMail adds contacts from a sent email's recipients. Public signature preserved.
-func (s *Store) AddFromSentMail(recipients []struct{ Email, Name string }) error {
-	for _, r := range recipients {
-		if err := s.AddOrUpdate(r.Email, r.Name); err != nil {
-			s.log.Warn().Err(err).
-				Str("email", r.Email).
-				Msg("Failed to add contact from sent mail")
-		}
-	}
-	return nil
-}
-
 // Get returns a contact by email (best match by send_count/last_used). Returns
 // (nil, nil) on miss. Public signature preserved.
 func (s *Store) Get(email string) (*Contact, error) {
@@ -686,13 +654,6 @@ func (s *Store) ListByKind(kind string, limit int) ([]*Contact, error) {
 		contacts = append(contacts, &c)
 	}
 	return contacts, nil
-}
-
-// Count returns the total number of contact_emails rows. Public signature preserved.
-func (s *Store) Count() (int, error) {
-	var count int
-	err := s.db.QueryRow(`SELECT COUNT(*) FROM contact_emails`).Scan(&count)
-	return count, err
 }
 
 // MergeResults merges contacts from multiple sources and deduplicates by email.

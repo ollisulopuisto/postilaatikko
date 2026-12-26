@@ -77,12 +77,6 @@ func (s *Store) ListReadLater() ([]Ref, error) {
 	return refs, rows.Err()
 }
 
-func (s *Store) CountReadLater() (int, error) {
-	var count int
-	err := s.db.QueryRowContext(context.Background(), `SELECT COUNT(*) FROM read_later_queue`).Scan(&count)
-	return count, err
-}
-
 func (s *Store) Snooze(ref Ref, until time.Time) error {
 	if err := validate(ref.AccountID, ref.ConversationID); err != nil {
 		return err

@@ -143,7 +143,7 @@ func (s *Store) SearchConversations(folderID, query string, offset, limit int, f
 	return results, totalCount, nil
 }
 
-// SearchConversationsUnifiedInbox searches across all inbox folders for all accounts
+// SearchConversationsByFolderIDs searches the given folders.
 func (s *Store) SearchConversationsByFolderIDs(folderIDs []string, query string, offset, limit int, filter string) ([]*ConversationSearchResult, int, error) {
 	return s.searchConversationsByFolderIDs(folderIDs, query, offset, limit, filter, false)
 }
@@ -305,14 +305,6 @@ func (s *Store) searchConversationsByFolderIDs(folderIDs []string, query string,
 	}
 
 	return results, totalCount, nil
-}
-
-func (s *Store) SearchConversationsUnifiedInbox(query string, offset, limit int, filter string) ([]*ConversationSearchResult, int, error) {
-	ids, err := s.enabledFolderIDsByType("inbox")
-	if err != nil {
-		return nil, 0, err
-	}
-	return s.SearchConversationsByFolderIDs(ids, query, offset, limit, filter)
 }
 
 // prepareFTSQuery prepares a user query for FTS5 with prefix matching.

@@ -109,8 +109,6 @@ func snoozedViewHavingClause(filter string) string {
 	}
 }
 
-// ListConversationsUnifiedInbox returns conversations from all inbox folders across all accounts
-// This is used for the unified inbox view
 // ListConversationsByFolderIDs returns conversations across the supplied real
 // folders. Folder IDs are always bound as SQL parameters; callers may use it
 // for any resolved special-folder set.
@@ -399,17 +397,6 @@ func scanConversationsFor(rows *sql.Rows, recipients bool) ([]*Conversation, err
 		return nil, fmt.Errorf("failed to iterate conversations: %w", err)
 	}
 	return conversations, nil
-}
-
-// ListConversationsUnifiedInbox is retained for compatibility with older
-// callers. New unified views resolve their folder IDs in the app layer so
-// configured special-folder paths are honored too.
-func (s *Store) ListConversationsUnifiedInbox(offset, limit int, sortOrder, filter string) ([]*Conversation, error) {
-	ids, err := s.enabledFolderIDsByType("inbox")
-	if err != nil {
-		return nil, err
-	}
-	return s.ListConversationsByFolderIDs(ids, offset, limit, sortOrder, filter)
 }
 
 // ListConversationsByFolder returns conversations (grouped by thread) for a folder with pagination

@@ -46,20 +46,6 @@ func (s *Store) GetMessageSize(accountID, messageID string) (int, error) {
 	return size, nil
 }
 
-// UpdateBody updates the body content of a message and marks it as fetched
-func (s *Store) UpdateBody(messageID, bodyHTML, bodyText, snippet string, hasAttachments bool) error {
-	query := `
-		UPDATE messages
-		SET body_html = ?, body_text = ?, snippet = ?, body_fetched = 1, has_attachments = ?
-		WHERE id = ?
-	`
-	_, err := s.db.Exec(query, nullString(bodyHTML), nullString(bodyText), nullString(snippet), hasAttachments, messageID)
-	if err != nil {
-		return fmt.Errorf("failed to update body: %w", err)
-	}
-	return nil
-}
-
 // UpdateInboxCategory upgrades an unclassified/personal message when a strong
 // body compliance footer is discovered. Header-derived categories win.
 func (s *Store) UpdateInboxCategory(messageID, category string) error {
@@ -69,29 +55,6 @@ func (s *Store) UpdateInboxCategory(messageID, category string) error {
 	`, category, messageID)
 	if err != nil {
 		return fmt.Errorf("failed to update inbox category: %w", err)
-	}
-	return nil
-}
-
-// BackfillCommercialCategoriesFromBodies recognises compliance footers in
-// already-downloaded messages. It makes the new classifier useful immediately
-// after upgrade, rather than only for messages fetched in the future.
-func (s *Store) BackfillCommercialCategoriesFromBodies() error {
-	_, err := s.db.Exec(`
-		UPDATE messages SET inbox_category = 'commercial'
-		WHERE inbox_category IN ('', 'people') AND (
-			LOWER(COALESCE(body_text, '') || '\n' || COALESCE(body_html, '')) LIKE '%email preferences%'
-			OR LOWER(COALESCE(body_text, '') || '\n' || COALESCE(body_html, '')) LIKE '%manage your preferences%'
-			OR LOWER(COALESCE(body_text, '') || '\n' || COALESCE(body_html, '')) LIKE '%unsubscribe%'
-			OR LOWER(COALESCE(body_text, '') || '\n' || COALESCE(body_html, '')) LIKE '%contact us%'
-			OR LOWER(COALESCE(body_text, '') || '\n' || COALESCE(body_html, '')) LIKE '%you are receiving this email because%'
-			OR LOWER(COALESCE(body_text, '') || '\n' || COALESCE(body_html, '')) LIKE '%termo de uso%'
-			OR LOWER(COALESCE(body_text, '') || '\n' || COALESCE(body_html, '')) LIKE '%aviso de privacidade%'
-			OR LOWER(COALESCE(body_text, '') || '\n' || COALESCE(body_html, '')) LIKE '%você está recebendo esse e-mail porque%'
-		)
-	`)
-	if err != nil {
-		return fmt.Errorf("backfill commercial categories from bodies: %w", err)
 	}
 	return nil
 }
@@ -145,95 +108,6 @@ func (s *Store) GetMessagesWithoutBody(folderID string, limit int, sinceDate tim
 		ids = append(ids, id)
 	}
 	return ids, nil
-}
-
-// MessageWithSize holds a message ID and its RFC822 size for batch planning
-type MessageWithSize struct {
-	ID   string
-	Size int
-}
-
-// GetMessagesWithoutBodyAndSize returns message IDs and sizes that don't have their body fetched yet,
-// ordered by date descending (newest first). Used for byte-aware batch planning.
-// If sinceDate is not zero, only returns messages dated on or after that date.
-func (s *Store) GetMessagesWithoutBodyAndSize(folderID string, limit int, sinceDate time.Time) ([]MessageWithSize, error) {
-	var query string
-	var rows *sql.Rows
-	var err error
-
-	// Include messages where body_fetched=0 OR body was fetched but is empty (needs re-fetch)
-	// Exclude encrypted messages which intentionally have empty body (decrypted on-view)
-	if sinceDate.IsZero() {
-		query = `
-			SELECT id, size FROM messages
-			WHERE folder_id = ? AND (
-				body_fetched = 0 OR
-				(body_fetched = 1 AND smime_encrypted = 0 AND pgp_encrypted = 0 AND (body_text IS NULL OR body_text = '') AND (body_html IS NULL OR body_html = ''))
-			) AND body_failed = 0
-			ORDER BY date DESC
-			LIMIT ?
-		`
-		rows, err = s.db.Query(query, folderID, limit)
-	} else {
-		query = `
-			SELECT id, size FROM messages
-			WHERE folder_id = ? AND (
-				body_fetched = 0 OR
-				(body_fetched = 1 AND smime_encrypted = 0 AND pgp_encrypted = 0 AND (body_text IS NULL OR body_text = '') AND (body_html IS NULL OR body_html = ''))
-			) AND body_failed = 0 AND (date >= ? OR date < '1970-01-01')
-			ORDER BY date DESC
-			LIMIT ?
-		`
-		rows, err = s.db.Query(query, folderID, sinceDate, limit)
-	}
-
-	if err != nil {
-		return nil, fmt.Errorf("failed to query messages without body: %w", err)
-	}
-	defer rows.Close()
-
-	var messages []MessageWithSize
-	for rows.Next() {
-		var msg MessageWithSize
-		if err := rows.Scan(&msg.ID, &msg.Size); err != nil {
-			return nil, fmt.Errorf("failed to scan message: %w", err)
-		}
-		messages = append(messages, msg)
-	}
-	return messages, nil
-}
-
-// CountMessagesWithoutBody returns the count of messages that don't have their body fetched,
-// or have body_fetched=1 but empty body content (self-healing for failed parses).
-// If sinceDate is not zero, only counts messages dated on or after that date.
-func (s *Store) CountMessagesWithoutBody(folderID string, sinceDate time.Time) (int, error) {
-	var count int
-	var err error
-
-	// Include messages where body_fetched=0 OR body was fetched but is empty (needs re-fetch)
-	// Exclude encrypted messages which intentionally have empty body (decrypted on-view)
-	if sinceDate.IsZero() {
-		err = s.db.QueryRow(
-			`SELECT COUNT(*) FROM messages WHERE folder_id = ? AND (
-				body_fetched = 0 OR
-				(body_fetched = 1 AND smime_encrypted = 0 AND pgp_encrypted = 0 AND (body_text IS NULL OR body_text = '') AND (body_html IS NULL OR body_html = ''))
-			) AND body_failed = 0`,
-			folderID,
-		).Scan(&count)
-	} else {
-		err = s.db.QueryRow(
-			`SELECT COUNT(*) FROM messages WHERE folder_id = ? AND (
-				body_fetched = 0 OR
-				(body_fetched = 1 AND smime_encrypted = 0 AND pgp_encrypted = 0 AND (body_text IS NULL OR body_text = '') AND (body_html IS NULL OR body_html = ''))
-			) AND body_failed = 0 AND (date >= ? OR date < '1970-01-01')`,
-			folderID, sinceDate,
-		).Scan(&count)
-	}
-
-	if err != nil {
-		return 0, fmt.Errorf("failed to count messages without body: %w", err)
-	}
-	return count, nil
 }
 
 // BodyUpdate holds body content for batch updates

@@ -309,15 +309,6 @@ func (s *Store) Delete(id string) error {
 	return nil
 }
 
-// DeleteByAccount deletes all folders for an account
-func (s *Store) DeleteByAccount(accountID string) error {
-	_, err := s.db.Exec("DELETE FROM folders WHERE account_id = ?", accountID)
-	if err != nil {
-		return fmt.Errorf("failed to delete folders: %w", err)
-	}
-	return nil
-}
-
 // Upsert creates or updates a folder based on account_id and path
 func (s *Store) Upsert(f *Folder) error {
 	existing, err := s.GetByPath(f.AccountID, f.Path)

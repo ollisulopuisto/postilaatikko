@@ -692,45 +692,6 @@ func (r *SyncRuntime) GetReplyLaterQueue() ([]replylater.Ref, error) {
 	return r.replyLater.List()
 }
 
-// SetReplyLaterMembership updates provider labeling before helper-owned queue state.
-func (r *SyncRuntime) SetReplyLaterMembership(ctx context.Context, accountID, conversationID string, inQueue bool) (bool, error) {
-	if r == nil || r.replyLater == nil {
-		return false, errors.New("always-on runtime is not open")
-	}
-	ref := replylater.Ref{AccountID: accountID, ConversationID: conversationID}
-	if _, err := r.replyLater.Contains(ref); err != nil {
-		return false, err
-	}
-	r.ctxMu.RLock()
-	labeler := r.gmailTriage
-	r.ctxMu.RUnlock()
-	if ctx == nil {
-		r.ctxMu.RLock()
-		ctx = r.ctx
-		r.ctxMu.RUnlock()
-	}
-	if ctx == nil {
-		ctx = context.Background()
-	}
-	if labeler != nil {
-		if err := labeler(ctx, accountID, conversationID, "reply-later", inQueue); err != nil {
-			return false, err
-		}
-	}
-	var changed bool
-	var err error
-	switch inQueue {
-	case true:
-		changed, err = r.replyLater.Add(ref)
-	case false:
-		changed, err = r.replyLater.Remove(ref)
-	}
-	if err == nil && changed {
-		r.publishChange(v1.EventTriageChanged, accountID, "")
-	}
-	return changed, err
-}
-
 // GetReadLaterQueue lists helper-owned Read Later membership.
 func (r *SyncRuntime) GetReadLaterQueue() ([]triage.Ref, error) {
 	if r == nil || r.triage == nil {

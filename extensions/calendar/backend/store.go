@@ -1187,19 +1187,6 @@ func (s *Store) SetMeta(key, value string) error {
 	return nil
 }
 
-// UpdateCalendarWritable flips the per-calendar writable flag. Called by
-// each provider's discovery + periodic sync when the calendar's permission
-// signal (Google AccessRole, CalDAV current-user-privilege-set, Microsoft
-// canEdit) changes. Idempotent.
-func (s *Store) UpdateCalendarWritable(calendarID string, writable bool) error {
-	_, err := s.DB().Exec(`UPDATE calendars SET writable = ? WHERE id = ?`,
-		boolToInt(writable), calendarID)
-	if err != nil {
-		return fmt.Errorf("update calendar writable: %w", err)
-	}
-	return nil
-}
-
 // UpdateSourceName changes the display name on a source row. Validation
 // (non-empty, length cap) happens at the API layer.
 func (s *Store) UpdateSourceName(sourceID, name string) error {

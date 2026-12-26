@@ -100,14 +100,6 @@ func (s *Store) List() ([]Ref, error) {
 	return refs, nil
 }
 
-func (s *Store) Count() (int, error) {
-	var count int
-	if err := s.db.QueryRowContext(context.Background(), `SELECT COUNT(*) FROM reply_later_queue`).Scan(&count); err != nil {
-		return 0, fmt.Errorf("count Reply Later conversations: %w", err)
-	}
-	return count, nil
-}
-
 func validate(ref Ref) error {
 	if strings.TrimSpace(ref.AccountID) == "" || strings.TrimSpace(ref.ConversationID) == "" {
 		return fmt.Errorf("account and conversation IDs are required")

@@ -558,21 +558,6 @@ func (s *Scheduler) CancelSyncAndWait(ctx context.Context, accountID string) err
 	}
 }
 
-// TriggerSyncAll manually triggers a sync for all enabled accounts (non-blocking)
-func (s *Scheduler) TriggerSyncAll() {
-	accounts, err := s.accountStore.List()
-	if err != nil {
-		s.log.Error().Err(err).Msg("Failed to list accounts for manual sync")
-		return
-	}
-
-	for _, acc := range accounts {
-		if acc.Enabled {
-			s.startAccountSync(acc)
-		}
-	}
-}
-
 // SyncAccountInboxBlocking syncs INBOX and returns new mail info (blocking)
 // This is useful for IDLE-triggered syncs where we want to wait for completion
 func (s *Scheduler) SyncAccountInboxBlocking(accountID string) (*NewMailInfo, error) {

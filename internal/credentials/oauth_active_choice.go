@@ -69,17 +69,3 @@ func (s *Store) GetOAuthActiveChoice(configID string) (string, error) {
 	}
 	return value, nil
 }
-
-// ClearOAuthActiveChoice removes the recorded choice for the slot.
-// Idempotent — succeeds even when nothing was stored. Called by
-// account-deletion / extension-disable paths if/when they need to wipe
-// per-slot OAuth state.
-func (s *Store) ClearOAuthActiveChoice(configID string) error {
-	if _, err := s.db.Exec(
-		`DELETE FROM settings WHERE key = ?`,
-		oauthActiveChoiceKey(configID),
-	); err != nil {
-		return fmt.Errorf("clear oauth active choice: %w", err)
-	}
-	return nil
-}
