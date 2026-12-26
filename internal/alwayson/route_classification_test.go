@@ -189,6 +189,8 @@ var classifiedRoutes = []routeClassification{
 	post("/v1/actions/resolve", false),
 	post("/v1/actions", false),
 	post("/v1/messages/delete", false),
+	post("POST /v1/messages/server-search", false),
+	post("POST /v1/messages/server-fetch", false),
 	get("/v1/undo/history", false),
 	post("/v1/undo/latest", false),
 	{pattern: "/v1/undo/operations/", checks: []routeCheck{{http.MethodPost, "/v1/undo/operations/op1", false}}},

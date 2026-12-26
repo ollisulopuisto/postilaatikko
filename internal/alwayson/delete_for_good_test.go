@@ -70,11 +70,32 @@ func storedMessages(t *testing.T, db *database.DB) string {
 	return strings.Join(ids, " ")
 }
 
+// mailServerPool connects to a mail server in memory that has the given user.
+func mailServerPool(t *testing.T, user *imapmemserver.User) *appimap.Pool {
+	t.Helper()
+	memory := imapmemserver.New()
+	memory.AddUser(user)
+	server := imapserver.New(&imapserver.Options{NewSession: func(*imapserver.Conn) (imapserver.Session, *imapserver.GreetingData, error) {
+		return memory.NewSession(), nil, nil
+	}, Caps: imap.CapSet{imap.CapIMAP4rev1: {}, imap.CapUIDPlus: {}}, InsecureAuth: true})
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	go func() { _ = server.Serve(listener) }()
+	t.Cleanup(func() { _ = server.Close() })
+	host, portText, _ := net.SplitHostPort(listener.Addr().String())
+	port, _ := strconv.Atoi(portText)
+	pool := appimap.NewPool(appimap.PoolConfig{MaxConnections: 1, WaiterTimeout: time.Second}, func(string) (*appimap.ClientConfig, error) {
+		return &appimap.ClientConfig{Host: host, Port: port, Security: appimap.SecurityNone, Username: "user", Password: "pass", AuthMechanism: "login", ConnectTimeout: time.Second, ReadTimeout: time.Second, WriteTimeout: time.Second}, nil
+	})
+	t.Cleanup(pool.CloseAll)
+	return pool
+}
+
 func TestDeleteForGoodOnAMailServer(t *testing.T) {
 	db, ops := deletionStore(t)
 	user := imapmemserver.NewUser("user", "pass")
-	memory := imapmemserver.New()
-	memory.AddUser(user)
 	for box, names := range map[string][]string{"INBOX": {"keep", "pick"}, "Trash": {"old", "older", "unseen"}} {
 		if err := user.Create(box, nil); err != nil {
 			t.Fatal(err)
@@ -92,21 +113,7 @@ func TestDeleteForGoodOnAMailServer(t *testing.T) {
 			}
 		}
 	}
-	server := imapserver.New(&imapserver.Options{NewSession: func(*imapserver.Conn) (imapserver.Session, *imapserver.GreetingData, error) {
-		return memory.NewSession(), nil, nil
-	}, Caps: imap.CapSet{imap.CapIMAP4rev1: {}, imap.CapUIDPlus: {}}, InsecureAuth: true})
-	listener, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	go func() { _ = server.Serve(listener) }()
-	t.Cleanup(func() { _ = server.Close() })
-	host, portText, _ := net.SplitHostPort(listener.Addr().String())
-	port, _ := strconv.Atoi(portText)
-	ops.runtime.pool = appimap.NewPool(appimap.PoolConfig{MaxConnections: 1, WaiterTimeout: time.Second}, func(string) (*appimap.ClientConfig, error) {
-		return &appimap.ClientConfig{Host: host, Port: port, Security: appimap.SecurityNone, Username: "user", Password: "pass", AuthMechanism: "login", ConnectTimeout: time.Second, ReadTimeout: time.Second, WriteTimeout: time.Second}, nil
-	})
-	t.Cleanup(ops.runtime.pool.CloseAll)
+	ops.runtime.pool = mailServerPool(t, user)
 	onServer := func(box string) uint32 {
 		t.Helper()
 		status, err := user.Status(box, &imap.StatusOptions{NumMessages: true, UIDValidity: true})

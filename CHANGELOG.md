@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- When the mail is on another computer, searching inside a folder of a Gmail account works. Such a search asks Gmail, and it never ended. "Search on the server" works there for the other accounts too. The service on the other computer needs this version. When no account's inbox could be searched, the app says so; it used to say that nothing was found.
 - With a background service: new mail in the inbox opens at once. The service downloads its text when the mail arrives, up to 5 MB. It used to wait until you opened it.
 - When the mail is on another computer, Refresh gets new mail from the mail server at once. It showed again what the other computer already had, and new mail waited for the next regular sync. The service on the other computer needs this version too.
 - When the mail is on another computer, pointing at a mail in the list has its text fetched before you click. This worked only with the mail on the same computer. The folder menu's choice of whether to download texts ahead now works there too; it did nothing before.
@@ -11,7 +12,7 @@
 - When the mail is on another computer, these work now: swiping a mail away, dragging mail to a folder, Delete on one mail of an open conversation, moving ticked mail to the inbox, and in a separate mail window archiving, deleting, stars, marking as read and answering. So do making a rule from a mail, and opening a mail that stays in the list after it no longer belongs there. They ended in an error. The service on the other computer needs this version too.
 - When the mail is on another computer, emptying the trash and deleting mail for good work, for one account or all of them. The service on the other computer needs this version too. When one account fails, the others are still emptied.
 - When the mail is on another computer, marking a whole folder as read or unread works. The service on the other computer needs this version too. In a Gmail account with a background service, it now also covers mail that is in the inbox as well as in the folder.
-- What the app cannot do yet when the mail is on another computer now gives a message instead of nothing: searching on the mail server, and read receipts.
+- What the app cannot do yet when the mail is on another computer now gives a message instead of nothing: read receipts, copying mail to a folder, and downloading a folder again.
 - The earlier versions of a draft are deleted when it is sent or discarded, as meant. The deletion failed, so the text stayed on the computer.
 - Filter rules now run on new mail of a Gmail account when the regular sync finds it. They ran only if you opened or refreshed the folder first. Mail that was there before is left alone.
 - Contacts synced from Google, Microsoft or a CardDAV server stay when a full sync cannot be stored. The address book was emptied first, and stayed empty if writing failed.
