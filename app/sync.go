@@ -258,6 +258,9 @@ func (a *App) syncFolder(accountID, folderID string, restart bool) error {
 // folder, then re-syncs headers. Bodies are fetched again only as messages are
 // opened.
 func (a *App) ForceSyncFolder(accountID, folderID string) error {
+	if err := a.requireLocalMail(); err != nil {
+		return err
+	}
 	f, err := a.folderStore.Get(folderID)
 	if err != nil {
 		return err
@@ -320,6 +323,9 @@ func (a *App) ensureSyncOwnership() error {
 // 1. Syncs folder list from IMAP
 // 2. Syncs core folders' messages (Inbox, Drafts, Sent, Trash)
 func (a *App) SyncAccountComplete(accountID string) error {
+	if a.remoteServiceMode {
+		return a.refreshFromHelper(accountID)
+	}
 	log := logging.WithComponent("app.masterSync")
 	startedAt := time.Now()
 	poolStarted := a.imapPool.WaitMetricsSnapshot(accountID)
@@ -470,7 +476,11 @@ func (a *App) SyncAllComplete() error {
 
 	log.Info().Msg("Starting complete sync of all accounts and contacts")
 
-	accounts, err := a.accountStore.List()
+	listAccounts := a.GetAccounts
+	if !a.remoteServiceMode {
+		listAccounts = a.accountStore.List
+	}
+	accounts, err := listAccounts()
 	if err != nil {
 		return fmt.Errorf("failed to list accounts: %w", err)
 	}

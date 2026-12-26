@@ -11,7 +11,12 @@ import (
 	"github.com/ollisulopuisto/postilaatikko/internal/drafthistory"
 )
 
+// draftHistoryStore keeps the steps with the mail, or on this computer when the
+// mail is on another one: a step per edit is too much to send.
 func (a *App) draftHistoryStore() *drafthistory.Store {
+	if a.remoteServiceMode {
+		return drafthistory.NewStore(a.deviceDB.DB)
+	}
 	return drafthistory.NewStore(a.db.DB)
 }
 

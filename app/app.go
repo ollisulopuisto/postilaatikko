@@ -981,6 +981,9 @@ func (a *App) startRemoteWorkspace(ctx context.Context) {
 	a.imageAllowlistStore = settings.NewImageAllowlistStore(a.deviceDB)
 	a.contentPolicyStore = folder.NewContentPolicyStore(a.deviceDB)
 	a.certStore = certificate.NewStore(a.deviceDB.DB)
+	if a.oauth2Manager == nil { // signing in happens here, and the helper gets the result
+		a.oauth2Manager = oauth2.NewManager()
+	}
 	if a.mailboxService == nil {
 		a.mailboxService = newMailboxServiceConnector(nil)
 	}
@@ -1292,6 +1295,9 @@ func (a *App) shutdown(ctx context.Context) {
 // updateDBConnectionPool scales the database connection pool based on account count.
 // This should be called at startup and whenever accounts are added or removed.
 func (a *App) updateDBConnectionPool() {
+	if a.db == nil { // the mail is on another computer
+		return
+	}
 	accounts, err := a.accountStore.List()
 	if err != nil {
 		// On error, use a reasonable default

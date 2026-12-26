@@ -822,10 +822,6 @@ export function GetOAuthCredsChoices(arg1, arg2) {
   return window['go']['app']['App']['GetOAuthCredsChoices'](arg1, arg2);
 }
 
-export function GetOAuthStatus(arg1) {
-  return window['go']['app']['App']['GetOAuthStatus'](arg1);
-}
-
 export function GetOAuthWarningDisabled() {
   return window['go']['app']['App']['GetOAuthWarningDisabled']();
 }
@@ -1912,10 +1908,6 @@ export function SyncVirtualFolder(arg1) {
 
 export function TestConnection(arg1) {
   return window['go']['app']['App']['TestConnection'](arg1);
-}
-
-export function TestOAuthConnection(arg1) {
-  return window['go']['app']['App']['TestOAuthConnection'](arg1);
 }
 
 export function TestSMTPConnection(arg1, arg2, arg3, arg4, arg5, arg6) {

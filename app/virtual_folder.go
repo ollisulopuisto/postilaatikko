@@ -446,6 +446,9 @@ func (a *App) RefreshVirtualFolderCache(virtualFolderID string) error {
 // attachments remain on demand. Gmail members are searched through the Gmail
 // API when the view reloads, so only non-Gmail folders need IMAP sync here.
 func (a *App) SyncVirtualFolder(virtualFolderID string) error {
+	if a.remoteServiceMode {
+		return a.RefreshVirtualFolderCache(virtualFolderID) // by the helper, which syncs the folders itself
+	}
 	vf, err := a.virtualFolderStore.Get(virtualFolderID)
 	if err != nil {
 		return fmt.Errorf("failed to get virtual folder: %w", err)

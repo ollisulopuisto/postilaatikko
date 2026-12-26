@@ -11,15 +11,20 @@ import (
 	"testing"
 	"time"
 
+	extcalendarbe "github.com/ollisulopuisto/postilaatikko/extensions/calendar/backend"
 	"github.com/ollisulopuisto/postilaatikko/internal/appstate"
 	v1 "github.com/ollisulopuisto/postilaatikko/internal/automation/v1"
+	"github.com/ollisulopuisto/postilaatikko/internal/certificate"
 	"github.com/ollisulopuisto/postilaatikko/internal/database"
+	"github.com/ollisulopuisto/postilaatikko/internal/email/replycontent"
 	"github.com/ollisulopuisto/postilaatikko/internal/folder"
+	"github.com/ollisulopuisto/postilaatikko/internal/platform"
+	"github.com/ollisulopuisto/postilaatikko/internal/settings"
 )
 
 // remoteMailbox is an app whose mail is with a helper on another computer. It
 // lists the messages that the helper was asked to download.
-func remoteMailbox(t *testing.T) (*App, func() []string) {
+func remoteMailbox(t *testing.T, more ...http.HandlerFunc) (*App, func() []string) {
 	t.Helper()
 	var mu sync.Mutex
 	asked := []string{}
@@ -32,7 +37,7 @@ func remoteMailbox(t *testing.T) (*App, func() []string) {
 			}})
 		case "/v1/messages/body":
 			var req v1.BodyReadRequest
-			if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Mode != v1.FetchExplicit || req.Ref.AccountID != "acc" {
+			if err := json.NewDecoder(r.Body).Decode(&req); err != nil || len(more) == 0 && req.Mode != v1.FetchExplicit || req.Ref.AccountID != "acc" {
 				t.Errorf("body request %+v %v", req, err)
 			}
 			mu.Lock()
@@ -40,7 +45,12 @@ func remoteMailbox(t *testing.T) (*App, func() []string) {
 			mu.Unlock()
 			_ = json.NewEncoder(w).Encode(v1.Response[v1.MessageBody]{Data: v1.MessageBody{Ref: req.Ref, ContentState: "cached"}})
 		default:
-			t.Errorf("request %s %s", r.Method, r.URL)
+			if len(more) == 0 {
+				t.Errorf("request %s %s", r.Method, r.URL)
+				w.WriteHeader(http.StatusNotFound)
+				return
+			}
+			more[0](w, r)
 		}
 	}))
 	t.Cleanup(server.Close)
@@ -54,8 +64,12 @@ func remoteMailbox(t *testing.T) (*App, func() []string) {
 	}
 	connector := remoteDraftConnector(server.URL)
 	connector.endpoint = server.URL
-	a := &App{ctx: context.Background(), remoteServiceMode: true, mailboxService: connector,
-		contentPolicyStore: folder.NewContentPolicyStore(db), appStateStore: appstate.NewStore(db.DB)}
+	dir := t.TempDir()
+	a := &App{ctx: context.Background(), paths: &platform.Paths{Config: dir, Data: dir, Cache: dir}, remoteServiceMode: true, mailboxService: connector,
+		contentPolicyStore: folder.NewContentPolicyStore(db),
+		appStateStore:      appstate.NewStore(db.DB), deviceDB: db, settingsStore: settings.NewStore(db), certStore: certificate.NewStore(db.DB),
+		imageAllowlistStore: settings.NewImageAllowlistStore(db), replyContent: replycontent.NewService(replycontent.ServiceOptions{}),
+		CalendarBridge: extcalendarbe.NewCalendarBridge(extcalendarbe.CalendarBridgeDeps{SettingsStore: settings.NewStore(db), UnavailableReason: "not here"})}
 	return a, func() []string {
 		deadline := time.Now().Add(400 * time.Millisecond)
 		for time.Now().Before(deadline) {

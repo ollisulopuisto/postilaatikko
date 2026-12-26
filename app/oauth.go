@@ -3,28 +3,16 @@ package app
 import (
 	"errors"
 	"fmt"
-	"github.com/ollisulopuisto/postilaatikko/internal/gmail"
 	"time"
 
 	"github.com/ollisulopuisto/postilaatikko/internal/account"
 	v1 "github.com/ollisulopuisto/postilaatikko/internal/automation/v1"
 	"github.com/ollisulopuisto/postilaatikko/internal/credentials"
-	"github.com/ollisulopuisto/postilaatikko/internal/imap"
 	"github.com/ollisulopuisto/postilaatikko/internal/logging"
 	"github.com/ollisulopuisto/postilaatikko/internal/oauth2"
 	"github.com/ollisulopuisto/postilaatikko/internal/platform"
 	wailsRuntime "github.com/wailsapp/wails/v2/pkg/runtime"
 )
-
-// OAuthStatus represents the OAuth status for an account
-type OAuthStatus struct {
-	IsOAuth     bool      `json:"isOAuth"`     // Whether the account uses OAuth
-	Provider    string    `json:"provider"`    // OAuth provider name (google, microsoft)
-	Email       string    `json:"email"`       // Authenticated email address
-	ExpiresAt   time.Time `json:"expiresAt"`   // Token expiry time
-	IsExpired   bool      `json:"isExpired"`   // Whether the token has expired
-	NeedsReauth bool      `json:"needsReauth"` // Whether re-authorization is required
-}
 
 // customOAuthProviderName is the oauth_tokens.provider value used for generic IMAP
 // accounts that authenticate via a user-supplied ("bring your own app") OAuth provider.
@@ -400,7 +388,7 @@ func (a *App) StartCustomOAuthFlow(authURL, tokenURL, userinfoURL string, scopes
 }
 
 // OIDCDiscoveryResult is the Wails-facing shape returned by DiscoverOAuthProvider.
-// camelCase JSON mirrors the rest of the app surface (e.g. OAuthStatus).
+// camelCase JSON mirrors the rest of the app surface.
 type OIDCDiscoveryResult struct {
 	AuthorizationEndpoint string `json:"authorizationEndpoint"`
 	TokenEndpoint         string `json:"tokenEndpoint"`
@@ -548,10 +536,9 @@ func (a *App) SavePendingOAuthTokens(accountID string) error {
 		return fmt.Errorf("no pending OAuth tokens to save")
 	}
 
-	// Get the provider from the account
-	provider, err := a.credStore.GetOAuthProvider(accountID)
-	if err != nil || provider == "" {
-		return fmt.Errorf("could not determine OAuth provider for account")
+	provider, err := a.mailOAuthProvider(accountID)
+	if err != nil {
+		return err
 	}
 
 	// Resolve scopes for the token record. Shipped providers expose them via their
@@ -653,40 +640,6 @@ func (a *App) CancelOAuthFlow() {
 	wailsRuntime.EventsEmit(a.ctx, "oauth:cancelled", nil)
 }
 
-// GetOAuthStatus returns the OAuth status for an account.
-func (a *App) GetOAuthStatus(accountID string) (*OAuthStatus, error) {
-	acc, err := a.accountStore.Get(accountID)
-	if err != nil {
-		return nil, fmt.Errorf("failed to get account: %w", err)
-	}
-	if acc == nil {
-		return nil, fmt.Errorf("account not found: %s", accountID)
-	}
-
-	status := &OAuthStatus{
-		IsOAuth: acc.AuthType == account.AuthOAuth2,
-	}
-
-	if !status.IsOAuth {
-		return status, nil
-	}
-
-	// Get OAuth token info
-	tokens, err := a.credStore.GetOAuthTokens(accountID)
-	if err != nil {
-		// Tokens not found - needs re-auth
-		status.NeedsReauth = true
-		return status, nil
-	}
-
-	status.Provider = tokens.Provider
-	status.ExpiresAt = tokens.ExpiresAt
-	status.IsExpired = tokens.IsExpired()
-	status.NeedsReauth = tokens.IsExpired() && tokens.RefreshToken == ""
-
-	return status, nil
-}
-
 // IsOAuthConfigured returns whether OAuth is configured for a provider.
 // This checks if the client ID was provided at build time.
 func (a *App) IsOAuthConfigured(provider string) bool {
@@ -731,7 +684,7 @@ func (a *App) GetOAuthBuildStatus() OAuthBuildStatus {
 func (a *App) ReauthorizeAccount(accountID string) error {
 	log := logging.WithComponent("app.oauth")
 
-	acc, err := a.accountStore.Get(accountID)
+	acc, err := a.GetAccount(accountID)
 	if err != nil {
 		return fmt.Errorf("failed to get account: %w", err)
 	}
@@ -743,10 +696,9 @@ func (a *App) ReauthorizeAccount(accountID string) error {
 		return fmt.Errorf("account is not an OAuth account")
 	}
 
-	// Get the provider from stored tokens
-	provider, err := a.credStore.GetOAuthProvider(accountID)
-	if err != nil || provider == "" {
-		return fmt.Errorf("could not determine OAuth provider for account")
+	provider, err := a.mailOAuthProvider(accountID)
+	if err != nil {
+		return err
 	}
 
 	log.Info().
@@ -767,63 +719,4 @@ func (a *App) ReauthorizeAccount(accountID string) error {
 
 	// Start OAuth flow - frontend will handle storing new tokens
 	return a.StartOAuthFlow(provider)
-}
-
-// TestOAuthConnection tests the connection for an OAuth account.
-// This verifies that the stored tokens work for IMAP access.
-func (a *App) TestOAuthConnection(accountID string) error {
-	log := logging.WithComponent("app.oauth")
-
-	acc, err := a.accountStore.Get(accountID)
-	if err != nil {
-		return fmt.Errorf("failed to get account: %w", err)
-	}
-	if acc == nil {
-		return fmt.Errorf("account not found: %s", accountID)
-	}
-
-	if acc.AuthType != account.AuthOAuth2 {
-		return fmt.Errorf("account is not an OAuth account")
-	}
-
-	if a.syncEngine != nil {
-		c, apiErr := a.syncEngine.GmailClient(a.ctx, accountID)
-		if apiErr == nil {
-			_, err := c.ProfileHistoryID(a.ctx)
-			return a.gmailMutationError(accountID, err)
-		} else if !errors.Is(apiErr, gmail.ErrNotCapable) {
-			return a.gmailMutationError(accountID, apiErr)
-		}
-	}
-
-	// Get valid OAuth token
-	tokens, err := a.getValidOAuthToken(accountID)
-	if err != nil {
-		return fmt.Errorf("failed to get OAuth token: %w", err)
-	}
-
-	// Create IMAP client and test connection
-	clientConfig := imap.DefaultConfig()
-	clientConfig.Host = acc.IMAPHost
-	clientConfig.Port = acc.IMAPPort
-	clientConfig.Security = imap.SecurityType(acc.IMAPSecurity)
-	clientConfig.Username = acc.Username
-	clientConfig.AuthType = imap.AuthTypeOAuth2
-	clientConfig.AccessToken = tokens.AccessToken
-
-	client := imap.NewClient(clientConfig)
-
-	if err := client.Connect(); err != nil {
-		log.Error().Err(err).Msg("OAuth connection test failed")
-		return fmt.Errorf("failed to connect: %w", err)
-	}
-	defer client.Close()
-
-	if err := client.Login(); err != nil {
-		log.Error().Err(err).Msg("OAuth login test failed")
-		return fmt.Errorf("failed to authenticate: %w", err)
-	}
-
-	log.Info().Str("accountID", accountID).Msg("OAuth connection test successful")
-	return nil
 }

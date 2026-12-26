@@ -22,6 +22,9 @@ func (a *App) MarkAsRead(messageIDs []string) error {
 
 // MarkAllFolderMessagesAsRead marks all unread messages in a folder as read
 func (a *App) MarkAllFolderMessagesAsRead(folderID string) error {
+	if err := a.requireLocalMail(); err != nil {
+		return err
+	}
 	ids, err := a.messageStore.GetUnreadMessageIDsByFolder(folderID)
 	if err != nil {
 		return fmt.Errorf("failed to get unread messages: %w", err)
@@ -34,6 +37,9 @@ func (a *App) MarkAllFolderMessagesAsRead(folderID string) error {
 
 // MarkAllFolderMessagesAsUnread marks all read messages in a folder as unread
 func (a *App) MarkAllFolderMessagesAsUnread(folderID string) error {
+	if err := a.requireLocalMail(); err != nil {
+		return err
+	}
 	ids, err := a.messageStore.GetReadMessageIDsByFolder(folderID)
 	if err != nil {
 		return fmt.Errorf("failed to get read messages: %w", err)

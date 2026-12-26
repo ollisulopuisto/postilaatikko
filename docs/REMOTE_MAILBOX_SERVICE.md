@@ -89,7 +89,9 @@ When a remote endpoint is already configured, desktop startup opens only the dev
 
 Supported remote paths include mailbox lists/search/counts, message and attachment reads, drafts and immediate send through the helper, and mailbox actions with helper-owned Undo. A configured remote service failure is reported without silently switching to the local mailbox database.
 
-Remote mode is not yet at local-mode feature parity. Contacts/CardDAV, Calendar service operations and S/MIME/PGP remain explicitly unavailable. The existing Undo Send queue uses the local mailbox database and its remote dispatch is blocked, so do not rely on it remotely. Native two-computer delivery, failure recovery and CPU/RSS savings remain acceptance work, not guarantees established by compilation or API tests.
+The desktop's device database also holds what is being written there: mail waiting for the end of Undo Send, and the undo steps of drafts with their attachments, until the draft is sent or discarded.
+
+Remote mode is not yet at local-mode feature parity. Calendar service operations and S/MIME/PGP remain explicitly unavailable, and ROADMAP.md lists the smaller gaps under "What remote mode still cannot do". A function that a window can call must ask the helper or return an error: there are no mail stores to fall back on, and Wails sends no answer for a call that panics. `TestEveryWindowCallAnswersWhenTheMailIsElsewhere` checks this for every function named in the windows' source. Native two-computer delivery, failure recovery and CPU/RSS savings remain acceptance work, not guarantees established by compilation or API tests.
 
 The first connection still needs a way to configure the helper URL and grant; configuring it is distinct from migrating accounts, provider credentials or mail to a new host. Back up and provision the trusted helper separately. Connecting a desktop must not be treated as implicit permission to transfer private signing/decryption keys.
 

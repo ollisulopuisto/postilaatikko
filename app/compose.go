@@ -925,6 +925,9 @@ func (a *App) syncSentFolder(accountID string) error {
 // PrepareReply prepares a reply message structure from an existing message.
 // mode can be "reply", "reply-all", or "forward"
 func (a *App) PrepareReply(messageID, mode string) (*smtp.ComposeMessage, error) {
+	if err := a.requireLocalMail(); err != nil {
+		return nil, err
+	}
 	log := logging.WithComponent("app")
 	log.Debug().Str("message_ref", logging.ShortHash(messageID)).Str("mode", mode).Msg("Preparing reply message")
 

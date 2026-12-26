@@ -815,6 +815,9 @@ func (a *App) decryptMessageBody(msg *message.Message) ([]byte, error) {
 // DownloadEncryptedAttachment decrypts an encrypted message, extracts a specific attachment,
 // and saves it to disk. Returns the path where the file was saved.
 func (a *App) DownloadEncryptedAttachment(messageID, filename, savePath string) (string, error) {
+	if err := a.requireLocalCrypto(); err != nil {
+		return "", err
+	}
 	log := logging.WithComponent("app")
 	log.Debug().Str("message_ref", logging.ShortHash(messageID)).Msg("DownloadEncryptedAttachment called")
 
@@ -858,6 +861,9 @@ func (a *App) DownloadEncryptedAttachment(messageID, filename, savePath string) 
 // SaveEncryptedAttachmentAs shows a Save As dialog and saves an attachment from an encrypted message.
 // Returns the path where the file was saved, or empty string if cancelled.
 func (a *App) SaveEncryptedAttachmentAs(messageID, filename string) (string, error) {
+	if err := a.requireLocalCrypto(); err != nil {
+		return "", err
+	}
 	log := logging.WithComponent("app")
 	log.Debug().Str("message_ref", logging.ShortHash(messageID)).Msg("SaveEncryptedAttachmentAs called")
 
@@ -903,6 +909,9 @@ func (a *App) OpenEncryptedAttachment(messageID, filename string) error {
 // SaveAllEncryptedAttachments shows a folder picker and saves all attachments from an encrypted message.
 // Returns the folder path where files were saved, or empty string if cancelled.
 func (a *App) SaveAllEncryptedAttachments(messageID string) (string, error) {
+	if err := a.requireLocalCrypto(); err != nil {
+		return "", err
+	}
 	log := logging.WithComponent("app")
 
 	msg, err := a.messageStore.Get(messageID)
