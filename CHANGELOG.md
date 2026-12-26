@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- While you select mail in the list, the blue unread dots are hidden. Beside the checkboxes they looked like marks of selection. Unread mail is still in bold.
+
 ## Postilaatikko 2026.12.26.2
 
 - In Gmail, a folder's list has all of its mail again when a background service keeps each mail only once. A mail with several labels was in the list of one of them only. Filtered lists, search and the numbers were right.
