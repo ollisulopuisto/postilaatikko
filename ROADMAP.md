@@ -294,6 +294,8 @@ The way from the app through the service to the mail server has a test of its ow
 
 Rows of deleted Gmail mail left in the lists before #704: 81 of 883,787 on the Cube on 26 December (label folders, trash, spam), found one at a time by the ten-minute check of 200 random rows. The service now looks through all rows once, a minute after it starts, about 13 s of reading there without the write lock, and records that in `summary_state`. To check after the update: the log says how many it took off, and no "drifted" warnings follow.
 
+Mail was missing from label folders on the Cube from 13 December, when the helper began to keep each Gmail mail as one row, until this version: the plain newest-first list looked only at the folder that the row is filed under. About half of the label folders' mail (562,000 of 1,083,000 places) was left out. Nothing was lost, and filters, search and counts were right, which is why the comparisons before the change did not show it. Pages now come from the conversation summaries, which know every label, in about 1 ms. To check after the update: open a label folder whose mail is also in the inbox. Found by a test with a Gmail account in memory, which comes next.
+
 Unused functions, 26 December: 23 more that no window called are gone, with what only they used. `boundFunctionsUsed.test.mjs` now fails when a function is offered to the windows and none calls it, and when the composer's own window asks the main one for something it does not offer. Kept without a caller: `AttachmentStore.RestoreRepair`, the only way to put back what an attachment repair replaced. Go's own `deadcode` lists about 35 more; most are used only by tests, on other systems, or come with the copied recurrence library.
 
 For the owner to decide:

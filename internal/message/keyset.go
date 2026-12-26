@@ -14,6 +14,10 @@ import (
 
 // Keyset pagination for the unified conversation list (PERF-SC-005).
 //
+// Pages come from the conversation summaries once those are built
+// (pageFromSummaries). What follows is the way without them: a database whose
+// summaries are not ready, or several folders of one account in one list.
+//
 // The offset-based list query groups and sorts every message in the selected
 // folders on every page, so each page costs O(folder size). The keyset path
 // below paginates in two phases:
@@ -127,6 +131,11 @@ func (s *Store) listConversationsKeyset(folderIDs []string, cursor string, limit
 	folderAccount, err := s.enabledFolderAccounts(ctx, folderIDs)
 	if err != nil {
 		return nil, "", err
+	}
+	if !excludeInboxCopies {
+		if page, next, ok, err := s.pageFromSummaries(ctx, folderAccount, cur, limit); ok || err != nil {
+			return page, next, err
+		}
 	}
 
 	keys, hasMore, err := s.collectPageKeys(ctx, folderIDs, folderAccount, cur, limit, sortOrder, excludeInboxCopies)

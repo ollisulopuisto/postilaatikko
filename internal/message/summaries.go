@@ -1,10 +1,13 @@
 package message
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 	"time"
 
@@ -250,7 +253,8 @@ func (s *Store) FolderConversationCounts(folderID string) (total, unread int, er
 
 // maxReadRebuild bounds how many pending conversations a read brings up to
 // date before serving summaries; more than this (the first build) falls back
-// to the computed queries.
+// to the computed queries, or with one row per Gmail mail to summaries that
+// are partly behind.
 const maxReadRebuild = 200
 
 // summariesReady reports whether summaries have been fully built once.
@@ -330,8 +334,8 @@ func (s *Store) prepareSummaryRead(ctx context.Context, folderIDs []string, filt
 	if err := s.rdb.QueryRowContext(ctx, `SELECT COUNT(*) FROM conversation_summary_dirty WHERE folder_id IN (`+in+`)`, args...).Scan(&dirty); err != nil {
 		return "", false, err
 	}
-	if dirty > maxReadRebuild {
-		return "", false, nil
+	if dirty > maxReadRebuild && !s.gmailCopiesCollapsed() {
+		return "", false, nil // the computed queries go by the row's folder, which is only one of a collapsed mail's labels
 	}
 	if dirty > 0 {
 		if _, err := s.rebuildDirtySummaries(ctx, maxReadRebuild, folderIDs); err != nil {
@@ -347,6 +351,58 @@ func (s *Store) listFromSummaries(ctx context.Context, folderIDs []string, offse
 	if err != nil || !ok {
 		return nil, false, err
 	}
+	list, err := s.readSummaries(ctx, folderIDs, clause, nil, offset, limit, sortOrder, multi)
+	return list, err == nil, err
+}
+
+// pageFromSummaries is one page of a newest-first list after a cursor. It has
+// the mail of each label; the rows' own folders name only one of them. Each
+// folder is read by itself, in the order of its index: one query for several
+// would sort every conversation in them.
+func (s *Store) pageFromSummaries(ctx context.Context, folderAccount map[string]string, cur conversationCursor, limit int) ([]*Conversation, string, bool, error) {
+	folderIDs := slices.Sorted(maps.Keys(folderAccount))
+	clause, ok, err := s.prepareSummaryRead(ctx, folderIDs, "", len(folderIDs) > 1)
+	if err != nil || !ok {
+		return nil, "", false, err
+	}
+	var from time.Time
+	if cur.Date != "" {
+		if from, err = time.Parse(time.RFC3339Nano, cur.Date); err != nil {
+			return nil, "", false, fmt.Errorf("malformed keyset cursor date: %w", err)
+		}
+	}
+	page := []*Conversation{}
+	for _, folderID := range folderIDs {
+		after, args := clause, []any(nil)
+		if cur.Date != "" {
+			// At the cursor's own date the accounts and then the threads go in order.
+			switch account := folderAccount[folderID]; {
+			case account < cur.Account:
+				after, args = clause+` AND cs.latest_date < ?`, []any{from.UTC()}
+			case account > cur.Account:
+				after, args = clause+` AND cs.latest_date <= ?`, []any{from.UTC()}
+			default:
+				after, args = clause+` AND cs.latest_date <= ? AND (cs.latest_date < ? OR cs.thread_key > ?)`, []any{from.UTC(), from.UTC(), cur.Thread}
+			}
+		}
+		found, err := s.readSummaries(ctx, []string{folderID}, after, args, 0, limit+1, "newest", false)
+		if err != nil {
+			return nil, "", false, err
+		}
+		page = append(page, found...)
+	}
+	slices.SortFunc(page, func(a, b *Conversation) int {
+		return cmp.Or(b.LatestDate.Compare(a.LatestDate), cmp.Compare(a.AccountID, b.AccountID), cmp.Compare(a.ThreadID, b.ThreadID))
+	})
+	if len(page) <= limit {
+		return page, "", true, nil
+	}
+	page = page[:limit]
+	last := page[limit-1]
+	return page, EncodeConversationCursor(last.LatestDate.UTC().Format(time.RFC3339Nano), last.AccountID, last.ThreadID, "newest"), true, nil
+}
+
+func (s *Store) readSummaries(ctx context.Context, folderIDs []string, clause string, clauseArgs []any, offset, limit int, sortOrder string, multi bool) ([]*Conversation, error) {
 	direction := "DESC"
 	if sortOrder == "oldest" {
 		direction = "ASC"
@@ -358,17 +414,18 @@ func (s *Store) listFromSummaries(ctx context.Context, folderIDs []string, offse
 		accounts = ` JOIN accounts a ON a.id = cs.account_id AND a.enabled = 1`
 	}
 	in := strings.TrimSuffix(strings.Repeat("?,", len(folderIDs)), ",")
-	args := make([]any, 0, len(folderIDs)+2)
+	args := make([]any, 0, len(folderIDs)+len(clauseArgs)+2)
 	for _, id := range folderIDs {
 		args = append(args, id)
 	}
+	args = append(args, clauseArgs...)
 	rows, err := s.rdb.QueryContext(ctx, `SELECT cs.thread_key, cs.subject, cs.snippet, cs.message_count, cs.unread_count, cs.has_attachments,
 		cs.is_starred, cs.latest_date, cs.message_ids, cs.is_encrypted, cs.inbox_category, cs.participants_json, cs.account_id, cs.folder_id,
 		COALESCE(a.name, ''), COALESCE(a.color, '')
 		FROM conversation_summaries cs`+accounts+` WHERE cs.folder_id IN (`+in+`)`+clause+summarySnoozeClause+order+` LIMIT ? OFFSET ?`,
 		append(args, limit, offset)...)
 	if err != nil {
-		return nil, false, err
+		return nil, err
 	}
 	defer rows.Close()
 	out := []*Conversation{}
@@ -378,7 +435,7 @@ func (s *Store) listFromSummaries(ctx context.Context, folderIDs []string, offse
 		var attachments, starred, encrypted int
 		if err := rows.Scan(&c.ThreadID, &c.Subject, &c.Snippet, &c.MessageCount, &c.UnreadCount, &attachments, &starred,
 			&latest, &ids, &encrypted, &c.InboxCategory, &participants, &c.AccountID, &c.FolderID, &c.AccountName, &c.AccountColor); err != nil {
-			return nil, false, err
+			return nil, err
 		}
 		c.HasAttachments, c.IsStarred, c.IsEncrypted = attachments == 1, starred == 1, encrypted == 1
 		c.LatestDate = parseTimeString(latest)
@@ -386,11 +443,11 @@ func (s *Store) listFromSummaries(ctx context.Context, folderIDs []string, offse
 			c.MessageIDs = strings.Split(ids, ",")
 		}
 		if err := json.Unmarshal([]byte(participants), &c.Participants); err != nil {
-			return nil, false, err
+			return nil, err
 		}
 		out = append(out, c)
 	}
-	return out, true, rows.Err()
+	return out, rows.Err()
 }
 
 // countFromSummaries serves a conversation count from summaries when possible.
