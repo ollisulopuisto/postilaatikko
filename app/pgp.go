@@ -208,7 +208,8 @@ func (a *App) HasPGPKey(accountID string) bool {
 	if a.remoteServiceMode {
 		return false
 	}
-	return a.composeOps.hasPGPKey(accountID)
+	has, _ := a.composeOps.hasPGPKey(accountID, "")
+	return has
 }
 
 // GetPGPKeyForEmail returns the PGP key matching the given email.
