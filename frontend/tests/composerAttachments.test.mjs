@@ -57,6 +57,15 @@ test('a step from an earlier session is brought back from the stored copies, and
   assert.deepEqual(api.calls.map(call => call[0]), ['four'], 'a stored file is not stored again')
 })
 
+test('an empty file is stored for the history like any other', async () => {
+  const api = backend()
+  const attachments = new ComposerAttachments(api)
+  attachments.add(file('empty', ''))
+  assert.deepEqual(api.calls.map(call => call[0]), ['empty'])
+  await settle()
+  assert.ok(attachments.snapshot[0].h)
+})
+
 test('every change counts, also a file replaced by one of the same name', () => {
   const attachments = new ComposerAttachments(backend())
   const seen = [attachments.revision]
