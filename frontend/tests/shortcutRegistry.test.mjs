@@ -91,7 +91,7 @@ function keyLiterals(body) {
 
 const handlers = {
   'App.svelte': await handlerBody('src/App.svelte', 'function handleGlobalKeyDown(', 'function getLastMessageId('),
-  'Composer.svelte': await handlerBody('src/lib/components/composer/Composer.svelte', 'function handleKeyDown(', 'function generateCID('),
+  'Composer.svelte': await handlerBody('src/lib/components/composer/Composer.svelte', 'function handleKeyDown(', 'function removeAttachment('),
 }
 
 // --- locale lookup ----------------------------------------------------------

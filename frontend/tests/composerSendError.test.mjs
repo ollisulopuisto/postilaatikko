@@ -33,6 +33,6 @@ test('a failed draft save throws the captured cause, not a generic key', () => {
 
 test('saveDraft refuses to submit without a selected sender identity', () => {
   const saveFn = composer.slice(composer.indexOf('async function saveDraft'), composer.indexOf('async function saveLatestDraftForClose'))
-  assert.match(saveFn, /!identities\.some\(i => i\.id === selectedIdentityId\)/)
-  assert.match(saveFn, /lastSaveError = new Error\(\$_\('composer\.selectSenderIdentity'\)\)/)
+  const refusal = saveFn.search(/if \(!senders\.selected\) \{\s+lastSaveError = new Error\(\$_\('composer\.selectSenderIdentity'\)\)\s+saveStatus = 'error'\s+return 'failed'/)
+  assert.ok(refusal > -1 && refusal < saveFn.indexOf('api.saveDraft('), 'refused before anything is saved')
 })

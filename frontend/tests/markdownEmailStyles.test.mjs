@@ -33,7 +33,7 @@ test('lists, quotes and headings get spacing of their own', () => {
 
 test('the composer styles Markdown mail with it, not the rich-text styler', async () => {
   const composer = await readFile(new URL('../src/lib/components/composer/Composer.svelte', import.meta.url), 'utf8')
-  assert.match(composer, /isMarkdownMode \? styleMarkdownEmail\(renderMarkdownEmail\(/)
+  assert.match(composer, /if \(body\.isMarkdown\) \{[^}]*html = styleMarkdownEmail\(renderMarkdownEmail\(/)
 })
 
 test('inline code is styled even before a code block; block code is not', () => {

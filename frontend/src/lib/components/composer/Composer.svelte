@@ -2,36 +2,18 @@
   import { registerMenuAction } from '$lib/nativeMenu'
   import { onMount, onDestroy, getContext, setContext, untrack, tick } from 'svelte'
   import Icon from '@iconify/svelte'
-  import type { Editor } from '@tiptap/core'
   import { createComposerEditor } from './composerEditor'
-  import PlainTextEditor from './PlainTextEditor.svelte'
+  import { ComposerBody } from './composerBody.svelte'
+  import { ComposerAttachments, storedCopiesOf } from './composerAttachments.svelte'
   import MarkdownEditor from '$lib/composer/markdownEditor/MarkdownEditor.svelte'
   import { renderMarkdownEmail, styleMarkdownEmail } from '$lib/composer/markdown'
-  import { effectiveComposerFormat, htmlToMarkdown } from '$lib/composer/htmlToMarkdown'
+  import { effectiveComposerFormat } from '$lib/composer/htmlToMarkdown'
   // @ts-ignore - Wails generated imports
-  import { smtp, account, app, settings } from '../../../../wailsjs/go/models'
+  import { smtp, settings } from '../../../../wailsjs/go/models'
   // @ts-ignore - Wails runtime for events
   import { EventsOn, EventsOff } from '../../../../wailsjs/runtime/runtime.js'
   import { type ComposerApi, COMPOSER_API_KEY, createMainWindowApi } from '$lib/composerApi'
-  import { isImageAllowedSync } from '$lib/stores/imageAllowlist.svelte'
-  import { getAlwaysLoadImages } from '$lib/stores/settings.svelte'
 
-  // Attachment type from backend
-  interface ComposerAttachment {
-    filename: string
-    contentType: string
-    size: number
-    data: string // base64 encoded
-  }
-
-  // Inline image type - for images pasted/dropped into the editor
-  interface InlineImage {
-    cid: string  // Content-ID (e.g., "image1@aerion")
-    dataUrl: string  // Full data URL for display in editor
-    contentType: string
-    data: string  // Base64 data only (without data URL prefix)
-    filename: string
-  }
   import RecipientInput from './RecipientInput.svelte'
   import { RECIPIENT_MIME, recipientDrag } from './recipientDrag.svelte'
   import { DraftHistoryController } from './draftHistory'
@@ -41,37 +23,43 @@
   import ComposerAttachmentList from './ComposerAttachmentList.svelte'
   import SendLaterDialog from './SendLaterDialog.svelte'
   import ReplyReminder from './ReplyReminder.svelte'
-  import { pendingReminder, reminderProblem } from '$lib/composer/replyReminder'
+  import { reminderProblem } from '$lib/composer/replyReminder'
   import { applyListMode, NO_REPEAT, type ListMode, type RepeatRule } from '$lib/scheduledRepeat'
   import {
     addParagraphStyles,
     stripParagraphStyles,
-    htmlToPlainText,
     parseFileUris,
-    plainTextToHtml,
-    readFileAsBase64,
-    readFileAsDataUrl,
     textMentionsAttachment,
   } from './composerUtils'
+  import { SignatureKeeper } from './signatureKeeper'
+  import { MailSecurity } from './composerSecurity.svelte'
+  import SecurityBar from './SecurityBar.svelte'
+  import { ComposerSenders } from './composerSenders.svelte'
+  import SenderPicker from './SenderPicker.svelte'
+  import MissingKeys from './MissingKeys.svelte'
+  import { FileIntake } from './fileIntake.svelte'
+  import FlatpakDropDialog from './FlatpakDropDialog.svelte'
+  import { InlineImages } from './inlineImages'
+  import { releaseImages } from './heldImages'
+  import { QuotedPictures } from './quotedPictures.svelte'
   import {
-    buildSignatureHtml,
-    shouldAppendSignature,
-    insertSignatureIntoContent,
-    removeSignatureFromContent,
-    hasSignatureMarker,
-  } from './composerSignature'
-  import { resolveSignatureRule } from './contextualSignature'
-  import { holdImages, plainTextOf, releaseImages, signatureImages } from './heldImages'
-  import * as Select from '$lib/components/ui/select'
+    buildComposeMessage,
+    composeMode,
+    contentHash,
+    openedFields,
+    openedFrom,
+    openedMarkdown,
+    openedParts,
+    toSmtpAddress,
+    type ComposerFields,
+  } from './composeMessage'
   import * as AlertDialog from '$lib/components/ui/alert-dialog'
-  import Switch from '$lib/components/ui/switch/Switch.svelte'
   import { ThreeOptionDialog } from '$lib/components/ui/confirm-dialog'
   import { addToast } from '$lib/stores/toast'
   import { getComposerFormat, getDarkComposerBody } from '$lib/stores/settings.svelte'
   import { getIsDarkActive } from '$lib/stores/theme.svelte'
   import { withShortcut, ariaKeyshortcuts, formatShortcut } from '$lib/keyboard/format'
   import { _ } from '$lib/i18n'
-  import { pickSuggestedIdentity, senderFollowsRecipients } from '$lib/composer/senderSuggestion'
 
   // Keep the composer message body white in dark mode unless the user opted into
   // a dark composer body — mirrors the "Dark mail content" viewer setting.
@@ -121,8 +109,8 @@
   $effect.pre(() => {
     if (isCollapsed && !wasCollapsed) {
       const active = untrack(() => document.activeElement)
-      const body = untrack(() => composerRoot)?.querySelector('[data-composer-form]')
-      collapseReturn = active instanceof HTMLElement && body?.contains(active) ? active : null
+      const form = untrack(() => composerRoot)?.querySelector('[data-composer-form]')
+      collapseReturn = active instanceof HTMLElement && form?.contains(active) ? active : null
     }
   })
   $effect(() => {
@@ -131,7 +119,7 @@
     untrack(() => {
       if (isCollapsed) { historyPanelOpen = false; collapsedTitle?.focus() }
       else if (collapseReturn?.isConnected) collapseReturn.focus()
-      else editor?.commands.focus()
+      else body.editor?.commands.focus()
     })
   })
 
@@ -149,26 +137,8 @@
   setContext(COMPOSER_API_KEY, resolvedApi)
 
   // State
-  let allGroups = $state<app.AccountIdentityGroup[]>([])  // All accounts + identities (main window only)
-  let identities = $state<account.Identity[]>([])  // Flat list of all identities (union)
-  let selectedIdentityId = $state<string>('')
+  const senders = new ComposerSenders(resolvedApi, { accountId: () => accountId, opened: () => initialMessage })
   let signatureSelectionReady = $state(false)
-  let lastAppliedSignatureKey = ''
-  let lastAutoSignatureText = ''
-  let lastAutoPlainSignatureText = ''
-
-  // Derive the active account ID from the selected identity's accountId.
-  // Falls back to the prop accountId if no identity is selected yet.
-  let activeAccountId = $derived.by(() => {
-    if (!selectedIdentityId) return accountId
-    const identity = identities.find(i => i.id === selectedIdentityId)
-    return identity?.accountId || accountId
-  })
-  // Sender from correspondence: a new message's From follows its recipients
-  // until the user picks a sender by hand.
-  let senderTouched = $state(false)
-  let senderNote = $state('')
-  let senderSuggestionSeq = 0
   let toRecipients = $state<smtp.Address[]>([])
   let ccRecipients = $state<smtp.Address[]>([])
   let bccRecipients = $state<smtp.Address[]>([])
@@ -189,23 +159,15 @@
   const ccVisible = $derived(showCc || ccRecipients.length > 0 || draggingRecipient)
   const bccVisible = $derived(showBcc || bccRecipients.length > 0 || draggingRecipient)
   let editorElement = $state<HTMLElement | null>(null)
-  let editor = $state<Editor | null>(null)
 
   // Track In-Reply-To and References for threading
   let inReplyTo = $state<string | undefined>(undefined)
   let references = $state<string[]>([])
   let gmailThreadId = $state<string | undefined>(undefined)
 
-  // Attachments
-  let attachments = $state<ComposerAttachment[]>([])
-  // Increment on every regular-attachment set change. This keeps the draft
-  // fingerprint small while distinguishing replacement files with the same name.
-  let attachmentRevision = 0
+  const attachments = new ComposerAttachments(resolvedApi)
+  const images = new InlineImages()
   let isDraggingOver = $state(false)
-
-  // Inline images (embedded in HTML body)
-  let inlineImages = $state<InlineImage[]>([])
-  let inlineImageCounter = 0  // Counter for generating unique CIDs
 
   // Read receipt request
   let requestReadReceipt = $state(false)
@@ -214,56 +176,14 @@
   let canRemind = $state(false)
   let showReadReceiptOption = $state(false)  // Show checkbox when policy is 'ask'
 
-  // S/MIME signing
-  let signMessage = $state(false)
-  let showSignOption = $state(false)  // Only show if account has a cert
+  const security = new MailSecurity(resolvedApi, () => senders.accountId, () =>
+    [...toRecipients, ...ccRecipients, ...bccRecipients].map(r => r.address).filter(Boolean))
 
-  // S/MIME encryption
-  let encryptMessage = $state(false)
-  let showEncryptOption = $state(false)  // Only show if account has a cert
-  let recipientCertStatus = $state<Record<string, boolean>>({})
-  let missingCertRecipients = $derived.by(() => {
-    if (!encryptMessage) return []
-    const allRecipients = [...toRecipients, ...ccRecipients, ...bccRecipients]
-    return allRecipients
-      .map(r => r.address)
-      .filter(email => email && recipientCertStatus[email] === false)
-  })
-
-  // PGP signing
-  let pgpSignMessage = $state(false)
-  let showPGPSignOption = $state(false)  // Only show if account has a PGP key
-
-  // PGP encryption
-  let pgpEncryptMessage = $state(false)
-  let showPGPEncryptOption = $state(false)  // Only show if account has a PGP key
-  let recipientPGPKeyStatus = $state<Record<string, boolean>>({})
-  let missingPGPKeyRecipients = $derived.by(() => {
-    if (!pgpEncryptMessage) return []
-    const allRecipients = [...toRecipients, ...ccRecipients, ...bccRecipients]
-    return allRecipients
-      .map(r => r.address)
-      .filter(email => email && recipientPGPKeyStatus[email] === false)
-  })
-
-  // Identity-aware cert/key info (for display in security bars)
-  let smimeCertFingerprint = $state<string>('')  // First 8 hex chars of fingerprint
-  let pgpKeyId = $state<string>('')  // Last 8 hex chars of fingerprint (short key ID)
-
-  // Security mode for keyboard shortcuts (Alt+P / Alt+S activate, then s/e toggle sign/encrypt)
-  let securityMode = $state<'pgp' | 'smime' | null>(null)
-
-  // Plain text mode toggle (default from user setting, can be toggled per-message)
   // Owner 2026-12-05: the Markdown composer by default; HTML only when chosen
-  // in Settings (the old plain-text choice is Markdown).
-  let isPlainTextMode = $state(effectiveComposerFormat(getComposerFormat()) === 'markdown')
-  // Markdown: the live-preview editor; sent with the Markdown as the text
-  // part and an HTML part rendered from it (owner 2026-12-05).
-  // markdownPreview = true shows the Markdown source instead of the live view.
-  let isMarkdownMode = $state(effectiveComposerFormat(getComposerFormat()) === 'markdown')
-  let markdownPreview = $state(false)
-  let plainTextContent = $state('')  // Store plain text when in plain text mode
-  let plainTextRef = $state<{ focus: () => void; insertText: (text: string) => void } | null>(null)  // PlainTextEditor instance (plain text mode)
+  // in Settings (the old plain-text choice is Markdown). Markdown is sent as
+  // the text part, with an HTML part rendered from it.
+  const body = new ComposerBody(effectiveComposerFormat(getComposerFormat()) === 'markdown')
+  let markdownPreview = $state(false) // the Markdown source instead of the live view
 
   // Component refs
   let toolbarRef = $state<{ focus: () => void } | null>(null)
@@ -275,7 +195,7 @@
 
   $effect(() => {
     const id = currentDraftId
-    const account = activeAccountId
+    const account = senders.accountId
     if (showSendLaterDialog) return
     if (!id) {
       scheduledDraftState = ''
@@ -283,7 +203,7 @@
     }
     untrack(() => {
       api.listScheduledMessages(account).then(jobs => {
-        if (currentDraftId !== id || activeAccountId !== account) return
+        if (currentDraftId !== id || senders.accountId !== account) return
         scheduledDraftState = jobs.find(job => job.draftId === id && !['cancelled', 'failed'].includes(job.state))?.state || ''
       }).catch(() => { scheduledDraftState = '' })
     })
@@ -294,13 +214,16 @@
   // signature, so editing the inserted signature turns it into a manual override.
   $effect(() => {
     const signatureInputs = [
-      selectedIdentityId,
-      getDisplayMode(),
+      senders.selectedId,
+      displayMode,
       ...[...toRecipients, ...ccRecipients, ...bccRecipients].map(item => item.address || ''),
     ]
     void signatureInputs
-    if (!signatureSelectionReady || (!editor && !isPlainTextMode)) return
-    untrack(() => syncContextualSignature())
+    if (!signatureSelectionReady || !body.isReady) return
+    untrack(() => {
+      const identity = senders.selected
+      if (identity) signature.update(identity)
+    })
   })
   let saveStatus = $state<'idle' | 'saving' | 'saved' | 'error'>('idle')
   // The real reason the last save failed, kept so the send path can surface
@@ -320,96 +243,9 @@
     if (historyCtl) historyCommit('recipients')
   })
 
-  // Check recipient certs when encrypt is toggled on or recipients change
-  $effect(() => {
-    if (!encryptMessage) return
-    const allEmails = [...toRecipients, ...ccRecipients, ...bccRecipients]
-      .map(r => r.address)
-      .filter(Boolean)
-    if (allEmails.length === 0) return
-    checkRecipientCertsDebounced(allEmails)
-  })
-
-  let certCheckTimeout: ReturnType<typeof setTimeout> | null = null
-  function checkRecipientCertsDebounced(emails: string[]) {
-    if (certCheckTimeout) clearTimeout(certCheckTimeout)
-    certCheckTimeout = setTimeout(async () => {
-      try {
-        recipientCertStatus = await api.checkRecipientCerts(emails)
-      } catch (err) {
-        console.error('Failed to check recipient certs:', err)
-      }
-    }, 300)
-  }
-
-  // Check recipient PGP keys when encrypt is toggled on or recipients change
-  $effect(() => {
-    if (!pgpEncryptMessage) return
-    const allEmails = [...toRecipients, ...ccRecipients, ...bccRecipients]
-      .map(r => r.address)
-      .filter(Boolean)
-    if (allEmails.length === 0) return
-    checkRecipientPGPKeysDebounced(allEmails)
-  })
-
-  let pgpKeyCheckTimeout: ReturnType<typeof setTimeout> | null = null
-  function checkRecipientPGPKeysDebounced(emails: string[]) {
-    if (pgpKeyCheckTimeout) clearTimeout(pgpKeyCheckTimeout)
-    pgpKeyCheckTimeout = setTimeout(async () => {
-      try {
-        recipientPGPKeyStatus = await api.checkRecipientPGPKeys(emails)
-
-        // Auto-discover missing keys via unified WKD+HKP lookup
-        const missingEmails = emails.filter(e => !recipientPGPKeyStatus[e])
-        for (const email of missingEmails) {
-          try {
-            const armored = await api.lookupPGPKey(email)
-            if (armored) {
-              recipientPGPKeyStatus = { ...recipientPGPKeyStatus, [email]: true }
-            }
-          } catch { /* silent — lookup failure is not an error for the user */ }
-        }
-      } catch (err) {
-        console.error('Failed to check recipient PGP keys:', err)
-      }
-    }, 300)
-  }
-
-  async function handleImportRecipientCert() {
-    try {
-      const filePath = await api.pickRecipientCertFile()
-      if (!filePath) return
-      // Import for the first missing recipient
-      if (missingCertRecipients.length > 0) {
-        await api.importRecipientCert(missingCertRecipients[0], filePath)
-        addToast({ type: 'success', message: $_('composer.certImported', { values: { email: missingCertRecipients[0] } }) })
-        // Re-check certs
-        const allEmails = [...toRecipients, ...ccRecipients, ...bccRecipients]
-          .map(r => r.address).filter(Boolean)
-        recipientCertStatus = await api.checkRecipientCerts(allEmails)
-      }
-    } catch (err) {
-      console.error('Failed to import recipient cert:', err)
-      addToast({ type: 'error', message: $_('composer.failedToImportCert') })
-    }
-  }
-
-  async function handleImportRecipientPGPKey() {
-    try {
-      const filePath = await api.pickRecipientPGPKeyFile()
-      if (!filePath) return
-      if (missingPGPKeyRecipients.length > 0) {
-        await api.importRecipientPGPKey(missingPGPKeyRecipients[0], filePath)
-        addToast({ type: 'success', message: $_('composer.pgpKeyImported', { values: { email: missingPGPKeyRecipients[0] } }) })
-        const allEmails = [...toRecipients, ...ccRecipients, ...bccRecipients]
-          .map(r => r.address).filter(Boolean)
-        recipientPGPKeyStatus = await api.checkRecipientPGPKeys(allEmails)
-      }
-    } catch (err) {
-      console.error('Failed to import recipient PGP key:', err)
-      addToast({ type: 'error', message: $_('composer.failedToImportPGPKey') })
-    }
-  }
+  // Encryption turned on, or other recipients: can they all read the mail?
+  $effect(() => security.smime.checkRecipients())
+  $effect(() => security.pgp.checkRecipients())
 
   let syncStatus = $state<'pending' | 'synced' | 'failed'>('pending') // IMAP sync status
   let lastSavedAt = $state<Date | null>(null)
@@ -422,52 +258,34 @@
   const composerInstanceId = crypto.randomUUID()
   let historyCtl: DraftHistoryController | null = null
   let historyHeadNode = $state('')
+  // A reopened draft goes on from its last step, so none is added before that
+  // step is known.
+  // svelte-ignore state_referenced_locally
+  let historyRestored = !draftId
   let isComposing = false
   let composeDirty = false
 
   function historyDraftKey(): string {
-    return `${activeAccountId || accountId}:${currentDraftId || draftId || 'new-' + composerInstanceId}`
+    return `${senders.accountId}:${currentDraftId || draftId || 'new-' + composerInstanceId}`
   }
 
   function historySnapshot(): string {
     // Key order fixed by construction = canonical JSON for hashing.
     return JSON.stringify({
       v: 1,
-      html: isPlainTextMode ? null : (editor?.getJSON() ?? null),
-      plain: isPlainTextMode ? plainTextContent : null,
+      ...body.snapshot,
       subject,
       to: toRecipients.map(a => ({ name: a.name, address: a.address })),
       cc: ccRecipients.map(a => ({ name: a.name, address: a.address })),
       bcc: bccRecipients.map(a => ({ name: a.name, address: a.address })),
-      atts: attachments.map(a => ({ h: (a as { h?: string }).h || null, name: a.filename, type: a.contentType })),
+      atts: attachments.snapshot,
     })
-  }
-
-  function historyAttachmentHashes(payload: string): string[] {
-    try {
-      const st = JSON.parse(payload)
-      return (st.atts || []).map((a: { h?: string | null }) => a.h).filter((h: string | null | undefined): h is string => !!h)
-    } catch {
-      return []
-    }
   }
 
   async function historyApply(payload: string) {
     const st = JSON.parse(payload)
     if (Array.isArray(st.atts)) {
-      const restored: ComposerAttachment[] = []
-      let dropped = 0
-      for (const d of st.atts as { h?: string | null; name: string; type: string }[]) {
-        if (!d.h) { dropped++; continue }
-        try {
-          const blob = await api.getDraftAttachmentBlob(d.h)
-          restored.push({ filename: blob.name || d.name, contentType: blob.mime || d.type, data: blob.content } as ComposerAttachment)
-        } catch {
-          dropped++
-        }
-      }
-      attachments = restored
-      attachmentRevision += 1
+      const dropped = await attachments.restore(st.atts)
       if (dropped > 0) addToast({ type: 'warning', message: $_('composer.attachmentsNotRestored', { values: { count: dropped } }) })
     }
     subject = st.subject || ''
@@ -477,17 +295,17 @@
     if (ccRecipients.length > 0) showCc = true
     if (bccRecipients.length > 0) showBcc = true
     if (st.plain != null) {
-      plainTextContent = st.plain
+      body.markdown = st.plain
     } else if (st.html != null) {
       ensureEditor()
-      editor?.commands.setContent(holdDraftImages(st.html), { emitUpdate: false })
-      offerHeldImages()
+      body.editor?.commands.setContent(pictures.hold(st.html), { emitUpdate: false })
+      pictures.offer()
     }
     await tick()
   }
 
   function historyCommit(label: string) {
-    if (!historyCtl || historyCtl.isApplying) return
+    if (!historyCtl || !historyRestored || historyCtl.isApplying) return
     historyCtl.commit(label)
     historyHeadNode = historyCtl.currentNode || historyHeadNode
     void historyRefreshNav()
@@ -554,7 +372,7 @@
     if (saveStatus === 'saving') return 'lucide:loader-circle'
     if (saveStatus === 'error') return 'lucide:circle-alert'
     if (saveStatus !== 'saved' || !lastSavedAt) return ''
-    if (encryptMessage || pgpEncryptMessage) {
+    if (security.encrypts) {
       return syncStatus === 'synced' ? 'lucide:lock-keyhole' : 'lucide:lock'
     }
     switch (syncStatus) {
@@ -576,10 +394,10 @@
     }
   })
   let draftStatusLabel = $derived.by(() => {
-    if (saveStatus === 'saving') return (encryptMessage || pgpEncryptMessage) ? $_('composer.encrypting') : $_('composer.saving')
+    if (saveStatus === 'saving') return security.encrypts ? $_('composer.encrypting') : $_('composer.saving')
     if (saveStatus === 'error') return $_('composer.saveFailed')
     if (saveStatus !== 'saved' || !lastSavedAt) return ''
-    if (encryptMessage || pgpEncryptMessage) {
+    if (security.encrypts) {
       switch (syncStatus) {
         case 'synced': return $_('composer.encryptedSynced')
         case 'pending': return $_('composer.encryptedDraft')
@@ -598,284 +416,55 @@
   // 10-second debounce like Geary
   const DRAFT_SAVE_DELAY = 10000
 
-  // Max inline image size (10 MB) — larger files should be added as regular attachments
-  const MAX_INLINE_IMAGE_SIZE = 10 * 1024 * 1024
-
-  // Whether remote images are blocked in the composer's quoted content
-  let composerImagesBlocked = $state(false)
-  let composerImagesShown = false
-
-  // Max attachment size (100 MB) — server enforces its own limits for smaller caps
-  const MAX_ATTACHMENT_SIZE = 100 * 1024 * 1024
-
   // Confirmation dialogs state
   let showEmptySubjectDialog = $state(false)
   let showMissingAttachmentDialog = $state(false)
-  let showFlatpakDndDialog = $state(false)
   let showCloseConfirm = $state(false)
   let closeLoading = $state<'discard' | 'save' | null>(null)
 
-  // Get only the user-composed text, excluding quoted/forwarded content
-  function getUserComposedText(): string {
-    const FWD_SEPARATOR = '---------- Forwarded message ----------'
-    if (isPlainTextMode) {
-      // Reply: citation line ending in "wrote:"
-      const wroteIndex = plainTextContent.search(/^.*wrote:\s*$/m)
-      // Forward: separator line
-      const fwdIndex = plainTextContent.indexOf(FWD_SEPARATOR)
-      // Take the earliest match
-      const cutoff = [wroteIndex, fwdIndex].filter(i => i > -1)
-      if (cutoff.length > 0) return plainTextContent.substring(0, Math.min(...cutoff))
-      return plainTextContent
-    }
-    // In rich text, find the earliest of <blockquote (reply) or the forwarded message separator
-    const html = editor?.getHTML() || ''
-    const blockquoteIndex = html.indexOf('<blockquote')
-    const fwdIndex = html.indexOf(FWD_SEPARATOR)
-    const cutoffs = [blockquoteIndex, fwdIndex].filter(i => i > -1)
-    const userHtml = cutoffs.length > 0 ? html.substring(0, Math.min(...cutoffs)) : html
-    return plainTextOf(userHtml)
-  }
-
   // Check if the email body contains keywords that suggest an attachment should be present
   function bodyMentionsAttachment(): boolean {
-    const combinedText = getUserComposedText() + ' ' + subject
-    return textMentionsAttachment(combinedText)
+    return textMentionsAttachment(body.writtenText + ' ' + subject)
   }
 
-  // Determine display mode from initialMessage
-  function getDisplayMode(): 'new' | 'reply' | 'reply-all' | 'forward' {
-    if (!initialMessage) return 'new'
-    if (['reply', 'reply-all', 'forward'].includes(initialMessage.reply_mode || '')) {
-      return initialMessage.reply_mode as 'reply' | 'reply-all' | 'forward'
-    }
-    if (initialMessage.subject?.startsWith('Fwd:')) return 'forward'
-    if (initialMessage.in_reply_to) {
-      // reply-all if there are multiple To recipients or any Cc
-      if ((initialMessage.to?.length || 0) > 1 || (initialMessage.cc?.length || 0) > 0) {
-        return 'reply-all'
-      }
-      return 'reply'
-    }
-    return 'new'
-  }
+  const displayMode = $derived(composeMode(initialMessage))
 
   // Check if the composer has any meaningful content worth saving
   function hasContent(): boolean {
-    const bodyText = isPlainTextMode ? plainTextContent.trim() : (editor?.getText()?.trim() || '')
     return toRecipients.length > 0 || ccRecipients.length > 0 || bccRecipients.length > 0 ||
-           subject.trim() !== '' || bodyText !== '' || attachments.length > 0
+           subject.trim() !== '' || body.text.trim() !== '' || attachments.files.length > 0
   }
 
-  // Collect any images in the editor DOM that aren't tracked in inlineImages.
-  // WebKitGTK doesn't expose pasted screenshots via clipboardData, so TipTap's
-  // default handler inserts them with a webkit-fake-url:// src. This function
-  // extracts the pixel data via canvas and registers them for CID conversion.
-  function collectUnregisteredInlineImages(html: string): string {
-    const editorEl = editor?.view?.dom
-    if (!editorEl) return html
-
-    const imgs = editorEl.querySelectorAll('img')
-    let result = html
-
-    for (const img of imgs) {
-      const src = img.getAttribute('src') || ''
-
-      // Skip tracked, cid:, http(s):, and blocked remote images
-      if (src.startsWith('cid:') || src.startsWith('http://') || src.startsWith('https://')) continue
-      if (img.hasAttribute('data-original-src')) continue
-      if (inlineImages.some(i => i.dataUrl === src)) continue
-
-      // data: URLs — parse and register directly
-      if (src.startsWith('data:')) {
-        const match = src.match(/^data:([^;]+);base64,(.+)$/)
-        if (!match) continue
-        const cid = generateCID()
-        inlineImages = [...inlineImages, {
-          cid,
-          dataUrl: src,
-          contentType: match[1],
-          data: match[2],
-          filename: `pasted-image${inlineImageCounter}.${match[1].split('/')[1] || 'png'}`,
-        }]
-        continue
-      }
-
-      // webkit-fake-url://, blob:, etc. — extract via canvas
-      if (!img.complete || img.naturalWidth === 0) continue
-      try {
-        const canvas = document.createElement('canvas')
-        canvas.width = img.naturalWidth
-        canvas.height = img.naturalHeight
-        const ctx = canvas.getContext('2d')
-        if (!ctx) continue
-        ctx.drawImage(img, 0, 0)
-        const dataUrl = canvas.toDataURL('image/png')
-        const base64Data = dataUrl.split(',')[1]
-
-        // If the same canvas-extracted content was already registered
-        // (e.g. user pasted the same screenshot twice), reuse that cid —
-        // the viewer is what handles same-cid resolution (see
-        // EmailBody.svelte querySelectorAll fix).
-        const dup = inlineImages.find(i => i.dataUrl === dataUrl)
-        if (dup) {
-          result = result.replaceAll(src, dup.dataUrl)
-          continue
-        }
-
-        const cid = generateCID()
-        inlineImages = [...inlineImages, {
-          cid,
-          dataUrl,
-          contentType: 'image/png',
-          data: base64Data,
-          filename: `pasted-image${inlineImageCounter}.png`,
-        }]
-        result = result.replaceAll(src, dataUrl)
-      } catch {
-        continue
-      }
+  function composerFields(): ComposerFields {
+    const identity = senders.selected
+    return {
+      sender: { id: senders.selectedId, name: identity?.name || '', email: identity?.email || '' },
+      to: toRecipients, cc: ccRecipients, bcc: bccRecipients, subject,
+      inReplyTo, references, gmailThreadId, remindAt, requestReadReceipt,
+      ...security.choices,
     }
-
-    return result
-  }
-
-  // Convert HTML with data URLs to use CID references for inline images
-  function convertDataUrlsToCid(html: string): string {
-    let result = html
-
-    // For each inline image, replace its data URL with cid: reference
-    for (const img of inlineImages) {
-      result = result.replaceAll(img.dataUrl, `cid:${img.cid}`)
-    }
-
-    return result
   }
 
   // Build message object from current composer state
   function buildMessage(): smtp.ComposeMessage {
-    const selectedIdentity = identities.find(i => i.id === selectedIdentityId)
-
-    // Handle plain text vs rich text mode
-    let htmlContent: string
-    let textContent: string
-
-    if (isPlainTextMode) {
-      // Plain text: text part only. Markdown: the source is the text part and
-      // the HTML part is rendered from it.
-      textContent = plainTextContent
-      htmlContent = isMarkdownMode ? styleMarkdownEmail(renderMarkdownEmail(plainTextContent)) : ''
+    let html: string
+    if (body.isMarkdown) {
+      // The source is the text part and the HTML part is rendered from it.
+      html = styleMarkdownEmail(renderMarkdownEmail(body.markdown))
     } else {
-      // In rich text mode, we have both
-      // Collect any untracked pasted images (WebKitGTK webkit-fake-url, etc.),
-      // add paragraph styles for email clients, then convert data URLs to CID references
-      const rawHtml = collectUnregisteredInlineImages(editor?.getHTML() || '')
-      htmlContent = convertDataUrlsToCid(addParagraphStyles(rawHtml))
-      textContent = editor?.getText() || ''
+      html = images.collect(body.html, body.editor?.view?.dom?.querySelectorAll('img') ?? [])
+      html = images.toContentIds(addParagraphStyles(html))
     }
 
     // Restore blocked remote images for sending — replace placeholder with original URL
-    htmlContent = releaseImages(htmlContent)
+    html = releaseImages(html)
 
-    // Convert ComposerAttachment to smtp.Attachment format (regular attachments)
-    // Use content_base64 (string) instead of content (number[]) to avoid
-    // pathologically slow JSON serialization of large byte arrays through Wails RPC.
-    const smtpAttachments: smtp.Attachment[] = attachments.map(att => new smtp.Attachment({
-      filename: att.filename,
-      content_type: att.contentType,
-      content_base64: att.data,
-      content_id: '',
-      inline: false,
-    }))
-
-    // Add inline images as inline attachments with Content-ID
-    for (const img of inlineImages) {
-      smtpAttachments.push(new smtp.Attachment({
-        filename: img.filename,
-        content_type: img.contentType,
-        content_base64: img.data,
-        content_id: img.cid,
-        inline: true,
-      }))
-    }
-
-    return new smtp.ComposeMessage({
-      from: new smtp.Address({
-        name: selectedIdentity?.name || '',
-        address: selectedIdentity?.email || '',
-      }),
-      identity_id: selectedIdentityId,
-      // Only an explicit mode is stored. A guessed one could label a plain reply
-      // to a many-recipient message as Reply All.
-      reply_mode: initialMessage?.reply_mode || '',
-      to: toRecipients,
-      cc: ccRecipients,
-      bcc: bccRecipients,
-      subject: subject,
-      html_body: htmlContent,
-      text_body: textContent,
-      attachments: smtpAttachments,
-      in_reply_to: inReplyTo,
-      references: references,
-      gmail_thread_id: gmailThreadId,
-      remind_at: remindAt || undefined,
-      request_read_receipt: requestReadReceipt,
-      sign_message: signMessage,
-      encrypt_message: encryptMessage,
-      pgp_sign_message: pgpSignMessage,
-      pgp_encrypt_message: pgpEncryptMessage,
-    })
+    return buildComposeMessage(composerFields(), { html, text: body.text, files: attachments.files, images: images.list }, initialMessage?.reply_mode)
   }
 
   // Get a content hash to detect meaningful changes
   function getContentHash(): string {
-    const bodyContent = isPlainTextMode ? plainTextContent : (editor?.getHTML() || '')
-    const selectedIdentity = identities.find(i => i.id === selectedIdentityId)
-    const normalizeAddress = (recipient: smtp.Address) => ({
-      name: (recipient.name || '').trim(),
-      address: (recipient.address || '').trim(),
-    })
-
-    return JSON.stringify({
-      from: {
-        identityId: selectedIdentityId,
-        name: selectedIdentity?.name || '',
-        address: selectedIdentity?.email || '',
-      },
-      to: toRecipients.map(normalizeAddress),
-      cc: ccRecipients.map(normalizeAddress),
-      bcc: bccRecipients.map(normalizeAddress),
-      subject,
-      body: bodyContent,
-      plainText: isPlainTextMode,
-      attachmentRevision,
-      requestReadReceipt,
-      signMessage,
-      encryptMessage,
-      pgpSignMessage,
-      pgpEncryptMessage,
-      inReplyTo: inReplyTo || '',
-      references,
-      gmailThreadId: gmailThreadId || '',
-      remindAt,
-    })
-  }
-
-  function updateAttachments(nextAttachments: ComposerAttachment[]) {
-    attachments = nextAttachments
-    attachmentRevision += 1
-    // Store each new attachment's content as a content-addressed blob so
-    // undo history can reference it by hash. The hash lands on the object
-    // only after the backend ack, which keeps the commit path race-free:
-    // a snapshot can only carry hashes whose blobs are already stored.
-    for (const att of nextAttachments) {
-      const a = att as ComposerAttachment & { h?: string }
-      if (a.h || !a.data) continue
-      const target = a
-      api.putDraftAttachmentBlob(a.filename, a.contentType, a.data)
-        .then((hash) => { target.h = hash })
-        .catch((err) => console.error('Failed to store attachment blob:', err))
-    }
+    return contentHash(composerFields(), { body: body.source, isMarkdown: body.isMarkdown, attachmentRevision: attachments.revision })
   }
 
   // Schedule a draft save (debounced)
@@ -912,11 +501,31 @@
     }, DRAFT_SAVE_DELAY)
   }
 
+  // A mail is whole only when the composer has finished opening it: until then
+  // its text, files or encryption can be missing. So nothing is saved, sent or
+  // handed over before that, nor while a new sender's encryption is loading.
+  let markOpened!: () => void
+  const opened = new Promise<void>(resolve => { markOpened = resolve })
+
+  async function mailReady(): Promise<void> {
+    await opened
+    await senders.ensure(loadSecurity)
+    await security.settled()
+  }
+
+  // The policies of the sender's account, and then what the draft was marked for.
+  async function loadSecurity(): Promise<void> {
+    if (senders.selected) await security.load(senders.selected.email)
+    restoreSecurityChoices()
+  }
+
   // Guard to prevent concurrent save requests (which cause orphaned drafts)
   let isSaving = false
   let discarding = false
   type DraftSaveResult = 'saved' | 'unchanged' | 'failed' | 'discarding'
   let savingComplete: Promise<DraftSaveResult> = Promise.resolve('unchanged')
+  let stopWaiting!: () => void
+  const discarded = new Promise<void>(resolve => { stopWaiting = resolve })
 
   // Save the current snapshot. Callers receive an explicit result so a close
   // cannot mistake a failed or in-progress save for a successful one.
@@ -927,36 +536,39 @@
     // here, then compare the latest editor state before deciding what to do.
     if (isSaving) return savingComplete
 
-    // Check again for content changes before saving
-    const currentHash = getContentHash()
     // A new empty composer needs no draft. An existing draft that was cleared
     // must still be updated so its old content cannot reappear after closing.
     if (!hasContent() && !currentDraftId) {
       return 'unchanged'
     }
-    if (currentHash === lastContent && currentDraftId) {
+    if (getContentHash() === lastContent && currentDraftId) {
       return 'unchanged'
     }
 
-    await retryIdentitiesIfMissing()
+    isSaving = true
+    savingComplete = writeDraft().finally(() => { isSaving = false })
+    return savingComplete
+  }
+
+  async function writeDraft(): Promise<DraftSaveResult> {
+    // This may take long; a discard does not wait for it.
+    await Promise.race([mailReady(), discarded])
+    if (discarding) return 'discarding'
+    if (currentDraftId && getContentHash() === lastContent) return 'unchanged'
 
     // Without a sender identity the helper rejects the save anyway; fail
     // here so the visible error names the real problem.
-    if (!identities.some(i => i.id === selectedIdentityId)) {
+    if (!senders.selected) {
       lastSaveError = new Error($_('composer.selectSenderIdentity'))
       saveStatus = 'error'
       return 'failed'
     }
 
-    let resolveSaving!: (result: DraftSaveResult) => void
-    savingComplete = new Promise<DraftSaveResult>(resolve => { resolveSaving = resolve })
-
-    isSaving = true
     saveStatus = 'saving'
-    let saveResult: DraftSaveResult = 'failed'
     try {
+      const currentHash = getContentHash()
       const message = buildMessage()
-      const result = await api.saveDraft(activeAccountId, message, currentDraftId || '')
+      const result = await api.saveDraft(senders.accountId, message, currentDraftId || '')
       const hadNoDraftId = !currentDraftId
       currentDraftId = result.id
       if (hadNoDraftId && result.id) historyCtl?.moveKey(historyDraftKey())
@@ -965,16 +577,13 @@
       saveStatus = 'saved'
       syncStatus = result.syncStatus as 'pending' | 'synced' | 'failed'
       lastSavedAt = new Date()
-      saveResult = 'saved'
+      return 'saved'
     } catch (err) {
       console.error('Failed to save draft:', err)
       lastSaveError = err
       saveStatus = 'error'
-    } finally {
-      isSaving = false
-      resolveSaving(saveResult)
+      return 'failed'
     }
-    return saveResult
   }
 
   // A save already in flight may have captured an older snapshot. Continue
@@ -1015,42 +624,19 @@
     }
   }
 
-  // Load blocked remote images in the composer editor
-  function loadComposerImages() {
-    if (!editor) return
-    const imgs = editor.view.dom.querySelectorAll('img[data-original-src]')
-    imgs.forEach(img => {
-      const originalSrc = img.getAttribute('data-original-src')
-      if (originalSrc) {
-        img.setAttribute('src', originalSrc)
-        img.removeAttribute('data-original-src')
-      }
-    })
-    composerImagesBlocked = false
-    composerImagesShown = true
-  }
+  const signature = new SignatureKeeper(body, () => ({
+    mode: displayMode,
+    recipients: [...toRecipients, ...ccRecipients, ...bccRecipients],
+  }))
 
-  // A saved draft has the real addresses of the quoted mail's pictures.
-  function holdDraftImages(html: string): string {
-    if (!draftId || composerImagesShown || imagesLoaded || getAlwaysLoadImages()) return html
-    const signatures = identities.flatMap(identity =>
-      [identity.signatureHtml, ...(identity.signatureRules || []).map(rule => rule.signatureHtml)])
-    return holdImages(html, signatureImages(signatures))
-  }
+  const intake = new FileIntake(resolvedApi, { body, attachments, images, changed: scheduleDraftSave })
 
-  // Pictures wait in the text: offer to load them, or load them if the user has
-  // already chosen that.
-  function offerHeldImages(senderEmail = '') {
-    if (!editor?.getHTML().includes('data-original-src')) {
-      composerImagesBlocked = false
-      return
-    }
-    composerImagesBlocked = true
-    if (composerImagesShown || getAlwaysLoadImages() || imagesLoaded || (senderEmail && isImageAllowedSync(senderEmail))) {
-      // Use setTimeout to ensure editor has rendered the content first
-      setTimeout(() => loadComposerImages(), 0)
-    }
-  }
+  const pictures = new QuotedPictures(body, {
+    isSavedDraft: () => !!draftId,
+    shownInReader: () => imagesLoaded,
+    signatures: () => senders.all.flatMap(identity =>
+      [identity.signatureHtml, ...(identity.signatureRules || []).map(rule => rule.signatureHtml)]),
+  })
 
   // Delete the current draft
   async function deleteDraft() {
@@ -1068,7 +654,7 @@
   // Watch for content changes and trigger auto-save
   $effect(() => {
     // Dependencies to watch
-    const _ = [toRecipients, ccRecipients, bccRecipients, subject, signMessage, encryptMessage, pgpSignMessage, pgpEncryptMessage]
+    const _ = [toRecipients, ccRecipients, bccRecipients, subject, security.choices]
     // untrack prevents $effect from creating a reactive dependency on saveStatus
     // (which scheduleDraftSave reads), avoiding a circular re-run that causes flash
     untrack(() => scheduleDraftSave())
@@ -1089,7 +675,6 @@
     onTitleChange(displayTo, subject)
   })
 
-  // Track current signature for swapping when identity changes
   // Apply read receipt policy from account settings
   function applyReadReceiptPolicy(policy: string) {
     switch (policy) {
@@ -1127,43 +712,49 @@
       historySnapshot,
       historyApply,
       (err) => addToast({ type: 'error', message: String(err) }),
-      historyAttachmentHashes,
+      storedCopiesOf,
     )
     // Create the editor before any awaited backend call. In the detached window
     // every call below is an IPC round trip to the main app (and, in remote
     // mode, to the helper); if one stalls, the body must still be usable.
     ensureEditor()
-    // A prepared reply/forward already holds its recipients, subject and quote.
-    // Show them before any awaited startup call so a slow or stalled helper
-    // never leaves the reply composer blank. A reopened draft (draftId) still
-    // takes its restored history state first, below.
-    const prefilledEarly = Boolean(initialMessage) && !draftId
-    if (prefilledEarly) initializeFromMessage()
+    // A prepared reply/forward already holds its recipients, subject and quote,
+    // and a reopened draft its whole text. Show them before any awaited startup
+    // call so a slow or stalled helper never leaves the composer blank, and
+    // nothing written meanwhile is overwritten.
+    initializeFromMessage()
     // Fetch the senders now, in parallel with draft history: a slow or
     // stalled history call must not hold back the From field (owner
     // 2026-12-16: aliases loaded late or never). A new message shows its
     // sender as soon as the list arrives; a reopened draft waits for its
     // restored state below.
-    const identitiesFetched = fetchIdentities()
-    identitiesFetched.catch(() => {})
-    if (!draftId) void identitiesFetched.then(selectLoadedIdentity, () => {})
-    // Reopened draft: resume at the last committed node (survives restarts).
-    // Its state is at least as fresh as the drafts-folder row, so it wins.
+    const sendersFetched = senders.fetch()
+    sendersFetched.catch(() => {})
+    if (!draftId) void sendersFetched.then(() => senders.choose(), () => {})
+    // Reopened draft: its last step (survives restarts) comes before what is on
+    // screen now, so Undo can go back to it. Without the draft itself, that step
+    // is the mail. A new mail has no earlier steps.
     try {
-      await historyCtl.restore()
-      if (historyCtl.currentNode) {
-        const head = await api.draftHistoryState(historyCtl!.currentNode)
-        await historyApply(head)
-        historyHeadNode = historyCtl.currentNode
+      if (draftId) {
+        await historyCtl.restore()
+        historyRestored = true
+        if (initialMessage) historyCommit('typing')
+        else if (historyCtl.currentNode) {
+          await historyApply(await api.draftHistoryState(historyCtl.currentNode))
+          historyHeadNode = historyCtl.currentNode
+        }
       }
-      await historyRefreshNav()
     } catch (err) {
       console.error('Draft history restore failed:', err)
+    } finally {
+      historyRestored = true
     }
+    historyRefreshNav().catch(err => console.error('Failed to list the draft history:', err))
     // Load identities — try cross-account first (main window), fall back to single-account (detached)
     try {
-      await identitiesFetched
-      selectLoadedIdentity()
+      await sendersFetched
+      senders.choose()
+      pictures.sendersKnown()
     } catch (err) {
       console.error('Failed to load identities:', err)
       // Without this the first Send only says "select a sender identity" and
@@ -1171,61 +762,37 @@
       addToast({ type: 'error', message: String(err) })
     }
 
-    // Load account's read receipt request policy (use activeAccountId which derives from selected identity)
+    // Load account's read receipt request policy (use senders.accountId which derives from selected identity)
     try {
-      const acc = await api.getAccount(activeAccountId)
+      const acc = await api.getAccount(senders.accountId)
       applyReadReceiptPolicy(acc.readReceiptRequestPolicy || 'never')
     } catch (err) {
       console.error('Failed to load account settings:', err)
     }
 
     // Load S/MIME and PGP availability for the selected identity's email
-    {
-      const selectedIdentity = identities.find(i => i.id === selectedIdentityId)
-      if (selectedIdentity) {
-        await updateSecurityForIdentity(selectedIdentity.email)
-      }
-    }
-
-    // Initialize TipTap editor (no-op in plain text mode — its element isn't
-    // mounted yet; created lazily when the user switches to rich text).
-    ensureEditor()
-
-    // Initialize from initialMessage if provided (reply/forward)
-    if (initialMessage && !prefilledEarly) {
-      initializeFromMessage()
-    }
+    await loadSecurity()
 
     // Append signature for the selected identity (after editor is ready)
     // Only if signature doesn't already exist in content (e.g., from loaded draft)
     // Then focus the To field once everything is initialized
     setTimeout(() => {
-      const identity = identities.find(i => i.id === selectedIdentityId)
-      if (identity) {
-        const content = isPlainTextMode ? plainTextContent : (editor?.getHTML() || '')
-        // Don't append if signature marker already exists in the user's compose area.
-        // Only check content before the quoted section — markers inside quoted history
-        // (from previous replies with signatures) should not prevent injection.
-        const quoteIdx = content.indexOf('<blockquote')
-        const wroteIdx = content.search(/wrote:\s*(<br[^>]*>)?\s*<\/p>/i)
-        const fwdIdx = content.indexOf('---------- Forwarded message ----------')
-        const boundaries = [quoteIdx, wroteIdx, fwdIdx].filter(i => i > -1)
-        const quoteBoundary = boundaries.length > 0 ? Math.min(...boundaries) : content.length
-        const preQuoteContent = content.substring(0, quoteBoundary)
-        if (!(isPlainTextMode ? hasSignatureMarker(content) : hasSignatureMarker(preQuoteContent))) {
-          appendSignatureForIdentity(identity)
+      try {
+        const identity = senders.selected
+        if (identity) signature.start(identity, !!draftId)
+        signatureSelectionReady = true
+        if (initialMessage) {
+          // Capture only after restored state and the initial signature settle.
+          // Text typed meanwhile (startup waits for the helper) is not saved yet.
+          lastContent = editedDuringStartup ? '' : getContentHash()
+          if (editedDuringStartup) scheduleDraftSave()
         }
-      }
-      signatureSelectionReady = true
-      if (initialMessage) {
-        // Capture only after restored state and the initial signature settle.
-        // Text typed meanwhile (startup waits for the helper) is not saved yet.
-        lastContent = editedDuringStartup ? '' : getContentHash()
-        if (editedDuringStartup) scheduleDraftSave()
+      } finally {
+        markOpened()
       }
       // Recipient repair always returns focus to To; otherwise replies focus
       // the body and new/forward messages focus the recipient field.
-      const mode = getDisplayMode()
+      const mode = displayMode
       if (focusRecipients) {
         toInputRef?.focus()
         return
@@ -1233,13 +800,7 @@
       switch (mode) {
         case 'reply':
         case 'reply-all':
-          // Plain text mode shows its own editor (the rich editor is hidden),
-          // so focus that — cursor at the top, above the quoted original.
-          if (isPlainTextMode) {
-            plainTextRef?.focus()
-            break
-          }
-          editor?.commands.focus('start')
+          body.focusStart()
           break
         default:
           toInputRef?.focus()
@@ -1254,36 +815,9 @@
     })
   })
 
-  // Prefer the canonical draft identity. Replies/forwards and legacy drafts
-  // fall back to an exact From-address match.
-  function selectIdentityForReply(): account.Identity | null {
-    if (!initialMessage) return null
-
-    const draftIdentityId = (initialMessage as any).identity_id || ''
-    if (draftIdentityId) {
-      const storedIdentity = identities.find(identity =>
-        identity.id === draftIdentityId && identity.accountId === accountId
-      )
-      if (storedIdentity) return storedIdentity
-    }
-
-    // PrepareReply already determines the correct From based on the account
-    // that owns the message. Match it to a local identity.
-    const fromEmail = ((initialMessage.from as any)?.address || (initialMessage.from as any)?.email || '').toLowerCase()
-    if (!fromEmail) return null
-
-    return identities.find(identity =>
-      identity.email.toLowerCase() === fromEmail
-    ) || null
-  }
-
   // Insert a quick reply at the cursor in whichever surface is active.
   function insertQuickReply(text: string) {
-    if (isPlainTextMode) {
-      plainTextRef?.insertText(text)
-    } else {
-      editor?.chain().focus().insertContent(plainTextToHtml(text)).run()
-    }
+    body.insertText(text)
     scheduleDraftSave()
   }
 
@@ -1295,266 +829,23 @@
     historyEdit('template')
   }
 
-  // Append signature for the current identity based on compose mode
-  function currentSignatureProfile(identity: account.Identity) {
-    const mode = getDisplayMode()
-    const recipients = [...toRecipients, ...ccRecipients, ...bccRecipients]
-    const rule = resolveSignatureRule(identity.signatureRules as any, mode, recipients)
-    if (!rule) return { profile: identity, ruleId: '' }
-
-    const signatureHtml = rule.signatureHtml || plainTextToHtml(rule.signatureText || '')
-    const profile = {
-      ...identity,
-      signatureHtml,
-      signatureText: rule.signatureText || '',
-      signatureEnabled: Boolean(signatureHtml),
-      signatureForNew: true,
-      signatureForReply: true,
-      signatureForForward: true,
-      signaturePlacement: rule.signaturePlacement || identity.signaturePlacement,
-      signatureSeparator: Boolean(rule.signatureSeparator),
-    } as account.Identity
-    return { profile, ruleId: rule.id }
-  }
-
-  function signatureChoiceKey(identity: account.Identity, ruleId: string) {
-    const recipients = [...toRecipients, ...ccRecipients, ...bccRecipients]
-      .map(item => (item.address || '').trim().toLowerCase()).filter(Boolean).sort()
-    return JSON.stringify([identity.id, ruleId, getDisplayMode(), recipients])
-  }
-
-  function signaturePlainText(html: string): string {
-    return plainTextOf(html).replace(/\s+/g, ' ').trim()
-  }
-
-  function generatedRichSignatureIsUntouched(content: string): boolean {
-    const markerIndex = content.indexOf('\u200B\u200B\u200B')
-    if (!lastAutoSignatureText || markerIndex < 0) return false
-    const quoteIndexes = [content.indexOf('<blockquote'), content.search(/wrote:\s*(<br[^>]*>)?\s*<\/p>/i)]
-      .filter(index => index > markerIndex)
-    const quoteBoundary = quoteIndexes.length ? Math.min(...quoteIndexes) : content.length
-    const visible = signaturePlainText(content.slice(markerIndex, quoteBoundary))
-      .replace(/\u200B/g, '').replace(/^--\s*/, '').trim()
-    return visible === lastAutoSignatureText
-  }
-
-  function generatedPlainSignatureIsUntouched(content: string, expected: string): boolean {
-    const marker = '\u200B\u200B\u200B'
-    const markerIndex = content.indexOf(marker)
-    if (!expected || markerIndex < 0) return false
-    const quoteIndexes = [content.search(/^.*wrote:\s*$/m), content.indexOf('---------- Forwarded message ----------')]
-      .filter(index => index > markerIndex)
-    const quoteBoundary = quoteIndexes.length ? Math.min(...quoteIndexes) : content.length
-    const actual = content.slice(markerIndex + marker.length, quoteBoundary).replace(/\r\n/g, '\n').trim()
-    return actual === expected.replace(/\r\n/g, '\n').trim()
-  }
-
-  function appendSignatureForIdentity(identity: account.Identity) {
-    const mode = getDisplayMode()
-    const { profile, ruleId } = currentSignatureProfile(identity)
-    const choiceKey = signatureChoiceKey(identity, ruleId)
-    if (!shouldAppendSignature(profile, mode)) {
-      lastAppliedSignatureKey = choiceKey
-      lastAutoSignatureText = ''
-      lastAutoPlainSignatureText = ''
-      return
-    }
-
-    if (isPlainTextMode) {
-      const signatureText = (profile.signatureText || (isMarkdownMode && profile.signatureHtml ? htmlToMarkdown(profile.signatureHtml) : htmlToPlainText(profile.signatureHtml || ''))).trim()
-      if (!signatureText) {
-        lastAppliedSignatureKey = choiceKey
-        lastAutoPlainSignatureText = ''
-        return
-      }
-      const content = plainTextContent
-      const signature = `\u200B\u200B\u200B${signatureText}`
-      const wroteIndex = content.search(/^.*wrote:\s*$/m)
-      const forwardedIndex = content.indexOf('---------- Forwarded message ----------')
-      const quoteBoundaries = [wroteIndex, forwardedIndex].filter(index => index >= 0)
-      let nextContent: string
-      if (profile.signaturePlacement !== 'below' && quoteBoundaries.length) {
-        const boundary = Math.min(...quoteBoundaries)
-        nextContent = `${content.slice(0, boundary).replace(/\s*$/, '')}\n\n${signature}\n\n${content.slice(boundary)}`
-      } else {
-        nextContent = `${content.replace(/\s*$/, '')}\n\n${signature}`
-      }
-      plainTextContent = nextContent
-      lastAppliedSignatureKey = choiceKey
-      lastAutoPlainSignatureText = signatureText
-      lastAutoSignatureText = signatureText
-      return
-    }
-
-    if (!editor) return
-
-    const signatureHtml = buildSignatureHtml(profile)
-    if (!signatureHtml) {
-      lastAppliedSignatureKey = choiceKey
-      lastAutoSignatureText = ''
-      return
-    }
-
-    const content = editor.getHTML()
-    const newContent = insertSignatureIntoContent(
-      content,
-      signatureHtml,
-      mode,
-      profile.signaturePlacement || 'above'
-    )
-
-    editor.commands.setContent(newContent)
-    lastAppliedSignatureKey = choiceKey
-    lastAutoSignatureText = signaturePlainText(profile.signatureHtml || '')
-    lastAutoPlainSignatureText = ''
-  }
-
-  function syncContextualSignature() {
-    const activeEditor = editor
-    const identity = identities.find(item => item.id === selectedIdentityId)
-    if (!identity || (!activeEditor && !isPlainTextMode)) return
-    const { ruleId } = currentSignatureProfile(identity)
-    const choiceKey = signatureChoiceKey(identity, ruleId)
-    if (choiceKey === lastAppliedSignatureKey) return
-
-    if (isPlainTextMode) {
-      const marker = '\u200B\u200B\u200B'
-      const content = plainTextContent
-      if (lastAutoPlainSignatureText) {
-        if (!generatedPlainSignatureIsUntouched(content, lastAutoPlainSignatureText)) {
-          // The user edited or removed the generated plain-text signature.
-          lastAppliedSignatureKey = choiceKey
-          lastAutoPlainSignatureText = ''
-          return
-        }
-        const signatureStart = content.indexOf(marker)
-        const signatureEnd = signatureStart + marker.length + lastAutoPlainSignatureText.length
-        plainTextContent = content.slice(0, signatureStart) + content.slice(signatureEnd)
-        plainTextContent = plainTextContent.replace(/\n{3,}/g, '\n\n')
-      }
-      appendSignatureForIdentity(identity)
-      return
-    }
-
-    if (!activeEditor) return
-    const content = activeEditor.getHTML()
-    if (!hasSignatureMarker(content) && lastAutoSignatureText) {
-      // A missing marker means the user removed the generated signature.
-      lastAppliedSignatureKey = choiceKey
-      lastAutoSignatureText = ''
-      return
-    }
-    if (hasSignatureMarker(content)) {
-      if (!generatedRichSignatureIsUntouched(content)) {
-        // The signature was loaded from a draft or edited by the user. Preserve it.
-        lastAppliedSignatureKey = choiceKey
-        return
-      }
-      activeEditor.commands.setContent(removeSignatureFromContent(content))
-    }
-    appendSignatureForIdentity(identity)
-  }
-
-  // Update security bar visibility based on the selected identity's email
-  async function loadSMIMEForEmail(email: string) {
-    const acctId = activeAccountId
-    const cert = await api.getSMIMECertificateForEmail(acctId, email)
-    if (!cert || cert.isExpired) {
-      signMessage = false
-      encryptMessage = false
-      return
-    }
-
-    showSignOption = true
-    showEncryptOption = true
-    smimeCertFingerprint = cert.fingerprint ? cert.fingerprint.substring(0, 8).toUpperCase() : ''
-
-    const [signPolicy, encryptPolicy] = await Promise.all([
-      api.getSMIMESignPolicy(acctId),
-      api.getSMIMEEncryptPolicy(acctId),
-    ])
-    signMessage = signPolicy === 'always'
-    encryptMessage = encryptPolicy === 'always'
-  }
-
-  async function loadPGPForEmail(email: string) {
-    const acctId = activeAccountId
-    const key = await api.getPGPKeyForEmail(acctId, email)
-    if (!key || key.isExpired) {
-      pgpSignMessage = false
-      pgpEncryptMessage = false
-      return
-    }
-
-    showPGPSignOption = true
-    showPGPEncryptOption = true
-    pgpKeyId = key.fingerprint ? key.fingerprint.slice(-8).toUpperCase() : ''
-
-    const [pgpSignPolicy, pgpEncryptPolicy] = await Promise.all([
-      api.getPGPSignPolicy(acctId),
-      api.getPGPEncryptPolicy(acctId),
-    ])
-    // Only enable PGP defaults if S/MIME is not already active (mutual exclusivity)
-    pgpSignMessage = !signMessage && pgpSignPolicy === 'always'
-    pgpEncryptMessage = !encryptMessage && pgpEncryptPolicy === 'always'
-  }
-
-  async function updateSecurityForIdentity(email: string) {
-    // Reset all security state
-    showSignOption = false
-    showEncryptOption = false
-    showPGPSignOption = false
-    showPGPEncryptOption = false
-    signMessage = false
-    encryptMessage = false
-    pgpSignMessage = false
-    pgpEncryptMessage = false
-    smimeCertFingerprint = ''
-    pgpKeyId = ''
-
-    if (!email) return
-
-    try { await loadSMIMEForEmail(email) } catch (err) {
-      console.error('Failed to load S/MIME settings:', err)
-    }
-
-    try { await loadPGPForEmail(email) } catch (err) {
-      console.error('Failed to load PGP settings:', err)
-    }
-  }
-
   function pickIdentityByHand(newIdentityId: string) {
-    senderTouched = true
-    senderNote = ''
+    senders.pickByHand()
     handleIdentityChange(newIdentityId)
   }
 
   $effect(() => {
     const recipients = [...toRecipients, ...ccRecipients].map(r => (r.address || '').trim().toLowerCase()).filter(Boolean)
-    if (senderTouched || !api.suggestSender || !senderFollowsRecipients(initialMessage as any) || recipients.length === 0) return
-    const seq = ++senderSuggestionSeq
-    const timer = setTimeout(async () => {
-      try {
-        const suggestion = await api.suggestSender!(recipients)
-        if (seq !== senderSuggestionSeq || senderTouched) return
-        const identity = pickSuggestedIdentity(identities, suggestion)
-        if (!identity || !suggestion) return
-        if (identity.id !== selectedIdentityId) handleIdentityChange(identity.id)
-        senderNote = $_(suggestion.reason === 'sent' ? 'composer.senderFromHistory.sent' : 'composer.senderFromHistory.received', { values: { recipient: suggestion.email } })
-      } catch (err) {
-        console.warn('Sender suggestion unavailable', err)
-      }
-    }, 300)
-    return () => clearTimeout(timer)
+    return senders.suggestFor(recipients, handleIdentityChange)
   })
 
   // Handle identity change from the From dropdown
   function handleIdentityChange(newIdentityId: string) {
-    if (newIdentityId === selectedIdentityId) return
+    if (newIdentityId === senders.selectedId) return
 
-    const newIdentity = identities.find(i => i.id === newIdentityId)
-    const oldAccountId = activeAccountId
-    selectedIdentityId = newIdentityId
+    const newIdentity = senders.all.find(i => i.id === newIdentityId)
+    const oldAccountId = senders.accountId
+    senders.selectedId = newIdentityId
 
     if (!newIdentity) return
 
@@ -1580,41 +871,10 @@
       }
     }
 
-    // Update security bars for the new identity (uses activeAccountId which is now updated)
-    updateSecurityForIdentity(newIdentity.email)
+    // Update security bars for the new identity (uses senders.accountId which is now updated)
+    void security.load(newIdentity.email)
 
-    // Replace only the signature we inserted. If the user edited or removed it,
-    // preserve that manual choice across sender changes.
-    if (isPlainTextMode) {
-      const oldSignature = `\u200B\u200B\u200B${lastAutoPlainSignatureText}`
-      if (lastAutoPlainSignatureText && generatedPlainSignatureIsUntouched(plainTextContent, lastAutoPlainSignatureText)) {
-        const signatureStart = plainTextContent.indexOf('\u200B\u200B\u200B')
-        const signatureEnd = signatureStart + oldSignature.length
-        plainTextContent = plainTextContent.slice(0, signatureStart) + plainTextContent.slice(signatureEnd)
-        plainTextContent = plainTextContent.replace(/\n{3,}/g, '\n\n')
-      } else if (lastAutoPlainSignatureText) {
-        lastAppliedSignatureKey = signatureChoiceKey(newIdentity, currentSignatureProfile(newIdentity).ruleId)
-        lastAutoPlainSignatureText = ''
-        lastAutoSignatureText = ''
-        scheduleDraftSave()
-        return
-      }
-      lastAutoPlainSignatureText = ''
-      lastAutoSignatureText = ''
-      appendSignatureForIdentity(newIdentity)
-    } else if (editor) {
-      const content = editor.getHTML()
-      if (hasSignatureMarker(content) && generatedRichSignatureIsUntouched(content)) {
-        editor.commands.setContent(removeSignatureFromContent(content))
-      } else if (lastAutoSignatureText || hasSignatureMarker(content)) {
-        lastAppliedSignatureKey = signatureChoiceKey(newIdentity, currentSignatureProfile(newIdentity).ruleId)
-        lastAutoSignatureText = ''
-        lastAutoPlainSignatureText = ''
-        scheduleDraftSave()
-        return
-      }
-      appendSignatureForIdentity(newIdentity)
-    }
+    signature.changeSender(newIdentity)
     scheduleDraftSave()
   }
 
@@ -1626,137 +886,65 @@
     if (saveTimeoutId) {
       clearTimeout(saveTimeoutId)
     }
-    editor?.destroy()
+    body.editor?.destroy()
   })
-
-  // Helper to ensure proper smtp.Address object (handles both 'address' and 'email' field names)
-  function toSmtpAddress(addr: any): smtp.Address {
-    if (!addr) return new smtp.Address({ name: '', address: '' })
-    return new smtp.Address({
-      name: addr.name || '',
-      address: addr.address || addr.email || ''
-    })
-  }
 
   // Initialize composer fields from the pre-built message (from backend)
   function initializeFromMessage() {
     if (!initialMessage) return
 
-    // Set recipients - ensure proper smtp.Address objects
-    // The backend returns smtp.Address with 'address' field, but we need to handle
-    // any edge cases where plain objects come through
-    toRecipients = (initialMessage.to || []).map(toSmtpAddress)
-    ccRecipients = (initialMessage.cc || []).map(toSmtpAddress)
-    bccRecipients = (initialMessage.bcc || []).map(toSmtpAddress)
+    const opened = openedFields(initialMessage)
+    toRecipients = opened.to
+    ccRecipients = opened.cc
+    bccRecipients = opened.bcc
     if (bccRecipients.length > 0) showBcc = true
-
-    // Show Cc field if there are Cc recipients
-    if (ccRecipients.length > 0) {
-      showCc = true
-    }
-
-    // Set subject
-    subject = initialMessage.subject || ''
-
-    // Set threading headers
-    inReplyTo = initialMessage.in_reply_to
-    references = initialMessage.references || []
-    gmailThreadId = initialMessage.gmail_thread_id
-    remindAt = pendingReminder(initialMessage.remind_at, new Date())
+    if (ccRecipients.length > 0) showCc = true
+    subject = opened.subject
+    inReplyTo = opened.inReplyTo
+    references = opened.references
+    gmailThreadId = opened.gmailThreadId
+    remindAt = opened.remindAt
 
     // Restore attachments and inline images from draft/reply/forward
-    // Go []byte is serialized as base64 string via JSON, but TS type says number[]
-    // content_base64 is used for efficient Wails RPC transfer (inline images in replies/forwards)
-    let htmlBody = initialMessage.html_body || plainTextToHtml(initialMessage.text_body || '')
-    if (initialMessage.attachments?.length > 0) {
-      for (const att of initialMessage.attachments) {
-        const base64Data = att.content_base64 || (att.content as unknown as string)
-        if (!base64Data) continue
-
-        if (att.inline && att.content_id) {
-          // Inline image - restore to inlineImages array and replace CID with data URL
-          const dataUrl = `data:${att.content_type};base64,${base64Data}`
-          inlineImages = [...inlineImages, {
-            cid: att.content_id,
-            dataUrl,
-            contentType: att.content_type,
-            data: base64Data,
-            filename: att.filename,
-          }]
-          htmlBody = htmlBody.replaceAll(`cid:${att.content_id}`, dataUrl)
-        } else if (!att.inline) {
-          // Regular attachment
-          updateAttachments([...attachments, {
-            filename: att.filename,
-            contentType: att.content_type,
-            size: base64Data.length,
-            data: base64Data,
-          }])
-        }
-      }
-      // Ensure new inline images get unique CIDs
-      inlineImageCounter = Math.max(inlineImageCounter, inlineImages.length)
-    }
+    const { html: htmlBody, files, images: inline } = openedParts(initialMessage)
+    if (files.length > 0) attachments.add(...files)
+    images.open(inline)
 
     // Set editor content (with restored data URLs for inline images)
     // Strip email-client paragraph styles so TipTap doesn't double-space empty lines
-    if (editor && htmlBody) {
-      editor.commands.setContent(stripParagraphStyles(holdDraftImages(htmlBody)))
+    if (body.editor && htmlBody) {
+      body.editor.commands.setContent(stripParagraphStyles(pictures.hold(htmlBody)))
       // Move cursor to beginning (before the quoted content)
-      editor.commands.focus('start')
+      body.editor.commands.focus('start')
     }
 
-    // The Markdown composer: a draft reopens with its saved Markdown; a reply or
-    // forward quotes the original converted from its HTML (links, emphasis and
-    // lists kept, images left out), falling back to the plain-text quote.
-    if (isPlainTextMode) {
-      const fromHtml = !draftId && initialMessage.html_body ? htmlToMarkdown(initialMessage.html_body) : ''
-      plainTextContent = fromHtml || initialMessage.text_body || ''
-    }
+    if (body.isMarkdown) body.markdown = openedMarkdown(initialMessage, !!draftId)
 
     // Check for blocked remote images in quoted content.
     // If the sender is allowlisted or always-load is enabled, unblock immediately.
-    offerHeldImages(((initialMessage.from as any)?.address || (initialMessage.from as any)?.email || '').toLowerCase())
+    pictures.offer(openedFrom(initialMessage))
 
-    // Restore S/MIME toggles from draft
-    if (initialMessage.sign_message) {
-      signMessage = true
-    }
-    if (initialMessage.encrypt_message) {
-      encryptMessage = true
-    }
+    restoreSecurityChoices()
+  }
 
-    // Restore PGP toggles from draft
-    if ((initialMessage as any).pgp_sign_message) {
-      pgpSignMessage = true
-    }
-    if ((initialMessage as any).pgp_encrypt_message) {
-      pgpEncryptMessage = true
-    }
+  // What the draft was marked for, whatever the account's policy says.
+  function restoreSecurityChoices() {
+    if (initialMessage?.sign_message) security.smime.sign = true
+    if (initialMessage?.encrypt_message) security.smime.encrypt = true
+    if (initialMessage?.pgp_sign_message) security.pgp.sign = true
+    if (initialMessage?.pgp_encrypt_message) security.pgp.encrypt = true
   }
 
   // Pre-send validation - returns true if we should proceed, false if waiting for confirmation
   function validateBeforeSend(): boolean {
-    // Block send if encrypt is on but recipients are missing certs
-    if (encryptMessage && missingCertRecipients.length > 0) {
-      addToast({
-        type: 'error',
-        message: $_('composer.cannotEncryptMissingCert', { values: { emails: missingCertRecipients.join(', ') } }),
-      })
-      return false
-    }
-
-    // Block send if PGP encrypt is on but recipients are missing keys
-    if (pgpEncryptMessage && missingPGPKeyRecipients.length > 0) {
-      addToast({
-        type: 'error',
-        message: $_('composer.cannotEncryptMissingPGPKey', { values: { emails: missingPGPKeyRecipients.join(', ') } }),
-      })
+    // Block send if encryption is on but not possible for every recipient
+    if (security.problem) {
+      addToast({ type: 'error', message: security.problem })
       return false
     }
 
     // Check for missing attachment
-    if (attachments.length === 0 && bodyMentionsAttachment()) {
+    if (attachments.files.length === 0 && bodyMentionsAttachment()) {
       showMissingAttachmentDialog = true
       return false
     }
@@ -1774,10 +962,10 @@
     const available = () => !sending && !poppingOut
     const cleanups = [
       registerMenuAction('composer.toolbar',focusFormattingToolbar,available),
-      registerMenuAction('composer.pgpSign',()=>{pgpSignMessage=!pgpSignMessage;if(pgpSignMessage)signMessage=false},()=>available()&&showPGPSignOption),
-      registerMenuAction('composer.pgpEncrypt',()=>{pgpEncryptMessage=!pgpEncryptMessage;if(pgpEncryptMessage)encryptMessage=false},()=>available()&&showPGPEncryptOption),
-      registerMenuAction('composer.smimeSign',()=>{signMessage=!signMessage;if(signMessage)pgpSignMessage=false},()=>available()&&showSignOption),
-      registerMenuAction('composer.smimeEncrypt',()=>{encryptMessage=!encryptMessage;if(encryptMessage)pgpEncryptMessage=false},()=>available()&&showEncryptOption),
+      registerMenuAction('composer.pgpSign', () => security.toggle('pgp', 'sign'), () => available() && security.pgp.available),
+      registerMenuAction('composer.pgpEncrypt', () => security.toggle('pgp', 'encrypt'), () => available() && security.pgp.available),
+      registerMenuAction('composer.smimeSign', () => security.toggle('smime', 'sign'), () => available() && security.smime.available),
+      registerMenuAction('composer.smimeEncrypt', () => security.toggle('smime', 'encrypt'), () => available() && security.smime.available),
     ]
     return ()=>cleanups.forEach(remove=>remove())
   })
@@ -1796,75 +984,13 @@
     await validateAndSend()
   }
 
-  // Loads every identity and picks the sender. Used both when the composer
-  // opens and when Send/draft save retry a failed load, so the choice is the same.
-  async function loadAndSelectIdentity(): Promise<void> {
-    await fetchIdentities()
-    selectLoadedIdentity()
-  }
-
-  // When replying or forwarding on a no-outgoing account, honor that
-  // account's configured Reply/Forward-with identity (if any). Captured
-  // from the pre-filter list because no-outgoing accounts are removed
-  // before the picker sees them.
-  let replyForwardIdentity: account.Identity | null = null
-
-  async function fetchIdentities(): Promise<void> {
-    replyForwardIdentity = null
-
-    if (api.getAllAccountIdentities) {
-      const groups = await api.getAllAccountIdentities()
-      const sourceGroup = (groups || []).find(g => g.account?.id === accountId)
-      // Exclude receive-only accounts: their identities can't actually
-      // be used as a From address, so they don't belong in the picker.
-      allGroups = (groups || []).filter(g => !g.account?.noOutgoingServer)
-      identities = allGroups.flatMap(g => g.identities || [])
-
-      const sourceReplyForwardId = sourceGroup?.account?.noOutgoingServer
-        ? ((sourceGroup.account as any).replyForwardIdentityId || '')
-        : ''
-      if (sourceReplyForwardId) {
-        replyForwardIdentity = identities.find(i => i.id === sourceReplyForwardId) || null
-      }
-    }
-    if (!api.getAllAccountIdentities) {
-      // Detached window — single account only
-      identities = await api.getIdentities(accountId)
-    }
-  }
-
-  function selectLoadedIdentity(): void {
-    // Select identity: explicit recipient match wins; then the source
-    // account's Reply/Forward-with preference (no-outgoing accounts
-    // only); then this account's default identity; then the first
-    // available identity as the ultimate fallback.
-    const matchedIdentity = selectIdentityForReply()
-    const accountIdentities = identities.filter(i => i.accountId === accountId)
-    const defaultIdentity = accountIdentities.find(i => i.isDefault) || accountIdentities[0]
-    const selectedIdentity = matchedIdentity || replyForwardIdentity || defaultIdentity || identities[0]
-    if (selectedIdentity) {
-      selectedIdentityId = selectedIdentity.id
-    }
-  }
-
-  // Identities that failed to load at open (for example a slow or briefly
-  // unreachable remote helper) leave no sender, so Send and draft save would
-  // both fail. Try the load again at the point of use, and report the real error.
-  let identityRetry: Promise<void> | null = null
-  async function retryIdentitiesIfMissing(): Promise<void> {
-    if (selectedIdentityId && identities.some(i => i.id === selectedIdentityId)) return
-    if (identityRetry) return identityRetry
-    identityRetry = (async () => {
-      try {
-        await loadAndSelectIdentity()
-      } catch (err) {
-        addToast({ type: 'error', message: String(err) })
-      }
-    })().finally(() => { identityRetry = null })
-    return identityRetry
-  }
-
+  let sendRequest = 0
   async function validateAndSend() {
+    const request = ++sendRequest
+    await mailReady()
+    // Asked again, or closed, while the mail was still opening.
+    if (request !== sendRequest) return
+
     if (toRecipients.length === 0) {
       addToast({
         type: 'error',
@@ -1873,8 +999,7 @@
       return
     }
 
-    await retryIdentitiesIfMissing()
-    const selectedIdentity = identities.find(i => i.id === selectedIdentityId)
+    const selectedIdentity = senders.selected
     if (!selectedIdentity) {
       addToast({
         type: 'error',
@@ -1920,10 +1045,10 @@
         let scheduled = buildMessage()
         if (scheduledListMode !== 'off') {
           // Mailing-list mode: one identical message, sender in To, the rest in Cc or Bcc.
-          const identity = identities.find(i => i.id === selectedIdentityId)
+          const identity = senders.selected
           scheduled = applyListMode(scheduled, scheduledListMode, new smtp.Address({ name: identity?.name || '', address: identity?.email || '' }))
         }
-        const result = await api.scheduleMessage(activeAccountId, scheduled, currentDraftId, due, scheduledRepeat)
+        const result = await api.scheduleMessage(senders.accountId, scheduled, currentDraftId, due, scheduledRepeat)
         if (result.error || !['queued', 'retry', 'sending', 'sent'].includes(result.job.state)) {
           addToast({ type: 'error', message: result.error || $_('sendLater.awaitingConfirmation') })
           showSendLaterDialog = true
@@ -1944,7 +1069,7 @@
         if (saved === 'failed' || saved === 'discarding' || !currentDraftId) {
           throw lastSaveError instanceof Error ? lastSaveError : new Error(String(lastSaveError ?? '') || $_('composer.failedToSaveDraft'))
         }
-        await api.queuePendingSend(activeAccountId, currentDraftId, JSON.stringify(message))
+        await api.queuePendingSend(senders.accountId, currentDraftId, JSON.stringify(message))
         addToast({
           type: 'success',
           message: $_('composer.sendQueued'),
@@ -1952,7 +1077,7 @@
         onClose?.()
         return
       }
-      await api.sendMessage(activeAccountId, message, currentDraftId || '')
+      await api.sendMessage(senders.accountId, message, currentDraftId || '')
 
       // Delete the draft on successful send (fire-and-forget - don't block UI)
       if (currentDraftId) {
@@ -1986,7 +1111,7 @@
   function handleConfirmEmptySubject() {
     showEmptySubjectDialog = false
     // Check for missing attachment next (if applicable)
-    if (attachments.length === 0 && bodyMentionsAttachment()) {
+    if (attachments.files.length === 0 && bodyMentionsAttachment()) {
       showMissingAttachmentDialog = true
     } else {
       doSend()
@@ -1999,6 +1124,7 @@
   }
 
   function handleClose() {
+    sendRequest++
     // Cancel any pending draft save
     if (saveTimeoutId) {
       clearTimeout(saveTimeoutId)
@@ -2013,7 +1139,7 @@
   async function handleDiscardAndClose() {
     if (currentDraftId) {
       try {
-        const jobs = await api.listScheduledMessages(activeAccountId)
+        const jobs = await api.listScheduledMessages(senders.accountId)
         if (jobs.some(job => job.draftId === currentDraftId && !['sent', 'cancelled', 'failed'].includes(job.state))) {
           showCloseConfirm = false
           showSendLaterDialog = true
@@ -2026,6 +1152,7 @@
       }
     }
     discarding = true
+    stopWaiting()
     if (saveTimeoutId) {
       clearTimeout(saveTimeoutId)
       saveTimeoutId = null
@@ -2099,11 +1226,12 @@
       // A save already running may be creating the draft: wait for its ID, or
       // the save below would create a second one.
       if (isSaving) await savingComplete
+      await mailReady()
 
       // Save draft first to get a draft ID
       const contentHash = getContentHash()
       const message = buildMessage()
-      const result = await api.saveDraft(activeAccountId, message, currentDraftId || '')
+      const result = await api.saveDraft(senders.accountId, message, currentDraftId || '')
       const savedDraftId = result.id
       const hadNoDraftId = !currentDraftId
       currentDraftId = savedDraftId
@@ -2113,8 +1241,8 @@
       // Resolves once the new window has the draft. Until then this panel
       // stays, locked; if the window fails, it is the editor again.
       await api.openComposerWindow(
-        activeAccountId,
-        getDisplayMode(),
+        senders.accountId,
+        displayMode,
         messageId || '',
         savedDraftId
       )
@@ -2131,41 +1259,21 @@
     }
   }
 
-  // Insert image via file picker
-  function insertImage() {
-    // Create a hidden file input, append to DOM (required for WebKitGTK),
-    // then click it to open the file picker
-    const input = document.createElement('input')
-    input.type = 'file'
-    input.accept = 'image/*'
-    input.style.display = 'none'
-    document.body.appendChild(input)
-    input.onchange = async (e) => {
-      input.remove()
-      const file = (e.target as HTMLInputElement).files?.[0]
-      if (file) {
-        await handleInlineImageFile(file)
-      }
-    }
-    input.click()
-  }
-
-  // Create the TipTap editor on demand. No-op if it already exists or its
-  // element isn't mounted yet — it isn't while the composer is in plain text
-  // mode, since the editor <div> lives in the {:else} branch.
+  // Create the HTML editor on demand. No-op if it already exists. It is there in
+  // Markdown mode too, out of sight.
   function ensureEditor() {
-    if (editor || !editorElement) return
+    if (body.editor || !editorElement) return
     editorElement.addEventListener('compositionstart', () => { isComposing = true })
     editorElement.addEventListener('compositionend', () => {
       isComposing = false
       if (composeDirty) { composeDirty = false; historyCommit('typing') }
     })
-    editor = createComposerEditor(editorElement, {
+    body.editor = createComposerEditor(editorElement, {
       onUpdate: () => historyEdit('typing'),
-      onPasteImage: handleInlineImageFile,
-      onDropImage: handleInlineImageFile,
-      onDropFile: handleDroppedFile,
-      onDropFilePaths: handleDroppedFilePaths,
+      onPasteImage: intake.insertPicture,
+      onDropImage: intake.insertPicture,
+      onDropFile: intake.attachDropped,
+      onDropFilePaths: intake.dropPathsOnText,
       onShiftTab: () => document.getElementById('composer-subject')?.focus(),
     })
   }
@@ -2186,36 +1294,25 @@
     if (isCollapsed) return
     if (showSendLaterDialog || sending || poppingOut) return
     // Security mode key handling (must be early in handleKeyDown)
-    if (securityMode) {
+    if (security.keyMode) {
+      const kind = security.keyMode
       if (e.key === 'Escape') {
         e.preventDefault()
-        securityMode = null
+        security.keyMode = null
         return
       }
       if (e.key === 's' || e.key === 'S') {
         e.preventDefault()
-        if (securityMode === 'pgp' && showPGPSignOption) {
-          pgpSignMessage = !pgpSignMessage
-          if (pgpSignMessage) signMessage = false
-        } else if (securityMode === 'smime' && showSignOption) {
-          signMessage = !signMessage
-          if (signMessage) pgpSignMessage = false
-        }
+        if (security[kind].available) security.toggle(kind, 'sign')
         return
       }
       if (e.key === 'e' || e.key === 'E') {
         e.preventDefault()
-        if (securityMode === 'pgp' && showPGPEncryptOption) {
-          pgpEncryptMessage = !pgpEncryptMessage
-          if (pgpEncryptMessage) encryptMessage = false
-        } else if (securityMode === 'smime' && showEncryptOption) {
-          encryptMessage = !encryptMessage
-          if (encryptMessage) pgpEncryptMessage = false
-        }
+        if (security[kind].available) security.toggle(kind, 'encrypt')
         return
       }
       // Any other key exits security mode
-      securityMode = null
+      security.keyMode = null
     }
 
     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
@@ -2234,18 +1331,14 @@
     // Alt+A to attach files
     if (e.key === 'a' && e.altKey) {
       e.preventDefault()
-      handleAttachFiles()
+      intake.pickFiles()
     }
     // Alt+P / Alt+S to toggle security mode
     if (e.altKey && (e.key === 'p' || e.key === 's')) {
-      if (e.key === 'p' && (showPGPSignOption || showPGPEncryptOption)) {
+      const kind = e.key === 'p' ? 'pgp' : 'smime'
+      if (security[kind].available) {
         e.preventDefault()
-        securityMode = securityMode === 'pgp' ? null : 'pgp'
-        return
-      }
-      if (e.key === 's' && (showSignOption || showEncryptOption)) {
-        e.preventDefault()
-        securityMode = securityMode === 'smime' ? null : 'smime'
+        security.keyMode = security.keyMode === kind ? null : kind
         return
       }
     }
@@ -2271,206 +1364,8 @@
     }
   }
 
-  // Generate a unique Content-ID for inline images
-  function generateCID(): string {
-    inlineImageCounter++
-    return `image${inlineImageCounter}-${Date.now()}@aerion`
-  }
-
-  // Handle an inline image file (from paste or drop)
-  async function handleInlineImageFile(file: File) {
-    if (file.size > MAX_INLINE_IMAGE_SIZE) {
-      addToast({
-        type: 'error',
-        message: $_('composer.imageTooLarge'),
-      })
-      return
-    }
-
-    try {
-      const dataUrl = await readFileAsDataUrl(file)
-
-      // Dedup by content (dataUrl): same image pasted twice produces a
-      // single inlineImage entry, so the sent MIME has one inline
-      // attachment instead of leaving the second cid orphaned. The editor
-      // still gets a second <img> with the same dataUrl src — the viewer
-      // side is what handles same-cid resolution (see EmailBody.svelte).
-      const existing = inlineImages.find(i => i.dataUrl === dataUrl)
-      if (existing) {
-        editor?.chain().focus().setImage({ src: existing.dataUrl, alt: existing.filename }).run()
-        scheduleDraftSave()
-        return
-      }
-
-      const cid = generateCID()
-
-      // Extract base64 data and content type from data URL
-      const matches = dataUrl.match(/^data:([^;]+);base64,(.+)$/)
-      if (!matches) {
-        console.error('Invalid data URL format')
-        return
-      }
-
-      const contentType = matches[1]
-      const base64Data = matches[2]
-
-      // Store the inline image
-      const inlineImage: InlineImage = {
-        cid,
-        dataUrl,
-        contentType,
-        data: base64Data,
-        filename: file.name || `image${inlineImageCounter}.${contentType.split('/')[1] || 'png'}`,
-      }
-      inlineImages = [...inlineImages, inlineImage]
-
-      // Insert the image into the editor with the data URL (for display)
-      // When sending, we'll convert data URLs to cid: references
-      editor?.chain().focus().setImage({ src: dataUrl, alt: inlineImage.filename }).run()
-
-      scheduleDraftSave()
-    } catch (err) {
-      console.error('Failed to process inline image:', err)
-      addToast({
-        type: 'error',
-        message: $_('composer.failedToInsertImage'),
-      })
-    }
-  }
-
-  // Handle a non-image File dropped on the editor (add as attachment)
-  async function handleDroppedFile(file: File) {
-    if (file.size > MAX_ATTACHMENT_SIZE) {
-      addToast({ type: 'error', message: $_('composer.attachmentTooLarge') })
-      return
-    }
-
-    try {
-      const data = await readFileAsBase64(file)
-      updateAttachments([...attachments, {
-        filename: file.name,
-        contentType: file.type || 'application/octet-stream',
-        size: file.size,
-        data,
-      }])
-      scheduleDraftSave()
-    } catch (err) {
-      console.error('Failed to read dropped file:', err)
-    }
-  }
-
-  // Handle file paths dropped on the editor (from text/uri-list parsing)
-  // Images are inserted inline, other files are added as attachments
-  async function handleDroppedFilePaths(paths: string[]) {
-    for (const filePath of paths) {
-      try {
-        const att = await api.readFileAsAttachment(filePath)
-        if (!att) continue
-
-        if (att.contentType.startsWith('image/')) {
-          // Check size before inserting inline
-          const imageBytes = Math.ceil((att.data.length * 3) / 4) // Estimate decoded size from base64
-          if (imageBytes > MAX_INLINE_IMAGE_SIZE) {
-            addToast({
-              type: 'error',
-              message: $_('composer.imageTooLarge'),
-            })
-            continue
-          }
-          // Insert as inline image
-          const dataUrl = `data:${att.contentType};base64,${att.data}`
-
-          // Dedup by content; mirrors handleInlineImageFile. Same image
-          // dropped twice ⇒ one inline attachment (no orphan cid in MIME).
-          const existing = inlineImages.find(i => i.dataUrl === dataUrl)
-          if (existing) {
-            editor?.chain().focus().setImage({ src: existing.dataUrl, alt: existing.filename }).run()
-            continue
-          }
-
-          const cid = generateCID()
-          inlineImages = [...inlineImages, {
-            cid,
-            dataUrl,
-            contentType: att.contentType,
-            data: att.data,
-            filename: att.filename,
-          }]
-          editor?.chain().focus().setImage({ src: dataUrl, alt: att.filename }).run()
-          continue
-        }
-        // Add as regular attachment
-        if (att.size > MAX_ATTACHMENT_SIZE) {
-          addToast({ type: 'error', message: $_('composer.attachmentTooLarge') })
-          continue
-        }
-        updateAttachments([...attachments, {
-          filename: att.filename,
-          contentType: att.contentType,
-          size: att.size,
-          data: att.data,
-        }])
-      } catch {
-        // Direct read failed — if Flatpak, show permission info dialog
-        if (await api.isFlatpak()) {
-          showFlatpakDndDialog = true
-        }
-        return
-      }
-    }
-    scheduleDraftSave()
-  }
-
-  // Attachment handling — uses HTML file input so WebKitGTK routes through
-  // the FileChooser portal (required for Flatpak sandbox file access)
-  function handleAttachFiles() {
-    // Append to DOM before clicking (required for WebKitGTK to reliably
-    // open the file chooser dialog on the first click)
-    const input = document.createElement('input')
-    input.type = 'file'
-    input.multiple = true
-    input.style.display = 'none'
-    document.body.appendChild(input)
-    input.onchange = async (e) => {
-      input.remove()
-      const fileList = (e.target as HTMLInputElement).files
-      if (!fileList || fileList.length === 0) return
-
-      try {
-        const newAttachments: typeof attachments = []
-        for (const file of Array.from(fileList)) {
-          if (file.size > MAX_ATTACHMENT_SIZE) {
-            addToast({ type: 'error', message: $_('composer.attachmentTooLarge') })
-            continue
-          }
-          const dataUrl = await readFileAsDataUrl(file)
-          const matches = dataUrl.match(/^data:([^;]+);base64,(.+)$/)
-          if (!matches) continue
-
-          newAttachments.push({
-            filename: file.name,
-            contentType: matches[1],
-            size: file.size,
-            data: matches[2],
-          })
-        }
-        if (newAttachments.length > 0) {
-          updateAttachments([...attachments, ...newAttachments])
-          scheduleDraftSave()
-        }
-      } catch (err) {
-        console.error('Failed to attach files:', err)
-        addToast({
-          type: 'error',
-          message: $_('composer.failedToAttachFiles'),
-        })
-      }
-    }
-    input.click()
-  }
-
   function removeAttachment(index: number) {
-    updateAttachments(attachments.filter((_, i) => i !== index))
+    attachments.remove(index)
     scheduleDraftSave()
   }
 
@@ -2512,73 +1407,8 @@
     if (e.defaultPrevented) return
     e.preventDefault()
 
-    // Case 1: File objects from browser-internal drag operations
-    const files = e.dataTransfer?.files
-    if (files && files.length > 0) {
-      const newAttachments: ComposerAttachment[] = []
-      for (const file of Array.from(files)) {
-        if (file.size > MAX_ATTACHMENT_SIZE) {
-          addToast({ type: 'error', message: $_('composer.attachmentTooLarge') })
-          continue
-        }
-        try {
-          const data = await readFileAsBase64(file)
-          newAttachments.push({
-            filename: file.name,
-            contentType: file.type || 'application/octet-stream',
-            size: file.size,
-            data,
-          })
-        } catch (err) {
-          console.error('Failed to read dropped file:', err)
-        }
-      }
-      if (newAttachments.length > 0) {
-        updateAttachments([...attachments, ...newAttachments])
-        scheduleDraftSave()
-      }
-      return
-    }
-
-    // Case 2: File URIs (drops outside editor — all as attachments)
-    const uriList = e.dataTransfer?.getData('text/uri-list')
-    const textData = e.dataTransfer?.getData('text/plain')
-    const pathData = uriList || textData
-    if (pathData) {
-      const paths = parseFileUris(pathData)
-      if (paths.length > 0) {
-        let directReadFailed = false
-        for (const filePath of paths) {
-          try {
-            const att = await api.readFileAsAttachment(filePath)
-            if (!att) continue
-            if (att.size > MAX_ATTACHMENT_SIZE) {
-              addToast({ type: 'error', message: $_('composer.attachmentTooLarge') })
-              continue
-            }
-            updateAttachments([...attachments, {
-              filename: att.filename,
-              contentType: att.contentType,
-              size: att.size,
-              data: att.data,
-            }])
-          } catch {
-            directReadFailed = true
-            break
-          }
-        }
-        if (directReadFailed) {
-          // If Flatpak, show permission info dialog
-          if (await api.isFlatpak()) {
-            showFlatpakDndDialog = true
-          }
-          return
-        }
-        scheduleDraftSave()
-      }
-    }
+    await intake.drop(e.dataTransfer)
   }
-
 </script>
 
 <svelte:window on:keydown={handleKeyDown} />
@@ -2634,13 +1464,13 @@
       {/if}
       {#if !isCompact}
         <h2 class="text-lg font-semibold">
-          {#if getDisplayMode() === 'new'}
+          {#if displayMode === 'new'}
             {$_('shortcuts.action.compose')}
-          {:else if getDisplayMode() === 'reply'}
+          {:else if displayMode === 'reply'}
             {$_('shortcuts.action.reply')}
-          {:else if getDisplayMode() === 'reply-all'}
+          {:else if displayMode === 'reply-all'}
             {$_('shortcuts.action.replyAll')}
-          {:else if getDisplayMode() === 'forward'}
+          {:else if displayMode === 'forward'}
             {$_('shortcuts.action.forward')}
           {/if}
         </h2>
@@ -2765,48 +1595,10 @@
       <div class="flex items-center gap-2 px-4 py-2 border-b border-border">
       <span class="text-sm text-muted-foreground w-16">{$_('composer.from')}:</span>
       <div class="flex-1">
-        <Select.Root value={selectedIdentityId} onValueChange={pickIdentityByHand}>
-          <Select.Trigger data-native-action="composer.identity" class="h-8 px-0 border-0 bg-transparent shadow-none focus:ring-0">
-            <Select.Value placeholder={$_('composer.selectIdentity')}>
-              {#if selectedIdentityId}
-                {@const identity = identities.find(i => i.id === selectedIdentityId)}
-                {#if identity}
-                  {@const group = allGroups.find(g => g.account?.id === identity.accountId)}
-                  {#if group?.account?.color}
-                    <span class="inline-block w-2 h-2 rounded-full mr-1.5 flex-shrink-0" style="background-color: {group.account.color}"></span>
-                  {/if}
-                  {identity.name} &lt;{identity.email}&gt;
-                {/if}
-              {/if}
-            </Select.Value>
-          </Select.Trigger>
-          <Select.Content>
-            {#if allGroups.length > 0}
-              <!-- Cross-account: grouped by account -->
-              {#each allGroups as group (group.account?.id)}
-                <Select.Group>
-                  <Select.GroupHeading class="flex items-center gap-1.5 px-2 py-1 text-xs font-medium text-muted-foreground">
-                    {#if group.account?.color}
-                      <span class="inline-block w-2 h-2 rounded-full flex-shrink-0" style="background-color: {group.account.color}"></span>
-                    {/if}
-                    {group.account?.name || group.account?.email}
-                  </Select.GroupHeading>
-                  {#each group.identities || [] as identity (identity.id)}
-                    <Select.Item value={identity.id} label="{identity.name} <{identity.email}>" />
-                  {/each}
-                </Select.Group>
-              {/each}
-            {:else}
-              <!-- Single-account fallback (detached window) -->
-              {#each identities as identity (identity.id)}
-                <Select.Item value={identity.id} label="{identity.name} <{identity.email}>" />
-              {/each}
-            {/if}
-          </Select.Content>
-        </Select.Root>
+        <SenderPicker {senders} onPick={pickIdentityByHand} />
       </div>
-      {#if senderNote}
-        <span class="max-w-[45%] truncate text-xs text-muted-foreground" role="status" title={senderNote}>{senderNote}</span>
+      {#if senders.note}
+        <span class="max-w-[45%] truncate text-xs text-muted-foreground" role="status" title={senders.note}>{senders.note}</span>
       {/if}
       </div>
     {/if}
@@ -2877,72 +1669,14 @@
           // Tab skips security rows + toolbar and goes directly to body
           if (e.key === 'Tab' && !e.shiftKey) {
             e.preventDefault()
-            editor?.commands.focus('start')
+            body.editor?.commands.focus('start')
           }
         }}
       />
       </div>
     {/if}
 
-    <!-- Security toggles -->
-    {#if showPGPSignOption || showPGPEncryptOption}
-      <div class="flex items-center px-4 py-3.5 border-b border-border text-xs {securityMode === 'pgp' ? 'bg-muted/50' : ''}">
-        <div class="flex items-center gap-1.5">
-          <Icon icon="lucide:lock" class="w-3.5 h-3.5 text-muted-foreground flex-shrink-0" />
-          <span class="text-muted-foreground font-medium">PGP</span>
-          {#if pgpKeyId}
-            <span class="text-muted-foreground">|</span>
-            <span class="text-muted-foreground font-mono">{pgpKeyId}</span>
-          {/if}
-        </div>
-        <div class="flex items-center gap-3 ml-auto">
-          {#if securityMode === 'pgp'}
-            <span class="text-muted-foreground">{$_('composer.securityModeHint')}</span>
-          {/if}
-          {#if showPGPSignOption}
-            <div class="flex items-center gap-1.5" title={$_('composer.pgpSign')}>
-              <span>{$_('composer.sign')}</span>
-              <Switch bind:checked={pgpSignMessage} onCheckedChange={(v) => { if (v) { signMessage = false } }} class="scale-75 origin-left" />
-            </div>
-          {/if}
-          {#if showPGPEncryptOption}
-            <div class="flex items-center gap-1.5" title={$_('composer.pgpEncrypt')}>
-              <span>{$_('composer.encrypt')}</span>
-              <Switch bind:checked={pgpEncryptMessage} onCheckedChange={(v) => { if (v) { encryptMessage = false } }} class="scale-75 origin-left" />
-            </div>
-          {/if}
-        </div>
-      </div>
-    {/if}
-    {#if showSignOption || showEncryptOption}
-      <div class="flex items-center px-4 py-3.5 border-b border-border text-xs {securityMode === 'smime' ? 'bg-muted/50' : ''}">
-        <div class="flex items-center gap-1.5">
-          <Icon icon="lucide:shield" class="w-3.5 h-3.5 text-muted-foreground flex-shrink-0" />
-          <span class="text-muted-foreground font-medium">S/MIME</span>
-          {#if smimeCertFingerprint}
-            <span class="text-muted-foreground">|</span>
-            <span class="text-muted-foreground font-mono">{smimeCertFingerprint}</span>
-          {/if}
-        </div>
-        <div class="flex items-center gap-3 ml-auto">
-          {#if securityMode === 'smime'}
-            <span class="text-muted-foreground">{$_('composer.securityModeHint')}</span>
-          {/if}
-          {#if showSignOption}
-            <div class="flex items-center gap-1.5" title={$_('composer.smimeSign')}>
-              <span>{$_('composer.sign')}</span>
-              <Switch bind:checked={signMessage} onCheckedChange={(v) => { if (v) { pgpSignMessage = false } }} class="scale-75 origin-left" />
-            </div>
-          {/if}
-          {#if showEncryptOption}
-            <div class="flex items-center gap-1.5" title={$_('composer.smimeEncrypt')}>
-              <span>{$_('composer.encrypt')}</span>
-              <Switch bind:checked={encryptMessage} onCheckedChange={(v) => { if (v) { pgpEncryptMessage = false } }} class="scale-75 origin-left" />
-            </div>
-          {/if}
-        </div>
-      </div>
-    {/if}
+    <SecurityBar {security} />
 
     <!-- Toolbar - extracted to separate component for performance -->
     <!-- Alt+T to focus toolbar, Tab skips it -->
@@ -2950,24 +1684,23 @@
       <div class={isCompact ? 'composer-formatting-panel' : ''}>
         <EditorToolbar
           bind:this={toolbarRef}
-          {editor}
-          {isPlainTextMode}
-          {isMarkdownMode}
+          editor={body.editor}
+          isMarkdownMode={body.isMarkdown}
           {markdownPreview}
           onTogglePreview={() => (markdownPreview = !markdownPreview)}
-          onInsertImage={insertImage}
+          onInsertImage={() => intake.pickPicture()}
         />
       </div>
     {/if}
 
     <!-- Remote images blocked bar -->
-    {#if composerImagesBlocked}
+    {#if pictures.waiting}
       <div class="flex items-center gap-2 px-3 py-2 mx-2 mt-2 rounded-md bg-yellow-500/10 border border-yellow-500/30 text-sm">
         <Icon icon="lucide:image-off" class="w-4 h-4 text-yellow-600 flex-shrink-0" />
         <span class="text-yellow-700 dark:text-yellow-400">{$_('viewer.remoteImagesBlocked')}</span>
         <button
           class="ml-auto px-2 py-1 text-xs font-medium rounded bg-yellow-600 text-white hover:bg-yellow-700 transition-colors"
-          onclick={loadComposerImages}
+          onclick={() => pictures.load()}
         >
           {$_('shortcuts.action.loadImages')}
         </button>
@@ -2976,68 +1709,36 @@
 
     <!-- Editor -->
     <div class="flex-1 min-h-0 overflow-auto {forceLightComposer ? 'composer-body--light' : isCompact ? 'bg-background text-foreground' : 'bg-white dark:bg-zinc-900'} {isCompact ? 'composer-compact-editor' : ''}">
-      <!-- Both surfaces stay mounted; we toggle visibility instead of using
-           {#if}/{:else}. Unmounting the editor <div> orphaned the TipTap
-           instance, so a later switch back to rich text wrote into a dead
-           editor and the body vanished. -->
-      {#if isMarkdownMode}
+      {#if body.isMarkdown}
         <!-- Markdown composer (owner 2026-12-05): live preview renders as you
              write; the toolbar's Source toggle shows the Markdown as written. -->
         <div class="h-full">
           <MarkdownEditor
-            bind:this={plainTextRef}
-            bind:value={plainTextContent}
+            bind:this={body.markdownRef}
+            bind:value={body.markdown}
             mode={markdownPreview ? 'source' : 'live'}
             placeholder={$_('composer.writePlaceholder')}
             onInput={scheduleDraftSave}
           />
         </div>
-      {:else}
-        <div class="h-full {isPlainTextMode ? '' : 'hidden'}">
-          <PlainTextEditor
-            bind:this={plainTextRef}
-            bind:value={plainTextContent}
-            placeholder={$_('composer.writePlaceholder')}
-            onInput={scheduleDraftSave}
-          />
-        </div>
       {/if}
-      <div bind:this={editorElement} class="h-full {isPlainTextMode ? 'hidden' : ''}"></div>
+      <div bind:this={editorElement} class="h-full {body.isMarkdown ? 'hidden' : ''}"></div>
     </div>
 
     <!-- Attachments List -->
-    <ComposerAttachmentList {attachments} onRemove={removeAttachment} compact={isCompact} />
+    <ComposerAttachmentList attachments={attachments.files} onRemove={removeAttachment} compact={isCompact} />
 
-    <!-- Missing S/MIME cert warning -->
-    {#if encryptMessage && missingCertRecipients.length > 0}
-      <div class="flex items-center gap-2 text-xs px-3 py-1.5 bg-amber-50 dark:bg-amber-950/30 border-t border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-300">
-        <Icon icon="lucide:triangle-alert" class="w-3.5 h-3.5 flex-shrink-0" />
-        <span class="flex-1">{$_('composer.noCertFor', { values: { emails: missingCertRecipients.join(', ') } })}</span>
-        <button onclick={handleImportRecipientCert} class="px-2 py-0.5 rounded bg-amber-200 dark:bg-amber-800 hover:bg-amber-300 dark:hover:bg-amber-700 font-medium transition-colors">{$_('composer.import')}</button>
-        <button onclick={() => encryptMessage = false} class="px-2 py-0.5 rounded hover:bg-amber-200 dark:hover:bg-amber-800 font-medium transition-colors">{$_('common.cancel')}</button>
-      </div>
-    {/if}
-
-    <!-- Missing PGP key warning -->
-    {#if pgpEncryptMessage && missingPGPKeyRecipients.length > 0}
-      <div class="flex items-center gap-2 text-xs px-3 py-1.5 bg-amber-50 dark:bg-amber-950/30 border-t border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-300">
-        <Icon icon="lucide:triangle-alert" class="w-3.5 h-3.5 flex-shrink-0" />
-        <span class="flex-1">{$_('composer.noPGPKeyFor', { values: { emails: missingPGPKeyRecipients.join(', ') } })}</span>
-        <button onclick={handleImportRecipientPGPKey} class="px-2 py-0.5 rounded bg-amber-200 dark:bg-amber-800 hover:bg-amber-300 dark:hover:bg-amber-700 font-medium transition-colors">{$_('composer.import')}</button>
-        <button onclick={() => pgpEncryptMessage = false} class="px-2 py-0.5 rounded hover:bg-amber-200 dark:hover:bg-amber-800 font-medium transition-colors">{$_('common.cancel')}</button>
-      </div>
-    {/if}
+    <MissingKeys {security} />
 
     {#if isCompact && showFormatting}
       <div class={isCompact ? 'composer-formatting-panel' : ''}>
         <EditorToolbar
           bind:this={toolbarRef}
-          {editor}
-          {isPlainTextMode}
-          {isMarkdownMode}
+          editor={body.editor}
+          isMarkdownMode={body.isMarkdown}
           {markdownPreview}
           onTogglePreview={() => (markdownPreview = !markdownPreview)}
-          onInsertImage={insertImage}
+          onInsertImage={() => intake.pickPicture()}
         />
       </div>
     {/if}
@@ -3045,7 +1746,7 @@
     <!-- Footer -->
     <div class="flex items-center gap-2 px-4 py-2 border-t border-border text-sm text-muted-foreground {isCompact ? 'compact-footer' : ''}">
       <button
-        data-native-action="composer.attach" onclick={handleAttachFiles}
+        data-native-action="composer.attach" onclick={() => intake.pickFiles()}
         class="{isCompact ? 'p-1.5 rounded-md' : 'flex items-center gap-1'} hover:text-foreground hover:bg-muted transition-colors"
         title={withShortcut($_('composer.attachFiles'), 'composer.attach')}
         aria-keyshortcuts={ariaKeyshortcuts('composer.attach')}
@@ -3067,9 +1768,9 @@
           <Icon icon="lucide:type" class="w-4 h-4" />
         </button>
       {/if}
-      {#if attachments.length > 0 && !isCompact}
+      {#if attachments.files.length > 0 && !isCompact}
         <span class="text-xs">
-          {$_('composer.filesAttached', { values: { count: attachments.length } })}
+          {$_('composer.filesAttached', { values: { count: attachments.files.length } })}
         </span>
       {/if}
       {#if isCompact && draftStatusLabel}
@@ -3080,34 +1781,7 @@
       <div class="flex-1"></div>
       {#if isCompact}
         <div class="max-w-[260px] min-w-0">
-          <Select.Root value={selectedIdentityId} onValueChange={pickIdentityByHand}>
-            <Select.Trigger data-native-action="composer.identity" class="h-7 max-w-full px-1 border-0 bg-transparent shadow-none focus:ring-0 text-xs text-muted-foreground">
-              <Select.Value placeholder={$_('composer.selectIdentity')}>
-                {#if selectedIdentityId}
-                  {@const identity = identities.find(i => i.id === selectedIdentityId)}
-                  {#if identity}
-                    <span class="truncate" title="{identity.name} <{identity.email}>">{identity.email}</span>
-                  {/if}
-                {/if}
-              </Select.Value>
-            </Select.Trigger>
-            <Select.Content side="top" align="end">
-              {#if allGroups.length > 0}
-                {#each allGroups as group (group.account?.id)}
-                  <Select.Group>
-                    <Select.GroupHeading class="px-2 py-1 text-xs font-medium text-muted-foreground">{group.account?.name || group.account?.email}</Select.GroupHeading>
-                    {#each group.identities || [] as identity (identity.id)}
-                      <Select.Item value={identity.id} label="{identity.name} <{identity.email}>" />
-                    {/each}
-                  </Select.Group>
-                {/each}
-              {:else}
-                {#each identities as identity (identity.id)}
-                  <Select.Item value={identity.id} label="{identity.name} <{identity.email}>" />
-                {/each}
-              {/if}
-            </Select.Content>
-          </Select.Root>
+          <SenderPicker {senders} onPick={pickIdentityByHand} compact />
         </div>
       {/if}
       {#if showReadReceiptOption}
@@ -3152,7 +1826,7 @@
   {/if}
 </div>
 
-<SendLaterDialog bind:open={showSendLaterDialog} accountId={activeAccountId} {api}
+<SendLaterDialog bind:open={showSendLaterDialog} accountId={senders.accountId} {api}
   canSchedule={toRecipients.length > 0} {sending} onSchedule={handleScheduledSend} />
 
 <!-- Empty Subject Confirmation Dialog -->
@@ -3187,24 +1861,7 @@
   </AlertDialog.Content>
 </AlertDialog.Root>
 
-<!-- Flatpak Drag-and-Drop Info Dialog -->
-<AlertDialog.Root bind:open={showFlatpakDndDialog}>
-  <AlertDialog.Content>
-    <AlertDialog.Header>
-      <AlertDialog.Title>{$_('composer.flatpakDndTitle')}</AlertDialog.Title>
-      <AlertDialog.Description>
-        <p class="mb-3">{$_('composer.flatpakDndDescription')}</p>
-        <p class="mb-2">{$_('composer.flatpakDndGrantExample')}</p>
-        <code class="block bg-muted px-3 py-2 rounded text-sm font-mono mb-3 select-all overflow-x-auto">flatpak override --user --filesystem=home io.github.ollisulopuisto.postilaatikko</code>
-        <p class="mb-3 text-sm text-destructive">{$_('composer.flatpakDndSecurityWarning')}</p>
-        <p class="text-sm text-muted-foreground">{$_('composer.flatpakDndAlternative')}</p>
-      </AlertDialog.Description>
-    </AlertDialog.Header>
-    <AlertDialog.Footer>
-      <AlertDialog.Action onclick={() => showFlatpakDndDialog = false}>{$_('common.ok')}</AlertDialog.Action>
-    </AlertDialog.Footer>
-  </AlertDialog.Content>
-</AlertDialog.Root>
+<FlatpakDropDialog bind:open={intake.refusedByFlatpak} />
 
 <!-- Close Confirmation Dialog -->
 <ThreeOptionDialog
