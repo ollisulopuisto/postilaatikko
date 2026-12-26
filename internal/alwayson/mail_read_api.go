@@ -150,6 +150,9 @@ func (o *mailboxReadOperations) GetThread(ctx context.Context, ref views.ThreadR
 	if err != nil {
 		return nil, err
 	}
+	if messages, err = o.withoutBinned(messages, matched); err != nil {
+		return nil, err
+	}
 	// Match raw copies first, then count and expose only the same preferred
 	// account-scoped copies that the reader displays.
 	folderID := ""
@@ -249,6 +252,30 @@ func (o *mailboxReadOperations) GetThread(ctx context.Context, ref views.ThreadR
 	result.MessageCount = len(messages)
 	result.Completeness = views.CompletenessOf(result.Messages)
 	return result, nil
+}
+
+// withoutBinned leaves out a conversation's mail in the trash or spam, unless
+// that is where the person is looking. A conversation with no other mail stays.
+func (o *mailboxReadOperations) withoutBinned(messages []*message.Message, matched map[string]bool) ([]*message.Message, error) {
+	bins, kept := map[string]bool{}, make([]*message.Message, 0, len(messages))
+	for _, msg := range messages {
+		binned, known := bins[msg.FolderID]
+		if !known {
+			f, err := o.runtime.folders.Get(msg.FolderID)
+			if err != nil {
+				return nil, err
+			}
+			binned = f != nil && f.Type.IsBin()
+			bins[msg.FolderID] = binned
+		}
+		if !binned || matched[msg.ID] {
+			kept = append(kept, msg)
+		}
+	}
+	if len(kept) == 0 {
+		return messages, nil
+	}
+	return kept, nil
 }
 
 func (o *mailboxReadOperations) matchThreadScope(ctx context.Context, ref views.ThreadRef, scope views.Scope, messages []*message.Message) (map[string]bool, error) {

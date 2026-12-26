@@ -71,7 +71,7 @@ func setupThreadReadTest(t *testing.T) (*mailboxReadOperations, *database.DB) {
 		t.Fatalf("create attachment: %v", err)
 	}
 
-	return &mailboxReadOperations{runtime: &SyncRuntime{messages: messages, attachments: attachments}}, db
+	return &mailboxReadOperations{runtime: &SyncRuntime{folders: folder.NewStore(db), messages: messages, attachments: attachments}}, db
 }
 
 func TestGetThreadCanonicalizesStaleMessageReferenceAndKeepsScope(t *testing.T) {
