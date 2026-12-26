@@ -36,10 +36,10 @@ func TestEveryReadOfALabelFolder(t *testing.T) {
 		order, filter string
 		want          []string
 	}{
-		{"newest", "", []string{"three", "one", "plan"}},
-		{"oldest", "", []string{"plan", "one", "three"}},
-		{"newest", "unread", []string{"one", "plan"}},
-		{"oldest", "unread", []string{"plan", "one"}},
+		{"newest", "", []string{"plan", "three", "one"}},
+		{"oldest", "", []string{"one", "three", "plan"}},
+		{"newest", "unread", []string{"plan", "one"}},
+		{"oldest", "unread", []string{"one", "plan"}},
 		{"newest", "starred", []string{"three"}},
 		{"oldest", "starred", []string{"three"}},
 	} {

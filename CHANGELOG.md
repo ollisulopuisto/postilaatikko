@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## Postilaatikko 2026.12.26.3
+
 - While you select mail in the list, the blue unread dots are hidden. Beside the checkboxes they looked like marks of selection. Unread mail is still in bold.
 
 ## Postilaatikko 2026.12.26.2
