@@ -50,6 +50,7 @@ func (o *mailboxActionOperations) DeleteForGood(ctx context.Context, req v1.Dele
 }
 
 func (o *mailboxActionOperations) deleteForGood(ctx context.Context, req v1.DeleteMessagesRequest) error {
+	ctx = gmail.WithForeground(ctx)
 	client, isGmail, err := o.gmailClient(req.AccountID)
 	if err != nil {
 		return err

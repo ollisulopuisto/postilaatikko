@@ -15,11 +15,23 @@ import (
 // FIFO reservations prevent small background reads starving a requested body.
 //
 // Calls made for a user action (WithForeground) do not queue behind that
-// backlog: they wait only for a server cooldown and for earlier foreground
-// calls, and push the background cursor back by their cost instead.
+// backlog: they wait only for a server cooldown and, past foregroundAhead, for
+// earlier foreground calls. They push the background cursor back by their cost.
 type Budget struct {
 	mu                         sync.Mutex
 	next, fgNext, blockedUntil time.Time
+}
+
+// unitsPerSecond is the pace, and foregroundAhead what a person's calls can use
+// ahead of it. Google's limit is for a minute, so a few calls can go at once;
+// a minute's pace and this together stay well below the limit.
+const (
+	unitsPerSecond  = 70
+	foregroundAhead = 600
+)
+
+func quotaSpan(units int) time.Duration {
+	return time.Duration(units) * time.Second / unitsPerSecond
 }
 
 type foregroundKey struct{}
@@ -68,21 +80,25 @@ func (s *WaitStats) Waited() time.Duration {
 	return s.waited
 }
 
-// reserveForeground books a user action's call: after any cooldown and any
-// earlier foreground call, not after the background backlog, which moves back
-// by the same cost so the overall pace holds.
+// reserveForeground books a user action's call: after any cooldown, and after
+// earlier foreground calls only when they have used foregroundAhead. It does
+// not wait for the background backlog, which moves back by the same cost so
+// the overall pace holds.
 func (b *Budget) reserveForeground(now time.Time, cost int) time.Time {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	ready := now
-	if b.fgNext.After(ready) {
-		ready = b.fgNext
+	if paced := b.fgNext.Add(-quotaSpan(foregroundAhead)); paced.After(ready) {
+		ready = paced
 	}
 	if b.blockedUntil.After(ready) {
 		ready = b.blockedUntil
 	}
-	span := time.Duration(cost) * time.Second / 70
-	b.fgNext = ready.Add(span)
+	span := quotaSpan(cost)
+	if b.fgNext.Before(ready) {
+		b.fgNext = ready
+	}
+	b.fgNext = b.fgNext.Add(span)
 	if b.next.Before(ready) {
 		b.next = ready
 	}
@@ -107,7 +123,7 @@ func (b *Budget) reserve(now time.Time, cost int) time.Time {
 	if b.blockedUntil.After(ready) {
 		ready = b.blockedUntil
 	}
-	b.next = ready.Add(time.Duration(cost) * time.Second / 70)
+	b.next = ready.Add(quotaSpan(cost))
 	return ready
 }
 func (b *Budget) Cooldown(delay time.Duration) {
@@ -185,7 +201,7 @@ func quotaCost(method, path string, query url.Values) int {
 	case strings.HasSuffix(path, "/insert"), strings.HasSuffix(path, "/import"):
 		return 25
 	case strings.HasSuffix(path, "/modify"):
-		return 10
+		return 5
 	case strings.HasPrefix(path, "/labels"):
 		return 5
 	case strings.HasPrefix(path, "/drafts"):

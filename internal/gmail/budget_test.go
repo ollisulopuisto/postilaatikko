@@ -18,6 +18,7 @@ func TestQuotaCostsIncludeFormatMultipliers(t *testing.T) {
 	}{
 		{"GET", "/messages/id", "metadata", 20}, {"GET", "/messages/id", "full", 60}, {"GET", "/messages/id", "raw", 60},
 		{"GET", "/threads/id", "metadata", 40}, {"GET", "/threads/id", "full", 120}, {"GET", "/messages", "", 5}, {"GET", "/threads", "", 10}, {"POST", "/messages/send", "", 100},
+		{"POST", "/messages/id/modify", "", 5}, {"POST", "/messages/batchModify", "", 50},
 	} {
 		if got := quotaCost(test.method, test.path, url.Values{"format": {test.format}}); got != test.want {
 			t.Fatalf("%+v cost %d", test, got)
@@ -112,5 +113,60 @@ func TestForegroundCallsSkipBackgroundBacklog(t *testing.T) {
 	}
 	if next := b.reserve(time.Now(), 0); next.Before(now.Add(99 * time.Second)) {
 		t.Fatalf("background backlog lost: next %s", next.Sub(now))
+	}
+}
+
+// A person's actions come in bursts: a few go out at once, and the pace holds
+// only when there are many.
+func TestAFewUserActionsDoNotWaitForEachOther(t *testing.T) {
+	b, now := NewBudget(), time.Now()
+	atOnce := func(now time.Time) int {
+		n := 0
+		for n < 100 && b.reserveForeground(now, 50).Equal(now) {
+			n++
+		}
+		return n
+	}
+	if n := atOnce(now); n != 13 { // 600 units ahead, and one more call
+		t.Errorf("%d changes went out at once, want 13", n)
+	}
+	if n := atOnce(now); n != 0 {
+		t.Errorf("%d more changes went out at once", n)
+	}
+	if n := atOnce(now.Add(time.Minute)); n != 13 {
+		t.Errorf("%d changes went out at once a minute later, want 13", n)
+	}
+}
+
+// Google allows 6000 units a minute, however busy both queues are.
+func TestBothQueuesStayUnderGooglesLimit(t *testing.T) {
+	type call struct {
+		at   time.Duration
+		cost int
+	}
+	b, start, calls := NewBudget(), time.Now(), []call{}
+	var background, foreground time.Duration
+	for at := time.Duration(0); at < 5*time.Minute; at += 10 * time.Millisecond {
+		if at >= background {
+			background = b.reserve(start.Add(at), 60).Sub(start)
+			calls = append(calls, call{background, 60})
+		}
+		if at >= time.Minute && at >= foreground { // after a quiet minute, all at once
+			foreground = b.reserveForeground(start.Add(at), 50).Sub(start)
+			calls = append(calls, call{foreground, 50})
+		}
+	}
+	most := 0
+	for _, first := range calls {
+		units := 0
+		for _, c := range calls {
+			if c.at >= first.at && c.at < first.at+time.Minute {
+				units += c.cost
+			}
+		}
+		most = max(most, units)
+	}
+	if most > 6000 || most < 4200 {
+		t.Errorf("the busiest minute used %d units", most)
 	}
 }

@@ -74,26 +74,9 @@ func (o *mailboxActionOperations) actionExpectedLocation(req v1.ActionRequest, m
 	}
 	switch req.Action {
 	case v1.ActionArchive, v1.ActionArchiveMarkRead:
-		target := folder.TypeArchive
-		_, gmailAccount, err := o.gmailClient(msg.AccountID)
+		_, destination, err := o.archiveOf(msg.AccountID)
 		if err != nil {
 			return "", "", err
-		}
-		if gmailAccount {
-			target = folder.TypeAll
-		}
-		destination, err := o.runtime.folders.GetByType(msg.AccountID, target)
-		if err != nil {
-			return "", "", err
-		}
-		if destination == nil && target == folder.TypeAll {
-			destination, err = o.runtime.folders.GetByPath(msg.AccountID, "[Gmail]/All Mail")
-			if err != nil {
-				return "", "", err
-			}
-		}
-		if destination == nil {
-			return "", "", errors.New("archive destination is unavailable for undo snapshot")
 		}
 		return destination.AccountID, destination.ID, nil
 	case v1.ActionTrash:
@@ -224,12 +207,26 @@ func (o *mailboxActionOperations) undoAction(ctx context.Context, action v1.Acti
 		return fmt.Errorf("undo is unsupported for action %q", action)
 	}
 
-	for _, entry := range snapshot.Entries {
-		if err := o.setFlags([]string{entry.MessageID}, "read", entry.IsRead); err != nil {
-			return fmt.Errorf("restore prior read state: %w", err)
+	// Only what the action changed goes back, all mail with the same change at once.
+	for _, was := range []bool{false, true} {
+		var read, starred []string
+		for _, entry := range snapshot.Entries {
+			if entry.IsRead == was && entry.ExpectedIsRead != was {
+				read = append(read, entry.MessageID)
+			}
+			if entry.IsStarred == was && entry.ExpectedIsStarred != was {
+				starred = append(starred, entry.MessageID)
+			}
 		}
-		if err := o.setFlags([]string{entry.MessageID}, "starred", entry.IsStarred); err != nil {
-			return fmt.Errorf("restore prior star state: %w", err)
+		if len(read) > 0 {
+			if err := o.setFlags(read, "read", was); err != nil {
+				return fmt.Errorf("restore prior read state: %w", err)
+			}
+		}
+		if len(starred) > 0 {
+			if err := o.setFlags(starred, "starred", was); err != nil {
+				return fmt.Errorf("restore prior star state: %w", err)
+			}
 		}
 	}
 	return nil

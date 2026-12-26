@@ -41,6 +41,7 @@ func (o *mailboxActionOperations) syncFolder(ctx context.Context, f *folder.Fold
 }
 
 func (o *mailboxActionOperations) copyMessages(ctx context.Context, req v1.CopyMessagesRequest) (*folder.Folder, error) {
+	ctx = gmail.WithForeground(ctx)
 	destination, err := o.runtime.folders.Get(req.DestinationFolderID)
 	if err != nil {
 		return nil, err
