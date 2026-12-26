@@ -800,7 +800,7 @@ func (c *mailboxServiceConnector) resolveActionTarget(ctx context.Context, targe
 		return nil, err
 	}
 	refs := target.Messages
-	if c.isRemote() && target.Kind != operations.TargetThread {
+	if c.isRemote() && target.Kind != operations.TargetThread && target.Kind != operations.TargetFolder {
 		// The action route checks that these messages exist in these accounts
 		// before it changes anything, so asking first only adds a trip.
 		_, err = operations.Resolve(target, namedMessages(refs))

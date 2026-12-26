@@ -572,6 +572,16 @@ func (s *Store) DeleteBatch(ids []string) error {
 }
 
 func (s *Store) GetByIDs(ids []string) ([]*Message, error) {
+	return s.byIDs(ids, "body_text, body_html")
+}
+
+// GetHeadersByIDs is GetByIDs without the texts, for work that only needs to
+// know what and where the messages are.
+func (s *Store) GetHeadersByIDs(ids []string) ([]*Message, error) {
+	return s.byIDs(ids, "NULL, NULL")
+}
+
+func (s *Store) byIDs(ids []string, bodies string) ([]*Message, error) {
 	if len(ids) == 0 {
 		return nil, nil
 	}
@@ -587,7 +597,7 @@ func (s *Store) GetByIDs(ids []string) ([]*Message, error) {
 		SELECT id, account_id, folder_id, uid, message_id, in_reply_to, references_list, thread_id,
 		       subject, from_name, from_email, to_list, cc_list, bcc_list, reply_to, date,
 		       snippet, is_read, is_starred, is_answered, is_forwarded, is_draft, is_deleted,
-		       size, has_attachments, body_text, body_html, body_fetched,
+		       size, has_attachments, %s, body_fetched,
 		       read_receipt_to, read_receipt_handled,
 		       smime_status, smime_signer_email, smime_signer_subject,
 		       smime_encrypted, (smime_raw_body IS NOT NULL) as has_smime,
@@ -595,7 +605,7 @@ func (s *Store) GetByIDs(ids []string) ([]*Message, error) {
 		       pgp_encrypted, (pgp_raw_body IS NOT NULL) as has_pgp,
 		       received_at
 		FROM messages WHERE id IN (%s)
-	`, strings.Join(placeholders, ", "))
+	`, bodies, strings.Join(placeholders, ", "))
 
 	rows, err := s.db.Query(query, args...)
 	if err != nil {

@@ -8,7 +8,8 @@
 - When the mail is on another computer, Undo, Redo and the earlier versions of a draft work while you write. They did nothing there, and a reopened draft could be left without its sender. The versions are kept on the computer you write on.
 - When the mail is on another computer, you can sign in to an account again, or add a Google or Microsoft account, from the app. It never got as far as the browser.
 - When the mail is on another computer, syncing an account or all of them comes to an end, as does refreshing a saved view. The progress sign stayed on.
-- What the app cannot do yet when the mail is on another computer now gives a message instead of nothing: marking a whole folder as read, emptying the trash of all accounts, searching on the mail server, and read receipts.
+- When the mail is on another computer, marking a whole folder as read or unread works. The service on the other computer needs this version too. In a Gmail account with a background service, it now also covers mail that is in the inbox as well as in the folder.
+- What the app cannot do yet when the mail is on another computer now gives a message instead of nothing: emptying the trash of all accounts, searching on the mail server, and read receipts.
 - The earlier versions of a draft are deleted when it is sent or discarded, as meant. The deletion failed, so the text stayed on the computer.
 - Filter rules now run on new mail of a Gmail account when the regular sync finds it. They ran only if you opened or refreshed the folder first. Mail that was there before is left alone.
 - Contacts synced from Google, Microsoft or a CardDAV server stay when a full sync cannot be stored. The address book was emptied first, and stayed empty if writing failed.

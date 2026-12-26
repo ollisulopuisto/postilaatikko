@@ -3651,6 +3651,22 @@ export namespace operations {
 	        this.messageId = source["messageId"];
 	    }
 	}
+	export class FolderRef {
+	    accountId: string;
+	    folderId: string;
+	    isRead: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new FolderRef(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.accountId = source["accountId"];
+	        this.folderId = source["folderId"];
+	        this.isRead = source["isRead"];
+	    }
+	}
 	export class ThreadRef {
 	    accountId: string;
 	    threadId: string;
@@ -3669,6 +3685,7 @@ export namespace operations {
 	    kind: string;
 	    messages?: MessageRef[];
 	    thread?: ThreadRef;
+	    folder?: FolderRef;
 	
 	    static createFrom(source: any = {}) {
 	        return new Target(source);
@@ -3679,6 +3696,7 @@ export namespace operations {
 	        this.kind = source["kind"];
 	        this.messages = this.convertValues(source["messages"], MessageRef);
 	        this.thread = this.convertValues(source["thread"], ThreadRef);
+	        this.folder = this.convertValues(source["folder"], FolderRef);
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {

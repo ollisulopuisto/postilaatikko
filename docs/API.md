@@ -152,6 +152,9 @@ For encrypted drafts, the desktop encrypts the draft body and attachments locall
   - Request body uses `operation` with `virtualFolder` for `create`/`update`, `id` for `delete`/`refresh`, or `ids` for `reorder`.
   - Create/update rebuild the service-owned virtual-view cache before returning. `refresh` explicitly rebuilds one view's cached index.
   - Desktop calls use these service routes when connected and write-authorized; a local-store fallback is used only when the helper is unreachable. Authorization and API failures are returned to the caller.
+- `POST /v1/actions/resolve` (Requires `mail.read`)
+  - Names the messages of a target: `{ "target": { "kind": "thread", "thread": { "accountId": "acc-1", "threadId": "t-1" } } }`. The answer's `messages` can be given to an action.
+  - `{ "kind": "folder", "folder": { "accountId": "acc-1", "folderId": "folder-1", "isRead": false } }` names the unread messages of a folder, or with `true` the read ones. An action does not take a folder itself, so that it changes what was there when the user asked.
 - `POST /v1/actions` (Requires `mail.write`, Header `Idempotency-Key: <unique-key>`)
   - Supported actions: `archive`, `mark_read`, `mark_unread`, `star`, `unstar`, `trash`, `move`.
   - Targets use explicit account-qualified message references, matched-message sets, or account-qualified threads. A move also requires `destination` to name an existing folder.
