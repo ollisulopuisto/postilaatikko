@@ -12,6 +12,7 @@ import (
 	"github.com/emersion/go-imap/v2"
 	"github.com/emersion/go-imap/v2/imapclient"
 	"github.com/ollisulopuisto/postilaatikko/internal/email/reactions"
+	imapPkg "github.com/ollisulopuisto/postilaatikko/internal/imap"
 	"github.com/ollisulopuisto/postilaatikko/internal/logging"
 	"github.com/ollisulopuisto/postilaatikko/internal/message"
 	"github.com/ollisulopuisto/postilaatikko/internal/smime"
@@ -33,16 +34,6 @@ type ProcessedBody struct {
 	SMIMEEncrypted bool                   // Whether the message is encrypted
 	PGPRawBody     []byte                 // Raw PGP body for on-view processing
 	PGPEncrypted   bool                   // Whether the message is PGP encrypted
-
-	// Size signals used by shouldChargeFailure to distinguish "true empty
-	// body" from "server-side truncation". ReportedSize comes from the
-	// IMAP RFC822.SIZE response item; ReceivedBytes is what we actually
-	// read from the BODY[] literal. A meaningful shortfall between the
-	// two (and below maxMessageSize, to exclude Postilaatikko's own cap) means
-	// the FETCH was likely truncated and we should NOT persist the
-	// failure — the next sync may succeed.
-	ReportedSize  int64
-	ReceivedBytes int64
 }
 
 // FetchMessageBody fetches the body for a single message on-demand.
@@ -83,29 +74,12 @@ func (e *Engine) FetchMessageBody(ctx context.Context, accountID, messageID stri
 		Str("folder", f.Path).
 		Msg("Fetching message body on-demand")
 
-	// Get a connection from the pool
-	conn, err := e.pool.GetConnection(ctx, accountID)
+	result, err := e.downloadBody(ctx, accountID, f.Path, messageID, uid)
 	if err != nil {
-		return nil, fmt.Errorf("failed to get connection: %w", err)
+		return nil, err
 	}
-	defer e.pool.Release(conn)
-
-	// Select the mailbox
-	_, err = conn.Client().SelectMailbox(ctx, f.Path)
-	if err != nil {
-		return nil, fmt.Errorf("failed to select mailbox: %w", err)
-	}
-
-	// Use fetchMessageBodiesBatch for streaming fetch (avoids .Collect() blocking)
-	uidToMessageID := map[uint32]string{uid: messageID}
-	results, err := e.fetchMessageBodiesBatch(ctx, conn.Client().RawClient(), uidToMessageID)
-	if err != nil {
-		return nil, fmt.Errorf("fetch body failed: %w", err)
-	}
-
-	result, ok := results[uid]
-	if !ok || result == nil {
-		// Message no longer exists on server — clean up the ghost
+	if result == nil {
+		// The server gave a complete answer without the message: it is gone there.
 		e.log.Warn().Str("message_ref", logging.ShortHash(messageID)).Uint32("uid", uid).Msg("Message not found on server, deleting ghost")
 		if delErr := e.messageStore.Delete(messageID); delErr != nil {
 			e.log.Debug().Err(delErr).Str("message_ref", logging.ShortHash(messageID)).Msg("Failed to delete ghost message")
@@ -134,6 +108,41 @@ func (e *Engine) FetchMessageBody(ctx context.Context, accountID, messageID stri
 
 	// Return updated message
 	return e.messageStore.Get(messageID)
+}
+
+// downloadBody returns the whole message, or an error when the download broke
+// off. nil without an error means that the server no longer has the message.
+// A dropped connection is replaced once; the pool can hold one that died while
+// the computer slept.
+func (e *Engine) downloadBody(ctx context.Context, accountID, mailbox, messageID string, uid uint32) (*ProcessedBody, error) {
+	for attempt := 1; ; attempt++ {
+		conn, err := e.pool.GetConnection(ctx, accountID)
+		if err != nil {
+			return nil, fmt.Errorf("failed to get connection: %w", err)
+		}
+		var results map[uint32]*ProcessedBody
+		if _, err = conn.Client().SelectMailbox(ctx, mailbox); err != nil {
+			err = fmt.Errorf("failed to select mailbox: %w", err)
+		} else if results, err = e.fetchMessageBodiesBatch(ctx, conn.Client().RawClient(), map[uint32]string{uid: messageID}); err != nil {
+			err = fmt.Errorf("fetch body failed: %w", err)
+		}
+		if err == nil {
+			e.pool.Release(conn)
+			result := results[uid]
+			if result != nil && len(result.RawBytes) == 0 {
+				return nil, fmt.Errorf("the server sent an empty message")
+			}
+			return result, nil
+		}
+		if !imapPkg.IsConnectionError(err) {
+			e.pool.Release(conn)
+			return nil, err
+		}
+		e.pool.Discard(conn)
+		if attempt == 2 || ctx.Err() != nil {
+			return nil, err
+		}
+	}
 }
 
 // fetchMessageBodiesBatch fetches bodies for multiple messages in a single IMAP command
@@ -172,7 +181,6 @@ func (e *Engine) fetchMessageBodiesBatch(ctx context.Context, client *imapclient
 				Peek:      true,                   // Don't mark as read
 			},
 		},
-		RFC822Size: true,
 	}
 
 	fetchCmd := client.Fetch(uidSet, fetchOptions)
@@ -200,7 +208,6 @@ func (e *Engine) fetchMessageBodiesBatch(ctx context.Context, client *imapclient
 		var fetchedUID imap.UID
 		var rawBytes []byte
 		var gotBodySection bool
-		var reportedSize int64 // RFC822.SIZE; 0 if server didn't return it
 
 		for {
 			item := msg.Next()
@@ -211,11 +218,6 @@ func (e *Engine) fetchMessageBodiesBatch(ctx context.Context, client *imapclient
 			switch data := item.(type) {
 			case imapclient.FetchItemDataUID:
 				fetchedUID = data.UID
-			case imapclient.FetchItemDataRFC822Size:
-				// Captured so shouldChargeFailure can compare against bytes
-				// actually read and detect server-side truncation before
-				// persisting body_failed = 1.
-				reportedSize = int64(data.Size)
 			case imapclient.FetchItemDataBodySection:
 				gotBodySection = true
 				// Read body from literal reader with size limit to prevent memory exhaustion
@@ -224,11 +226,9 @@ func (e *Engine) fetchMessageBodiesBatch(ctx context.Context, client *imapclient
 					var err error
 					rawBytes, err = io.ReadAll(lr)
 					if err != nil {
-						e.log.Warn().
-							Err(err).
-							Uint32("uid", uint32(fetchedUID)).
-							Msg("Failed to read body literal, continuing with partial data")
-						// Keep whatever we got (may be partial)
+						// A part must not be saved as the message.
+						fetchCmd.Close()
+						return results, fmt.Errorf("the message broke off after %d bytes: %w", len(rawBytes), err)
 					}
 					// Log if we hit the size limit
 					if int64(len(rawBytes)) == maxMessageSize {
@@ -265,10 +265,9 @@ func (e *Engine) fetchMessageBodiesBatch(ctx context.Context, client *imapclient
 		}
 
 		if len(rawBytes) == 0 {
-			e.log.Warn().Uint32("uid", uid).Str("message_ref", logging.ShortHash(messageID)).Msg("Empty message body — deleting ghost message")
-			if delErr := e.messageStore.Delete(messageID); delErr != nil {
-				e.log.Warn().Err(delErr).Str("message_ref", logging.ShortHash(messageID)).Msg("Failed to delete ghost message")
-			}
+			// The server knows the message, so it stays; the next opening tries again.
+			e.log.Warn().Uint32("uid", uid).Str("message_ref", logging.ShortHash(messageID)).Msg("Empty message body")
+			results[uid] = &ProcessedBody{MessageID: messageID}
 			continue
 		}
 
@@ -304,8 +303,6 @@ func (e *Engine) fetchMessageBodiesBatch(ctx context.Context, client *imapclient
 			SMIMEEncrypted: parsed.SMIMEEncrypted,
 			PGPRawBody:     parsed.PGPRawBody,
 			PGPEncrypted:   parsed.PGPEncrypted,
-			ReportedSize:   reportedSize,
-			ReceivedBytes:  int64(len(rawBytes)),
 		}
 	}
 
@@ -313,9 +310,8 @@ func (e *Engine) fetchMessageBodiesBatch(ctx context.Context, client *imapclient
 		e.log.Warn().Err(err).
 			Int("fetched", len(results)).
 			Int("requested", len(uidToMessageID)).
-			Msg("Fetch close error, returning partial results")
-		// Return what we have, don't fail completely
-		// Partial content is better than no content
+			Msg("Fetch did not complete")
+		return results, fmt.Errorf("the download did not complete: %w", err)
 	}
 
 	e.log.Debug().
@@ -324,39 +320,6 @@ func (e *Engine) fetchMessageBodiesBatch(ctx context.Context, client *imapclient
 		Msg("Batch fetch complete")
 
 	return results, nil
-}
-
-// bodyTruncationThreshold is the fraction of the IMAP-reported size below
-// which a received body is considered suspiciously short — likely truncated
-// in transit rather than legitimately empty. Tuned for the typical case of
-// a multipart message: small IMAP framing variations stay above this floor,
-// but a real loss of bytes (a clearly-cut-off response) falls under it.
-const bodyTruncationThreshold = 0.8
-
-// shouldChargeFailure decides whether a message that came back with no
-// usable body should be persisted as body_failed=1. Returns false when the
-// signals suggest the failure was a transient truncation, in which case
-// the next sync may succeed — so we want to retry rather than permanently
-// skip the message.
-//
-// Decision table (all comparisons in bytes):
-//
-//	reportedSize == 0          → charge   (no signal to defer on; treat as definitive)
-//	received    >= maxMsgSize  → charge   (Postilaatikko's own cap, not server truncation; next fetch hits same wall)
-//	received    <  reported*T  → DON'T    (clear shortfall; likely server-side truncation)
-//	otherwise                  → charge   (received is close enough to expected; the empty body is real)
-//
-// Kept as a pure function (no Engine receiver) so it can be unit-tested
-// against synthetic inputs without standing up a full sync engine.
-func shouldChargeFailure(receivedBytes, reportedSize int64) bool {
-	if reportedSize <= 0 {
-		return true
-	}
-	if receivedBytes >= maxMessageSize {
-		return true
-	}
-	threshold := int64(float64(reportedSize) * bodyTruncationThreshold)
-	return receivedBytes >= threshold
 }
 
 // FetchRawMessage fetches the raw RFC822 content of a message from the IMAP server.
@@ -488,6 +451,9 @@ func (e *Engine) fetchRawMessage(ctx context.Context, accountID, folderID string
 
 	if len(rawBytes) == 0 {
 		return nil, fmt.Errorf("message body not found: UID %d", uid)
+	}
+	if len(rawBytes) > maxMessageSize {
+		return nil, fmt.Errorf("the message is larger than %d MB", maxMessageSize>>20)
 	}
 
 	return rawBytes, nil

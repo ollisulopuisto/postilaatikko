@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Contacts synced from Google, Microsoft or a CardDAV server stay when a full sync cannot be stored. The address book was emptied first, and stayed empty if writing failed.
+- A full contact sync no longer forgets how often you have written to someone, so the address suggestions keep their order.
 - A mail marked for encryption or a signature goes out with it or not at all. If the key or certificate was missing or had expired, the mail was sent without the protection, and nothing said so. A key that belongs to one sender address only was treated as missing too; it is now used. This concerns mail that this computer sends itself; with a remote helper, such mail was already refused.
 - Messages that were in English in every language are now in Finnish too: undoing, searching the mail server, saving a search as a folder, and the settings for Google and Microsoft credentials.
 - The calendar and the contacts call the app Postilaatikko in every language. They still used the name of the app it is based on.
@@ -16,9 +18,13 @@
 - Undo works the same way everywhere. After snoozing, Later or "back to inbox" it says when it is done, and the mail comes back to the list at once. Pressing Undo twice, or in the notification and in the undo history at once, no longer gives a false "Undo failed".
 - A separate mail window tells when mail is marked as spam, with an Undo button, and offers Undo only when there is something to undo.
 - Pressing Send on a draft that is already being sent, may already have gone, or is scheduled says so in your language.
+- A signature that you removed no longer comes back when the draft is opened again, after Undo Send, or in a window of its own. A draft written in the Markdown editor gets no second signature when it is opened in the other one.
 - Without the background service: when a mail was sent but its copy could not be saved in Sent, the app says so and keeps the draft. Before, the draft was deleted and nothing was said.
 - Every mail now goes out through the main window, after the time to undo. An older way to send, which nothing used, is removed, and separate mail windows can no longer ask for it.
 - 34 internal functions that nothing used can no longer be called from the app's window, among them older ways to move, snooze and mark mail as spam.
+- About 80 more functions that nothing reached are removed from the code, among them an older download of mail text in the background. Nothing changes in use.
+- A mail stays in the list when the connection breaks while it is being opened, on accounts that use IMAP. It could vanish from the list, or be kept cut short, and a search result from the server could be saved without its text. The app now tries once more over a new connection, and otherwise the mail loads the next time you open it.
+- A mail larger than 50 MB is no longer copied or moved to another account cut short. The app refuses, and the original stays.
 
 ## Postilaatikko 2026.12.26.1
 

@@ -3,8 +3,6 @@ package message
 import (
 	"database/sql"
 	"fmt"
-	"strings"
-	"time"
 
 	"github.com/ollisulopuisto/postilaatikko/internal/email/reactions"
 	"github.com/ollisulopuisto/postilaatikko/internal/logging"
@@ -57,57 +55,6 @@ func (s *Store) UpdateInboxCategory(messageID, category string) error {
 		return fmt.Errorf("failed to update inbox category: %w", err)
 	}
 	return nil
-}
-
-// GetMessagesWithoutBody returns message IDs that don't have their body fetched yet
-// GetMessagesWithoutBody returns message IDs that don't have their body fetched yet,
-// or have body_fetched=1 but empty body content (self-healing for failed parses).
-// If sinceDate is not zero, only returns messages dated on or after that date.
-func (s *Store) GetMessagesWithoutBody(folderID string, limit int, sinceDate time.Time) ([]string, error) {
-	var query string
-	var rows *sql.Rows
-	var err error
-
-	// Include messages where body_fetched=0 OR body was fetched but is empty (needs re-fetch)
-	// Exclude encrypted messages which intentionally have empty body (decrypted on-view)
-	if sinceDate.IsZero() {
-		query = `
-			SELECT id FROM messages
-			WHERE folder_id = ? AND (
-				body_fetched = 0 OR
-				(body_fetched = 1 AND smime_encrypted = 0 AND pgp_encrypted = 0 AND (body_text IS NULL OR body_text = '') AND (body_html IS NULL OR body_html = ''))
-			) AND body_failed = 0
-			ORDER BY date DESC
-			LIMIT ?
-		`
-		rows, err = s.db.Query(query, folderID, limit)
-	} else {
-		query = `
-			SELECT id FROM messages
-			WHERE folder_id = ? AND (
-				body_fetched = 0 OR
-				(body_fetched = 1 AND smime_encrypted = 0 AND pgp_encrypted = 0 AND (body_text IS NULL OR body_text = '') AND (body_html IS NULL OR body_html = ''))
-			) AND body_failed = 0 AND (date >= ? OR date < '1970-01-01')
-			ORDER BY date DESC
-			LIMIT ?
-		`
-		rows, err = s.db.Query(query, folderID, sinceDate, limit)
-	}
-
-	if err != nil {
-		return nil, fmt.Errorf("failed to query messages without body: %w", err)
-	}
-	defer rows.Close()
-
-	var ids []string
-	for rows.Next() {
-		var id string
-		if err := rows.Scan(&id); err != nil {
-			return nil, fmt.Errorf("failed to scan message id: %w", err)
-		}
-		ids = append(ids, id)
-	}
-	return ids, nil
 }
 
 // BodyUpdate holds body content for batch updates
@@ -241,36 +188,4 @@ func (s *Store) ClearBodiesForFolder(folderID string) (int64, error) {
 	affected, _ := result.RowsAffected()
 	s.log.Info().Str("folderID", folderID).Int64("affected", affected).Msg("Cleared bodies for folder")
 	return affected, nil
-}
-
-// MarkBodyFailed flags messages whose body fetch+parse produced no usable content
-// so they are excluded from future body-fetch queries (GetMessagesWithoutBody and
-// friends). Idempotent: re-flagging an already-flagged row is a no-op. The flag
-// survives across sessions; clear it via a one-off migration if a future parser
-// improvement should retry these messages.
-//
-// Without this persistent flag, an unparseable message stays empty in the local
-// DB, GetMessagesWithoutBody picks it up next sync, IMAP FETCH runs again, parse
-// fails again — forever. See migration v39.
-func (s *Store) MarkBodyFailed(messageIDs []string) error {
-	if len(messageIDs) == 0 {
-		return nil
-	}
-
-	placeholders := make([]string, len(messageIDs))
-	args := make([]interface{}, len(messageIDs))
-	for i, id := range messageIDs {
-		placeholders[i] = "?"
-		args[i] = id
-	}
-
-	query := fmt.Sprintf(
-		"UPDATE messages SET body_failed = 1 WHERE id IN (%s)",
-		strings.Join(placeholders, ", "),
-	)
-
-	if _, err := s.db.Exec(query, args...); err != nil {
-		return fmt.Errorf("failed to mark messages body-failed: %w", err)
-	}
-	return nil
 }

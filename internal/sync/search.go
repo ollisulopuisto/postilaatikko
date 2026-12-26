@@ -429,7 +429,9 @@ func (e *Engine) FetchServerMessage(ctx context.Context, accountID, folderID str
 
 	msg := fetchCmd.Next()
 	if msg == nil {
-		fetchCmd.Close()
+		if err := fetchCmd.Close(); err != nil {
+			return nil, fmt.Errorf("the download did not complete: %w", err)
+		}
 		return nil, fmt.Errorf("message not found on server: UID %d", uid)
 	}
 
@@ -458,18 +460,22 @@ func (e *Engine) FetchServerMessage(ctx context.Context, accountID, folderID str
 				lr := io.LimitReader(data.Literal, maxMessageSize)
 				rawBytes, err = io.ReadAll(lr)
 				if err != nil {
-					e.log.Warn().Err(err).Uint32("uid", uint32(fetchedUID)).Msg("Failed to read body literal")
+					fetchCmd.Close()
+					return nil, fmt.Errorf("the message broke off after %d bytes: %w", len(rawBytes), err)
 				}
 			}
 		}
 	}
 
 	if err := fetchCmd.Close(); err != nil {
-		e.log.Warn().Err(err).Msg("Fetch close error for server message")
+		return nil, fmt.Errorf("the download did not complete: %w", err)
 	}
 
 	if fetchedUID == 0 {
 		return nil, fmt.Errorf("received message without UID")
+	}
+	if len(rawBytes) == 0 {
+		return nil, fmt.Errorf("the server sent an empty message")
 	}
 
 	// Build and save message

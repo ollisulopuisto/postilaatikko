@@ -6,7 +6,7 @@ import { loadSource } from './fixtures/loadSource.mjs'
 // Enough of a browser to read the words of these short texts.
 globalThis.DOMParser ??= class { parseFromString(html) { return { body: { textContent: html.split('<').map(part => part.slice(part.indexOf('>') + 1)).join(''), querySelectorAll: () => [] } } } }
 
-const { htmlSignatureIsUntouched, insertSignatureIntoContent, removeSignatureFromContent } = await loadSource('components/composer/composerSignature.ts')
+const { hasSignatureMarker, htmlSignatureIsUntouched, insertSignatureIntoContent, isSignatureSettled, markUnsigned, removeSignatureFromContent, withoutUnsignedMark } = await loadSource('components/composer/composerSignature.ts')
 
 const SIGNATURE = '<p>\u200B\u200B\u200BRegards</p>'
 const quotes = {
@@ -47,4 +47,23 @@ test('without a quote, or below it, the signature goes last', () => {
   assert.equal(insertSignatureIntoContent('<p></p>', SIGNATURE, 'new'), `<p></p><p></p>${SIGNATURE}`)
   assert.equal(insertSignatureIntoContent('<p>Hi</p>', SIGNATURE, 'new'), `<p>Hi</p><p></p>${SIGNATURE}`)
   assert.equal(insertSignatureIntoContent(`<p>Hi</p>${quotes.reply}`, SIGNATURE, 'reply', 'below'), `<p>Hi</p>${quotes.reply}<p></p>${SIGNATURE}`)
+})
+
+test('a saved draft can say that its writer wants no signature, and opens as it was written', () => {
+  const visible = text => text.replace(/[\u200B\u200C]/g, '')
+  for (const [html, text] of [
+    ['<p style="margin:0">Hi</p><p>there</p>', 'Hi\n\nthere'],
+    ['<ul><li><p>one</p></li></ul>', '- one'],
+    ['<pre><code>x</code></pre>', '```\nx\n```'],
+    ['', ''],
+  ]) {
+    assert.equal(isSignatureSettled({ html_body: html, text_body: text }), false)
+    const draft = { html_body: html, text_body: text }
+    markUnsigned(draft)
+    // Either editor can open the draft, so both texts say it.
+    assert.ok(isSignatureSettled({ html_body: draft.html_body }) && isSignatureSettled({ text_body: draft.text_body }))
+    assert.deepEqual([visible(draft.html_body), visible(draft.text_body)], [html, text])
+    assert.ok(!hasSignatureMarker(draft.html_body + draft.text_body), 'not taken for a signature')
+    assert.deepEqual([withoutUnsignedMark(draft.html_body), withoutUnsignedMark(draft.text_body)], [html, text])
+  }
 })
