@@ -124,6 +124,7 @@ func (r *SyncRuntime) newMessageHandler(route func(*message.Message)) func(accou
 			route(msg)
 		}
 		r.publishChange(v1.EventMailboxChanged, accountID, folderID)
+		r.queueTextAhead(msg)
 	}
 }
 

@@ -19,9 +19,8 @@ const maxKeptSplits = 200
 // remoteReader keeps what a desktop without a mail store needs to open a mail
 // in one helper trip. The zero value is ready to use.
 type remoteReader struct {
-	mu goSync.Mutex
-	// folderAccount says whose folder it is. A folder never changes account.
-	folderAccount map[string]string
+	mu      goSync.Mutex
+	folders map[string]folder.Folder // as last listed by the helper
 	// splits holds the split of each text that came with a thread, until the
 	// reader asks for it. Reading the text again replaces or drops it, so a
 	// split never outlives the text it was made from.
@@ -31,20 +30,21 @@ type remoteReader struct {
 func (r *remoteReader) rememberFolders(folders []*folder.Folder) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if r.folderAccount == nil {
-		r.folderAccount = make(map[string]string)
+	if r.folders == nil {
+		r.folders = make(map[string]folder.Folder)
 	}
 	for _, item := range folders {
 		if item != nil {
-			r.folderAccount[item.ID] = item.AccountID
+			r.folders[item.ID] = *item
 		}
 	}
 }
 
-func (r *remoteReader) accountOf(folderID string) string {
+// folder returns a folder as last listed; one never seen is empty.
+func (r *remoteReader) folder(folderID string) folder.Folder {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	return r.folderAccount[folderID]
+	return r.folders[folderID]
 }
 
 func (r *remoteReader) keepSplit(ref views.MessageRef, result *replycontent.Result) {
@@ -76,7 +76,7 @@ func (r *remoteReader) takeSplit(accountID, messageID string) *replycontent.Resu
 // does not ask first whether the helper is there: the read itself says so.
 func (a *App) remoteConversation(threadID, folderID string) (*message.Conversation, error) {
 	ctx := a.helperCommandContext()
-	accountID := a.remoteReader.accountOf(folderID)
+	accountID := a.remoteReader.folder(folderID).AccountID
 	if accountID == "" {
 		selected, err := a.resolveThreadFolder(folderID)
 		if err != nil {

@@ -34,21 +34,34 @@ func (s *Service) FetchMessageBody(ctx context.Context, accountID, messageID str
 	if s == nil || s.messageStore == nil {
 		return nil, errors.New("message service is not ready")
 	}
-	msg, err := s.messageStore.Get(messageID)
-	if err != nil {
-		return nil, err
-	}
-	if msg == nil || accountID != "" && msg.AccountID != accountID {
-		return nil, errors.New("message not found in account")
-	}
-	if msg.BodyFetched {
-		return msg, nil
-	}
-	if s.syncEngine == nil {
-		return nil, errors.New("mail sync service is not ready")
-	}
 	if ctx == nil {
 		ctx = context.Background()
+	}
+	var msg *message.Message
+	for {
+		var err error
+		if msg, err = s.messageStore.Get(messageID); err != nil {
+			return nil, err
+		}
+		if msg == nil || accountID != "" && msg.AccountID != accountID {
+			return nil, errors.New("message not found in account")
+		}
+		if msg.BodyFetched {
+			return msg, nil
+		}
+		if s.syncEngine == nil {
+			return nil, errors.New("mail sync service is not ready")
+		}
+		underWay, done := s.startBodyDownload(messageID)
+		if underWay == nil {
+			defer done()
+			break
+		}
+		select { // then look again: that download may have failed
+		case <-underWay:
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
 	}
 	updated, err := s.syncEngine.FetchMessageBody(ctx, msg.AccountID, messageID)
 	if err != nil {
@@ -58,6 +71,27 @@ func (s *Service) FetchMessageBody(ctx context.Context, accountID, messageID str
 		return nil, errors.New("provider returned a message outside the requested account")
 	}
 	return updated, nil
+}
+
+// startBodyDownload claims the download of a message's text. If one is under
+// way, it returns that one's end instead.
+func (s *Service) startBodyDownload(messageID string) (underWay <-chan struct{}, done func()) {
+	s.bodyMu.Lock()
+	defer s.bodyMu.Unlock()
+	if ended, ok := s.bodyDownloads[messageID]; ok {
+		return ended, nil
+	}
+	if s.bodyDownloads == nil {
+		s.bodyDownloads = make(map[string]chan struct{})
+	}
+	ended := make(chan struct{})
+	s.bodyDownloads[messageID] = ended
+	return nil, func() {
+		s.bodyMu.Lock()
+		defer s.bodyMu.Unlock()
+		delete(s.bodyDownloads, messageID)
+		close(ended)
+	}
 }
 
 // GetReplyContent extracts reply text from stored content, optionally fetching

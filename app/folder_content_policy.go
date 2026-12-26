@@ -37,27 +37,12 @@ type FolderContentPolicy struct {
 // default for a folder. Inbox, Starred and pinned folders prefetch new message
 // bodies; other folders keep header-only sync behavior.
 func (a *App) GetFolderContentPolicy(accountID, folderID string) (*FolderContentPolicy, error) {
-	if a.mailboxService != nil && a.mailboxService.isRemote() {
-		catalog, err := a.GetFolders(accountID)
-		if err != nil {
-			return nil, err
-		}
-		for _, f := range catalog {
-			if f.ID == folderID && f.Hidden {
-				return &FolderContentPolicy{AccountID: accountID, FolderID: folderID, Source: "hidden"}, nil
-			}
-		}
-	}
-
 	if a.contentPolicyStore == nil {
 		return nil, fmt.Errorf("folder content policy store is not initialized")
 	}
-	f, err := a.folderStore.Get(folderID)
+	f, err := a.policyFolder(accountID, folderID)
 	if err != nil {
 		return nil, err
-	}
-	if f == nil || f.AccountID != accountID {
-		return nil, fmt.Errorf("folder does not belong to account")
 	}
 	policy := &FolderContentPolicy{AccountID: accountID, FolderID: folderID}
 	if f.Hidden {
@@ -99,6 +84,37 @@ func (a *App) GetFolderContentPolicy(accountID, folderID string) (*FolderContent
 	return policy, nil
 }
 
+// policyFolder finds the folder a setting is for. With a helper on another
+// computer there is no folder store here, only what the helper last listed.
+func (a *App) policyFolder(accountID, folderID string) (*folder.Folder, error) {
+	var f *folder.Folder
+	if a.mailIsRemote() {
+		known := a.remoteReader.folder(folderID)
+		if known.ID == "" {
+			if _, err := a.GetFolders(accountID); err != nil {
+				return nil, err
+			}
+			known = a.remoteReader.folder(folderID)
+		}
+		f = &known
+	} else {
+		var err error
+		if f, err = a.folderStore.Get(folderID); err != nil {
+			return nil, err
+		}
+	}
+	if f == nil || f.ID == "" || f.AccountID != accountID {
+		return nil, fmt.Errorf("folder does not belong to account")
+	}
+	return f, nil
+}
+
+// mailIsRemote is true when the mail is with a helper on another computer, and
+// this one has neither a mail store nor a sync engine.
+func (a *App) mailIsRemote() bool {
+	return a.mailboxService != nil && a.mailboxService.isRemote()
+}
+
 // SetFolderContentPolicy stores an explicit choice. mode must be "enabled",
 // "disabled", or "inherit". Choosing "inherit" restores the current default.
 // Enabling a folder only affects new messages; it does not backfill history.
@@ -107,12 +123,9 @@ func (a *App) SetFolderContentPolicy(accountID, folderID, mode string) error {
 	if mode != "enabled" && mode != "disabled" && mode != "inherit" {
 		return fmt.Errorf("folder content policy must be enabled, disabled, or inherit")
 	}
-	f, err := a.folderStore.Get(folderID)
+	_, err := a.policyFolder(accountID, folderID)
 	if err != nil {
 		return err
-	}
-	if f == nil || f.AccountID != accountID {
-		return fmt.Errorf("folder does not belong to account")
 	}
 	if mode == "inherit" {
 		err = a.contentPolicyStore.Reset(accountID, folderID)
@@ -220,7 +233,7 @@ func (a *App) enqueueUnifiedInboxConversationPrefetch(conversations []*message.C
 }
 
 func (a *App) enqueueFolderBodyPrefetchBatch(accountID, folderID string, messageIDs []string, prioritize bool) {
-	if len(messageIDs) == 0 || a.syncEngine == nil || a.ctx == nil {
+	if len(messageIDs) == 0 || a.syncEngine == nil && !a.mailIsRemote() || a.ctx == nil {
 		return
 	}
 	policy, err := a.GetFolderContentPolicy(accountID, folderID)
@@ -313,7 +326,12 @@ func (a *App) runFolderBodyPrefetch(key string, queue *folderBodyPrefetchQueue) 
 			return
 		}
 		policy, err := a.GetFolderContentPolicy(queue.accountID, queue.folderID)
-		if err == nil && policy.BodyPrefetch && queue.ctx.Err() == nil {
+		if err == nil && policy.BodyPrefetch && queue.ctx.Err() == nil && a.mailIsRemote() {
+			// The helper knows whether it has the text, and answers at once if so.
+			if fetchErr := a.mailboxService.fetchMessageBody(queue.ctx, queue.accountID, messageID); fetchErr != nil && queue.ctx.Err() == nil {
+				log.Warn().Err(fetchErr).Str("folder", queue.folderID).Msg("The helper could not download a text ahead; it is downloaded when the message is opened")
+			}
+		} else if err == nil && policy.BodyPrefetch && queue.ctx.Err() == nil {
 			needsFetch, getErr := a.messageStore.NeedsBodyFetch(queue.accountID, messageID)
 			if getErr != nil {
 				log.Warn().Err(getErr).Str("folder", queue.folderID).Msg("Could not check cached message body")
