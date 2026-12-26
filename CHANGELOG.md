@@ -4,7 +4,7 @@
 
 - When the mail is on another computer, searching inside a folder of a Gmail account works. Such a search asks Gmail, and it never ended. "Search on the server" works there for the other accounts too. The service on the other computer needs this version. When no account's inbox could be searched, the app says so; it used to say that nothing was found.
 - With a background service: new mail in the inbox opens at once. The service downloads its text when the mail arrives, up to 5 MB. It used to wait until you opened it.
-- When the mail is on another computer, Refresh gets new mail from the mail server at once. It showed again what the other computer already had, and new mail waited for the next regular sync. The service on the other computer needs this version too.
+- When the mail is on another computer, Refresh gets new mail from the mail server at once, every time you press it. It showed again what the other computer already had, and new mail waited for the next regular sync. The service on the other computer needs this version too.
 - When the mail is on another computer, pointing at a mail in the list has its text fetched before you click. This worked only with the mail on the same computer. The folder menu's choice of whether to download texts ahead now works there too; it did nothing before.
 - When the mail is on another computer, Undo, Redo and the earlier versions of a draft work while you write. They did nothing there, and a reopened draft could be left without its sender. The versions are kept on the computer you write on.
 - When the mail is on another computer, you can sign in to an account again, or add a Google or Microsoft account, from the app. It never got as far as the browser.
