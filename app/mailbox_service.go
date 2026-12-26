@@ -608,6 +608,14 @@ func (c *mailboxServiceConnector) syncMail(ctx context.Context, accountID string
 	return client.WithTimeout(mailboxMutationTimeout).SyncMail(ctx, accountID)
 }
 
+func (c *mailboxServiceConnector) refetchFolder(ctx context.Context, accountID, folderID string) error {
+	client, err := c.getClient()
+	if err != nil {
+		return err
+	}
+	return client.WithTimeout(mailboxMutationTimeout).RefetchFolder(ctx, accountID, folderID)
+}
+
 func (c *mailboxServiceConnector) deleteForGood(ctx context.Context, req v1.DeleteMessagesRequest) error {
 	client, err := c.getClient()
 	if err != nil {

@@ -129,6 +129,7 @@ var classifiedRoutes = []routeClassification{
 	post("POST /v1/accounts/shared-mailboxes", false),
 	// Folder mutations and visibility.
 	post("/v1/folders/sync", false),
+	post("/v1/folders/refetch", false),
 	post("/v1/folders/subscription", false),
 	post("/v1/folders/subscriptions", false),
 	post("/v1/folders/visibility", false),

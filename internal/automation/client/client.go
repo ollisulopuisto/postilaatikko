@@ -484,6 +484,13 @@ func (c *Client) SyncMail(ctx context.Context, accountID string) error {
 	return err
 }
 
+// RefetchFolder has the helper drop what it downloaded of a folder's mail and
+// sync the account.
+func (c *Client) RefetchFolder(ctx context.Context, accountID, folderID string) error {
+	_, err := c.doRequest(ctx, http.MethodPost, "/v1/folders/refetch", v1.FolderRefetchRequest{AccountID: accountID, FolderID: folderID}, "")
+	return err
+}
+
 // SearchMailServer has the helper search a folder on its mail server.
 func (c *Client) SearchMailServer(ctx context.Context, req v1.ServerSearchRequest) (*sync.IMAPSearchResponse, error) {
 	data, err := c.doRequest(ctx, http.MethodPost, "/v1/messages/server-search", req, "")

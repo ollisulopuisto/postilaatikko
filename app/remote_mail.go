@@ -1,6 +1,7 @@
 package app
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"runtime/debug"
@@ -29,6 +30,10 @@ func (a *App) requireLocalMail() error {
 // syncMailThroughHelper has the helper get an account's new mail now, and waits
 // for it. The helper tells the windows itself which folders changed.
 func (a *App) syncMailThroughHelper(accountID string) error {
+	return a.askHelperToSync(func(ctx context.Context) error { return a.mailboxService.syncMail(ctx, accountID) })
+}
+
+func (a *App) askHelperToSync(ask func(context.Context) error) error {
 	ctx := a.helperCommandContext()
 	status := a.mailboxService.status(ctx)
 	if !status.Connected {
@@ -37,7 +42,7 @@ func (a *App) syncMailThroughHelper(accountID string) error {
 	if !status.WriteAuthorized {
 		return errDesktopMailboxWriteAuthorizationRequired
 	}
-	return a.mailboxService.syncMail(ctx, accountID)
+	return ask(ctx)
 }
 
 // syncAllMailThroughHelper does the same for every account in use, for a view

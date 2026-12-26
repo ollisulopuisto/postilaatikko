@@ -158,7 +158,7 @@ func TestAttachmentRepairRacesAndForceSyncDoNotLoseParts(t *testing.T) {
 	if err := store.DeleteByMessage("mail"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.DeleteAttachmentsForFolder("fld-1"); err != nil {
+	if err := ms.ForgetTexts("fld-1"); err != nil {
 		t.Fatal(err)
 	}
 	got, err := store.GetByMessage("mail")
