@@ -101,6 +101,9 @@ func (g *memoryGmail) add(raw []byte, thread string, labels ...string) *gmailMai
 		thread = id
 	}
 	m := &gmailMail{id: id, thread: thread, raw: raw, labels: slices.Clone(labels), received: time.Now()}
+	if n := len(g.mail); n > 0 && !m.received.After(g.mail[n-1].received.Add(time.Millisecond)) {
+		m.received = g.mail[n-1].received.Add(time.Millisecond) // Gmail tells the time in milliseconds
+	}
 	g.mail = append(g.mail, m)
 	g.changed("messagesAdded", m)
 	return m
@@ -432,7 +435,13 @@ func (g *memoryGmail) append(box, raw string) {
 	if label := gmailPlaces[box][0]; label != "" {
 		labels = append(labels, label)
 	}
-	g.add([]byte(raw), "", labels...)
+	thread, incoming := "", &gmailMail{raw: []byte(raw)}
+	for _, m := range g.mail {
+		if answers := incoming.header("In-Reply-To"); answers != "" && answers == m.header("Message-ID") {
+			thread = m.thread
+		}
+	}
+	g.add([]byte(raw), thread, labels...)
 }
 
 // holds is what Gmail's own page shows in a mailbox, with * for unread and !

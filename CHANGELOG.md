@@ -5,6 +5,7 @@
 - When the mail is on another computer, searching inside a folder of a Gmail account works. Such a search asks Gmail, and it never ended. "Search on the server" works there for the other accounts too. The service on the other computer needs this version. When no account's inbox could be searched, the app says so; it used to say that nothing was found.
 - With a background service: new mail in the inbox opens at once. The service downloads its text when the mail arrives, up to 5 MB. It used to wait until you opened it.
 - When the mail is on another computer, Refresh gets new mail from the mail server at once, every time you press it. It showed again what the other computer already had, and new mail waited for the next regular sync. The service on the other computer needs this version too.
+- When the mail is on another computer, a mail you delete from a conversation goes from the open conversation too. It stayed there until now.
 - In Gmail, mail in the trash or spam no longer shows in the lists of its other labels, as in Gmail itself. Taken out again, it is back in all of them.
 - Every sync of a Gmail account is some seconds shorter in a large mailbox, and Done or Delete no longer waits for that part.
 - Programs that read a folder's mail through the service get all mail of a Gmail label too.
