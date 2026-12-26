@@ -207,6 +207,102 @@ func TestRemotePendingDefinitiveRejectionReleasesDraft(t *testing.T) {
 	}
 }
 
+// Pressing Send on a draft that already waits, may have gone, or is scheduled:
+// the app says so with a text of its own, in the user's language.
+func TestSecondSendOfADraftNamesItsText(t *testing.T) {
+	texts := pendingSendTexts(t, "error")
+	known := func(t *testing.T, err error, want string) {
+		t.Helper()
+		if err == nil || err.Error() != want {
+			t.Fatalf("said %v, want %s", err, want)
+		}
+		for language, errors := range texts {
+			if errors[strings.TrimPrefix(want, "pendingSend.error.")] == "" {
+				t.Errorf("%s: no text for %s", language, want)
+			}
+		}
+	}
+	msg, err := json.Marshal(smtp.ComposeMessage{From: smtp.Address{Address: "a@example.test"}, To: []smtp.Address{{Address: "b@example.test"}}, TextBody: "text"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct{ name, state, want string }{
+		{"waiting", "pending", "pendingSend.error.queued"},
+		{"uncertain", pendingremote.StateUnknown, "pendingSend.error.uncertain"},
+	} {
+		t.Run("with the helper, "+c.name, func(t *testing.T) {
+			db, err := database.Open(filepath.Join(t.TempDir(), "device.db"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer db.Close()
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				if r.URL.Path == "/v1/drafts/d" {
+					_ = json.NewEncoder(w).Encode(v1.Response[v1.DraftDocument]{Data: v1.DraftDocument{ID: "d", AccountID: "a", Revision: "1"}})
+					return
+				}
+				http.Error(w, "unavailable", http.StatusBadGateway)
+			}))
+			defer server.Close()
+			a := &App{ctx: context.Background(), deviceDB: db, remoteServiceMode: true, remoteServiceEndpoint: server.URL, paths: &platform.Paths{Data: t.TempDir()}, runtimeEventEmitter: func(string, ...interface{}) {}, mailboxService: &mailboxServiceConnector{statusFunc: func(context.Context) MailboxServiceStatus {
+				return MailboxServiceStatus{Connected: true, Capabilities: []string{"mail.read", "mail.body.fetch", "mail.send", "draft.read", "draft.write"}}
+			}, client: automationclient.New(automationclient.Config{Endpoint: server.URL, Token: "test"})}}
+			id, err := a.QueuePendingSend("a", "d", string(msg))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if c.state == pendingremote.StateUnknown {
+				store, err := a.remotePendingStore()
+				if err != nil {
+					t.Fatal(err)
+				}
+				if _, err := store.Claim(id); err != nil {
+					t.Fatal(err)
+				}
+				if err := store.Finish(id, c.state); err != nil {
+					t.Fatal(err)
+				}
+			}
+			_, err = a.QueuePendingSend("a", "d", string(msg))
+			known(t, err, c.want)
+		})
+	}
+	t.Run("on this computer, waiting", func(t *testing.T) {
+		_, db := contactOAuthFixture(t)
+		if _, err := db.Exec(`INSERT INTO pending_sends (id, account_id, draft_id, payload, dispatch_at, state, created_at) VALUES ('one','mail','d','{}','2026-01-01T00:00:00Z','pending','2026-01-01T00:00:00Z')`); err != nil {
+			t.Fatal(err)
+		}
+		_, err := (&App{ctx: context.Background(), db: db}).QueuePendingSend("mail", "d", string(msg))
+		known(t, err, "pendingSend.error.queued")
+	})
+	t.Run("scheduled", func(t *testing.T) {
+		data := t.TempDir()
+		store, err := clientStore(data)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := store.Close(); err != nil {
+			t.Fatal(err)
+		}
+		files, err := filepath.Glob(filepath.Join(data, "send-later-client", "*.db"))
+		if err != nil || len(files) != 1 {
+			t.Fatalf("the store is in %v (%v)", files, err)
+		}
+		db, err := database.Open(files[0])
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := db.Exec(`INSERT INTO requests(id, account_id, draft_id, revision, endpoint, helper_key, request, due_at, state, updated_at) VALUES ('one','a','d',1,'','',x'00',0,'queued',0)`); err != nil {
+			t.Fatal(err)
+		}
+		if err := db.Close(); err != nil {
+			t.Fatal(err)
+		}
+		known(t, guardScheduledDraft(context.Background(), data, "a", "d"), "pendingSend.error.scheduled")
+	})
+}
+
 // When the helper finds out what became of an uncertain send, the draft is free
 // again and the person is told which it was.
 func TestSettledUncertainSendFreesTheDraftAndSaysSo(t *testing.T) {

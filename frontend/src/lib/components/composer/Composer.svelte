@@ -57,6 +57,7 @@
   import * as AlertDialog from '$lib/components/ui/alert-dialog'
   import { ThreeOptionDialog } from '$lib/components/ui/confirm-dialog'
   import { addToast } from '$lib/stores/toast'
+  import { sendErrorMessage } from '$lib/sendErrorMessage'
   import { getComposerFormat, getDarkComposerBody } from '$lib/stores/settings.svelte'
   import { getIsDarkActive } from '$lib/stores/theme.svelte'
   import { withShortcut, ariaKeyshortcuts, formatShortcut } from '$lib/keyboard/format'
@@ -1107,7 +1108,7 @@
         type: 'error',
         // The cause belongs in the toast: a generic "send failed" hides
         // helper rejections and connection errors from remote-mode users.
-        message: String(err ?? '') || $_('composer.failedToSend'),
+        message: sendErrorMessage(err ?? '', $_) || $_('composer.failedToSend'),
       })
     } finally {
       sending = false

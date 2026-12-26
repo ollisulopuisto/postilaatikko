@@ -5,7 +5,9 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createServer } from 'vite'
 import { fileURLToPath } from 'node:url'
+import { readFileSync } from 'node:fs'
 
+const en = JSON.parse(readFileSync(new URL('../src/lib/i18n/locales/en.json', import.meta.url), 'utf8'))
 const browserModule = process.env.POSTI_PLAYWRIGHT_PATH
 const M = '\u200B\u200B\u200B'
 const PIXEL = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
@@ -144,6 +146,15 @@ test('the composer keeps what is written, attached and marked', { skip: !browser
       await button(page, 'Send').click()
       await page.waitForFunction(() => window.done.length > 0)
       assert.deepEqual((await of(page, 'queuePendingSend')).map(c => c[1]), ['d1', 'd1'], 'the same draft')
+    })
+
+    await check('a draft that is already waiting to be sent is refused in words', async open => {
+      const page = await open({ props: { initialMessage: newTo() } })
+      await page.evaluate(() => window.be.fail('queuePendingSend', 'pendingSend.error.queued'))
+      await button(page, 'Send').click()
+      await page.waitForFunction(() => window.toasts.length > 0)
+      assert.deepEqual(await page.evaluate(() => window.toasts.map(x => x.message)), [en.pendingSend.error.queued])
+      assert.deepEqual(await done(page), [])
     })
 
     await check('a draft that cannot be saved stops the sending and says why', async open => {

@@ -81,30 +81,42 @@ func TestSentCopyIsFiledThroughGmailsAPI(t *testing.T) {
 	}
 }
 
-// The main window shows these texts, so every one must exist in each language.
-func TestSendWarningsHaveTextsInEveryLanguage(t *testing.T) {
+// pendingSendTexts reads what the app says about sends, by language.
+func pendingSendTexts(t *testing.T, kind string) map[string]map[string]string {
+	t.Helper()
+	all := map[string]map[string]string{}
 	for _, language := range []string{"en", "fi"} {
 		data, err := os.ReadFile("../frontend/src/lib/i18n/locales/" + language + ".json")
 		if err != nil {
 			t.Fatal(err)
 		}
 		var texts struct {
-			PendingSend struct {
-				Warning map[string]string `json:"warning"`
-				Error   map[string]string `json:"error"`
-			} `json:"pendingSend"`
+			PendingSend map[string]json.RawMessage `json:"pendingSend"`
 		}
 		if err := json.Unmarshal(data, &texts); err != nil {
 			t.Fatal(err)
 		}
+		var ofKind map[string]string
+		if err := json.Unmarshal(texts.PendingSend[kind], &ofKind); err != nil {
+			t.Fatal(err)
+		}
+		all[language] = ofKind
+	}
+	return all
+}
+
+// The main window shows these texts, so every one must exist in each language.
+func TestSendWarningsHaveTextsInEveryLanguage(t *testing.T) {
+	for language, texts := range pendingSendTexts(t, "warning") {
 		for _, code := range []string{"sent_copy_failed", "sent_draft_cleanup_failed", "something new", "confirmed_sent", "not_in_sent"} {
-			key := strings.TrimPrefix(sendWarningText(code), "pendingSend.warning.")
-			if texts.PendingSend.Warning[key] == "" {
+			if key := strings.TrimPrefix(sendWarningText(code), "pendingSend.warning."); texts[key] == "" {
 				t.Errorf("%s: no text for %s (%s)", language, code, key)
 			}
 		}
+	}
+	for language, texts := range pendingSendTexts(t, "error") {
 		for _, key := range []string{sendErrorUncertain, sendErrorText("delivery_failed"), sendErrorText("delivery_not_accepted_retry_safe")} {
-			if texts.PendingSend.Error[strings.TrimPrefix(key, "pendingSend.error.")] == "" {
+			if texts[strings.TrimPrefix(key, "pendingSend.error.")] == "" {
 				t.Errorf("%s: no text for %s", language, key)
 			}
 		}

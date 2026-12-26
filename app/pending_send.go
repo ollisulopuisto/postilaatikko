@@ -33,6 +33,7 @@ import (
 	wailsRuntime "github.com/wailsapp/wails/v2/pkg/runtime"
 
 	"github.com/ollisulopuisto/postilaatikko/internal/ipc"
+	"github.com/ollisulopuisto/postilaatikko/internal/pendingremote"
 	"github.com/ollisulopuisto/postilaatikko/internal/platform"
 )
 
@@ -76,7 +77,7 @@ func (a *App) QueuePendingSend(accountID, draftID, payload string) (string, erro
 			return "", err
 		}
 		if n > 0 {
-			return "", fmt.Errorf("pending send: this draft is already queued to send")
+			return "", refusedSend(pendingremote.ErrDraftQueued)
 		}
 	}
 	if _, err := tx.Exec(
