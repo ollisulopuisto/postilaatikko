@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte'
-  import Composer from '$lib/components/composer/Composer.svelte'
+  import { composerPart } from '$lib/late/parts'
   // @ts-ignore - Wails-generated imports
   import { PrepareComposerReply } from '../../../../wailsjs/go/app/App'
   // @ts-ignore - Wails-generated types
@@ -24,7 +24,7 @@
 
   onMount(() => {
     let current = true
-    void PrepareComposerReply(accountId, messageId, mode).then((message: smtp.ComposeMessage | null) => {
+    void Promise.all([PrepareComposerReply(accountId, messageId, mode), composerPart.bring()]).then(([message]: [smtp.ComposeMessage | null, unknown]) => {
       if (current) initialMessage = message
     }).catch((error: unknown) => {
       console.error('Failed to prepare inline reply:', error)
@@ -37,7 +37,8 @@
 </script>
 
 <section class="mt-6 mx-auto h-[min(520px,65vh)] min-h-[360px] max-w-5xl overflow-hidden rounded-xl" aria-label={$_(mode === 'reply-all' ? 'shortcuts.action.replyAll' : 'shortcuts.action.reply')}>
-  {#if initialMessage}
+  {#if initialMessage && composerPart.current}
+    {@const Composer = composerPart.current}
     <Composer
       {accountId}
       {messageId}

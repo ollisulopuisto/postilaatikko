@@ -57,6 +57,9 @@ class AccountStore {
   // Sync errors keyed by accountId (shows "Sync error. Try again..." message)
   syncErrors = $state<Record<string, { folderId: string; error: string }>>({})
   private eventsInitialized = false
+  private markListed = () => {}
+  /** Resolves when the accounts are known, or could not be read. */
+  readonly listed = new Promise<void>(resolve => { this.markListed = resolve })
 
   /**
    * Initialize event listeners (called once)
@@ -256,6 +259,7 @@ class AccountStore {
         error: null,
         lastSync: null,
       }))
+      this.markListed()
 
       // Load folders for each account in parallel
       await Promise.all(
@@ -265,6 +269,7 @@ class AccountStore {
       this.error = err instanceof Error ? err.message : String(err)
       console.error('Failed to load accounts:', err)
     } finally {
+      this.markListed()
       this.loading = false
     }
   }

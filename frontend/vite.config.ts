@@ -2,6 +2,7 @@ import { defineConfig } from 'vite'
 import { svelte } from '@sveltejs/vite-plugin-svelte'
 import { rmSync } from 'fs'
 import path from 'path'
+import { lateFiles } from './scripts/late-files.mjs'
 
 // Extensions live outside frontend/ at the repo root (../extensions/<name>/frontend/...).
 // $extensions aliases the extensions dir so App.svelte and other host files
@@ -44,7 +45,7 @@ function testCacheDir(): string | undefined {
 // https://vitejs.dev/config/
 export default defineConfig({
   cacheDir: testCacheDir(),
-  plugins: [svelte()],
+  plugins: [svelte(), lateFiles()],
   resolve: {
     alias: {
       '$lib': path.resolve('./src/lib'),

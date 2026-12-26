@@ -107,6 +107,11 @@
   let showFolderPicker = $state(false)
   let folderPickerMode = $state<'move' | 'copy'>('move')
 
+  // Every row of the list has this menu, so its dialogs are made when one is
+  // first opened. They stay after that: what they started may still end in them.
+  let dialogsMade = $state(false)
+  $effect.pre(() => { if (showSnoozeDialog || showDeleteConfirm || showFolderPicker) dialogsMade = true })
+
   // Track dialog open/close to prevent background reloads from dismissing dialogs
   $effect(() => {
     if (showFolderPicker) {
@@ -645,6 +650,7 @@
   </ContextMenuContent>
 </ContextMenuPrimitive.Root>
 
+{#if dialogsMade}
 <SnoozeDialog bind:open={showSnoozeDialog} targets={snoozeTargets} onDone={(autoSelectNext) => onActionComplete?.(autoSelectNext)} />
 
 <!-- Permanent Delete Confirmation Dialog -->
@@ -667,6 +673,7 @@
   excludeFolderId={currentFolderId}
   onSelect={handleFolderSelected}
 />
+{/if}
 
 {#if showFilterDialog}
   <FilterDialog bind:open={showFilterDialog} messageId={replyTargetMessageId} {accountId} />

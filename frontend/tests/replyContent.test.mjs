@@ -24,7 +24,7 @@ async function load(relative, replacements) {
   return import(await dataUri(relative, replacements))
 }
 
-const { canExtract, buildBodyPlan, textPreview, initialTimelineTarget, timelineScrollTop } = await load(
+const { canExtract, buildBodyPlan, initialTimelineTarget, timelineScrollTop } = await load(
   '../src/lib/components/viewer/replyContent.ts',
 )
 const { restoreBlockedImages, hasBlockedRemoteImages } = await load('../src/lib/utils/blockedImages.ts')
@@ -96,33 +96,17 @@ test('a result that would show nothing falls back instead of showing a blank mes
   assert.deepEqual(blank, { mode: 'original', reason: 'fallback' })
 })
 
-test('previews of folded blocks are short plain text', () => {
-  assert.equal(textPreview('<div>On Mon, <b>Alice</b> &lt;a@example.org&gt; wrote:</div><p>Hi</p>', 'html', 200), 'On Mon, Alice <a@example.org> wrote: Hi')
-  assert.equal(
-    textPreview('<div>On Mon, Alice &lt;<a href="mailto:a@example.org">a@example.org</a>&gt; wrote:</div>', 'html', 200),
-    'On Mon, Alice <a@example.org> wrote:',
-  )
-  assert.equal(textPreview('> line one\n>\n> line two', 'text', 200), '> line one > > line two')
-  const long = textPreview('word '.repeat(100), 'text', 40)
-  assert.ok(long.length <= 40 && long.endsWith('…'), long)
-  assert.equal(textPreview('<style>p{}</style><script>evil()</script>x', 'html', 50), 'x')
-})
-
-test('a preview never contains markup, however the tags are broken up', () => {
-  const hostile = [
-    '<<iframe>iframe src=x onerror=1>hi',
-    '<scr<script>ipt>alert(1)</scr</script>ipt>text',
-    '<<b>script>alert(1)<</b>/script>after',
-    '<iframe src="javascript:alert(1)"',
-    '<img src=x onerror=alert(1)//',
-    'a < b and c > d',
-  ]
-  for (const html of hostile) {
-    const preview = textPreview(html, 'html', 200)
-    assert.doesNotMatch(preview, /<\/?(iframe|script|img|b)\b/i, `${html} -> ${preview}`)
-  }
-  assert.equal(textPreview('a < b and c > d', 'html', 200), 'a < b and c > d')
-  assert.equal(textPreview('<div>unterminated <b', 'html', 200), 'unterminated')
+// A plan only says what is shown and what is folded. It once also made a short
+// text of every part, which nothing showed; in WebKit that took 30 ms of each
+// newsletter, because it went back over all the text at every link.
+test('a plan does not go through the text of a long mail', t => {
+  const html = '<tr><td>Hei <b>Aino</b>, <a href="https://shop.example.test">katso</a> tarjous.</td></tr>'.repeat(1000)
+  let read = 0
+  const exec = RegExp.prototype.exec
+  t.mock.method(RegExp.prototype, 'exec', function (text) { read += String(text).length; return exec.call(this, text) })
+  const plan = buildBodyPlan(reply('extracted', [block('b1', 'authored', html, 'html'), block('b2', 'quoted', html, 'html')]))
+  assert.deepEqual(plan.blocks.map((b) => b.content === html), [true, true])
+  assert.ok(read < 4 * html.length, `${read} characters read for a mail of ${html.length}`)
 })
 
 test('the thread opens at the first unread message, else the newest', () => {
