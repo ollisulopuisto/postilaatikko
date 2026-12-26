@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { loadSource } from './fixtures/loadSource.mjs'
 
 // Enough of a browser to read the words of these short texts.
-globalThis.DOMParser ??= class { parseFromString(html) { return { body: { textContent: html.replace(/<[^>]*>/g, ''), querySelectorAll: () => [] } } } }
+globalThis.DOMParser ??= class { parseFromString(html) { return { body: { textContent: html.split('<').map(part => part.slice(part.indexOf('>') + 1)).join(''), querySelectorAll: () => [] } } } }
 
 const { htmlSignatureIsUntouched, insertSignatureIntoContent, removeSignatureFromContent } = await loadSource('components/composer/composerSignature.ts')
 
