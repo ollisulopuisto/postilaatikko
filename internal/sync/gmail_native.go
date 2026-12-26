@@ -14,6 +14,7 @@ import (
 	"mime"
 	"net/mail"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -290,13 +291,17 @@ func (e *Engine) syncGmailMessages(ctx context.Context, c *gmail.Client, f *fold
 	if err != nil {
 		return err
 	}
+	arrived, err := e.gmailArrivals(f, items)
+	if err != nil {
+		return err
+	}
 	saved, err := e.cacheGmailMetadata(f.AccountID, f.ID, items)
 	if err != nil {
 		return err
 	}
 	for index, item := range items {
 		if _, existed := prior[item.ID]; !existed && index < len(saved) {
-			e.announceNew(saved[index])
+			e.announceNew(saved[index], arrived[item.ID])
 		}
 	}
 	if label != "" {
@@ -642,10 +647,44 @@ func (e *Engine) cacheGmailChanges(ctx context.Context, accountID string, items 
 	saved, cacheErr := e.CacheGmailResults(ctx, accountID, items, preferred)
 	for i, m := range saved {
 		if item := items[i]; slices.Contains(added, item.ID) && !known[item.ID] && gmailIncoming(item.LabelIDs) {
-			e.announceNew(m)
+			e.announceNew(m, true)
 		}
 	}
 	return cacheErr
+}
+
+// gmailArrivals tells which of the messages in a folder's listing came since the
+// account's last sync. The others were in the mailbox before, and only had not
+// been stored, or not in this folder. The change log tells a message that came
+// or changed; an old one with a new label is told by when it was received. A
+// day is left for mail that Gmail listed late.
+func (e *Engine) gmailArrivals(f *folder.Folder, items []gmail.Message) (map[string]bool, error) {
+	cursor, _, _, err := e.folderStore.GmailSyncCursor(f.AccountID)
+	if err != nil {
+		return nil, err
+	}
+	synced, err := strconv.ParseUint(cursor, 10, 64)
+	if err != nil {
+		return nil, nil // no sync yet
+	}
+	ids := make([]string, len(items))
+	for i, item := range items {
+		ids[i] = item.ID
+	}
+	known, err := e.messageStore.KnownGmailMessages(f.AccountID, ids)
+	if err != nil {
+		return nil, err
+	}
+	since := time.Now()
+	if f.LastSync != nil {
+		since = *f.LastSync
+	}
+	since = since.AddDate(0, 0, -1)
+	arrived := map[string]bool{}
+	for _, item := range items {
+		arrived[item.ID] = !known[item.ID] && gmailIncoming(item.LabelIDs) && item.HistoryID > synced && item.Date.After(since)
+	}
+	return arrived, nil
 }
 
 // gmailIncoming tells received mail from sent mail, drafts, spam and trash.

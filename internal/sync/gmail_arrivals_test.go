@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -25,9 +26,11 @@ type gmailBox struct {
 	engine         *Engine
 	labels         map[string][]string
 	added, changed []string
-	expired        bool   // the change log no longer reaches back to the last sync
-	unlisted       string // a message the listing leaves out
-	failing        string // a message the server fails to give
+	expired        bool            // the change log no longer reaches back to the last sync
+	unlisted       string          // a message the listing leaves out
+	failing        string          // a message the server fails to give
+	recent         map[string]bool // received just now, and not years ago
+	touched        map[string]bool // changed since the last sync, as recent mail is
 	arrived        chan string
 	asked          func(path string) // called for each request
 }
@@ -56,18 +59,23 @@ func newGmailBox(t *testing.T, collapsed bool) *gmailBox {
 			t.Fatal(err)
 		}
 	}
-	b := &gmailBox{t: t, db: db, labels: map[string][]string{}, arrived: make(chan string, 20)}
+	b := &gmailBox{t: t, db: db, labels: map[string][]string{}, recent: map[string]bool{}, touched: map[string]bool{}, arrived: make(chan string, 20)}
 	server := httptest.NewServer(http.HandlerFunc(b.serve))
 	t.Cleanup(server.Close)
 	b.engine = NewEngine(nil, account.NewStore(db), folder.NewStore(db), message.NewStore(db), message.NewAttachmentStore(db))
 	b.engine.gmailBaseURL = server.URL
 	b.engine.SetGmailTokenSource(func(context.Context, string, bool) (string, error) { return "token", nil })
-	b.engine.SetNewMessageHandler(func(_, folderID string, m *message.Message) {
+	b.engine.SetNewMessageHandler(func(_, folderID string, m *message.Message, arrived bool) {
 		stored, err := b.engine.messageStore.Get(m.ID)
-		if err != nil || stored == nil || stored.UID != m.UID || stored.FolderID != folderID || m.FolderID != folderID {
+		// The row of an old mail may be under another of its labels.
+		if err != nil || stored == nil || stored.UID != m.UID || (arrived && stored.FolderID != folderID) || m.FolderID != folderID {
 			t.Errorf("announced %+v in %s, stored %+v (%v)", m, folderID, stored, err)
 		}
-		b.arrived <- strings.Trim(m.MessageID, "<>") + " in " + folderID
+		what := strings.Trim(m.MessageID, "<>") + " in " + folderID
+		if !arrived {
+			what = "old " + what
+		}
+		b.arrived <- what
 	})
 	return b
 }
@@ -119,7 +127,14 @@ func (b *gmailBox) serve(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNotFound)
 		return
 	case b.labels[id] != nil:
-		answer = map[string]any{"id": id, "threadId": "t" + id, "internalDate": "1793000000000", "labelIds": b.labels[id],
+		received, history := time.UnixMilli(1793000000000).AddDate(-3, 0, 0), "50"
+		if b.recent[id] {
+			received = time.Now()
+		}
+		if b.recent[id] || b.touched[id] {
+			history = "150"
+		}
+		answer = map[string]any{"id": id, "threadId": "t" + id, "internalDate": strconv.FormatInt(received.UnixMilli(), 10), "historyId": history, "labelIds": b.labels[id],
 			"payload": map[string]any{"headers": []any{map[string]string{"name": "Message-ID", "value": "<" + id + ">"}}}}
 	default:
 		w.WriteHeader(http.StatusBadRequest)
@@ -136,7 +151,16 @@ func (b *gmailBox) sync() []string {
 	return b.announced()
 }
 
-// announced lists the mail given to the new-mail handler since the last call.
+func (b *gmailBox) open(folderID string) []string {
+	b.t.Helper()
+	if err := b.engine.SyncMessages(context.Background(), "g", folderID, 0, false); err != nil {
+		b.t.Fatal(err)
+	}
+	return b.announced()
+}
+
+// announced lists the mail given to the new-mail handler since the last call,
+// with "old" before what did not just arrive.
 func (b *gmailBox) announced() []string {
 	got := []string{}
 	for {
@@ -183,6 +207,48 @@ func TestMailThatArrivesInARegularGmailSyncIsAnnounced(t *testing.T) {
 				t.Errorf("announced again when the folder was refreshed: %v", got)
 			}
 		})
+	}
+}
+
+// Opening a folder stores mail that the regular sync has not reached yet. Rules
+// that archive or delete must not run on it, only on what just arrived.
+func TestOldMailInAnOpenedGmailFolderIsNoArrival(t *testing.T) {
+	for name, collapsed := range map[string]bool{"one row for each label": false, "one row for each mail": true} {
+		t.Run(name, func(t *testing.T) {
+			b := newGmailBox(t, collapsed)
+			b.labels["known"] = []string{"INBOX"}
+			b.sync()
+
+			b.labels["known"] = []string{"INBOX", "Label_1"}
+			b.labels["letter"] = []string{"Label_1", "UNREAD"}
+			b.labels["not-reached"] = []string{"Label_1"}
+			b.labels["just-labelled"] = []string{"Label_1"}
+			b.labels["junk"] = []string{"SPAM", "UNREAD"}
+			b.labels["own"] = []string{"SENT"}
+			b.recent = map[string]bool{"known": true, "letter": true, "junk": true, "own": true}
+			b.touched["just-labelled"] = true
+			b.added = []string{"letter", "junk", "own"}
+			for folderID, want := range map[string][]string{
+				"news": {"letter in news", "old just-labelled in news", "old known in news", "old not-reached in news"},
+				"spam": {"old junk in spam"},
+				"sent": {"old own in sent"},
+			} {
+				if got := b.open(folderID); !slices.Equal(got, want) {
+					t.Errorf("opening %s announced %v, want %v", folderID, got, want)
+				}
+			}
+			if got := b.sync(); len(got) != 0 {
+				t.Errorf("announced again by the regular sync: %v", got)
+			}
+		})
+	}
+}
+
+func TestNothingArrivesBeforeTheFirstGmailSync(t *testing.T) {
+	b := newGmailBox(t, true)
+	b.labels["letter"], b.recent["letter"] = []string{"INBOX"}, true
+	if got := b.open("inbox"); !slices.Equal(got, []string{"old letter in inbox"}) {
+		t.Errorf("announced %v", got)
 	}
 }
 

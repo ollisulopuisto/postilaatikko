@@ -85,7 +85,7 @@ func TestNativeGmailEmptyCacheSyncAndOnDemandBodyWithoutIMAP(t *testing.T) {
 	engine.gmailBaseURL = server.URL
 	engine.SetGmailTokenSource(func(context.Context, string, bool) (string, error) { return "token", nil })
 	callbacks := make(chan *message.Message, 1)
-	engine.SetNewMessageHandler(func(_, _ string, m *message.Message) { callbacks <- m })
+	engine.SetNewMessageHandler(func(_, _ string, m *message.Message, _ bool) { callbacks <- m })
 	if err = engine.SyncMessages(context.Background(), "g", "inbox", 0, false); err != nil {
 		t.Fatal(err)
 	}

@@ -76,11 +76,13 @@ type SyncProgress struct {
 type ProgressCallback func(progress SyncProgress)
 
 // NewMessageHandler is invoked for each message persisted as new by the
-// header sync (messages whose UID was not already local). Implementations
+// header sync (messages whose UID was not already local). arrived tells mail
+// that came since the last sync from older mail that is stored only now, as
+// when a folder is synced for the first time. Implementations
 // must be safe for concurrent use and must not block: the engine calls the
 // handler from a goroutine so routing side effects never delay the header
 // fetch.
-type NewMessageHandler func(accountID, folderID string, msg *message.Message)
+type NewMessageHandler func(accountID, folderID string, msg *message.Message, arrived bool)
 
 // Engine handles synchronization between IMAP server and local storage
 type Engine struct {
@@ -163,7 +165,7 @@ func (e *Engine) SetNewMessageHandler(handler NewMessageHandler) {
 
 // announceNew gives a message just stored for the first time to the handler,
 // without waiting: a filter move must not hold up the rest of the sync.
-func (e *Engine) announceNew(msg *message.Message) {
+func (e *Engine) announceNew(msg *message.Message, arrived bool) {
 	handler := e.newMessageHandler
 	if handler == nil {
 		return
@@ -177,7 +179,7 @@ func (e *Engine) announceNew(msg *message.Message) {
 					Msg("New-message handler panicked")
 			}
 		}()
-		handler(msg.AccountID, msg.FolderID, msg)
+		handler(msg.AccountID, msg.FolderID, msg, arrived)
 	}()
 }
 

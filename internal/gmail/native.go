@@ -22,6 +22,7 @@ type wireMessage struct {
 	LabelIDs     []string `json:"labelIds"`
 	Snippet      string   `json:"snippet"`
 	InternalDate string   `json:"internalDate"`
+	HistoryID    string   `json:"historyId"`
 	Size         int      `json:"sizeEstimate"`
 	Payload      struct {
 		Headers []struct {
@@ -33,6 +34,7 @@ type wireMessage struct {
 
 func (r wireMessage) metadata() *Message {
 	m := &Message{Headers: map[string]string{}, ID: r.ID, ThreadID: r.ThreadID, LabelIDs: r.LabelIDs, Snippet: r.Snippet, Size: r.Size}
+	m.HistoryID, _ = strconv.ParseUint(r.HistoryID, 10, 64)
 	if ms, err := strconv.ParseInt(r.InternalDate, 10, 64); err == nil {
 		m.Date = time.UnixMilli(ms)
 	}

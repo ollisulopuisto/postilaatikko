@@ -236,7 +236,7 @@ func (e *Engine) SyncFolders(ctx context.Context, accountID string) error {
 				// UIDValidity describes the cached message universe, not the
 				// latest STATUS. Only selected-mailbox sync may advance it
 				// after invalidating the old cache under this folder lock.
-				existing.UIDNext = status.UIDNext
+				// UIDNext tells it which mail arrived since it last ran.
 				existing.HighestModSeq = status.HighestModSeq
 				existing.TotalCount = int(status.Messages)
 				existing.UnreadCount = int(status.Unseen)

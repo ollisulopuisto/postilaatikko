@@ -138,6 +138,9 @@ func (e *Engine) SyncMessages(ctx context.Context, accountID, folderID string, s
 	// See condstore.go (shouldUseCondStore / nextModSeq).
 	prevModSeq := f.FlagsSyncModSeq
 	uidValidityChanged := false
+	// A server numbers new mail upwards, so what arrived since the last sync has
+	// this number or a higher one. 0: nothing is known to have arrived.
+	arrivedFrom := f.UIDNext
 
 	// Check for UIDValidity change (mailbox recreated)
 	if f.UIDValidity != 0 && f.UIDValidity != mailbox.UIDValidity {
@@ -163,6 +166,7 @@ func (e *Engine) SyncMessages(ctx context.Context, accountID, folderID string, s
 		// mailbox recreation; treat this cycle as first-sync.
 		uidValidityChanged = true
 		prevModSeq = 0
+		arrivedFrom = 0
 	}
 
 	// Calculate sync date cutoff
@@ -444,7 +448,7 @@ func (e *Engine) SyncMessages(ctx context.Context, accountID, folderID string, s
 			batchRetries := 0
 			for {
 				headersStarted := time.Now()
-				persisted, err := e.fetchMessageHeaders(ctx, conn.Client().RawClient(), accountID, folderID, batch, &timings.headerPersist)
+				persisted, err := e.fetchMessageHeaders(ctx, conn.Client().RawClient(), accountID, folderID, batch, arrivedFrom, &timings.headerPersist)
 				timings.fetchHeaders += time.Since(headersStarted)
 				if err == nil {
 					persistedNewMessages += persisted
@@ -513,7 +517,11 @@ func (e *Engine) SyncMessages(ctx context.Context, accountID, folderID string, s
 	// Update sync state
 	now := time.Now()
 	f.UIDValidity = mailbox.UIDValidity
-	f.UIDNext = mailbox.UIDNext
+	// Mail that could not be stored now has still arrived when a later sync
+	// stores it.
+	if arrivedFrom == 0 || persistedNewMessages == len(newUIDs) {
+		f.UIDNext = nextUID(mailbox.UIDNext, remoteUIDs)
+	}
 	// Advance only the flag-sync watermark when reconciliation succeeded;
 	// advancing it after a partial failure would silently skip the missed
 	// changes on the next CHANGEDSINCE cycle. See nextModSeq in condstore.go.
@@ -939,9 +947,23 @@ func (e *Engine) fetchAllUIDs(ctx context.Context, client *imapclient.Client) ([
 	}
 }
 
+// nextUID is the number the next mail in a folder gets at the earliest. Some old
+// servers do not tell it; then it follows from the mail that is there.
+func nextUID(told uint32, uids []uint32) uint32 {
+	if told != 0 {
+		return told
+	}
+	highest := uint32(0)
+	for _, uid := range uids {
+		highest = max(highest, uid)
+	}
+	return highest + 1
+}
+
 // fetchMessageHeaders fetches only headers (envelope, flags) for the given UIDs.
 // Messages are saved with BodyFetched=false, bodies to be fetched later.
-func (e *Engine) fetchMessageHeaders(ctx context.Context, client *imapclient.Client, accountID, folderID string, uids []uint32, persistDuration *time.Duration) (int, error) {
+// Mail numbered from arrivedFrom on arrived since the last sync; 0 means none.
+func (e *Engine) fetchMessageHeaders(ctx context.Context, client *imapclient.Client, accountID, folderID string, uids []uint32, arrivedFrom uint32, persistDuration *time.Duration) (int, error) {
 	if len(uids) == 0 {
 		return 0, nil
 	}
@@ -1102,7 +1124,7 @@ func (e *Engine) fetchMessageHeaders(ctx context.Context, client *imapclient.Cli
 		}
 
 		if announce && !existingUIDs[m.UID] {
-			e.announceNew(m)
+			e.announceNew(m, arrivedFrom != 0 && m.UID >= arrivedFrom)
 		}
 	}
 

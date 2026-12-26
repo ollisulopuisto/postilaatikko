@@ -285,6 +285,8 @@ On an IMAP server without UIDPLUS, deleting for good also removed what another p
 Known faults, not fixed:
 - With "Always encrypt by default", turning encryption off for one mail has no effect when it is sent.
 
+Filter rules ran on old mail that was only stored late, also rules that archive or delete; now only on mail that arrived (#740). On IMAP the folder's saved next number tells which that is, on Gmail the change log and when the mail was received. Tested with servers in memory. Left: mail that another program moves to a folder still counts as arrived on IMAP, because it gets a new number there.
+
 For the owner to decide:
 - Changing the sender sets signing and encryption by the new account's rules, and a choice made by hand is lost. Keep the choice when the new sender has a key, and say so when it has not?
 - A draft whose local history is newer than its saved text opens with the saved text; the newer one is only in Undo. Offer the newer one?

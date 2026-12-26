@@ -3,6 +3,7 @@ package alwayson
 import (
 	"context"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
@@ -42,7 +43,7 @@ func TestTheTextOfNewInboxMailIsDownloadedAhead(t *testing.T) {
 		{ID: "m2", FolderID: "in"},
 	} {
 		m.AccountID = "a"
-		arrive("a", m.FolderID, m)
+		arrive("a", m.FolderID, m, true)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -86,7 +87,7 @@ func TestManyNewMailsDoNotWaitForTheirTexts(t *testing.T) {
 	go func() {
 		defer close(done)
 		for range maxTextsAhead + 20 {
-			arrive("a", "in", &message.Message{ID: "m", AccountID: "a", FolderID: "in"})
+			arrive("a", "in", &message.Message{ID: "m", AccountID: "a", FolderID: "in"}, true)
 		}
 	}()
 	select {
@@ -96,5 +97,27 @@ func TestManyNewMailsDoNotWaitForTheirTexts(t *testing.T) {
 	}
 	if len(r.textsAhead) != maxTextsAhead {
 		t.Errorf("%d waiting, want %d", len(r.textsAhead), maxTextsAhead)
+	}
+}
+
+// Mail that was in the folder before the app knew it still shows in the lists
+// and opens fast, but the rules leave it alone.
+func TestOldMailStoredNowSkipsTheRules(t *testing.T) {
+	r := textsAheadRuntime(t)
+	_, changes, _, stop, err := r.events.Subscribe(0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stop()
+	routed := []string{}
+	arrive := r.newMessageHandler(func(m *message.Message) { routed = append(routed, m.ID) })
+	for id, arrived := range map[string]bool{"old": false, "new": true} {
+		arrive("a", "in", &message.Message{ID: id, AccountID: "a", FolderID: "in"}, arrived)
+	}
+	if !slices.Equal(routed, []string{"new"}) {
+		t.Errorf("rules ran on %v", routed)
+	}
+	if len(r.textsAhead) != 2 || len(changes) == 0 {
+		t.Errorf("%d texts asked for and %d changes told, want 2 and some", len(r.textsAhead), len(changes))
 	}
 }

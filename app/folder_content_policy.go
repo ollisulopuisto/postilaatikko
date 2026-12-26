@@ -141,8 +141,10 @@ func (a *App) SetFolderContentPolicy(accountID, folderID, mode string) error {
 	return nil
 }
 
-func (a *App) handleNewSyncedMessage(accountID, folderID string, msg *message.Message) {
-	a.handleNewMessageForFilters(msg)
+func (a *App) handleNewSyncedMessage(accountID, folderID string, msg *message.Message, arrived bool) {
+	if arrived {
+		a.handleNewMessageForFilters(msg)
+	}
 	if msg == nil {
 		return
 	}
