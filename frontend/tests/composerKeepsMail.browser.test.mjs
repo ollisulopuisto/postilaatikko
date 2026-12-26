@@ -612,6 +612,45 @@ test('the composer keeps what is written, attached and marked', { skip: !browser
         await pickSender(page, 'alias@one.test'); await pickSender(page, 'me@two.test')
         assert.equal((await text(page)).replace(/\u200B/g, '').trim(), 'Only this')
       })
+      await check(`a removed signature stays away when the draft is opened again (${format})`, async open => {
+        const page = await open({ format, props: { initialMessage: newTo() }, backend: { groups } })
+        await page.waitForTimeout(100)
+        await at(page).click(); await page.keyboard.press('ControlOrMeta+a'); await page.keyboard.type('Only this')
+        await debounce(page)
+        const draft = (await count(page, 'saveDraft', 1)).at(-1)[1]
+        for (const opensAs of ['rich', 'markdown']) {
+          const again = await open({ format: opensAs, props: { draftId: 'd1', initialMessage: draft }, backend: { groups, drafts: { d1: draft } } })
+          await again.waitForTimeout(100)
+          const shown = () => opensAs === 'rich' ? body(again).innerText() : again.locator('.cm-content').innerText()
+          await pickSender(again, 'alias@one.test')
+          assert.equal((await shown()).trim(), 'Only this', opensAs)
+          await button(again, 'Send').click()
+          const [[, , payload]] = await count(again, 'queuePendingSend', 1)
+          const sent = JSON.parse(payload)
+          assert.doesNotMatch(sent.html_body + sent.text_body, /[\u200B\u200C]/, 'nothing hidden goes out')
+          assert.match(sent.text_body, /^Only this\s*$/)
+          const kept = (await of(again, 'saveDraft')).at(-1)[1]
+          assert.match(kept.html_body, /\u200C/, 'Undo Send opens it without a signature too')
+
+          const popped = await open({ format: opensAs, props: { draftId: 'd1', initialMessage: draft }, backend: { groups, drafts: { d1: draft } } })
+          await popped.waitForTimeout(100)
+          await popped.locator('#composer-subject').click(); await popped.keyboard.press('Control+Shift+O')
+          await count(popped, 'openComposerWindow', 1)
+          assert.match((await of(popped, 'saveDraft')).at(-1)[1].text_body, /\u200C/, 'and so does a window of its own')
+        }
+      })
+      await check(`a signed draft gets no second signature in the other editor (${format})`, async open => {
+        const page = await open({ format, props: { initialMessage: newTo() }, backend: { groups } })
+        await page.waitForTimeout(100)
+        await at(page).click(); await page.keyboard.type('Signed')
+        await debounce(page)
+        const draft = (await count(page, 'saveDraft', 1)).at(-1)[1]
+        const other = format === 'rich' ? 'markdown' : 'rich'
+        const again = await open({ format: other, props: { draftId: 'd1', initialMessage: draft }, backend: { groups, drafts: { d1: draft } } })
+        await again.waitForTimeout(100)
+        const shown = await (other === 'rich' ? body(again) : again.locator('.cm-content')).innerText()
+        assert.equal(shown.split('Regards, One').length - 1, 1, shown)
+      })
       await check(`an edited signature stays as edited, however many recipients follow (${format})`, async open => {
         const page = await open({ format, props: { initialMessage: newTo() }, backend: { groups } })
         await page.waitForTimeout(100)

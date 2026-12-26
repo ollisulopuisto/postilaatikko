@@ -163,6 +163,34 @@ export function hasSignatureMarker(content: string): boolean {
   return content.includes(SIGNATURE_MARKER)
 }
 
+/**
+ * In a saved draft: its writer took the signature out, so it gets none when it
+ * is opened again. Only a stored draft has this invisible text. It is taken out
+ * when the draft is opened, and is never sent.
+ */
+const UNSIGNED_MARK = '\u200B\u200C\u200B'
+
+export function markUnsigned(draft: { html_body: string; text_body: string }): void {
+  // Inside the first paragraph it adds no empty line for other mail apps.
+  const paragraph = /<p\b[^>]*>/.exec(draft.html_body)
+  const at = paragraph ? paragraph.index + paragraph[0].length : 0
+  draft.html_body = draft.html_body.slice(0, at) + UNSIGNED_MARK + draft.html_body.slice(at)
+  draft.text_body += UNSIGNED_MARK
+}
+
+/**
+ * Whether a saved draft was signed, or left unsigned, when it was written. Both
+ * of its texts count: only the text part of a Markdown draft has the marks, and
+ * the draft can be opened in the HTML editor.
+ */
+export function isSignatureSettled(draft: { html_body?: string; text_body?: string }): boolean {
+  return [draft.html_body, draft.text_body].some(text => text && (text.includes(UNSIGNED_MARK) || hasSignatureMarker(text)))
+}
+
+export function withoutUnsignedMark(text = ''): string {
+  return text.replaceAll(UNSIGNED_MARK, '')
+}
+
 /** Where the quoted or forwarded mail starts, or the end of the text. */
 function quoteStart(content: string): number {
   const starts = [
