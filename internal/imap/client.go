@@ -806,56 +806,9 @@ func (c *Client) AppendMessage(mailbox string, flags []imap.Flag, date time.Time
 	return data.UID, nil
 }
 
-// DeleteMessageByUID marks a message as deleted and expunges it
-// The mailbox must already be selected before calling this method
+// DeleteMessageByUID removes one message, as DeleteMessagesByUID does.
 func (c *Client) DeleteMessageByUID(uid imap.UID) error {
-	if c.client == nil {
-		return fmt.Errorf("not connected")
-	}
-
-	c.log.Debug().
-		Uint32("uid", uint32(uid)).
-		Msg("Deleting message by UID")
-
-	// Create a UID set with just this UID
-	uidSet := imap.UIDSet{}
-	uidSet.AddNum(uid)
-
-	// Store the \Deleted flag
-	storeFlags := imap.StoreFlags{
-		Op:     imap.StoreFlagsAdd,
-		Flags:  []imap.Flag{imap.FlagDeleted},
-		Silent: true,
-	}
-
-	storeCmd := c.client.Store(uidSet, &storeFlags, nil)
-	if err := storeCmd.Close(); err != nil {
-		return fmt.Errorf("failed to mark message as deleted: %w", err)
-	}
-
-	// Expunge to permanently remove the message
-	// Use UID EXPUNGE if server supports UIDPLUS (RFC 4315) for safer deletion
-	// UID EXPUNGE only removes the specific UIDs, not all \Deleted messages
-	if c.caps.Has(imap.CapUIDPlus) {
-		expungeCmd := c.client.UIDExpunge(uidSet)
-		if err := expungeCmd.Close(); err != nil {
-			return fmt.Errorf("failed to expunge message: %w", err)
-		}
-		c.log.Debug().
-			Uint32("uid", uint32(uid)).
-			Msg("Message deleted successfully (using UID EXPUNGE)")
-	} else {
-		// Fall back to regular EXPUNGE (affects all \Deleted messages)
-		expungeCmd := c.client.Expunge()
-		if err := expungeCmd.Close(); err != nil {
-			return fmt.Errorf("failed to expunge message: %w", err)
-		}
-		c.log.Debug().
-			Uint32("uid", uint32(uid)).
-			Msg("Message deleted successfully (using EXPUNGE)")
-	}
-
-	return nil
+	return c.DeleteMessagesByUID([]imap.UID{uid})
 }
 
 // flagsToStrings converts IMAP flags to string slice for logging
@@ -1000,8 +953,7 @@ func (c *Client) CopyMessagesWithValidity(uids []imap.UID, destMailbox string) (
 	return destUIDs, validity, nil
 }
 
-// DeleteMessagesByUID marks multiple messages as deleted and expunges them
-// The mailbox must already be selected before calling this method
+// DeleteMessagesByUID removes messages from the selected mailbox for good.
 func (c *Client) DeleteMessagesByUID(uids []imap.UID) error {
 	if c.client == nil {
 		return fmt.Errorf("not connected")
@@ -1009,50 +961,48 @@ func (c *Client) DeleteMessagesByUID(uids []imap.UID) error {
 	if len(uids) == 0 {
 		return nil
 	}
-
-	c.log.Debug().
-		Interface("uids", uidsToUint32s(uids)).
-		Msg("Deleting messages by UID")
-
-	uidSet := imap.UIDSet{}
-	for _, uid := range uids {
-		uidSet.AddNum(uid)
-	}
-
-	// Store the \Deleted flag
-	storeFlags := imap.StoreFlags{
-		Op:     imap.StoreFlagsAdd,
-		Flags:  []imap.Flag{imap.FlagDeleted},
-		Silent: true,
-	}
-
-	storeCmd := c.client.Store(uidSet, &storeFlags, nil)
-	if err := storeCmd.Close(); err != nil {
+	deleted := []imap.Flag{imap.FlagDeleted}
+	ours := imap.UIDSetNum(uids...)
+	if err := c.client.Store(ours, &imap.StoreFlags{Op: imap.StoreFlagsAdd, Flags: deleted, Silent: true}, nil).Close(); err != nil {
 		return fmt.Errorf("failed to mark messages as deleted: %w", err)
 	}
-
-	// Expunge to permanently remove
-	// Use UID EXPUNGE if server supports UIDPLUS (RFC 4315) for safer deletion
-	// UID EXPUNGE only removes the specific UIDs, not all \Deleted messages
-	if c.caps.Has(imap.CapUIDPlus) {
-		expungeCmd := c.client.UIDExpunge(uidSet)
-		if err := expungeCmd.Close(); err != nil {
-			return fmt.Errorf("failed to expunge messages: %w", err)
-		}
-		c.log.Debug().
-			Int("count", len(uids)).
-			Msg("Messages deleted successfully (using UID EXPUNGE)")
-	} else {
-		// Fall back to regular EXPUNGE (affects all \Deleted messages)
-		expungeCmd := c.client.Expunge()
-		if err := expungeCmd.Close(); err != nil {
-			return fmt.Errorf("failed to expunge messages: %w", err)
-		}
-		c.log.Debug().
-			Int("count", len(uids)).
-			Msg("Messages deleted successfully (using EXPUNGE)")
+	if err := c.expungeOnly(ours, deleted); err != nil {
+		return err
 	}
+	c.log.Debug().Interface("uids", uidsToUint32s(uids)).Msg("Messages deleted")
+	return nil
+}
 
+// expungeOnly removes the given messages, which are marked as deleted. A server
+// without UIDPLUS (RFC 4315) can only remove everything that is marked, also
+// what another program marked and could still bring back. That mail is unmarked
+// for the moment.
+func (c *Client) expungeOnly(ours imap.UIDSet, deleted []imap.Flag) error {
+	if c.caps.Has(imap.CapUIDPlus) {
+		if err := c.client.UIDExpunge(ours).Close(); err != nil {
+			return fmt.Errorf("failed to expunge messages: %w", err)
+		}
+		return nil
+	}
+	found, err := c.client.UIDSearch(&imap.SearchCriteria{Flag: deleted, Not: []imap.SearchCriteria{{UID: []imap.UIDSet{ours}}}}, nil).Wait()
+	if err != nil {
+		return fmt.Errorf("find other mail that is marked as deleted: %w", err)
+	}
+	others := found.AllUIDs()
+	if len(others) > 0 {
+		if err := c.RemoveMessageFlags(others, deleted); err != nil {
+			return fmt.Errorf("keep other mail that is marked as deleted: %w", err)
+		}
+	}
+	err = c.client.Expunge().Close()
+	if len(others) > 0 {
+		if markErr := c.AddMessageFlags(others, deleted); markErr != nil {
+			c.log.Warn().Err(markErr).Int("count", len(others)).Msg("Mail that another program marked as deleted lost the mark")
+		}
+	}
+	if err != nil {
+		return fmt.Errorf("failed to expunge messages: %w", err)
+	}
 	return nil
 }
 
