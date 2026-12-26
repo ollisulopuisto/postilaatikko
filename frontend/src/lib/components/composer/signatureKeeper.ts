@@ -39,11 +39,17 @@ export class SignatureKeeper {
 
   constructor(private body: ComposerBody, private mail: () => Mail) {}
 
-  /** Once the text is there: sign it, unless it is signed already. */
-  start(identity: Identity, isSavedDraft: boolean): void {
+  /** The writer decided on the signature, and there is none that we put in. */
+  get isRemoved(): boolean {
+    return (this.byHand || this.inserted !== '') && !hasSignatureMarker(this.body.source)
+  }
+
+  /** Once the text is there: sign it, unless it is signed already or its writer
+   * settled that when the draft was saved. */
+  start(identity: Identity, isSavedDraft: boolean, isSettled = false): void {
     // The sender was picked during start-up, and has signed it already.
     if (!isSavedDraft && this.isUntouched()) return
-    this.byHand = hasOwnSignature(this.body.source, isSavedDraft)
+    this.byHand = isSettled || hasOwnSignature(this.body.source, isSavedDraft)
     if (!this.byHand) this.add(identity)
   }
 

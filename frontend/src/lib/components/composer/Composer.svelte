@@ -31,6 +31,7 @@
     parseFileUris,
     textMentionsAttachment,
   } from './composerUtils'
+  import { isSignatureSettled, markUnsigned } from './composerSignature'
   import { SignatureKeeper } from './signatureKeeper'
   import { MailSecurity } from './composerSecurity.svelte'
   import SecurityBar from './SecurityBar.svelte'
@@ -463,6 +464,13 @@
     return buildComposeMessage(composerFields(), { html, text: body.text, files: attachments.files, images: images.list }, initialMessage?.reply_mode)
   }
 
+  /** The mail as a draft keeps it. */
+  function buildDraft(): smtp.ComposeMessage {
+    const message = buildMessage()
+    if (signature.isRemoved) markUnsigned(message)
+    return message
+  }
+
   // Get a content hash to detect meaningful changes
   function getContentHash(): string {
     return contentHash(composerFields(), { body: body.source, isMarkdown: body.isMarkdown, attachmentRevision: attachments.revision })
@@ -568,7 +576,7 @@
     saveStatus = 'saving'
     try {
       const currentHash = getContentHash()
-      const message = buildMessage()
+      const message = buildDraft()
       const result = await api.saveDraft(senders.accountId, message, currentDraftId || '')
       const hadNoDraftId = !currentDraftId
       currentDraftId = result.id
@@ -780,7 +788,7 @@
     setTimeout(() => {
       try {
         const identity = senders.selected
-        if (identity) signature.start(identity, !!draftId)
+        if (identity) signature.start(identity, !!draftId, !!draftId && !!initialMessage && isSignatureSettled(initialMessage))
         signatureSelectionReady = true
         if (initialMessage) {
           // Capture only after restored state and the initial signature settle.
@@ -1233,7 +1241,7 @@
 
       // Save draft first to get a draft ID
       const contentHash = getContentHash()
-      const message = buildMessage()
+      const message = buildDraft()
       const result = await api.saveDraft(senders.accountId, message, currentDraftId || '')
       const savedDraftId = result.id
       const hadNoDraftId = !currentDraftId
