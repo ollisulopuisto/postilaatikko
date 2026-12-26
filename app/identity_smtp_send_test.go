@@ -2,14 +2,18 @@ package app
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"io"
 	"net"
 	"net/http"
+	"os"
 	"strconv"
 	"strings"
 	"testing"
 
 	"github.com/ollisulopuisto/postilaatikko/internal/account"
+	"github.com/ollisulopuisto/postilaatikko/internal/folder"
 	"github.com/ollisulopuisto/postilaatikko/internal/pgp"
 	"github.com/ollisulopuisto/postilaatikko/internal/smime"
 	"github.com/ollisulopuisto/postilaatikko/internal/smtp"
@@ -49,5 +53,60 @@ func TestSendUsesTheIdentitysOwnServer(t *testing.T) {
 	}
 	if _, err := ops.sendMessage(context.Background(), "mail", msg, nil); err == nil || !strings.Contains(err.Error(), strconv.Itoa(port)) {
 		t.Fatalf("want a connection error from the alias's server, got %v", err)
+	}
+}
+
+// Without a helper too, the Sent copy of such mail is filed through Gmail's
+// API: the synced Sent folder is named by its label, which IMAP does not know.
+func TestSentCopyIsFiledThroughGmailsAPI(t *testing.T) {
+	a, db := contactOAuthFixture(t)
+	ops := &composeOps{accountStore: a.accountStore, credStore: a.credStore, oauth2Manager: a.oauth2Manager, folderStore: folder.NewStore(db)}
+	acc, err := a.accountStore.Get("mail")
+	if err != nil {
+		t.Fatal(err)
+	}
+	posted := ""
+	old := http.DefaultTransport
+	defer func() { http.DefaultTransport = old }()
+	http.DefaultTransport = contactsRoundTrip(func(req *http.Request) (*http.Response, error) {
+		body, _ := io.ReadAll(req.Body)
+		posted = req.Method + " " + req.URL.Path + " " + string(body)
+		return &http.Response{StatusCode: 200, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(`{"id":"copy"}`))}, nil
+	})
+	if err := ops.saveToSentFolder(context.Background(), "mail", acc, []byte("Subject: test\r\n\r\nbody"), "thread-1"); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(posted, "POST /gmail/v1/users/me/messages ") || !strings.Contains(posted, `"labelIds":["SENT"]`) || !strings.Contains(posted, `"threadId":"thread-1"`) {
+		t.Fatalf("posted %q", posted)
+	}
+}
+
+// The main window shows these texts, so every one must exist in each language.
+func TestSendWarningsHaveTextsInEveryLanguage(t *testing.T) {
+	for _, language := range []string{"en", "fi"} {
+		data, err := os.ReadFile("../frontend/src/lib/i18n/locales/" + language + ".json")
+		if err != nil {
+			t.Fatal(err)
+		}
+		var texts struct {
+			PendingSend struct {
+				Warning map[string]string `json:"warning"`
+				Error   map[string]string `json:"error"`
+			} `json:"pendingSend"`
+		}
+		if err := json.Unmarshal(data, &texts); err != nil {
+			t.Fatal(err)
+		}
+		for _, code := range []string{"sent_copy_failed", "sent_draft_cleanup_failed", "something new", "confirmed_sent", "not_in_sent"} {
+			key := strings.TrimPrefix(sendWarningText(code), "pendingSend.warning.")
+			if texts.PendingSend.Warning[key] == "" {
+				t.Errorf("%s: no text for %s (%s)", language, code, key)
+			}
+		}
+		for _, key := range []string{sendErrorUncertain, sendErrorText("delivery_failed"), sendErrorText("delivery_not_accepted_retry_safe")} {
+			if texts.PendingSend.Error[strings.TrimPrefix(key, "pendingSend.error.")] == "" {
+				t.Errorf("%s: no text for %s", language, key)
+			}
+		}
 	}
 }

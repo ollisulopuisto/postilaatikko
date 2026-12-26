@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/mail"
@@ -156,7 +157,13 @@ func (c *Client) SendInThread(ctx context.Context, threadID string, raw []byte, 
 	if err != nil {
 		return "", err
 	}
-	return c.writeRawInThread(ctx, "/messages/send", prepared, nil, threadID)
+	id, err := c.writeRawInThread(ctx, "/messages/send", prepared, nil, threadID)
+	if threadID != "" && errors.Is(err, ErrNotFound) {
+		// A reply from another account names a conversation this one does not
+		// have. Gmail has refused it, so sending again cannot double it.
+		return c.writeRawInThread(ctx, "/messages/send", prepared, nil, "")
+	}
+	return id, err
 }
 
 // ThreadIDForRFCMessageID resolves the provider thread that contains an RFC
@@ -179,6 +186,19 @@ func (c *Client) ThreadIDForRFCMessageID(ctx context.Context, rfcMessageID strin
 func (c *Client) Insert(ctx context.Context, raw []byte, labels []string) (string, error) {
 	return c.writeRaw(ctx, "/messages", raw, labels)
 }
+
+// SaveSent files a copy of a message that another server sent under Sent. When
+// Gmail refuses the conversation, for example because the subject changed, the
+// copy is filed on its own: having it matters more than where it is shown. Any
+// other failure is returned, since Gmail may have filed the copy after all.
+func (c *Client) SaveSent(ctx context.Context, threadID string, raw []byte) (string, error) {
+	id, err := c.writeRawInThread(ctx, "/messages", raw, []string{"SENT"}, threadID)
+	if threadID != "" && (errors.Is(err, ErrBadRequest) || errors.Is(err, ErrNotFound)) {
+		id, err = c.writeRawInThread(ctx, "/messages", raw, []string{"SENT"}, "")
+	}
+	return id, err
+}
+
 func (c *Client) writeRaw(ctx context.Context, path string, raw []byte, labels []string) (string, error) {
 	return c.writeRawInThread(ctx, path, raw, labels, "")
 }
@@ -224,11 +244,13 @@ type HistoryPage struct {
 	NextPageToken string `json:"nextPageToken"`
 	History       []struct {
 		Messages []struct {
-			ID string `json:"id"`
+			ID       string `json:"id"`
+			ThreadID string `json:"threadId"`
 		} `json:"messages"`
 		Deleted []struct {
 			Message struct {
-				ID string `json:"id"`
+				ID       string `json:"id"`
+				ThreadID string `json:"threadId"`
 			} `json:"message"`
 		} `json:"messagesDeleted"`
 	} `json:"history"`
@@ -292,6 +314,35 @@ func (c *Client) History(ctx context.Context, start, page string) (*HistoryPage,
 	var r HistoryPage
 	err := c.do(ctx, http.MethodGet, "/history", q, nil, &r)
 	return &r, err
+}
+
+// ChangedThreads names the conversations that changed after a history id. It
+// reads at most maxPages of the change log; complete is false when there is
+// more, or when a change does not say which conversation it belongs to.
+func (c *Client) ChangedThreads(ctx context.Context, start string, maxPages int) (changed map[string]bool, complete bool, err error) {
+	changed = map[string]bool{}
+	page := ""
+	for range maxPages {
+		r, err := c.History(ctx, start, page)
+		if err != nil {
+			return nil, false, err
+		}
+		for _, h := range r.History {
+			for _, m := range h.Messages {
+				changed[m.ThreadID] = true
+			}
+			for _, m := range h.Deleted {
+				changed[m.Message.ThreadID] = true
+			}
+		}
+		if changed[""] {
+			return changed, false, nil
+		}
+		if page = r.NextPageToken; page == "" {
+			return changed, true, nil
+		}
+	}
+	return changed, false, nil
 }
 
 func (c *Client) DraftIDForMessage(ctx context.Context, messageID string) (string, error) {

@@ -129,6 +129,7 @@
   // @ts-ignore - wailsjs path
   import { PrepareComposerReply, GetPendingMailto, GetDraftForEdit, DeleteDraft, ClearDraftHistory, SendMessageWithDraftGuard, DispatchRemotePendingSend, CancelPendingSend, CompletePendingSend, DismissFilterSuggestion, MarkFilterSuggestionCreated, ListPendingSends, MarkAsRead, MarkAsUnread, Star, Unstar, MarkAsSpamWithUndo, MarkAsNotSpamWithUndo, ResolveMailActionTarget, GetMessage, UndoOperation, UndoLatestWithResult, SyncMailboxActionEvents, GetTermsAccepted, SetTermsAccepted, RefreshWindowConstraints, AcceptCertificate, GetStartHiddenActive, CloseWindow, QuitApp, RequestQuitApp, CancelQuitAppRequest, OpenComposerWindow, OpenReaderWindow, GetSystemTheme, NotifyStartupComplete, GetOAuthBuildStatus, GetOAuthWarningDisabled, SetOAuthWarningDisabled, GetLastSeenVersion, SetLastSeenVersion, GetAppInfo, GetWindowDecorationStatus } from '../wailsjs/go/app/App.js'
   import { actingFolderFor, actingFolderId, archiveAndMarkReadWithUndo, archiveWithUndo } from './lib/actions/actingFolder'
+  import { sendErrorMessage } from './lib/sendErrorMessage'
   // @ts-ignore - wailsjs path
   import { smtp, folder, certificate, operations } from '../wailsjs/go/models'
   // @ts-ignore - wailsjs runtime
@@ -838,7 +839,7 @@
         await CompletePendingSend(ps.id).catch(() => {})
         if (localAttempted) {
           pendingRemove(ps.id)
-          addToast({ type: 'error', message: String(err) })
+          addToast({ type: 'error', message: sendErrorMessage(err, $_), duration: 15000 })
           return false
         }
         // Only a verified still-pending durable row can expose explicit
@@ -855,7 +856,7 @@
           // Unknown durable state is not permission to send again.
           pendingRemove(ps.id)
         }
-        addToast({ type: 'error', message: String(err) })
+        addToast({ type: 'error', message: sendErrorMessage(err, $_), duration: 15000 })
         return false
       }
 
@@ -997,7 +998,7 @@
         ],
       })
     })
-    EventsOn('pending-send:warning', (message: string) => addToast({ type: 'error', message }))
+    EventsOn('pending-send:warning', (key: string) => addToast({ type: 'error', message: $_(key), duration: 15000 }))
     EventsOn('notification:clicked', (data: { accountId: string; folderId: string; threadId: string }) => {
       // Find folder info for display
       const folderInfo = findFolderById(data.accountId, data.folderId)

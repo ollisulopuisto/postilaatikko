@@ -145,7 +145,7 @@ func TestPublicClientExchangeOmitsSecretAndKeepsRedirectURI(t *testing.T) {
 	defer server.Close()
 
 	provider := ProviderConfig{ClientID: "public-client", TokenURL: server.URL}
-	tokens, err := NewManager().exchangeCode(provider, "code", "verifier", redirectURI)
+	tokens, err := NewManager().exchangeCodeContext(context.Background(), provider, "code", "verifier", redirectURI)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -168,7 +168,7 @@ func TestGoogleExchangeAndRefreshIncludeConfiguredSecret(t *testing.T) {
 	defer server.Close()
 	provider := ProviderConfig{ClientID: "google-id", ClientSecret: "google-desktop-secret", TokenURL: server.URL}
 	manager := NewManager()
-	if _, err := manager.exchangeCode(provider, "code", "verifier", redirectURI); err != nil {
+	if _, err := manager.exchangeCodeContext(context.Background(), provider, "code", "verifier", redirectURI); err != nil {
 		t.Fatal(err)
 	}
 	if form := <-requests; form.Get("client_secret") == "" || form.Get("code_verifier") != "verifier" {

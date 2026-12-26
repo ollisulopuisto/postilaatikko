@@ -33,15 +33,6 @@ const (
 	maxLocalIterations = 1_500_000
 )
 
-// ExpandInRangeBounded caps returned instances and iterator work for authenticated
-// remote reads. Exceeding a bound returns an error, never a misleading partial list.
-func ExpandInRangeBounded(ctx context.Context, ev Event, overrides []EventOverride, from, to time.Time, maxInstances, maxIterations int) ([]EventInstance, error) {
-	if ctx == nil || maxInstances < 1 || maxIterations < 1 {
-		return nil, fmt.Errorf("bounded recurrence requires context and positive limits")
-	}
-	return expandForRemote(ctx, ev, overrides, from, to, maxInstances, &maxIterations)
-}
-
 var errInputBudget = errors.New("recurrence input budget exceeded")
 
 // everyMinute tells a rule no calendar app makes: an event each minute or second.

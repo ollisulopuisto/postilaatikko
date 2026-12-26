@@ -106,12 +106,9 @@ func (a *App) GetUnifiedFolderConversations(folderType string, offset, limit int
 		}
 	}
 	// Scopes the helper serves run its implementation in-process, so local
-	// and service modes cannot drift. Snoozed and All Mail are desktop-only.
+	// and service modes cannot drift. All Mail is desktop-only.
 	if scope, ok := sharedUnifiedScope(folderType); ok {
 		return a.listLocalConversations(scope, offset, limit, sortOrder, filterValue)
-	}
-	if folderType == "snoozed" {
-		return a.messageStore.ListSnoozedConversations(offset, limit, sortOrder, filterValue)
 	}
 	ids, err := a.unifiedSpecialFolderIDs(folderType)
 	if err != nil {
@@ -143,9 +140,6 @@ func (a *App) GetUnifiedFolderCount(folderType, filterValue string) (int, error)
 	}
 	if scope, ok := sharedUnifiedScope(folderType); ok {
 		return a.countLocalConversations(scope, filterValue)
-	}
-	if folderType == "snoozed" {
-		return a.messageStore.CountSnoozedConversations(filterValue)
 	}
 	ids, err := a.unifiedSpecialFolderIDs(folderType)
 	if err != nil {
@@ -202,7 +196,7 @@ func sharedUnifiedScope(folderType string) (views.Scope, bool) {
 }
 
 func isRemoteUnifiedFolderType(folderType string) bool {
-	if _, preset := triage.ParseScopeType(folderType); preset || folderType == "readLater" || folderType == "replyLater" {
+	if _, preset := triage.ParseScopeType(folderType); preset || folderType == "readLater" || folderType == "replyLater" || folderType == "snoozed" {
 		return true
 	}
 	switch folder.Type(folderType) {

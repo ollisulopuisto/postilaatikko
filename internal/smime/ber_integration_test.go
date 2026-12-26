@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -65,7 +66,7 @@ func TestImportPKCS12_BER_IndefiniteLength(t *testing.T) {
 
 	// Verify standard ImportPKCS12 fails with BER data
 	_, _, _, berErr := ImportPKCS12(berData, "p^ss+w=rd&")
-	if !IsBEREncodingError(berErr) {
+	if berErr == nil || !strings.Contains(berErr.Error(), "indefinite length") {
 		t.Fatalf("expected BER encoding error, got: %v", berErr)
 	}
 

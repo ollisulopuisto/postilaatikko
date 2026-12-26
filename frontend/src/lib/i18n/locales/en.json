@@ -1811,6 +1811,18 @@
     }
   },
   "pendingSend": {
+    "error": {
+      "refused": "The message was not sent: the mail provider did not accept it. It is still in Drafts.",
+      "try_again": "The message was not sent because of a temporary problem. It is still in Drafts, so you can try again.",
+      "uncertain": "It is not certain whether the message was sent. The app keeps checking and tells you when it knows. Until then the draft cannot be sent again. If you are in a hurry and the message is not in Sent, copy the text into a new message."
+    },
+    "warning": {
+      "sent_copy_failed": "The message was sent, but no copy could be saved in Sent. The draft was kept so that you still have the text. Don't send it again.",
+      "sent_draft_cleanup_failed": "The message was sent, but its draft could not be removed. You can delete the draft.",
+      "confirmed_sent": "An earlier message whose sending was uncertain has been sent. It is in Sent, so you can delete its draft.",
+      "not_in_sent": "An earlier message whose sending was uncertain was not sent. It is still in Drafts, and you can send it again now.",
+      "other": "The message was sent, but the server reported a problem afterwards. Check that it is in Sent."
+    },
     "quitFailed": "Could not finish quitting. The app stayed open. Check pending mail and try Quit again; do not resend a message whose delivery is uncertain.",
     "recoveryRequired": "Send paused. Choose Send now or Undo.",
     "queued": "Message queued",
