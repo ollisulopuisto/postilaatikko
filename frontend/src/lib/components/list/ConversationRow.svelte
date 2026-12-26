@@ -619,9 +619,12 @@
 
     <!-- Same absolute anchor as the middle hover action: left-1 (4px) +
          4px container padding + 10px button centre = 18px from the row. -->
-    {#if !getAlwaysShowMessageCheckbox() && !checked && hasUnread}
+    <!-- Not while selecting: beside the checkboxes a dot looks like another
+         mark of selection, and the bold text still tells unread mail. -->
+    {#if !getAlwaysShowMessageCheckbox() && !selectionActive && hasUnread}
       <span
-        class="absolute left-[13px] top-1/2 z-10 w-2.5 h-2.5 -translate-y-1/2 rounded-full bg-primary transition-opacity duration-150 {selectionActive || !selected ? '' : 'opacity-0'}"
+        data-unread-dot
+        class="absolute left-[13px] top-1/2 z-10 w-2.5 h-2.5 -translate-y-1/2 rounded-full bg-primary transition-opacity duration-150 {selected ? 'opacity-0' : ''}"
         title={$_('shortcuts.action.markRead')}
       ></span>
     {/if}

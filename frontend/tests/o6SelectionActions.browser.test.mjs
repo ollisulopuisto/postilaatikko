@@ -22,7 +22,10 @@ test('O6 removes quick controls from every row during selection, including unres
     })
     const rows=page.locator('[data-conversation-row]');await rows.first().waitFor();assert.equal(await rows.count(),4)
     await rows.nth(1).hover();assert.equal(await page.locator('.quick-row-action').count(),12)
+    // Beside the checkboxes the unread dots would look like marks of selection.
+    const dots=page.locator('[data-unread-dot]'),unread=await dots.count();assert.ok(unread>0,'the rows have unread dots')
     await rows.nth(0).getByRole('checkbox').focus();await page.keyboard.press('Space');assert.equal(await page.locator('.quick-row-action').count(),0)
+    assert.equal(await dots.count(),0,'no unread dots while selecting')
     for(const i of [0,1,3]){await rows.nth(i).hover();assert.equal(await page.locator('.quick-row-action').count(),0)}
     await rows.nth(2).getByRole('checkbox').click();await rows.nth(1).hover();await page.screenshot({path:join(captures,'o6-gap-selected.png'),fullPage:true})
     assert.equal(await page.locator('.quick-row-action').count(),0)
@@ -40,7 +43,7 @@ test('O6 removes quick controls from every row during selection, including unres
     await page.waitForFunction(()=>document.querySelector('.selection-object-bar').getBoundingClientRect().bottom<=document.querySelector('[data-conversation-row]').parentElement.getBoundingClientRect().bottom+1)
     assert.ok(before.height>0)
     await page.getByRole('toolbar').getByRole('button',{name:'Archive',exact:true}).click();assert.equal(await page.evaluate(()=>window.fixtureAction),2)
-    await page.getByRole('button',{name:'Clear fixture selection'}).click();await rows.nth(1).hover();assert.equal(await page.locator('.quick-row-action').count(),12)
+    await page.getByRole('button',{name:'Clear fixture selection'}).click();assert.equal(await dots.count(),unread,'the dots are back');await rows.nth(1).hover();assert.equal(await page.locator('.quick-row-action').count(),12)
     await page.screenshot({path:join(captures,'o6-no-selection.png'),fullPage:true});assert.deepEqual(errors,[])
   } finally {await browser.close();await server.close()}
 })
