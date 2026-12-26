@@ -6,6 +6,7 @@ import (
 	"crypto/hmac"
 	"crypto/sha256"
 	"errors"
+	"maps"
 	"net"
 	"net/http"
 	"os"
@@ -114,8 +115,8 @@ func startWholeChain(t *testing.T, kind string, mail map[string][]string) *whole
 		host, text, _ = net.SplitHostPort(server.address)
 		port, _ = strconv.Atoi(text)
 	}
-	for box, subjects := range mail {
-		for _, subject := range subjects {
+	for _, box := range slices.Sorted(maps.Keys(mail)) { // the same order every time
+		for _, subject := range mail[box] {
 			c.arrives(box, subject)
 		}
 	}
