@@ -701,6 +701,19 @@ func (r *SyncRuntime) GetReadLaterQueue() ([]triage.Ref, error) {
 	return r.triage.ListReadLater()
 }
 
+// GetQueueFolderCounts tells which folders have mail that is in the queues.
+func (r *SyncRuntime) GetQueueFolderCounts() (*v1.QueueFolderCounts, error) {
+	readLater, err := r.GetReadLaterQueue()
+	if err != nil {
+		return nil, err
+	}
+	replyLater, err := r.GetReplyLaterQueue()
+	if err != nil {
+		return nil, err
+	}
+	return v1.CountQueueFolders(readLater, replyLater, r.messages.FolderCountsForConversations)
+}
+
 // SetReadLater updates helper-owned membership and its optional Gmail label.
 func (r *SyncRuntime) SetReadLater(accountID, conversationID string, inQueue bool) (bool, error) {
 	if r == nil || r.triage == nil {

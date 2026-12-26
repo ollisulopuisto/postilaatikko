@@ -158,6 +158,7 @@ var classifiedRoutes = []routeClassification{
 	post("/v1/triage/read-later", false),
 	post("/v1/triage/snoozes", false),
 	get("/v1/triage/snoozes/count", false),
+	get("/v1/triage/folder-counts", false),
 	get("/v1/triage/reply-reminders", false),
 	post("/v1/reply-later/mutations", false),
 	post("/v1/triage/read-later/mutations", false),

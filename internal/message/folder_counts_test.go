@@ -1,8 +1,10 @@
 package message
 
 import (
+	"context"
 	"fmt"
 	"path/filepath"
+	"reflect"
 	"testing"
 
 	"github.com/ollisulopuisto/postilaatikko/internal/database"
@@ -84,5 +86,25 @@ func TestFolderCountsForConversations(t *testing.T) {
 	}
 	if len(other) != 0 {
 		t.Errorf("unknown account counts = %v, want empty", other)
+	}
+}
+
+// After Gmail's copies are joined, a mail is one row under one of its labels.
+// It still belongs to the folders of the others.
+func TestFolderCountsCoverEveryGmailLabel(t *testing.T) {
+	store, db := setupThreadTestDB(t)
+	t.Cleanup(func() { _ = db.Close() })
+	if _, err := CollapseGmailCopies(context.Background(), db); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`INSERT INTO folders(id,account_id,name,path,folder_type) VALUES('news','acc-1','News','News','folder'),('bills','acc-1','Bills','Bills','folder');
+		INSERT INTO messages(id,account_id,folder_id,uid,thread_id) VALUES('m1','acc-1','fld-1',1,'t1'),('m2','acc-1','fld-1',2,'t1'),('m3','acc-1','fld-1',3,'other');
+		INSERT INTO gmail_message_refs(message_id,account_id,folder_id,provider_id) VALUES('m1','acc-1','fld-1','g1'),('m1','acc-1','news','g1'),('m2','acc-1','news','g2'),('m3','acc-1','bills','g3')`); err != nil {
+		t.Fatal(err)
+	}
+	got, err := store.FolderCountsForConversations(map[string][]string{"acc-1": {"t1"}})
+	want := map[string]map[string]int{"acc-1": {"fld-1": 1, "news": 1}}
+	if err != nil || !reflect.DeepEqual(got, want) {
+		t.Errorf("counted %v (%v), want %v", got, err, want)
 	}
 }

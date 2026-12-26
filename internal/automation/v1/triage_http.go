@@ -37,6 +37,7 @@ type TriageOperations interface {
 	GetSnoozedCount() (int, error)
 	// GetReplyReminders lists conversations that came back unanswered.
 	GetReplyReminders() ([]replyreminder.Ref, error)
+	GetQueueFolderCounts() (*QueueFolderCounts, error)
 }
 
 // MountTriageRoutes mounts authenticated Read Later and Snooze operations.
@@ -86,6 +87,21 @@ func MountTriageRoutes(mux RouteMux, ops TriageOperations, requireCap func(http.
 			return
 		}
 		writeTriageResponse(w, r, items)
+	})
+	mux.HandleFunc("/v1/triage/folder-counts", func(w http.ResponseWriter, r *http.Request) {
+		if !requireCap(w, r, CapabilityMailRead) {
+			return
+		}
+		if r.Method != http.MethodGet {
+			writeTriageError(w, r, http.StatusMethodNotAllowed, CodeInvalidRequest, "Method not allowed")
+			return
+		}
+		counts, err := ops.GetQueueFolderCounts()
+		if err != nil {
+			writeTriageError(w, r, http.StatusInternalServerError, CodeInternal, "Failed to count the queues by folder")
+			return
+		}
+		writeTriageResponse(w, r, counts)
 	})
 	mux.HandleFunc("/v1/triage/snoozes/count", func(w http.ResponseWriter, r *http.Request) {
 		if !requireCap(w, r, CapabilityMailRead) {

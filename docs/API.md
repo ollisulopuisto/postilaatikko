@@ -146,6 +146,8 @@ For encrypted drafts, the desktop encrypts the draft body and attachments locall
   - The helper applies the matching hidden Gmail label when the local OAuth grant includes Gmail modify scope. Non-Gmail and read-only Gmail grants keep Reply Later membership local, matching desktop behavior.
 - `GET /v1/triage/read-later` (Requires `mail.read`)
   - Returns account-qualified Read Later queue entries.
+- `GET /v1/triage/folder-counts` (Requires `mail.read`)
+  - Tells how many conversations of the Read Later and Reply Later queues have mail in each folder: `{ "readLater": { "acc-1": { "folder-1": 2 } }, "replyLater": {} }`.
 - `POST /v1/triage/read-later/mutations` (Requires `mail.write`)
   - Request body: `{ "ref": { "accountId": "acc-1", "conversationId": "thread-1" }, "inQueue": true }`.
   - The helper updates the hidden Gmail label when its local OAuth grant includes Gmail modify scope. Non-Gmail and read-only Gmail accounts keep app-local Read Later membership.

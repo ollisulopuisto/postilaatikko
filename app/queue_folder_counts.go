@@ -1,6 +1,10 @@
 package app
 
-import "fmt"
+import (
+	"fmt"
+
+	v1 "github.com/ollisulopuisto/postilaatikko/internal/automation/v1"
+)
 
 // QueueFolderCounts reports, per account and folder, how many conversations in
 // the Read Later and Reply Later queues have locally indexed messages there.
@@ -14,37 +18,24 @@ type QueueFolderCounts struct {
 }
 
 // GetQueueFolderCounts returns per-folder membership counts for the Read
-// Later and Reply Later queues. Queue membership comes from the same
-// service-aware getters as the queue views, so a remote mailbox service's
-// entries count too; only the folder resolution is local, through the message
-// index.
+// Later and Reply Later queues. With the mail in this app's own store, the
+// folders come from there, also when a service keeps the queues.
 func (a *App) GetQueueFolderCounts() (*QueueFolderCounts, error) {
+	if a.remoteServiceMode {
+		counts, err := a.mailboxService.queueFolderCounts(a.helperCommandContext())
+		return (*QueueFolderCounts)(counts), err
+	}
 	if a.messageStore == nil {
 		return nil, fmt.Errorf("message store is not ready")
 	}
-	readLaterRefs, err := a.GetReadLaterQueue()
+	readLater, err := a.GetReadLaterQueue()
 	if err != nil {
 		return nil, fmt.Errorf("list Read Later queue: %w", err)
 	}
-	replyLaterRefs, err := a.GetReplyLaterQueue()
+	replyLater, err := a.GetReplyLaterQueue()
 	if err != nil {
 		return nil, fmt.Errorf("list Reply Later queue: %w", err)
 	}
-	readLaterByAccount := map[string][]string{}
-	for _, ref := range readLaterRefs {
-		readLaterByAccount[ref.AccountID] = append(readLaterByAccount[ref.AccountID], ref.ConversationID)
-	}
-	replyLaterByAccount := map[string][]string{}
-	for _, ref := range replyLaterRefs {
-		replyLaterByAccount[ref.AccountID] = append(replyLaterByAccount[ref.AccountID], ref.ConversationID)
-	}
-	readLater, err := a.messageStore.FolderCountsForConversations(readLaterByAccount)
-	if err != nil {
-		return nil, fmt.Errorf("count Read Later folders: %w", err)
-	}
-	replyLater, err := a.messageStore.FolderCountsForConversations(replyLaterByAccount)
-	if err != nil {
-		return nil, fmt.Errorf("count Reply Later folders: %w", err)
-	}
-	return &QueueFolderCounts{ReadLater: readLater, ReplyLater: replyLater}, nil
+	counts, err := v1.CountQueueFolders(readLater, replyLater, a.messageStore.FolderCountsForConversations)
+	return (*QueueFolderCounts)(counts), err
 }

@@ -10,6 +10,8 @@
 - When the mail is on another computer, you can sign in to an account again, or add a Google or Microsoft account, from the app. It never got as far as the browser.
 - When the mail is on another computer, syncing an account or all of them comes to an end, as does refreshing a saved view. The progress sign stayed on.
 - When the mail is on another computer, these work now: swiping a mail away, dragging mail to a folder, Delete on one mail of an open conversation, moving ticked mail to the inbox, and in a separate mail window archiving, deleting, stars, marking as read and answering. So do making a rule from a mail, and opening a mail that stays in the list after it no longer belongs there. They ended in an error. The service on the other computer needs this version too.
+- When the mail is on another computer, the list of all folders can show only the folders that have mail in Later. It was empty. The service on the other computer needs this version too.
+- In Gmail, the list of folders with mail in Later has every folder of a mail with several labels. It had only one of them.
 - When the mail is on another computer, "Force Re-sync" in the menu of the message list works. The service on the other computer needs this version too.
 - "Force Re-sync" keeps the previews in the message list. Gmail mail lost them until each mail was opened. In Gmail it now also covers mail that has other labels besides the open folder's.
 - When the mail is on another computer, copying mail to a folder works, also to a folder of another account. The service on the other computer needs this version too. A copy that fails is told there; with the mail on the same computer it is still only in the log.

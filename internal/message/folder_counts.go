@@ -45,12 +45,17 @@ func (s *Store) countConversationFolders(accountID string, conversationIDs []str
 		args = append(args, id)
 	}
 	rows, err := s.db.QueryContext(context.Background(), `
-		SELECT folder_id, COUNT(DISTINCT conv) FROM (
-			SELECT folder_id, thread_id AS conv FROM messages
+		WITH queued AS (
+			SELECT id, folder_id, thread_id AS conv FROM messages
 			WHERE account_id = ? AND thread_id IS NOT NULL AND thread_id IN (`+placeholders+`)
 			UNION ALL
-			SELECT folder_id, id FROM messages
+			SELECT id, folder_id, id FROM messages
 			WHERE account_id = ? AND thread_id IS NULL AND id IN (`+placeholders+`)
+		)
+		SELECT folder_id, COUNT(DISTINCT conv) FROM (
+			SELECT folder_id, conv FROM queued
+			UNION ALL -- a Gmail mail is in the folder of each of its labels
+			SELECT r.folder_id, conv FROM queued JOIN gmail_message_refs r ON r.message_id = queued.id
 		)
 		GROUP BY folder_id`, args...)
 	if err != nil {
