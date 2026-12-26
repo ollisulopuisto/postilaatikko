@@ -11,24 +11,25 @@ import (
 	v1 "github.com/ollisulopuisto/postilaatikko/internal/automation/v1"
 	"github.com/ollisulopuisto/postilaatikko/internal/folder"
 	"github.com/ollisulopuisto/postilaatikko/internal/gmail"
+	"github.com/ollisulopuisto/postilaatikko/internal/imap"
 	"github.com/ollisulopuisto/postilaatikko/internal/logging"
 	"github.com/ollisulopuisto/postilaatikko/internal/message"
 )
 
-// deleteLimit bounds a deletion, which goes on after the client stopped waiting.
-const deleteLimit = 5 * time.Minute
+// workLimit bounds work that goes on after the client stopped waiting.
+const workLimit = 5 * time.Minute
 
-// DeleteForGood deletes mail past the Trash. It is first deleted on the mail
-// server, so that a failure leaves it in the lists.
-func (o *mailboxActionOperations) DeleteForGood(ctx context.Context, req v1.DeleteMessagesRequest) (bool, error) {
+// goOnWithout does work that must not stop halfway when the client goes away.
+// It answers whether the work was done while the client waited.
+func (o *mailboxActionOperations) goOnWithout(ctx context.Context, failure string, work func(context.Context) error) (bool, error) {
 	ended := make(chan error, 1)
-	work, stop := context.WithTimeout(o.operationContext(), deleteLimit)
+	limited, stop := context.WithTimeout(o.operationContext(), workLimit)
 	go func() {
 		defer stop()
-		err := o.deleteForGood(work, req)
+		err := work(limited)
 		if err != nil {
-			log := logging.WithComponent("alwayson.delete")
-			log.Warn().Err(err).Str("account_id", req.AccountID).Msg("Mail was not deleted for good")
+			log := logging.WithComponent("alwayson.actions")
+			log.Warn().Err(err).Msg(failure)
 		}
 		ended <- err
 	}()
@@ -40,6 +41,12 @@ func (o *mailboxActionOperations) DeleteForGood(ctx context.Context, req v1.Dele
 			return ctx.Err()
 		}
 	})
+}
+
+// DeleteForGood deletes mail past the Trash. It is first deleted on the mail
+// server, so that a failure leaves it in the lists.
+func (o *mailboxActionOperations) DeleteForGood(ctx context.Context, req v1.DeleteMessagesRequest) (bool, error) {
+	return o.goOnWithout(ctx, "Mail was not deleted for good", func(ctx context.Context) error { return o.deleteForGood(ctx, req) })
 }
 
 func (o *mailboxActionOperations) deleteForGood(ctx context.Context, req v1.DeleteMessagesRequest) error {
@@ -145,28 +152,37 @@ func (o *mailboxActionOperations) deleteGmail(ctx context.Context, client *gmail
 	return nil
 }
 
-// deleteIMAP deletes messages by the numbers the mail server gave them. When it
-// has numbered the folder anew, they could mean other mail.
-func (o *mailboxActionOperations) deleteIMAP(ctx context.Context, folderID string, messages []*message.Message) error {
+// selectStoredFolder selects a folder on its mail server, for work on messages
+// by their numbers. When the server has numbered the folder anew, the numbers
+// here could mean other mail.
+func (o *mailboxActionOperations) selectStoredFolder(ctx context.Context, folderID string) (*imap.PooledConnection, error) {
 	f, err := o.runtime.folders.Get(folderID)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if f == nil || f.Path == "" {
-		return errors.New("the folder is not there any more")
+		return nil, errors.New("the folder is not there any more")
 	}
 	conn, err := o.runtime.pool.GetConnection(ctx, f.AccountID)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	selected, err := conn.Client().SelectMailbox(ctx, f.Path)
 	if err != nil {
 		o.runtime.pool.Discard(conn)
-		return err
+		return nil, err
 	}
 	if f.UIDValidity == 0 || selected.UIDValidity != f.UIDValidity {
 		o.runtime.pool.Release(conn)
-		return errors.New("the mail server has numbered the folder anew; sync it and try again")
+		return nil, errors.New("the mail server has numbered the folder anew; sync it and try again")
+	}
+	return conn, nil
+}
+
+func (o *mailboxActionOperations) deleteIMAP(ctx context.Context, folderID string, messages []*message.Message) error {
+	conn, err := o.selectStoredFolder(ctx, folderID)
+	if err != nil {
+		return err
 	}
 	for batch := range slices.Chunk(messages, 500) {
 		uids, ids := make([]goimap.UID, len(batch)), make([]string, len(batch))

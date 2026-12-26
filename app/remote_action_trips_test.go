@@ -328,3 +328,41 @@ func TestDeletingForGoodThroughTheHelper(t *testing.T) {
 		}
 	}
 }
+
+func TestCopyingThroughTheHelper(t *testing.T) {
+	asked, refuse := []string{}, false
+	a, _ := remoteMailbox(t, func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/v1/actions/resolve":
+			_, _ = w.Write([]byte(`{"data":{"messages":[{"accountId":"a","messageId":"m1"},{"accountId":"b","messageId":"m2"}]}}`))
+		case "/v1/messages/copy":
+			var req v1.CopyMessagesRequest
+			if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+				t.Error(err)
+			}
+			asked = append(asked, fmt.Sprintf("%v to %s", req.Messages, req.DestinationFolderID))
+			if refuse {
+				w.WriteHeader(http.StatusBadGateway)
+				_, _ = w.Write([]byte(`{"error":{"code":"provider_error","message":"the server is full"}}`))
+				return
+			}
+			_, _ = w.Write([]byte(`{"data":{"finished":true}}`))
+		default:
+			t.Errorf("asked for %s", r.URL.Path)
+		}
+	})
+	status := MailboxServiceStatus{Connected: true, WriteAuthorized: true}
+	a.mailboxService.statusFunc = func(context.Context) MailboxServiceStatus { return status }
+	want := []string{"[{a m1} {b m2}] to news"}
+	if err := a.CopyToFolder([]string{"m1", "m2"}, "news"); err != nil || !slices.Equal(asked, want) {
+		t.Errorf("copied with %v, asked %v", err, asked)
+	}
+	asked, refuse = asked[:0], true
+	if err := a.CopyToFolder([]string{"m1", "m2"}, "news"); err == nil || !strings.Contains(err.Error(), "the server is full") || !slices.Equal(asked, want) {
+		t.Errorf("a refused copy: %v, asked %v", err, asked)
+	}
+	asked, status.WriteAuthorized = asked[:0], false
+	if err := a.CopyToFolder([]string{"m1"}, "news"); !errors.Is(err, errDesktopMailboxWriteAuthorizationRequired) || len(asked) != 0 {
+		t.Errorf("without the right to change mail: %v, asked %v", err, asked)
+	}
+}

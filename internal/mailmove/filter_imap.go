@@ -97,19 +97,7 @@ func (m *IMAPFilterMover) MoveFilterMessage(ctx context.Context, sourceSnapshot 
 		if fetchErr != nil {
 			return fmt.Errorf("fetch source message for destination copy: %w", fetchErr)
 		}
-		return m.withConnection(ctx, destination.AccountID, func(client *imap.Client) error {
-			if _, selectErr := client.SelectMailbox(ctx, destination.Path); selectErr != nil {
-				return fmt.Errorf("select destination folder: %w", selectErr)
-			}
-			uid, appendErr := client.AppendMessage(destination.Path, appendFlags(msg), msg.Date, raw)
-			if appendErr != nil {
-				return fmt.Errorf("append destination copy: %w", appendErr)
-			}
-			if uid == 0 {
-				return fmt.Errorf("destination APPEND returned no UID")
-			}
-			return nil
-		})
+		return m.AppendCopy(ctx, destination, msg, raw)
 	}, func() error {
 		if source.Type == folder.TypeTrash {
 			if err := m.deleteSource(ctx, msg, source); err != nil {
@@ -125,6 +113,24 @@ func (m *IMAPFilterMover) MoveFilterMessage(ctx context.Context, sourceSnapshot 
 		}
 		if err := m.Messages.MoveMessages([]string{msg.ID}, trash.ID); err != nil {
 			return fmt.Errorf("update locally cached source folder: %w", err)
+		}
+		return nil
+	})
+}
+
+// AppendCopy puts a copy of a message in a folder. It fails when the server
+// does not tell the copy's number, as then nothing proves that it is there.
+func (m *IMAPFilterMover) AppendCopy(ctx context.Context, destination *folder.Folder, msg *message.Message, raw []byte) error {
+	return m.withConnection(ctx, destination.AccountID, func(client *imap.Client) error {
+		if _, err := client.SelectMailbox(ctx, destination.Path); err != nil {
+			return fmt.Errorf("select destination folder: %w", err)
+		}
+		uid, err := client.AppendMessage(destination.Path, appendFlags(msg), msg.Date, raw)
+		if err != nil {
+			return fmt.Errorf("append destination copy: %w", err)
+		}
+		if uid == 0 {
+			return fmt.Errorf("destination APPEND returned no UID")
 		}
 		return nil
 	})

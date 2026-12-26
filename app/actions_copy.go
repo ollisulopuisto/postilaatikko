@@ -6,10 +6,10 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/ollisulopuisto/postilaatikko/internal/gmail"
-
 	goImap "github.com/emersion/go-imap/v2"
+	v1 "github.com/ollisulopuisto/postilaatikko/internal/automation/v1"
 	"github.com/ollisulopuisto/postilaatikko/internal/folder"
+	"github.com/ollisulopuisto/postilaatikko/internal/gmail"
 	"github.com/ollisulopuisto/postilaatikko/internal/imap"
 	"github.com/ollisulopuisto/postilaatikko/internal/logging"
 	"github.com/ollisulopuisto/postilaatikko/internal/message"
@@ -18,14 +18,25 @@ import (
 // CopyToFolder copies messages to a specified folder (keeps original)
 // Unlike MoveToFolder, this only copies - original messages remain in place
 func (a *App) CopyToFolder(messageIDs []string, destFolderID string) error {
-	if handled, err := a.rejectUnsupportedServiceMutation(a.actionContext(), "copy action is not available through the mailbox helper yet"); handled {
-		return err
-	}
-	log := logging.WithComponent("app")
-
 	if len(messageIDs) == 0 {
 		return nil
 	}
+	ctx := a.actionContext()
+	if service, handled, err := a.undoService(ctx, true); handled {
+		if err != nil {
+			return err
+		}
+		refs, err := a.namedActionRefs(ctx, service, messageIDs)
+		if err != nil {
+			return err
+		}
+		if err := service.copyMessages(ctx, v1.CopyMessagesRequest{Messages: refs, DestinationFolderID: destFolderID}); err != nil {
+			return err
+		}
+		service.consumeActionRefs(messageIDs)
+		return nil
+	}
+	log := logging.WithComponent("app")
 
 	// Cross-account selections route to a partition helper that recurses
 	// through this same function with uniform single-account slices. See

@@ -515,6 +515,12 @@ func (c *Client) FetchFromMailServer(ctx context.Context, req v1.ServerMessageRe
 	return &response.Data, nil
 }
 
+// CopyMessages has the helper copy mail to a folder.
+func (c *Client) CopyMessages(ctx context.Context, req v1.CopyMessagesRequest) error {
+	_, err := c.doRequest(ctx, http.MethodPost, "/v1/messages/copy", req, "")
+	return err
+}
+
 // DeleteForGood has the helper delete mail for good, on the mail server too.
 func (c *Client) DeleteForGood(ctx context.Context, req v1.DeleteMessagesRequest) error {
 	_, err := c.doRequest(ctx, http.MethodPost, "/v1/messages/delete", req, "")
