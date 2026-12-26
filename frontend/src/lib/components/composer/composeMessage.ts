@@ -118,12 +118,16 @@ export function openedParts(message: smtp.ComposeMessage): Omit<ComposerParts, '
   return { html, files, images }
 }
 
+/** No line to write on above the quoted or forwarded mail. */
+const STARTS_WITH_QUOTE = /^(?:>|---------- Forwarded message ----------|[^\n]*wrote:\s*(?:\n|$))/
+
 /** The Markdown composer's text: a draft reopens with its saved Markdown; a reply
  * or forward quotes the original converted from its HTML (links, emphasis and
  * lists kept, images left out), falling back to the plain-text quote. */
 export function openedMarkdown(message: smtp.ComposeMessage, isSavedDraft: boolean): string {
-  const fromHtml = !isSavedDraft && message.html_body ? htmlToMarkdown(message.html_body) : ''
-  return fromHtml || message.text_body || ''
+  if (isSavedDraft) return message.text_body || ''
+  const text = (message.html_body && htmlToMarkdown(message.html_body)) || message.text_body || ''
+  return STARTS_WITH_QUOTE.test(text) ? `\n\n${text}` : text
 }
 
 /** The mail that is saved as a draft or sent. */

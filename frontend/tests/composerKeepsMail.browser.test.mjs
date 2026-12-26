@@ -660,6 +660,44 @@ test('the composer keeps what is written, attached and marked', { skip: !browser
         await pickSender(page, 'alias@one.test')
         assert.match(await text(page), /^\s*My answer\s*\u200B*Regards, Alias\s*On Monday, Anna wrote:/)
       })
+      const forward = { ...reply, subject: 'Fwd: Hello', in_reply_to: '', reply_mode: 'forward', html_body: '<p></p><p></p><p>---------- Forwarded message ----------<br>From: Anna</p><p></p><p>Hello</p>', text_body: '\n\n---------- Forwarded message ----------\nFrom: Anna\n\nHello' }
+      for (const [kind, message, quote] of [['reply', reply, /On Monday, Anna wrote:[\s\S]*Hello/], ['forward', forward, /Forwarded message -+\s*From: Anna[\s\S]*Hello/]]) {
+        await check(`the signature of a ${kind} follows the sender, and the mail below stays (${format})`, async open => {
+          const signing = groups.map(g => ({ ...g, identities: g.identities.map(i => ({ ...i, signatureForForward: true })) }))
+          const page = await open({ format, props: { initialMessage: message }, backend: { groups: signing } })
+          await page.waitForTimeout(100)
+          await write(page, 'My answer\n')
+          for (const [email, name] of [['alias@one.test', 'Alias'], ['me@two.test', 'Two'], ['me@one.test', 'One']]) {
+            await pickSender(page, email)
+            const now = await text(page)
+            assert.deepEqual(now.match(/Regards, \w+/g), [`Regards, ${name}`])
+            assert.match(now, /^\s*My answer/); assert.match(now.slice(now.indexOf('Regards')), quote)
+          }
+          // The cursor stays in the mail below, too.
+          await caret(page, true); await page.waitForTimeout(30)
+          await pickSender(page, 'alias@one.test')
+          await page.evaluate(() => (document.querySelector('.composer-editor:not(.hidden *)') || document.querySelector('.cm-content')).focus())
+          await page.waitForTimeout(50) // The editor puts its cursor back 20 ms after it gets the focus.
+          await page.keyboard.type(' again')
+          assert.match(await text(page), /Regards, Alias[\s\S]*Hello\s* again\s*$/)
+        })
+      }
+      for (const [kind, message, below] of [['reply', reply, /\s*On Monday/], ['new mail', newTo(), /\s*$/]]) await check(`typing goes on where it was when the signature comes to a ${kind} (${format})`, async open => {
+        const page = await open({ format, props: { initialMessage: message }, backend: { groups }, before: 'getAccount', settled: false })
+        await page.waitForTimeout(100)
+        await write(page, 'Written ea')
+        await page.evaluate(() => window.be.release('getAccount'))
+        await page.waitForFunction(text => document.body.innerText.includes(text), 'Regards, One')
+        await page.waitForTimeout(150)
+        await page.keyboard.type('rly.')
+        await pickSender(page, 'alias@one.test')
+        assert.match(await text(page), new RegExp(`^\\s*Written early\\.\\s*Regards, Alias${below.source}`.replaceAll('Regards', '\\u200B*Regards')))
+      })
+      await check(`a reply without a signature is written on a line of its own (${format})`, async open => {
+        const page = await open({ format, props: { initialMessage: reply }, backend: { groups: plainGroups } })
+        await write(page, 'My answer')
+        assert.match(await text(page), /^\s*My answer\s*\n\s*On Monday, Anna wrote:/)
+      })
     }
 
     await check('undo and redo bring back text, subject and recipients', async open => {
