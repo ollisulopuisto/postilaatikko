@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- A mail marked for encryption or a signature goes out with it or not at all. If the key or certificate was missing or had expired, the mail was sent without the protection, and nothing said so. A key that belongs to one sender address only was treated as missing too; it is now used. This concerns mail that this computer sends itself; with a remote helper, such mail was already refused.
 ## Postilaatikko 2026.12.26.1
 
 - **Get a reminder when nobody replies.** A bell beside Send later: choose tomorrow, in 3 days, in a week or your own time. If nobody has replied by then, your sent mail comes back to the inbox as unread, also on your phone, with a note such as "No reply in 3 days". A reply cancels the reminder. It works while your computer is off, and needs an updated helper. Ideas from Velo and monday.
