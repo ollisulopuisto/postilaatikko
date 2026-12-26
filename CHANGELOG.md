@@ -7,6 +7,7 @@
 - When the mail is on another computer, Refresh gets new mail from the mail server at once, every time you press it. It showed again what the other computer already had, and new mail waited for the next regular sync. The service on the other computer needs this version too.
 - In Gmail, mail in the trash or spam no longer shows in the lists of its other labels, as in Gmail itself. Taken out again, it is back in all of them.
 - Every sync of a Gmail account is some seconds shorter in a large mailbox, and Done or Delete no longer waits for that part.
+- Programs that read a folder's mail through the service get all mail of a Gmail label too.
 - In Gmail, a folder's list has all of its mail again when a background service keeps each mail only once. A mail with several labels was in the list of one of them only. Filtered lists, search and the numbers were right.
 - When the mail is on another computer, the numbers beside the folders follow what you do: reading, moving and archiving mail, Undo, and new mail. They stayed as they were when the window opened. The service on the other computer needs this version too.
 - When the mail is on another computer, pointing at a mail in the list has its text fetched before you click. This worked only with the mail on the same computer. The folder menu's choice of whether to download texts ahead now works there too; it did nothing before.

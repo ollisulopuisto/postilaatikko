@@ -29,7 +29,8 @@ func (s *Store) NotificationTarget(messageID, accountID, folderID string) (*Noti
 	return target, nil
 }
 
-// ListByFolder returns message headers for a folder with pagination
+// ListByFolder returns message headers for a folder with pagination. A Gmail
+// mail stored once is in the folder of every label it has.
 func (s *Store) ListByFolder(folderID string, offset, limit int) ([]*MessageHeader, error) {
 	return s.listByFolderSince(folderID, offset, limit, time.Time{})
 }
@@ -41,15 +42,19 @@ func (s *Store) ListByFolderReceivedSince(folderID string, since time.Time, limi
 }
 
 func (s *Store) listByFolderSince(folderID string, offset, limit int, since time.Time) ([]*MessageHeader, error) {
-	where := "folder_id = ?"
-	args := []any{folderID}
+	where, args := "folder_id = ?", []any{folderID, folderID}
+	if s.gmailCopiesCollapsed() {
+		where = `id IN (SELECT id FROM messages WHERE folder_id = ? UNION
+			SELECT message_id FROM gmail_message_refs WHERE account_id = (SELECT account_id FROM folders WHERE id = ?) AND folder_id = ?)`
+		args = append(args, folderID, folderID)
+	}
 	if !since.IsZero() {
 		where += " AND received_at >= ?"
 		args = append(args, since)
 	}
 	args = append(args, limit, offset)
 	query := `
-		SELECT id, account_id, folder_id, uid, subject, from_name, from_email,
+		SELECT id, account_id, ? AS listed_folder, uid, subject, from_name, from_email,
 		       date, snippet, is_read, is_starred, has_attachments
 		FROM messages
 		WHERE ` + where + `
