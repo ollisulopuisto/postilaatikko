@@ -67,12 +67,17 @@
   onDestroy(() => view?.destroy())
 
   // The composer sets the body (signatures, templates, quotes) by assigning
-  // value; mirror that into the editor without disturbing user edits.
+  // value; mirror that into the editor without disturbing user edits. Only the
+  // part that differs is replaced, so that the cursor stays where it was.
   $effect(() => {
     const next = value
-    if (view && view.state.doc.toString() !== next) {
-      view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: next } })
-    }
+    const old = view?.state.doc.toString()
+    if (!view || old === undefined || old === next) return
+    const shorter = Math.min(old.length, next.length)
+    let from = 0, same = 0
+    while (from < shorter && old[from] === next[from]) from++
+    while (same < shorter - from && old[old.length - 1 - same] === next[next.length - 1 - same]) same++
+    view.dispatch({ changes: { from, to: old.length - same, insert: next.slice(from, next.length - same) } })
   })
 
   $effect(() => {

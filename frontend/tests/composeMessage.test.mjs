@@ -80,8 +80,9 @@ test('an existing HTML body stays authoritative', () => {
 // from its HTML; a draft reopens with its saved Markdown text.
 test('Markdown quotes a reply from its HTML and reopens a draft from its text', () => {
   const reply = { subject: 'Re: x', html_body: '<blockquote><p>vanha <b>viesti</b></p></blockquote>', text_body: '> vanha' }
-  assert.equal(openedMarkdown(reply, false), '> vanha **viesti**')
-  assert.equal(openedMarkdown({ ...reply, html_body: '' }, false), '> vanha')
+  assert.equal(openedMarkdown(reply, false), '\n\n> vanha **viesti**', 'a line to write on')
+  assert.equal(openedMarkdown({ ...reply, html_body: '' }, false), '\n\n> vanha')
+  assert.equal(openedMarkdown({ ...reply, html_body: '', text_body: '\n\n> vanha' }, false), '\n\n> vanha')
   assert.equal(openedMarkdown({ subject: 'luonnos', html_body: '<p>x</p>', text_body: '**luonnos**' }, true), '**luonnos**')
 })
 
