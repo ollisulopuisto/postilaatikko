@@ -66,7 +66,21 @@ func (o *catalogReadOperations) GmailSendAs(ctx context.Context, accountID strin
 }
 
 func (o *catalogReadOperations) GetFolders(accountID string) ([]*folder.Folder, error) {
-	return o.folders.List(accountID)
+	folders, err := o.folders.List(accountID)
+	if err != nil {
+		return nil, err
+	}
+	// The stored number is from the last sync; the mail itself knows better.
+	unread, err := o.messages.UnreadByFolder(context.Background())
+	if err != nil {
+		return nil, err
+	}
+	for _, f := range folders {
+		if f.Type != folder.TypeAll {
+			f.UnreadCount = unread[f.ID]
+		}
+	}
+	return folders, nil
 }
 
 func (o *catalogReadOperations) GetVirtualFolders() ([]*virtualfolder.VirtualFolder, error) {
@@ -831,6 +845,7 @@ func (r *SyncRuntime) MailboxReadAPIHandler() (http.Handler, error) {
 		catalog:             operations,
 		cache:               r,
 		unreadCounts:        r,
+		folderUnread:        r.messages,
 		accountMutations:    r,
 		accountLedger:       newAccountMutationLedger(r.db),
 		folders:             r,
@@ -910,6 +925,7 @@ type mailboxRouteDeps struct {
 	catalog             v1.CatalogOperations
 	cache               v1.CachedVirtualFolderOperations
 	unreadCounts        v1.VirtualFolderUnreadCountOperations
+	folderUnread        v1.FolderUnreadCountOperations
 	accountMutations    v1.AccountMutationOperations
 	accountLedger       v1.AccountMutationLedger
 	folders             v1.FolderMutationOperations
@@ -962,6 +978,7 @@ func mountMailboxV1Routes(mux v1.RouteMux, d *mailboxRouteDeps) {
 	v1.MountCatalogRoutes(mux, d.catalog, requireCap)
 	v1.MountVirtualFolderCacheRoute(mux, d.cache, requireCap)
 	v1.MountVirtualFolderUnreadCountRoute(mux, d.unreadCounts, requireCap)
+	v1.MountFolderUnreadCountRoute(mux, d.folderUnread, requireCap)
 	v1.NewAccountMutationHandler(d.accountMutations, d.accountLedger, d.fingerprint).MountRoutes(mux, requireCap)
 	v1.MountFolderMutationRoutes(mux, d.folders, requireCap)
 	v1.MountFolderVisibilityRoutes(mux, d.folderVisibility, requireCap)

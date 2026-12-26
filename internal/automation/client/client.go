@@ -591,7 +591,16 @@ func (c *Client) VirtualFolders(ctx context.Context) ([]*virtualfolder.VirtualFo
 
 // VirtualFolderUnreadCounts returns helper-owned saved-view sidebar counts.
 func (c *Client) VirtualFolderUnreadCounts(ctx context.Context) (map[string]int, error) {
-	data, err := c.doRequest(ctx, http.MethodGet, "/v1/views/unread-counts", nil, "")
+	return c.unreadCounts(ctx, "/v1/views/unread-counts")
+}
+
+// FolderUnreadCounts returns the unread mail of each folder that has any.
+func (c *Client) FolderUnreadCounts(ctx context.Context) (map[string]int, error) {
+	return c.unreadCounts(ctx, "/v1/folders/unread-counts")
+}
+
+func (c *Client) unreadCounts(ctx context.Context, path string) (map[string]int, error) {
+	data, err := c.doRequest(ctx, http.MethodGet, path, nil, "")
 	if err != nil {
 		return nil, err
 	}

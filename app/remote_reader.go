@@ -21,6 +21,7 @@ const maxKeptSplits = 200
 type remoteReader struct {
 	mu      goSync.Mutex
 	folders map[string]folder.Folder // as last listed by the helper
+	unread  map[string]int           // the numbers beside the folders, as the windows have them
 	// splits holds the split of each text that came with a thread, until the
 	// reader asks for it. Reading the text again replaces or drops it, so a
 	// split never outlives the text it was made from.
@@ -32,10 +33,17 @@ func (r *remoteReader) rememberFolders(folders []*folder.Folder) {
 	defer r.mu.Unlock()
 	if r.folders == nil {
 		r.folders = make(map[string]folder.Folder)
+		r.unread = make(map[string]int)
 	}
 	for _, item := range folders {
-		if item != nil {
-			r.folders[item.ID] = *item
+		if item == nil {
+			continue
+		}
+		r.folders[item.ID] = *item
+		// Another window may still have the number from before this listing, so
+		// a number that is known changes only when every window is told.
+		if _, known := r.unread[item.ID]; !known {
+			r.unread[item.ID] = item.UnreadCount
 		}
 	}
 }
