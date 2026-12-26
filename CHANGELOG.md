@@ -60,6 +60,7 @@
 - A draft you open again shows its text at once, also when the helper is slow. What you write or change before the composer has finished opening now stays; it was overwritten before.
 - Undo pressed right after typing in the composer takes back one edit, not two.
 - When you changed the sender of a mail twice in quick succession, it could end up signed or encrypted by the rules of the first one. The last choice now counts.
+- The arrow keys answer faster still in a long mail list on a Mac. Swiping a mail sideways with two fingers works as before.
 
 ## Postilaatikko 2026.12.24.3
 

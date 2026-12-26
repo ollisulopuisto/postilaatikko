@@ -1,16 +1,6 @@
-<script module lang="ts">
-  // Shared across all row instances so one wheel-swipe's momentum tail
-  // can't fire a second toggle on a neighboring row.
-  let wheelCooldownUntil = 0
-  // Last vertical-dominant wheel event anywhere in the list — shared because
-  // scrolling moves different rows under the pointer. Horizontal deltas are
-  // ignored until the list has been vertically quiet for a beat, so scroll
-  // residue can't accumulate into a swipe.
-  let lastVerticalWheelAt = 0
-</script>
-
 <script lang="ts">
   import { getFocusedPane } from '$lib/stores/keyboard.svelte'
+  import { swipeableRow, type SwipeKind } from './wheelSwipe'
   import Icon from '@iconify/svelte'
   import { formatRelativeDate } from '$lib/utils/date'
   import { decodeHtmlEntities } from '$lib/utils/decodeHtmlEntities'
@@ -418,44 +408,22 @@
   // Touch (narrow layout): swipe right on a row toggles its checkbox; swipe
   // left deletes (same flow as the Delete key — Trash with Undo, or the
   // permanent-delete confirm in Trash folders). Trackpad (any layout):
-  // two-finger horizontal swipes (wheel deltaX) do the same. No
-  // preventDefault anywhere — Svelte 5 wheel/touch attribute handlers are
-  // passive; touch-pan-y on the row lets the browser own vertical scrolling
-  // (it fires touchcancel when it takes over).
-  const DEBUG_SWIPE = false            // set true to toast raw gesture data during testing
+  // two-finger horizontal swipes do the same; the list reads those for all its
+  // rows (wheelSwipe.ts). touch-pan-y on the row lets the browser own vertical
+  // scrolling (it fires touchcancel when it takes over).
   const TOUCH_LOCK_PX = 10             // movement before axis lock decision
   const TOUCH_FIRE_PX = 48             // horizontal travel that fires the action
-  const WHEEL_FIRE_PX = 60             // accumulated horizontal delta that fires
-  const WHEEL_RIGHT_SIGN = 1           // finger-right => positive deltaX (verified live on WebKitGTK)
-  const WHEEL_COOLDOWN_MS = 500        // swallow momentum tail after firing
-  const WHEEL_LINE_PX = 16             // deltaMode===1 (lines) -> px normalization
-  const WHEEL_DOMINANCE = 2            // |deltaX| must beat |deltaY| by this factor to count as horizontal
-  const WHEEL_MIN_EVENTS = 3           // sustained-gesture requirement: a single mouse notch (~126px) can't fire
-  const WHEEL_VERTICAL_QUIET_MS = 300  // horizontal deltas ignored this soon after vertical scrolling
 
   const SWIPE_ANIM_MS = 700            // keep in sync with the swipe keyframe durations
-
-  type SwipeKind = 'none' | 'select' | 'delete'
 
   let touchStartX = 0
   let touchStartY = 0
   let touchAxis: 'none' | 'h' | 'v' = 'none'
   let touchFired = false
   let swipeConsumedClick = false
-  let wheelAccum = 0
-  let wheelStreak = 0
-  let wheelResetTimer: ReturnType<typeof setTimeout> | null = null
   // Plays the nudge-and-bounce keyframe on the row; the action lands at the
   // bounce (wheel deltas arrive too fast for live proportional tracking)
-  let swipeAnim = $state<SwipeKind>('none')
-
-  function armWheelReset() {
-    if (wheelResetTimer) clearTimeout(wheelResetTimer)
-    wheelResetTimer = setTimeout(() => {
-      wheelAccum = 0
-      wheelStreak = 0
-    }, 350)
-  }
+  let swipeAnim = $state<SwipeKind | 'none'>('none')
 
   function fireSwipeAction(kind: SwipeKind) {
     switch (kind) {
@@ -504,47 +472,6 @@
   function handleTouchEnd() {
     touchAxis = 'none'
     touchFired = false
-  }
-
-  function handleWheel(e: WheelEvent) {
-    if (DEBUG_SWIPE) toasts.info(`wheel dx=${e.deltaX.toFixed(1)} dy=${e.deltaY.toFixed(1)} mode=${e.deltaMode} shift=${e.shiftKey}`)
-    if (Date.now() < wheelCooldownUntil) return
-    // Shift+wheel is the browser's horizontal-SCROLL idiom (a vertical notch
-    // arrives as deltaX) — scroll intent, never a swipe gesture
-    const scrollIntent = e.shiftKey ||
-      Math.abs(e.deltaX) <= WHEEL_DOMINANCE * Math.abs(e.deltaY)
-    if (scrollIntent) {
-      lastVerticalWheelAt = Date.now()
-      wheelAccum = 0
-      wheelStreak = 0
-      return
-    }
-    // Ignore horizontal residue during/right after vertical scrolling
-    if (Date.now() - lastVerticalWheelAt < WHEEL_VERTICAL_QUIET_MS) return
-    const px = e.deltaMode === 1 ? e.deltaX * WHEEL_LINE_PX : e.deltaX
-    const rightward = px * WHEEL_RIGHT_SIGN
-    // Signed accumulation: rightward positive (select), leftward negative
-    // (delete). A direction change restarts the gesture from zero.
-    if (rightward > 0 && wheelAccum < 0) {
-      wheelAccum = 0
-      wheelStreak = 0
-    }
-    if (rightward < 0 && wheelAccum > 0) {
-      wheelAccum = 0
-      wheelStreak = 0
-    }
-    wheelAccum += rightward
-    wheelStreak += 1
-    armWheelReset()
-    // A real trackpad gesture is a sustained stream of events — a lone mouse
-    // notch mapped to deltaX (tilt click, quirky driver) can't fire
-    if (wheelStreak < WHEEL_MIN_EVENTS) return
-    if (Math.abs(wheelAccum) < WHEEL_FIRE_PX) return
-    const kind: SwipeKind = wheelAccum > 0 ? 'select' : 'delete'
-    wheelAccum = 0
-    wheelStreak = 0
-    wheelCooldownUntil = Date.now() + WHEEL_COOLDOWN_MS
-    playSwipeFeedback(kind)
   }
 
   function handleRowClick(e: MouseEvent) {
@@ -617,7 +544,7 @@
     ontouchmove={handleTouchMove}
     ontouchend={handleTouchEnd}
     ontouchcancel={handleTouchEnd}
-    onwheel={handleWheel}
+    use:swipeableRow={playSwipeFeedback}
     role="button"
     tabindex="0"
   >
