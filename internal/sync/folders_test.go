@@ -7,14 +7,14 @@ import (
 	imapPkg "github.com/ollisulopuisto/postilaatikko/internal/imap"
 )
 
-func TestFetchFolderStatusParallelSkipsNonSelectableMailbox(t *testing.T) {
+func TestFetchFolderStatusSkipsNonSelectableMailbox(t *testing.T) {
 	engine := &Engine{}
 	container := &imapPkg.Mailbox{
 		Name:       "[Gmail]",
 		Attributes: []string{"\\HasChildren", "\\Noselect"},
 	}
 
-	results := engine.fetchFolderStatusParallel(context.Background(), "account-id", []*imapPkg.Mailbox{container})
+	results, _ := engine.fetchFolderStatusWorkers(context.Background(), "account-id", []*imapPkg.Mailbox{container})
 	if len(results) != 1 {
 		t.Fatalf("result count = %d, want 1", len(results))
 	}

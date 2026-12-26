@@ -1,6 +1,7 @@
 package pgp
 
 import (
+	"fmt"
 	"testing"
 
 	"github.com/ProtonMail/go-crypto/openpgp"
@@ -51,23 +52,6 @@ func TestExtractKeyMetadata(t *testing.T) {
 	// expired immediately. IsExpired being true is expected for default config.
 }
 
-func TestKeyFingerprint(t *testing.T) {
-	entity := generateTestKey(t)
-	fp := KeyFingerprint(entity)
-
-	if fp == "" {
-		t.Error("expected non-empty fingerprint")
-	}
-	// Fingerprint should be a hex string
-	for _, c := range fp {
-		valid := (c >= '0' && c <= '9') || (c >= 'A' && c <= 'F') || (c >= 'a' && c <= 'f')
-		if !valid {
-			t.Errorf("fingerprint contains non-hex character: %c", c)
-			break
-		}
-	}
-}
-
 func TestExtractEmailFromKey(t *testing.T) {
 	entity := generateTestKey(t)
 	email := ExtractEmailFromKey(entity)
@@ -79,7 +63,7 @@ func TestExtractEmailFromKey(t *testing.T) {
 
 func TestArmorPublicKeyRoundTrip(t *testing.T) {
 	entity := generateTestKey(t)
-	originalFP := KeyFingerprint(entity)
+	originalFP := fmt.Sprintf("%X", entity.PrimaryKey.Fingerprint)
 
 	armored, err := ArmorPublicKey(entity)
 	if err != nil {
@@ -97,7 +81,7 @@ func TestArmorPublicKeyRoundTrip(t *testing.T) {
 		t.Fatal("expected at least one entity from parsed armored key")
 	}
 
-	parsedFP := KeyFingerprint(parsed[0])
+	parsedFP := fmt.Sprintf("%X", parsed[0].PrimaryKey.Fingerprint)
 	if parsedFP != originalFP {
 		t.Errorf("fingerprint mismatch: got %q, want %q", parsedFP, originalFP)
 	}
@@ -126,8 +110,8 @@ func TestParseKeyAutoArmored(t *testing.T) {
 		t.Fatal("expected at least one entity")
 	}
 
-	gotFP := KeyFingerprint(entities[0])
-	wantFP := KeyFingerprint(entity)
+	gotFP := fmt.Sprintf("%X", entities[0].PrimaryKey.Fingerprint)
+	wantFP := fmt.Sprintf("%X", entity.PrimaryKey.Fingerprint)
 	if gotFP != wantFP {
 		t.Errorf("fingerprint mismatch: got %q, want %q", gotFP, wantFP)
 	}

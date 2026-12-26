@@ -1,9 +1,10 @@
 package triage
 
 import (
+	"strings"
+
 	"github.com/ollisulopuisto/postilaatikko/internal/account"
 	"github.com/ollisulopuisto/postilaatikko/internal/folder"
-	"strings"
 )
 
 // DefaultFolderScope resolves the real folders used by the cross-account
@@ -37,11 +38,6 @@ func ParseScopeType(folderType string) (ScopeOptions, bool) {
 	}
 	opts.AccountID = account
 	return opts, true
-}
-
-// DefaultFolderScope is All folders with no preset.
-func DefaultFolderScope(accounts *account.Store, folders *folder.Store) ([]*folder.Folder, error) {
-	return FolderScope(accounts, folders, ScopeOptions{})
 }
 
 // FolderScope lists the folders All folders covers under a preset.

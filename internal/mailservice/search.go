@@ -9,6 +9,7 @@ import (
 	"github.com/ollisulopuisto/postilaatikko/internal/account"
 	"github.com/ollisulopuisto/postilaatikko/internal/folder"
 	"github.com/ollisulopuisto/postilaatikko/internal/gmail"
+	"github.com/ollisulopuisto/postilaatikko/internal/logging"
 	"github.com/ollisulopuisto/postilaatikko/internal/message"
 	syncre "github.com/ollisulopuisto/postilaatikko/internal/sync"
 	"github.com/ollisulopuisto/postilaatikko/internal/virtualfolder"
@@ -585,7 +586,18 @@ func (s *Service) Search(parent context.Context, req MailSearchRequest) (*MailSe
 			if vf != nil && vf.FolderMode == "exclude" {
 				preferred = nil
 			}
-			threads := map[string][]gmail.Message{}
+			threads, localThreads := s.syncedThreads(ctx, c, acc.ID, threadIDs, preferred)
+			if threads == nil {
+				threads, localThreads = map[string][]gmail.Message{}, map[string][]*message.Message{}
+			}
+			missing := make([]string, 0, len(threadIDs))
+			for _, tid := range threadIDs {
+				if len(threads[tid]) == 0 {
+					missing = append(missing, tid)
+				}
+			}
+			log := logging.WithComponent("mail-search")
+			log.Debug().Int("fromCopy", len(threadIDs)-len(missing)).Int("fromGmail", len(missing)).Msg("Reading the conversations a search found")
 			var threadMu sync.Mutex
 			var threadWG sync.WaitGroup
 			threadSlots := make(chan struct{}, 4)
@@ -593,7 +605,7 @@ func (s *Service) Search(parent context.Context, req MailSearchRequest) (*MailSe
 			threadCtx, stopThreads := context.WithCancel(ctx)
 			defer stopThreads()
 		enqueue:
-			for _, tid := range threadIDs {
+			for _, tid := range missing {
 				tid := tid
 				select {
 				case threadSlots <- struct{}{}:
@@ -624,17 +636,18 @@ func (s *Service) Search(parent context.Context, req MailSearchRequest) (*MailSe
 			}
 
 			headers := []gmail.Message{}
-			for _, tid := range threadIDs {
+			for _, tid := range missing {
 				headers = append(headers, threads[tid]...)
 			}
-			cached, err := s.syncEngine.CacheGmailResults(ctx, acc.ID, headers, preferred)
-			if err != nil {
-				issue(err)
-				return
+			var cached []*message.Message
+			if len(headers) > 0 {
+				if cached, err = s.syncEngine.CacheGmailResults(ctx, acc.ID, headers, preferred); err != nil {
+					issue(err)
+					return
+				}
 			}
 			unlock()
 			unlock = nil
-			localThreads := map[string][]*message.Message{}
 			for _, m := range cached {
 				tid := strings.TrimPrefix(m.ThreadID, "gmail:"+acc.ID+":")
 				localThreads[tid] = append(localThreads[tid], m)

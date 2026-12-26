@@ -57,8 +57,11 @@ func (s *Store) IsReadLater(accountID, conversationID string) (bool, error) {
 	return exists == 1, err
 }
 
+// The + lets SQLite look the conversation up in idx_messages_account_conv.
+const readLaterMarksQuery = `SELECT account_id,conversation_id, EXISTS(SELECT 1 FROM messages m WHERE m.account_id=rl.account_id AND COALESCE(m.thread_id,m.id)=+rl.conversation_id) FROM read_later_queue rl ORDER BY added_at DESC`
+
 func (s *Store) ListReadLater() ([]Ref, error) {
-	rows, err := s.db.QueryContext(context.Background(), `SELECT account_id,conversation_id, EXISTS(SELECT 1 FROM messages m WHERE m.account_id=rl.account_id AND COALESCE(m.thread_id,m.id)=rl.conversation_id) FROM read_later_queue rl ORDER BY added_at DESC`)
+	rows, err := s.db.QueryContext(context.Background(), readLaterMarksQuery)
 	if err != nil {
 		return nil, err
 	}

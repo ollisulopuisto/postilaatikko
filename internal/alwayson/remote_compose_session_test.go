@@ -108,3 +108,33 @@ func TestRemoteComposeSessionThroughHTTPClient(t *testing.T) {
 		t.Fatalf("draft survives a confirmed send: %v", err)
 	}
 }
+
+// When the mail went out but no copy reached Sent, the draft is the only place
+// left where its text can be read. It must stay.
+func TestSendKeepsTheDraftWhenNoSentCopyWasSaved(t *testing.T) {
+	db, _, _ := newCachedVirtualFolderTestRuntime(t)
+	defer db.Close()
+	runtime := &SyncRuntime{db: db, drafts: draft.NewStore(db), validateSender: func(string, string) error { return nil },
+		immediateSend: func(context.Context, scheduledsend.Delivery) error {
+			return &scheduledsend.DeliveryError{Kind: scheduledsend.AcceptedWithoutSentCopy}
+		}}
+	msg := smtp.ComposeMessage{From: smtp.Address{Address: "me@example.com"}, To: []smtp.Address{{Address: "rcpt@example.net"}}, Subject: "test", TextBody: "the only copy"}
+	if err := runtime.drafts.Create(&draft.Draft{ID: "draft-1", AccountID: "acc", Subject: "test", BodyText: "the only copy"}); err != nil {
+		t.Fatal(err)
+	}
+	created, err := runtime.drafts.Get("draft-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := msg.ToRFC822At(time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	response, err := runtime.Send(context.Background(), v1.SendRequest{AccountID: "acc", From: msg.From.Address, To: msg.AllRecipients(), RFC822: raw, DraftID: created.ID, Revision: created.StorageVersion}, "key", "hash")
+	if err != nil || response.Receipt.State != v1.OperationSent || response.Code != "sent_copy_failed" {
+		t.Fatalf("%+v %v", response, err)
+	}
+	if kept, err := runtime.drafts.Get(created.ID); err != nil || kept == nil {
+		t.Fatalf("the draft was deleted: %v %v", kept, err)
+	}
+}

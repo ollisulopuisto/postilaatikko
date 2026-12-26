@@ -6,9 +6,10 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
-	"github.com/ollisulopuisto/postilaatikko/internal/gmail"
 	"net/mail"
 	"strings"
+
+	"github.com/ollisulopuisto/postilaatikko/internal/gmail"
 
 	"github.com/ollisulopuisto/postilaatikko/internal/email"
 	"github.com/ollisulopuisto/postilaatikko/internal/message"
@@ -61,20 +62,6 @@ func (a *App) RestoreMessageAttachmentRepair(accountID, messageID, backupID stri
 		return fmt.Errorf("restore must run on mailbox-owning local app")
 	}
 	return a.attachmentStore.RestoreRepair(accountID, messageID, backupID)
-}
-
-// Exact repaired payloads must never use the legacy filename-only resolver.
-func (a *App) storedAttachmentContent(downloader *email.AttachmentDownloader, raw []byte, att *message.Attachment) ([]byte, error) {
-	if a.attachmentStore != nil {
-		content, ok, err := a.attachmentStore.RepairedContent(att.ID)
-		if err != nil {
-			return nil, err
-		}
-		if ok {
-			return content, nil
-		}
-	}
-	return downloader.ExtractAttachmentContent(raw, att.Filename)
 }
 
 // This is only a trigger to request an authoritative parse, never a dedupe key.

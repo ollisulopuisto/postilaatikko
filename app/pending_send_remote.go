@@ -18,6 +18,28 @@ type remotePendingEnvelope struct {
 	Request  v1.SendRequest `json:"request"`
 }
 
+const sendErrorUncertain = "pendingSend.error.uncertain"
+
+// sendErrorText names the text the main window shows when the mail certainly
+// did not go out. The draft is still there in every case.
+func sendErrorText(code string) string {
+	if code == "delivery_not_accepted_retry_safe" {
+		return "pendingSend.error.try_again"
+	}
+	return "pendingSend.error.refused"
+}
+
+// sendWarningText names the text the main window shows about what became of a
+// message. A code from a newer helper gets the general one, for mail that was
+// sent.
+func sendWarningText(code string) string {
+	switch code {
+	case "sent_copy_failed", "sent_draft_cleanup_failed", "confirmed_sent", "not_in_sent":
+		return "pendingSend.warning." + code
+	}
+	return "pendingSend.warning.other"
+}
+
 func (a *App) remotePendingStore() (*pendingremote.Store, error) {
 	if a.deviceDB == nil {
 		return nil, errors.New("device database is unavailable")
@@ -132,22 +154,22 @@ func (a *App) DispatchRemotePendingSend(id string) (bool, error) {
 		if lookupErr == nil && lookup != nil && lookup.Found && lookup.Response != nil {
 			response = lookup.Response
 		} else {
-			return finish(pendingremote.StateUnknown, errors.New("delivery outcome is unknown; do not send this draft again until the helper receipt is checked"))
+			return finish(pendingremote.StateUnknown, errors.New(sendErrorUncertain))
 		}
 	}
 	if response == nil {
-		return finish(pendingremote.StateUnknown, errors.New("helper returned no delivery receipt; do not resend"))
+		return finish(pendingremote.StateUnknown, errors.New(sendErrorUncertain))
 	}
 	switch response.Receipt.State {
 	case v1.OperationSent:
 		if response.Code != "" {
-			a.emitRuntimeEvent("pending-send:warning", "Message sent; helper reported "+response.Code)
+			a.emitRuntimeEvent("pending-send:warning", sendWarningText(response.Code))
 		}
 		return finish(pendingremote.StateSent, nil)
 	case v1.OperationUnknown, v1.OperationSending:
-		return finish(pendingremote.StateUnknown, errors.New("helper delivery outcome is unknown; do not resend this draft"))
+		return finish(pendingremote.StateUnknown, errors.New(sendErrorUncertain))
 	default:
-		return finish(pendingremote.StateFailed, fmt.Errorf("helper did not accept delivery (%s); draft retained", response.Receipt.State))
+		return finish(pendingremote.StateFailed, errors.New(sendErrorText(response.Code)))
 	}
 }
 
@@ -190,10 +212,12 @@ func (a *App) reconcileRemotePendingOutcomesContext(parent context.Context, stor
 		switch lookup.Response.Receipt.State {
 		case v1.OperationSent:
 			if err := store.Finish(id, pendingremote.StateSent); err == nil {
-				a.emitRuntimeEvent("pending-send:warning", "A previously uncertain message was confirmed sent by the helper.")
+				a.emitRuntimeEvent("pending-send:warning", sendWarningText("confirmed_sent"))
 			}
 		case v1.OperationFailed, v1.OperationRetry:
-			_ = store.Finish(id, pendingremote.StateFailed)
+			if err := store.Finish(id, pendingremote.StateFailed); err == nil {
+				a.emitRuntimeEvent("pending-send:warning", sendWarningText("not_in_sent"))
+			}
 		}
 	}
 }

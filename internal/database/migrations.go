@@ -2234,4 +2234,27 @@ var migrations = []Migration{
    remind_at TEXT NOT NULL
  );
  `},
+	// Deleting a message takes its folder refs with it, and by then the ref
+	// trigger can no longer read which conversation they belonged to. Mark the
+	// other folders before the message goes, or it stays in their lists.
+	{Version: 95, SQL: `
+ CREATE TRIGGER summaries_mark_delete_ref_folders BEFORE DELETE ON messages BEGIN
+   INSERT INTO conversation_summary_dirty (folder_id, thread_key)
+   SELECT r.folder_id, COALESCE(OLD.thread_id, OLD.id) FROM gmail_message_refs r WHERE r.message_id = OLD.id AND r.folder_id <> OLD.folder_id
+     AND NOT EXISTS (SELECT 1 FROM conversation_summary_dirty d WHERE d.folder_id = r.folder_id AND d.thread_key = COALESCE(OLD.thread_id, OLD.id));
+ END;
+ `},
+	// What is needed to find a sent mail again while it is not certain that it
+	// left. The row goes away when the outcome is known.
+	{Version: 96, SQL: `
+ CREATE TABLE IF NOT EXISTS send_checks (
+   idempotency_key TEXT PRIMARY KEY REFERENCES send_api_idempotency(idempotency_key) ON DELETE CASCADE,
+   account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+   message_id TEXT NOT NULL DEFAULT '',
+   subject TEXT NOT NULL DEFAULT '',
+   recipient TEXT NOT NULL DEFAULT '',
+   sent_at INTEGER NOT NULL,
+   gmail_files_copy INTEGER NOT NULL DEFAULT 0
+ );
+ `},
 }

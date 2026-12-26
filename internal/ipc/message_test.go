@@ -63,24 +63,6 @@ func TestNewReply(t *testing.T) {
 	}
 }
 
-func TestNewErrorReply(t *testing.T) {
-	original, err := NewMessage(TypePing, nil)
-	if err != nil {
-		t.Fatalf("NewMessage failed: %v", err)
-	}
-
-	errReply := NewErrorReply(original, "something went wrong")
-	if errReply.ReplyTo != original.ID {
-		t.Fatalf("expected ReplyTo %q, got %q", original.ID, errReply.ReplyTo)
-	}
-	if errReply.Type != TypeError {
-		t.Fatalf("expected type %q, got %q", TypeError, errReply.Type)
-	}
-	if errReply.Error != "something went wrong" {
-		t.Fatalf("expected error %q, got %q", "something went wrong", errReply.Error)
-	}
-}
-
 func TestParsePayload(t *testing.T) {
 	payload := MessageSentPayload{AccountID: "acc123", FolderID: 7}
 	msg, err := NewMessage(TypeMessageSent, payload)

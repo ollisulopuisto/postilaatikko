@@ -33,7 +33,15 @@
 - With a remote helper, archiving, deleting, marking and moving mail takes one trip to the helper instead of two; the helper still checks the messages before it changes anything.
 - With a remote helper and several accounts, opening a draft for editing asks about all accounts at once instead of one after another.
 - Contacts work again with a helper paired by code over its own certificate. They used a connection that did not trust it.
+- The Later list opens at once in a large mailbox. With 620,000 mails, finding seven marked conversations took 4 seconds; it now takes about a millisecond.
+- The Snoozed folder shows your snoozed mail again. It gave an error with a remote helper, and in many cases without one. With a helper, it needs the updated helper too.
+- A deleted Gmail message with several labels no longer stays behind in the lists of the other labels. Rows left there earlier go away by themselves within a few days.
+- Answering a mail from another of your Gmail accounts works. Gmail refused such replies, and the app said it was not certain whether they had been sent. They had not.
+- When a message was certainly not sent, the app says so, and the draft can be sent again.
+- When it is not certain whether a message was sent, the helper looks for it in Sent and the app tells you what happened. If Gmail does not have it, the draft can be sent again. Before, such a draft stayed locked for good. This needs the helper of this version.
 - Address suggestions come faster in a large mailbox. A common word, such as your own name, no longer reads all mail that has it (in a test with 200,000 mails 0.16 s instead of 0.58 s, other names 0.01 s instead of 0.06 s).
+- Searching all mail is much faster with Gmail. The app asked Gmail for every conversation it found, and Gmail allows about two a second, so a page took over ten seconds. It now uses the synced mail and asks only for what has changed since the last sync.
+- Mail sent from an address with its own outgoing server gets its copy in Gmail's Sent again. The mail went out, but the copy was never saved. If saving a copy fails, the draft is now kept, and the message about it is written in plain words.
 - The app opens faster. It now reads only what the mail list and the reader need before it shows them; the composer, the settings, the calendar and the contacts come right after, in the background.
 - The folder that was open when you closed the app opens again also when your mail is on another computer that answers slowly. Before, All folders could open instead.
 - Moving through a long mail list with the arrow keys is smoother on a Mac.

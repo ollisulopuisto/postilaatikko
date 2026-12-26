@@ -84,11 +84,6 @@ func ExtractKeyMetadata(entity *openpgp.Entity) *Key {
 	return key
 }
 
-// KeyFingerprint returns the hex fingerprint of a PGP entity
-func KeyFingerprint(entity *openpgp.Entity) string {
-	return fmt.Sprintf("%X", entity.PrimaryKey.Fingerprint)
-}
-
 // ExtractEmailFromKey extracts the email address from the first identity of a PGP entity
 func ExtractEmailFromKey(entity *openpgp.Entity) string {
 	for _, ident := range entity.Identities {
