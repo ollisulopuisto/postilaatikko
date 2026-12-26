@@ -358,7 +358,8 @@
     "selectedActions": "Valittujen viestien toiminnot",
     "checkConversation": "Valitse keskustelu massatoimintoihin",
     "selectedCount": "{count} valittu",
-    "thisAccount": "Tämä tili"
+    "thisAccount": "Tämä tili",
+    "serverResultFailed": "Viestiä ei saatu sähköpostipalvelimelta. Yritä hetken kuluttua uudelleen."
   },
   "inbox": {
     "categories": "Luokat",

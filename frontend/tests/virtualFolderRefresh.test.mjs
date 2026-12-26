@@ -40,7 +40,7 @@ function integrationHarness(overrides = {}) {
     isVirtualFolderView: true, loadGeneration: 7, isSearchMode: false,
     listError: null, offset: 50, virtualCursor: 'old-cursor',
     conversations: [{ id: 'keep-me' }], PAGE_SIZE: 50,
-    providers: { issues: 'from before' },
+    providers: { issues: 'from before', failed(text) { this.issues = text } },
     ...overrides,
   }
   const dependencies = {
@@ -105,7 +105,8 @@ test('Svelte refresh entry point keeps cancellation and superseded-view errors q
       throw new Error(mode === 'cancel' ? 'context canceled' : 'disk unavailable')
     }
     await h.run()
-    assert.equal(h.scope.providers.issues, '')
+    // After moving on, what is said is about the folder that is open now.
+    assert.equal(h.scope.providers.issues, mode === 'navigation' ? 'from before' : '')
     assert.equal(h.scope.offset, 50)
     assert.deepEqual(h.calls, [])
   }

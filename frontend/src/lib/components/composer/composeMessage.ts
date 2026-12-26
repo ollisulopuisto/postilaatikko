@@ -97,6 +97,9 @@ export function openedFields(message: smtp.ComposeMessage, now = new Date()) {
   }
 }
 
+/** The size of what a base64 text holds. */
+const decodedSize = (base64: string) => Math.floor(base64.replace(/=+$/, '').length * 3 / 4)
+
 /** Text and files of a prepared or saved mail. Its inline pictures become data
  * URLs in the text, as the editor shows them. */
 export function openedParts(message: smtp.ComposeMessage): Omit<ComposerParts, 'text'> {
@@ -105,14 +108,15 @@ export function openedParts(message: smtp.ComposeMessage): Omit<ComposerParts, '
   for (const att of message.attachments || []) {
     // Go []byte is serialized as base64 string via JSON, but TS type says number[].
     // content_base64 is used for efficient Wails RPC transfer (inline images in replies/forwards)
-    const data = att.content_base64 || (att.content as unknown as string)
-    if (!data) continue
+    // An empty file has neither: a file whose content is missing never gets this far.
+    const data = att.content_base64 || (att.content as unknown as string | null) || ''
     if (att.inline && att.content_id) {
+      if (!data) continue
       const dataUrl = `data:${att.content_type};base64,${data}`
       images.push({ cid: att.content_id, dataUrl, contentType: att.content_type, data, filename: att.filename })
       html = html.replaceAll(`cid:${att.content_id}`, dataUrl)
     } else if (!att.inline) {
-      files.push({ filename: att.filename, contentType: att.content_type, size: data.length, data })
+      files.push({ filename: att.filename, contentType: att.content_type, size: decodedSize(data), data })
     }
   }
   return { html, files, images }

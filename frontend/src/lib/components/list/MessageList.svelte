@@ -503,12 +503,12 @@
     })
 
     events.on('virtualfolder:refreshComplete', (data: { virtualFolderId: string }) => {
-      if (isVirtualFolderView && folderId === data.virtualFolderId) providers.issues = ''
+      if (isVirtualFolderView && folderId === data.virtualFolderId) providers.failed('')
     })
 
     events.on('virtualfolder:refreshError', (data: { virtualFolderId: string; error: string }) => {
       if (isVirtualFolderView && folderId === data.virtualFolderId) {
-        providers.issues = data.error
+        providers.failed(data.error)
       }
     })
 
@@ -626,7 +626,7 @@
     filterViaTriage = !!triageFilter
     loadGeneration++ // Invalidate any in-flight loads from the previous folder (#200)
     offset = 0
-    providers.warnings = ''; virtualCursor = ''; providers.issues = ''
+    providers.clear(); virtualCursor = ''
     virtualCacheRefreshedAt = null
     providers.cancel()
     checkedThreadIds = new Set()
@@ -1005,10 +1005,10 @@
           },
           reload: () => loadConversations(Math.max(conversations.length, PAGE_SIZE), 'replace'),
         })
-        providers.issues = ''
+        if (folderId === view && generation === loadGeneration) providers.failed('')
       } catch (err) {
         if (folderId === view && generation === loadGeneration && !isExpectedSearchCancellation(err)) {
-          providers.issues = String(err)
+          providers.failed(String(err))
         }
       } finally {
         manualSyncing = false
@@ -1109,6 +1109,7 @@
       searchSource = !allMailSearch && preferServerSearch ? 'server' : 'local'
       local.clear()
       server.clear()
+      providers.searchClosed()
       return
     }
 
@@ -1135,7 +1136,7 @@
       const response = await providers.page({
         query, accountIds: allMailSearch && searchAccountScope ? [searchAccountScope] : [], virtualFolderId: allMailSearch ? '' : folderId!, filter: filterMode, limit: PAGE_SIZE,
       }, cursor)
-      return { rows: response.conversations || [], cursor: response.cursor || '', shown: () => providers.report(response) }
+      return { rows: response.conversations || [], cursor: response.cursor || '', shown: () => providers.reportSearch(response) }
     }
     if (isUnifiedView) {
       const rows = SearchUnifiedFolder(folderId!, query, offset, PAGE_SIZE, filterMode)
@@ -1170,7 +1171,7 @@
     releaseFrozenOrder()
     allMailSearch = false
     person = null
-    providers.issues = ''
+    providers.searchClosed()
     providers.cancel()
     searchQuery = ''
     onSearchQueryChange?.('')
@@ -1414,7 +1415,7 @@
         return
       }
       console.error('Failed to fetch server message:', err)
-      server.error = 'other'
+      toasts.error($_('messageList.serverResultFailed'))
     }
   }
 
@@ -1636,7 +1637,7 @@
     onFilterChange?.(mode)
     filterViaTriage = false
     loadGeneration++
-    virtualCursor = ''; local.cursor = ''; providers.issues = ''
+    virtualCursor = ''; local.cursor = ''; providers.failed(''); providers.searchClosed()
     folderRows.show([])
     checkedThreadIds = new Set()
     offset = 0

@@ -358,7 +358,8 @@
     "selectedActions": "Actions for selected messages",
     "checkConversation": "Select conversation for bulk actions",
     "selectedCount": "{count} selected",
-    "thisAccount": "This account"
+    "thisAccount": "This account",
+    "serverResultFailed": "Could not get the message from the mail server. Try again in a moment."
   },
   "inbox": {
     "categories": "Categories",

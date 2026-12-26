@@ -53,20 +53,7 @@ export class FileIntake {
   constructor(private api: Pick<ComposerApi, 'readFileAsAttachment' | 'isFlatpak'>, private mail: Mail) {}
 
   pickFiles(): void {
-    pick({ multiple: true }, async files => {
-      try {
-        const added: ComposerAttachment[] = []
-        for (const file of files) {
-          if (isTooLarge(file)) continue
-          const read = pictureFrom(await readFileAsDataUrl(file))
-          if (read) added.push({ filename: file.name, contentType: read.contentType, size: file.size, data: read.data })
-        }
-        this.attach(added)
-      } catch (err) {
-        console.error('Failed to attach files:', err)
-        refuse('composer.failedToAttachFiles')
-      }
-    })
+    pick({ multiple: true }, files => { void this.attachFiles(...files) })
   }
 
   pickPicture(): void {
@@ -93,17 +80,20 @@ export class FileIntake {
     }
   }
 
-  /** Attach files that were dropped as such. */
-  attachDropped = async (...files: File[]): Promise<void> => {
+  /** Attach files that were picked, or dropped as such. One that cannot be read does not stop the others. */
+  attachFiles = async (...files: File[]): Promise<void> => {
     const added: ComposerAttachment[] = []
+    let unread = false
     for (const file of files) {
       if (isTooLarge(file)) continue
       try {
         added.push({ filename: file.name, contentType: file.type || 'application/octet-stream', size: file.size, data: await readFileAsBase64(file) })
       } catch (err) {
-        console.error('Failed to read dropped file:', err)
+        console.error('Failed to read a file to attach:', err)
+        unread = true
       }
     }
+    if (unread) refuse('composer.failedToAttachFiles')
     this.attach(added)
   }
 
@@ -113,7 +103,7 @@ export class FileIntake {
   /** A drop anywhere in the composer that no editor has taken. */
   async drop(data: DataTransfer | null): Promise<void> {
     if (data?.files.length) {
-      await this.attachDropped(...Array.from(data.files))
+      await this.attachFiles(...Array.from(data.files))
       return
     }
     const paths = parseFileUris(data?.getData('text/uri-list') || data?.getData('text/plain') || '')
@@ -122,6 +112,7 @@ export class FileIntake {
 
   private async readPaths(paths: string[], onText: boolean): Promise<void> {
     const { attachments, images } = this.mail
+    let unread = false
     for (const path of paths) {
       try {
         const file = await this.api.readFileAsAttachment(path)
@@ -134,12 +125,14 @@ export class FileIntake {
         } else if (!isTooLarge(file)) {
           attachments.add({ filename, contentType, size, data })
         }
-      } catch {
-        // Direct read failed — if Flatpak, show permission info dialog
-        if (await this.api.isFlatpak()) this.refusedByFlatpak = true
-        return
+      } catch (err) {
+        console.error('Failed to read a dropped file:', err)
+        unread = true
       }
     }
+    // The Flatpak sandbox is explained in a dialog of its own.
+    if (unread && await this.api.isFlatpak()) this.refusedByFlatpak = true
+    else if (unread) refuse('composer.failedToAttachFiles')
     this.mail.changed()
   }
 

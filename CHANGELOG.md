@@ -5,6 +5,11 @@
 - A mail marked for encryption or a signature goes out with it or not at all. If the key or certificate was missing or had expired, the mail was sent without the protection, and nothing said so. A key that belongs to one sender address only was treated as missing too; it is now used. This concerns mail that this computer sends itself; with a remote helper, such mail was already refused.
 - Messages that were in English in every language are now in Finnish too: undoing, searching the mail server, saving a search as a folder, and the settings for Google and Microsoft credentials.
 - The calendar and the contacts call the app Postilaatikko in every language. They still used the name of the app it is based on.
+- An empty file can be attached, and is still there when the draft is opened again. It was left out without a word.
+- When a file cannot be read, the app says so and attaches the others. One unreadable file used to stop the rest.
+- Attachments of a reopened draft show their real size. It was a third too large.
+- A search result that could not be fetched from the mail server gives a message instead of nothing.
+- A mail server's warning about a search goes away when the search is closed.
 - When you pick another sender in a reply or a forward, the signature changes with it. The old sender's signature stayed in the mail.
 - You can start writing at once. The cursor stays where it is when the signature arrives; it used to jump, so that the rest of a word could land before its beginning or in the To field.
 - A Markdown reply without a signature has an empty line to write on above the quoted mail.

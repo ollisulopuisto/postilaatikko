@@ -1274,7 +1274,7 @@
       onUpdate: () => historyEdit('typing'),
       onPasteImage: intake.insertPicture,
       onDropImage: intake.insertPicture,
-      onDropFile: intake.attachDropped,
+      onDropFile: intake.attachFiles,
       onDropFilePaths: intake.dropPathsOnText,
       onShiftTab: () => document.getElementById('composer-subject')?.focus(),
     })

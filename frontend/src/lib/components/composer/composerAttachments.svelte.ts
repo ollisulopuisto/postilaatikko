@@ -60,7 +60,7 @@ export class ComposerAttachments {
     for (const file of files) {
       const key = file.key ??= crypto.randomUUID()
       this.held.set(key, file)
-      if (this.stored.has(key) || !file.data) continue
+      if (this.stored.has(key)) continue
       this.api.putDraftAttachmentBlob(file.filename, file.contentType, file.data)
         .then((hash) => { this.stored.set(key, hash) })
         .catch((err) => console.error('Failed to store attachment blob:', err))
