@@ -15,10 +15,19 @@ export interface ProviderQuery {
   limit: number
 }
 
+/** What the providers said about an answer, one text for all accounts. */
+interface Said { warnings: string; issues: string }
+
+const saidIn = (page: mailservice.MailSearchPage): Said => {
+  const text = (warning: boolean) => (page.issues || []).filter(item => !!item.warning === warning).map(item => `${item.accountName}: ${item.message}`).join(' · ')
+  return { warnings: text(true), issues: text(false) }
+}
+const NOTHING: Said = { warnings: '', issues: '' }
+
 export class ProviderSearch {
-  /** What the providers said about the answer on the screen, one text for all accounts. */
-  warnings = $state('')
-  issues = $state('')
+  // A search in a folder has its own, and the folder's come back after it.
+  #folder = $state<Said>(NOTHING)
+  #search = $state<Said | null>(null)
   readonly #session = crypto.randomUUID()
 
   /** `cursor` is the previous page's, or '' for the first page. */
@@ -26,11 +35,24 @@ export class ProviderSearch {
     return SearchMail(new mailservice.MailSearchRequest({ sessionId: this.#session, query, accountIds, virtualFolderId, filter, cursor, limit }))
   }
 
-  /** Call for an answer that is shown, not for one that came too late. */
-  report(response: mailservice.MailSearchPage) {
-    const text = (warning: boolean) => (response.issues || []).filter(item => !!item.warning === warning).map(item => `${item.accountName}: ${item.message}`).join(' · ')
-    this.warnings = text(true)
-    this.issues = text(false)
+  /** About the answer on the screen. */
+  get warnings() { return (this.#search ?? this.#folder).warnings }
+  get issues() { return (this.#search ?? this.#folder).issues }
+
+  /** Call for a folder's page that is shown, not for one that came too late. */
+  report(page: mailservice.MailSearchPage) { this.#folder = saidIn(page) }
+
+  /** The same for the page of a search. */
+  reportSearch(page: mailservice.MailSearchPage) { this.#search = saidIn(page) }
+
+  /** The folder could not be refreshed, or could again: ''. */
+  failed(issues: string) { this.#folder = { ...this.#folder, issues } }
+
+  searchClosed() { this.#search = null }
+
+  clear() {
+    this.#folder = NOTHING
+    this.#search = null
   }
 
   cancel() {
