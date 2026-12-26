@@ -864,7 +864,6 @@ func (a *App) Startup(ctx context.Context) {
 		pgpStore:       a.pgpStore,
 		pgpSigner:      a.pgpSigner,
 		pgpEncryptor:   a.pgpEncryptor,
-		draftOps:       &a.draftOps,
 	}
 
 	// Initialize IPC for multi-window support

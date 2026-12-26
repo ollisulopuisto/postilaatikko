@@ -45,13 +45,13 @@ func TestSendUsesTheIdentitysOwnServer(t *testing.T) {
 	defer func() { http.DefaultTransport = old }()
 	msg := smtp.ComposeMessage{From: smtp.Address{Address: "alias@example.net"}, To: []smtp.Address{{Address: "recipient@example.test"}}, Subject: "test", TextBody: "body"}
 
-	if _, err := ops.sendMessage(context.Background(), "mail", msg, nil); err == nil || !strings.Contains(err.Error(), "password") {
+	if _, err := ops.sendMessage(context.Background(), "mail", msg); err == nil || !strings.Contains(err.Error(), "password") {
 		t.Fatalf("missing password: want a password error, got %v", err)
 	}
 	if err := a.credStore.SetIdentitySMTPPassword(identity.ID, "secret"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := ops.sendMessage(context.Background(), "mail", msg, nil); err == nil || !strings.Contains(err.Error(), strconv.Itoa(port)) {
+	if _, err := ops.sendMessage(context.Background(), "mail", msg); err == nil || !strings.Contains(err.Error(), strconv.Itoa(port)) {
 		t.Fatalf("want a connection error from the alias's server, got %v", err)
 	}
 }

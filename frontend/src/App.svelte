@@ -826,12 +826,14 @@
       let message: smtp.ComposeMessage
       let remoteHandled: boolean
       let localAttempted = false
+      // Sent, but no copy could be saved: the draft is the only text left.
+      let keepDraft = false
       try {
         remoteHandled = await DispatchRemotePendingSend(ps.id)
         if (!remoteHandled) {
           message = JSON.parse(ps.payload)
           localAttempted = true
-          await SendMessageWithDraftGuard(ps.accountId, message, ps.draftId)
+          keepDraft = await SendMessageWithDraftGuard(ps.accountId, message, ps.draftId)
         }
       } catch (err) {
         // A device-db claim can fail before any delivery attempt. Reload before
@@ -862,7 +864,7 @@
 
       // SMTP accepted the message. Cleanup failures must not retry the send
       // or block quit, since that could deliver a duplicate on the next try.
-      if (ps.draftId && !remoteHandled) {
+      if (ps.draftId && !remoteHandled && !keepDraft) {
         await DeleteDraft(ps.draftId).catch(err => console.error('Failed to delete draft after send:', err))
         // Actual send ends the draft's undo history; cancelling a pending send
         // never reaches here.

@@ -34,12 +34,12 @@ test('queued notification no longer instructs the user to click a countdown', as
 test('remote pending dispatch uses durable queue ID and leaves helper-owned cleanup alone', () => {
   assert.match(app, /remoteHandled = await DispatchRemotePendingSend\(ps.id\)/)
   assert.match(app, /if \(!remoteHandled\) \{/)
-  assert.match(app, /if \(ps.draftId && !remoteHandled\) \{/)
+  assert.match(app, /if \(ps.draftId && !remoteHandled && !keepDraft\) \{/)
   assert.match(app, /EventsOn\('pending-send:warning'/)
 })
 test('local delivery errors cannot enter the remote claim retry path', () => {
   const dispatch=app.slice(app.indexOf('function pendingDispatch'), app.indexOf('async function finishQuitRequest'))
-  assert.match(dispatch,/localAttempted = true\s+await SendMessageWithDraftGuard/)
+  assert.match(dispatch,/localAttempted = true\s+keepDraft = await SendMessageWithDraftGuard/)
   assert.match(dispatch,/if \(localAttempted\) \{\s+pendingRemove\(ps.id\)/)
 })
 
@@ -47,6 +47,22 @@ test('failed mode lookup and failed reload never arm an automatic resend', () =>
   const failure=app.slice(app.indexOf('} catch (err) {',app.indexOf('function pendingDispatch')), app.indexOf('// SMTP accepted'))
   assert.doesNotMatch(failure,/ps.dispatchAt =/)
   assert.match(failure,/pendingRemove\(ps.id\)/)
+})
+
+test('a sent mail without a saved copy keeps its draft, and any other sent mail does not', async () => {
+  const { default: ts } = await import('typescript')
+  const { runInNewContext } = await import('node:vm')
+  const source=app.slice(app.indexOf('  function pendingDispatch('),app.indexOf('  async function finishQuitRequest'))
+  const js=ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText
+  for (const keep of [true, false]) {
+    const calls=[], call=name=>async()=>{calls.push(name)}
+    const sandbox={pendingSendDispatches:new Map(),DispatchRemotePendingSend:async()=>false,SendMessageWithDraftGuard:async()=>keep,
+      CompletePendingSend:call('complete'),DeleteDraft:call('delete draft'),ClearDraftHistory:call('clear history'),
+      pendingRemove:()=>{},addToast:toast=>calls.push(toast.message),$_:key=>key,sendErrorMessage:String,messageListRef:null,JSON,console}
+    runInNewContext(js,sandbox)
+    assert.equal(await sandbox.pendingDispatch({id:'one',accountId:'a',draftId:'d',payload:'{}'}),true)
+    assert.deepEqual(calls,[...(keep?[]:['delete draft','clear history']),'complete','composer.messageSent'])
+  }
 })
 
 test('attempted local delivery never retries when cleanup and reload both fail', async () => {

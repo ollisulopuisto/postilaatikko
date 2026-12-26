@@ -294,19 +294,27 @@ func (a *App) UpdateScheduledMessage(id, action string) (result ScheduleResult, 
 }
 
 // SendMessageWithDraftGuard prevents Send Now from an already scheduled draft.
-func (a *App) SendMessageWithDraftGuard(accountID string, message smtp.ComposeMessage, draftID string) error {
+// keepDraft is true when the mail was sent, but its text is nowhere else.
+func (a *App) SendMessageWithDraftGuard(accountID string, message smtp.ComposeMessage, draftID string) (keepDraft bool, err error) {
 	if a.remoteServiceMode {
-		return errors.New("remote Undo Send dispatch is not available until pending-send ownership moves to the mailbox helper")
+		return false, errors.New("remote Undo Send dispatch is not available until pending-send ownership moves to the mailbox helper")
 	}
 	if err := guardScheduledDraft(a.ctx, a.paths.Data, accountID, draftID); err != nil {
-		return err
+		return false, err
 	}
 	// A dispatch can run while the window is hidden (the Undo Send
 	// countdown's frontend timer fires then): the SMTP exchange must not
 	// be throttled mid-flight by App Nap.
 	act := a.activities.BeginUserInitiated("Sending email")
 	defer act.End()
-	return a.SendMessage(accountID, message)
+	copied, err := a.sendLocally(accountID, message)
+	if err != nil {
+		return false, err
+	}
+	if !copied {
+		a.emitRuntimeEvent("pending-send:warning", sendWarningText("sent_copy_failed"))
+	}
+	return !copied, nil
 }
 
 // GetSendLaterSetup returns public device pairing and account helper settings.
@@ -407,7 +415,6 @@ func (c *ComposerApp) GetScheduledPage(accountID string, history bool, limit, of
 }
 
 // SendMessageWithDraftGuard prevents Send Now from an already scheduled draft.
-func (c *ComposerApp) SendMessageWithDraftGuard(accountID string, message smtp.ComposeMessage, draftID string) error {
-	_, err := c.callParent("SendMessageWithDraftGuard", accountID, message, draftID)
-	return err
+func (c *ComposerApp) SendMessageWithDraftGuard(accountID string, message smtp.ComposeMessage, draftID string) (keepDraft bool, err error) {
+	return callParentValue[bool](c, "SendMessageWithDraftGuard", accountID, message, draftID)
 }

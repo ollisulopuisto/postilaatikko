@@ -69,7 +69,7 @@ interface Backend {
   UpdateScheduledMessage(id: string, action: string): Promise<ScheduleResult>
   RescheduleMessage(id: string, due: string): Promise<ScheduleResult>
   GetScheduledPage(accountId: string, history: boolean, limit: number, offset: number): Promise<ScheduledPage>
-  SendMessageWithDraftGuard(accountId: string, message: smtp.ComposeMessage, draftId: string): Promise<void>
+  SendMessageWithDraftGuard(accountId: string, message: smtp.ComposeMessage, draftId: string): Promise<boolean>
 }
 
 // Both Wails entry points export the same methods. Keep this narrow adapter

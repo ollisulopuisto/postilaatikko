@@ -188,7 +188,7 @@ export function createMainWindowApi(): ComposerApi {
         localStorage.removeItem(storageKey)
         return
       }
-      if (draftId) return sendLaterBackend().SendMessageWithDraftGuard(accountId, message, draftId)
+      if (draftId) return void await sendLaterBackend().SendMessageWithDraftGuard(accountId, message, draftId)
       const { SendMessage } = await import('../../wailsjs/go/app/App.js')
       return SendMessage(accountId, message)
     },
@@ -405,7 +405,7 @@ export function createComposerWindowApi(_accountId: string): ComposerApi {
       return DeleteEmailTemplate(id)
     },
     sendMessage: async (accountId: string, message: smtp.ComposeMessage, draftId?: string) => {
-      if (draftId) return sendLaterBackend(true).SendMessageWithDraftGuard(accountId, message, draftId)
+      if (draftId) return void await sendLaterBackend(true).SendMessageWithDraftGuard(accountId, message, draftId)
       const { SendMessage } = await import('../../wailsjs/go/app/ComposerApp.js')
       return SendMessage(accountId, message)
     },

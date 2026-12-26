@@ -16,6 +16,7 @@
 - Undo works the same way everywhere. After snoozing, Later or "back to inbox" it says when it is done, and the mail comes back to the list at once. Pressing Undo twice, or in the notification and in the undo history at once, no longer gives a false "Undo failed".
 - A separate mail window tells when mail is marked as spam, with an Undo button, and offers Undo only when there is something to undo.
 - Pressing Send on a draft that is already being sent, may already have gone, or is scheduled says so in your language.
+- Without the background service: when a mail was sent but its copy could not be saved in Sent, the app says so and keeps the draft. Before, the draft was deleted and nothing was said.
 
 ## Postilaatikko 2026.12.26.1
 

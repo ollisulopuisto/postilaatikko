@@ -20,7 +20,6 @@ import (
 	"github.com/ollisulopuisto/postilaatikko/internal/certificate"
 	"github.com/ollisulopuisto/postilaatikko/internal/contact"
 	"github.com/ollisulopuisto/postilaatikko/internal/credentials"
-	"github.com/ollisulopuisto/postilaatikko/internal/draft"
 	"github.com/ollisulopuisto/postilaatikko/internal/email"
 	"github.com/ollisulopuisto/postilaatikko/internal/folder"
 	"github.com/ollisulopuisto/postilaatikko/internal/identitysend"
@@ -60,7 +59,6 @@ type composeOps struct {
 	pgpStore       *pgp.Store
 	pgpSigner      *pgp.Signer
 	pgpEncryptor   *pgp.Encryptor
-	draftOps       *draftOps // for draft cleanup on send
 }
 
 type remotePreparedSend struct {
@@ -468,10 +466,9 @@ func (ops *composeOps) smtpConfig(ctx context.Context, acc *account.Account) (sm
 }
 
 // sendMessage performs the full send flow: build RFC822, sign, encrypt, SMTP send,
-// save to Sent folder, add recipients to contacts, and optionally delete a draft.
-// When d is non-nil, the draft is fully cleaned up (IMAP + message row + DB) after
-// a successful send. Returns the account for callers that need it post-send.
-func (ops *composeOps) sendMessage(ctx context.Context, accountID string, msg smtp.ComposeMessage, d *draft.Draft) (*account.Account, error) {
+// save to Sent folder and add recipients to contacts. copied is false when the
+// mail was sent but no copy of it could be saved.
+func (ops *composeOps) sendMessage(ctx context.Context, accountID string, msg smtp.ComposeMessage) (copied bool, err error) {
 	log := logging.WithComponent("composeOps")
 
 	log.Info().
@@ -484,10 +481,10 @@ func (ops *composeOps) sendMessage(ctx context.Context, accountID string, msg sm
 	// Get account
 	acc, err := ops.accountStore.Get(accountID)
 	if err != nil {
-		return nil, fmt.Errorf("failed to get account: %w", err)
+		return false, fmt.Errorf("failed to get account: %w", err)
 	}
 	if acc == nil {
-		return nil, fmt.Errorf("account not found: %s", accountID)
+		return false, fmt.Errorf("account not found: %s", accountID)
 	}
 
 	// Receive-only accounts have no SMTP wiring; reject sends before any
@@ -496,12 +493,12 @@ func (ops *composeOps) sendMessage(ctx context.Context, accountID string, msg sm
 	// caller — surface a clear error rather than dialing a non-existent
 	// SMTP server.
 	if acc.NoOutgoingServer {
-		return nil, fmt.Errorf("account %q is configured as receive-only (no outgoing server)", acc.Email)
+		return false, fmt.Errorf("account %q is configured as receive-only (no outgoing server)", acc.Email)
 	}
 
 	rawMsg, err := ops.prepareMessage(accountID, msg)
 	if err != nil {
-		return nil, err
+		return false, err
 	}
 
 	// An identity with its own server sends there, never through the
@@ -509,34 +506,36 @@ func (ops *composeOps) sendMessage(ctx context.Context, accountID string, msg sm
 	// third-party "Send as" in January 2027). Fails closed.
 	identities, err := ops.accountStore.GetIdentities(accountID)
 	if err != nil {
-		return nil, fmt.Errorf("failed to read sender identities: %w", err)
+		return false, fmt.Errorf("failed to read sender identities: %w", err)
 	}
 	ownServer, err := identitysend.Route(identities, msg.From.Address, ops.credStore, func(host string) *tls.Config {
 		return certificate.BuildTLSConfig(host, ops.certStore)
 	})
 	if err != nil {
-		return nil, err
+		return false, err
 	}
 
+	copied = true
 	if ownServer != nil {
 		recipients := msg.AllRecipients()
 		if len(recipients) == 0 {
-			return nil, fmt.Errorf("no recipients specified")
+			return false, fmt.Errorf("no recipients specified")
 		}
 		client := smtp.NewClient(*ownServer)
 		if err := client.Connect(); err != nil {
-			return nil, fmt.Errorf("failed to connect to %s:%d: %w", ownServer.Host, ownServer.Port, err)
+			return false, fmt.Errorf("failed to connect to %s:%d: %w", ownServer.Host, ownServer.Port, err)
 		}
 		defer client.Close()
 		if err := client.Login(); err != nil {
-			return nil, fmt.Errorf("failed to login to %s: %w", ownServer.Host, err)
+			return false, fmt.Errorf("failed to login to %s: %w", ownServer.Host, err)
 		}
 		if err := client.SendMail(msg.From.Address, recipients, rawMsg); err != nil {
-			return nil, fmt.Errorf("failed to send message: %w", err)
+			return false, fmt.Errorf("failed to send message: %w", err)
 		}
 		// The account's provider never saw this message: always keep a Sent copy.
 		if err := ops.saveToSentFolder(ctx, accountID, acc, rawMsg, msg.GmailThreadID); err != nil {
 			log.Warn().Err(err).Msg("Failed to save message to Sent folder")
+			copied = false
 		}
 	} else if strings.EqualFold(acc.IMAPHost, "imap.gmail.com") && acc.AuthType == account.AuthOAuth2 {
 		client := ops.gmailMailClient(accountID)
@@ -545,48 +544,49 @@ func (ops *composeOps) sendMessage(ctx context.Context, accountID string, msg sm
 		if threadID == "" && msg.InReplyTo != "" {
 			threadID, err = client.ThreadIDForRFCMessageID(ctx, msg.InReplyTo)
 			if err != nil {
-				return nil, fmt.Errorf("could not resolve Gmail conversation for reply; message was not sent: %w", err)
+				return false, fmt.Errorf("could not resolve Gmail conversation for reply; message was not sent: %w", err)
 			}
 		}
 		if _, err := client.SendInThread(ctx, threadID, rawMsg, msg.AllRecipients()...); err != nil {
 			if gmail.Refused(err) {
-				return nil, fmt.Errorf("Gmail did not accept the message, so it was not sent: %w", err)
+				return false, fmt.Errorf("Gmail did not accept the message, so it was not sent: %w", err)
 			}
-			return nil, fmt.Errorf("Gmail send failed (do not resend until delivery is checked): %w", err)
+			return false, fmt.Errorf("Gmail send failed (do not resend until delivery is checked): %w", err)
 		}
 	} else {
 
 		smtpConfig, err := ops.smtpConfig(ctx, acc)
 		if err != nil {
-			return nil, err
+			return false, err
 		}
 
 		client := smtp.NewClient(smtpConfig)
 
 		if err := client.Connect(); err != nil {
-			return nil, fmt.Errorf("failed to connect to SMTP server: %w", err)
+			return false, fmt.Errorf("failed to connect to SMTP server: %w", err)
 		}
 		defer client.Close()
 
 		if err := client.Login(); err != nil {
-			return nil, fmt.Errorf("failed to login to SMTP server: %w", err)
+			return false, fmt.Errorf("failed to login to SMTP server: %w", err)
 		}
 
 		recipients := msg.AllRecipients()
 		if len(recipients) == 0 {
-			return nil, fmt.Errorf("no recipients specified")
+			return false, fmt.Errorf("no recipients specified")
 		}
 
 		if err := client.SendMail(msg.From.Address, recipients, rawMsg); err != nil {
-			return nil, fmt.Errorf("failed to send message: %w", err)
+			return false, fmt.Errorf("failed to send message: %w", err)
 		}
 
 		// Save to Sent folder (using IMAP APPEND) if provider doesn't auto-save
 		if !providerAutoSavesSentMail(acc.IMAPHost) {
 			log.Debug().Str("host", acc.IMAPHost).Msg("Provider doesn't auto-save, using IMAP APPEND")
 			if err := ops.saveToSentFolder(ctx, accountID, acc, rawMsg, msg.GmailThreadID); err != nil {
+				// The mail has been sent, so this is no failure to send.
 				log.Warn().Err(err).Msg("Failed to save message to Sent folder")
-				// Don't fail the send operation if saving fails
+				copied = false
 			}
 		}
 
@@ -600,15 +600,8 @@ func (ops *composeOps) sendMessage(ctx context.Context, accountID string, msg sm
 		_ = ops.contactStore.AddOrUpdate(cc.Address, cc.Name)
 	}
 
-	// Delete draft if one was provided (send already succeeded — log errors, don't fail)
-	if d != nil && ops.draftOps != nil {
-		if _, delErr := ops.draftOps.deleteDraftCore(ctx, d); delErr != nil {
-			log.Warn().Err(delErr).Str("draftID", d.ID).Msg("Failed to delete draft after send")
-		}
-	}
-
 	log.Info().Str("accountID", accountID).Msg("Message sent successfully")
-	return acc, nil
+	return copied, nil
 }
 
 // readFileAsAttachment reads a file and creates a ComposerAttachment.
@@ -678,12 +671,19 @@ func (a *App) SendMessage(accountID string, msg smtp.ComposeMessage) error {
 	if a.remoteServiceMode {
 		return errors.New("remote compose requires a stable send request ID")
 	}
+	_, err := a.sendLocally(accountID, msg)
+	return err
+}
+
+// sendLocally sends without the mailbox helper. copied is false when the mail
+// was sent but no copy of it is in Sent.
+func (a *App) sendLocally(accountID string, msg smtp.ComposeMessage) (copied bool, err error) {
 	if msg.RemindAt != "" {
-		return errRemindersNeedService
+		return false, errRemindersNeedService
 	}
-	_, err := a.composeOps.sendMessage(a.ctx, accountID, msg, nil)
+	copied, err = a.composeOps.sendMessage(a.ctx, accountID, msg)
 	if err != nil {
-		return err
+		return false, err
 	}
 	go func() {
 		if err := a.syncSentFolder(accountID); err != nil {
@@ -691,7 +691,7 @@ func (a *App) SendMessage(accountID string, msg smtp.ComposeMessage) error {
 			log.Debug().Err(err).Str("accountID", accountID).Msg("Sent folder sync failed")
 		}
 	}()
-	return nil
+	return copied, nil
 }
 
 // SendMessageWithRequestID sends through the mailbox helper in remote mode.
