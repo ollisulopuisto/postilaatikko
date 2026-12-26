@@ -578,6 +578,54 @@ func (s *Store) CheckSummaryDrift(ctx context.Context, sample, folderSample int)
 	return report, tx.Commit()
 }
 
+// ClearLeftoverSummaries queues the summaries of conversations that have no
+// message in their folder any more, and returns how many there were. Until
+// schema 95, deleting a Gmail message could leave them behind. It looks
+// through the database once, without holding the write lock; after that it
+// does nothing.
+func (s *Store) ClearLeftoverSummaries(ctx context.Context) (int, error) {
+	var done int
+	if err := s.rdb.QueryRowContext(ctx, `SELECT COUNT(*) FROM summary_state WHERE key = 'leftovers_cleared'`).Scan(&done); err != nil || done > 0 {
+		return 0, err
+	}
+	// Two lookups instead of COALESCE(thread_id, id): each has its own index,
+	// which makes this seconds instead of many minutes in a large database.
+	const inFolder = `(m.folder_id = cs.folder_id OR EXISTS (SELECT 1 FROM gmail_message_refs r WHERE r.message_id = m.id AND r.folder_id = cs.folder_id))`
+	rows, err := s.rdb.QueryContext(ctx, `SELECT cs.folder_id, cs.thread_key FROM conversation_summaries cs
+		WHERE NOT EXISTS (SELECT 1 FROM messages m WHERE m.thread_id = cs.thread_key AND `+inFolder+`)
+		AND NOT EXISTS (SELECT 1 FROM messages m WHERE m.id = cs.thread_key AND `+inFolder+`)`)
+	if err != nil {
+		return 0, err
+	}
+	var leftovers [][2]string
+	for rows.Next() {
+		var key [2]string
+		if err := rows.Scan(&key[0], &key[1]); err != nil {
+			rows.Close()
+			return 0, err
+		}
+		leftovers = append(leftovers, key)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return 0, err
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	for _, key := range leftovers {
+		if _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO conversation_summary_dirty (folder_id, thread_key) VALUES (?, ?)`, key[0], key[1]); err != nil {
+			return 0, err
+		}
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO summary_state (key, value) VALUES ('leftovers_cleared', strftime('%Y-%m-%dT%H:%M:%SZ','now'))`); err != nil {
+		return 0, err
+	}
+	return len(leftovers), tx.Commit()
+}
+
 // MarkAllSummariesDirty queues every conversation (of one account, or all
 // when accountID is empty) for rebuilding and resets folder counters to match
 // the stored summaries, so counter deltas stay consistent while the
