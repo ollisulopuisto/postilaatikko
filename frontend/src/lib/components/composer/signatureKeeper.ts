@@ -81,7 +81,7 @@ export class SignatureKeeper {
     const { body } = this
     if (this.isUntouched()) {
       if (body.isMarkdown) body.markdown = removeMarkdownSignature(body.markdown, this.inserted)
-      else body.editor?.commands.setContent(removeSignatureFromContent(body.html))
+      else body.replaceHtml(removeSignatureFromContent(body.html))
     } else if (this.inserted || (!body.isMarkdown && hasSignatureMarker(body.html))) {
       this.byHand = true
     }
@@ -106,7 +106,7 @@ export class SignatureKeeper {
     }
     const html = buildSignatureHtml(profile)
     if (!html || !body.editor) return
-    body.editor.commands.setContent(insertSignatureIntoContent(body.html, html, mode, profile.signaturePlacement || 'above'))
+    body.replaceHtml(insertSignatureIntoContent(body.html, html, mode, profile.signaturePlacement || 'above'))
     this.inserted = signatureText(profile.signatureHtml || '')
   }
 }
