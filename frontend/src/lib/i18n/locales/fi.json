@@ -357,7 +357,9 @@
     "noFilteredMessages": "Yksikään viesti ei vastaa nykyistä suodatinta",
     "selectedActions": "Valittujen viestien toiminnot",
     "checkConversation": "Valitse keskustelu massatoimintoihin",
-    "selectedCount": "{count} valittu"
+    "selectedCount": "{count} valittu",
+    "thisAccount": "Tämä tili",
+    "serverResultFailed": "Viestiä ei saatu sähköpostipalvelimelta. Yritä hetken kuluttua uudelleen."
   },
   "inbox": {
     "categories": "Luokat",
@@ -743,7 +745,8 @@
     "failedToReauthorize": "Tilin uudelleenvaltuutus epäonnistui.",
     "oauthExpired": "{name}: OAuth-tunnus on vanhentunut. Valtuuta tili uudelleen tilin asetuksissa.",
     "failedToDeleteIdentity": "Identiteetin poistaminen epäonnistui.",
-    "linkOpened": "Linkki avattu selaimessa"
+    "linkOpened": "Linkki avattu selaimessa",
+    "undoing": "Kumotaan…"
   },
   "settings": {
     "title": "Asetukset",
@@ -1058,7 +1061,8 @@
     "certFingerprint": "Sormenjälki:",
     "certExpires": "Vanhenee:",
     "removeTrustedCert": "Poista luotettu varmenne",
-    "removeTrustedCertDescription": "Tähän varmenteeseen ei enää luoteta. Tulevat yhteydet tähän palvelimeen saattavat vaatia varmenteen hyväksymistä uudelleen."
+    "removeTrustedCertDescription": "Tähän varmenteeseen ei enää luoteta. Tulevat yhteydet tähän palvelimeen saattavat vaatia varmenteen hyväksymistä uudelleen.",
+    "addedSetUpExtras": "Tili on lisätty. Ota tälle tilille käyttöön lisätoimintoja tai ohita."
   },
   "identity": {
     "ruleSignaturePlaceholder": "Kirjoita tämän säännön allekirjoitus…",
@@ -1501,7 +1505,10 @@
     "saveAsVirtualFolder": "Tallenna virtuaalikansioksi",
     "expandFolder": "Laajenna kansio",
     "collapseFolder": "Pienennä kansio",
-    "virtualFolderCacheUpdated": "Virtuaalikansion indeksi päivitetty {time}"
+    "virtualFolderCacheUpdated": "Virtuaalikansion indeksi päivitetty {time}",
+    "serverNoResults": "Palvelimelta ei löytynyt tuloksia haulle ”{query}”",
+    "serverInboxOnly": "Kun kaikki tilit ovat näkyvissä yhdessä, palvelimelta voi hakea vain saapuneista.",
+    "saveFolderHelp": "Kaikki tilit ja kansiot. Kansion avaaminen tekee haun uudelleen. Viestejä ei siirretä."
   },
   "responsive": {
     "back": "Takaisin",
@@ -1664,7 +1671,8 @@
       "navigate": "navigoi",
       "select": "valitse",
       "close": "sulje"
-    }
+    },
+    "searchMessagesFor": "Etsi viesteistä ”{query}”"
   },
   "replyReminder": {
     "title": "Muistuta, jos kukaan ei vastaa",
@@ -1963,7 +1971,21 @@
     "overrideHelp": "Korvaa Google- ja Microsoft-tilien lisäämiseen käytetty OAuth-asiakastunnus ja -salaisuus. Useimpien kannattaa pitää sisäänrakennetut. Käytä omia, jos organisaatiosi sitä vaatii tai haluat välttää sisäänrakennetun asiakkaan kiintiön tai Googlen varoituksen vahvistamattomasta sovelluksesta.",
     "microsoftMail": "Microsoft-posti",
     "googleMail": "Google-posti",
-    "title": "OAuth-tunnukset"
+    "title": "OAuth-tunnukset",
+    "clientIdOrSecret": "Client ID ja Secret:",
+    "nowUsing": "{label}: käytössä nyt {choice}",
+    "switchFailed": "Tunnusten vaihto ei onnistunut: {error}",
+    "clientIdRequired": "Client ID puuttuu",
+    "clientSecretRequired": "Client Secret puuttuu",
+    "pasteClientId": "Liitä Client ID",
+    "pasteClientSecret": "Liitä Client Secret",
+    "saved": "{label}: tunnukset tallennettu",
+    "saveFailed": "Tunnusten tallennus ei onnistunut",
+    "clear": "Poista omat tunnukset",
+    "clearConfirm": "Poistetaanko omat tunnukset ({label})? Jos haluat käyttää niitä taas, ne on liitettävä uudelleen.",
+    "cleared": "{label}: omat tunnukset poistettu",
+    "clearFailed": "Omien tunnusten poisto ei onnistunut",
+    "ownSaved": "Sinulla on myös omat tunnukset tallessa. Ota ne käyttöön valitsemalla Oma."
   },
   "inboxSettings": {
     "visibleCountLabel": "Näkyvien viestien määrä",

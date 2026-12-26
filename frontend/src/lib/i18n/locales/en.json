@@ -357,7 +357,9 @@
     "noFilteredMessages": "No messages match the current filter",
     "selectedActions": "Actions for selected messages",
     "checkConversation": "Select conversation for bulk actions",
-    "selectedCount": "{count} selected"
+    "selectedCount": "{count} selected",
+    "thisAccount": "This account",
+    "serverResultFailed": "Could not get the message from the mail server. Try again in a moment."
   },
   "inbox": {
     "categories": "Categories",
@@ -743,7 +745,8 @@
     "failedToReauthorize": "Failed to re-authorize account.",
     "oauthExpired": "{name}: OAuth token expired. Please re-authorize in account settings.",
     "failedToDeleteIdentity": "Failed to delete identity.",
-    "linkOpened": "Link opened in browser"
+    "linkOpened": "Link opened in browser",
+    "undoing": "Undoing…"
   },
   "settings": {
     "title": "Settings",
@@ -1058,7 +1061,8 @@
     "certFingerprint": "Fingerprint:",
     "certExpires": "Expires:",
     "removeTrustedCert": "Remove Trusted Certificate",
-    "removeTrustedCertDescription": "This certificate will no longer be trusted. Future connections to this server may require you to accept the certificate again."
+    "removeTrustedCertDescription": "This certificate will no longer be trusted. Future connections to this server may require you to accept the certificate again.",
+    "addedSetUpExtras": "Your account is added. Set up extras for this account, or skip."
   },
   "identity": {
     "ruleSignaturePlaceholder": "Enter this rule's signature…",
@@ -1501,7 +1505,10 @@
     "saveAsVirtualFolder": "Save as virtual folder",
     "expandFolder": "Expand folder",
     "collapseFolder": "Collapse folder",
-    "virtualFolderCacheUpdated": "Virtual folder index updated {time}"
+    "virtualFolderCacheUpdated": "Virtual folder index updated {time}",
+    "serverNoResults": "No results found on the server for \"{query}\"",
+    "serverInboxOnly": "With all accounts together, only the inbox can be searched on the server.",
+    "saveFolderHelp": "All accounts, all folders. Opening the folder runs this search again. No mail is moved."
   },
   "responsive": {
     "back": "Back",
@@ -1664,7 +1671,8 @@
       "navigate": "to navigate",
       "select": "to select",
       "close": "to close"
-    }
+    },
+    "searchMessagesFor": "Search messages for \"{query}\""
   },
   "replyReminder": {
     "title": "Remind me if nobody replies",
@@ -1963,7 +1971,21 @@
     "overrideHelp": "Override the OAuth client ID and secret used for adding Google and Microsoft accounts. Most people should keep the built-in ones. Use your own if your organization requires it, or to avoid the built-in client's quota or Google's unverified-app warning.",
     "microsoftMail": "Microsoft Mail",
     "googleMail": "Google Mail",
-    "title": "OAuth credentials"
+    "title": "OAuth credentials",
+    "clientIdOrSecret": "Client ID/Secret:",
+    "nowUsing": "{label}: now using {choice}",
+    "switchFailed": "Could not switch credentials: {error}",
+    "clientIdRequired": "Client ID is required",
+    "clientSecretRequired": "Client Secret is required",
+    "pasteClientId": "Paste Client ID",
+    "pasteClientSecret": "Paste Client Secret",
+    "saved": "{label}: credentials saved",
+    "saveFailed": "Could not save credentials",
+    "clear": "Remove your own credentials",
+    "clearConfirm": "Remove your own credentials for {label}? To use them again, you have to paste them again.",
+    "cleared": "{label}: your own credentials were removed",
+    "clearFailed": "Could not remove your own credentials",
+    "ownSaved": "You also have credentials of your own saved. Choose Custom to use them."
   },
   "inboxSettings": {
     "visibleCountLabel": "Number of visible messages",

@@ -29,6 +29,18 @@ test('every field, file and picture comes back', () => {
   assert.deepEqual(plain(again), mail)
 })
 
+test('an opened draft has its empty files too, and the size of each file', () => {
+  const attachments = [
+    { filename: 'empty.txt', content_type: 'text/plain', content: null, inline: false },
+    { filename: 'one.txt', content_type: 'text/plain', content: 'YQ==', inline: false },
+    { filename: 'four.txt', content_type: 'text/plain', content_base64: 'YWJjZA==', inline: false },
+    { filename: 'p.png', content_type: 'image/png', content: '', content_id: 'p1', inline: true },
+  ]
+  const { files, images } = openedParts({ html_body: '<p>Hi</p>', attachments })
+  assert.deepEqual(files.map(f => [f.filename, f.size, f.data]), [['empty.txt', 0, ''], ['one.txt', 1, 'YQ=='], ['four.txt', 4, 'YWJjZA==']])
+  assert.deepEqual(images, [])
+})
+
 test('each protection has its own flag in the mail', () => {
   const parts = { html: '', text: '', files: [], images: [] }
   for (const [field, flag] of [['signMessage', 'sign_message'], ['encryptMessage', 'encrypt_message'], ['pgpSignMessage', 'pgp_sign_message'], ['pgpEncryptMessage', 'pgp_encrypt_message']]) {

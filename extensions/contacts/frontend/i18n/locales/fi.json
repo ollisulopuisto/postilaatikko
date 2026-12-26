@@ -114,18 +114,21 @@
       "categoriesLabel": "Luokat",
       "categoriesPlaceholder": "ystävä, tiimi, kuntosali (pilkuin eroteltuna)",
       "bday": "Syntymäpäivä",
-      "note": "Muistiinpano"
+      "note": "Muistiinpano",
+      "microsoftOneMobile": "Microsoftin yhteystiedoissa voi olla vain yksi matkapuhelinnumero. Vaihda yhden numeron tyyppi tai poista se.",
+      "microsoftThreeAddresses": "Microsoftin yhteystiedoissa voi olla enintään 3 osoitetta.",
+      "microsoftFirstUrl": "Outlook.com ja muut Microsoftin sovellukset näyttävät vain ensimmäisen verkko-osoitteen. Muut näkyvät vain Postilaatikossa."
     },
     "delete": {
       "title": "Poistetaanko tämä yhteystieto?",
       "descriptionLocal": "{name} poistetaan paikallisista yhteystiedoistasi. Tämä ei vaikuta sähköposteihin, joita olet jo lähettänyt tähän osoitteeseen.",
-      "descriptionCardDAV": "{name} poistetaan tästä palvelimen osoitekirjasta. Tätä toimintoa ei voi kumota Aerionista käsin."
+      "descriptionCardDAV": "{name} poistetaan tästä palvelimen osoitekirjasta. Tätä toimintoa ei voi kumota Postilaatikosta."
     },
     "settings": {
       "title": "Yhteystietojen asetukset",
       "description": "Määritä Yhteystiedot-laajennuksen OAuth-tunnistetiedot. Lukuoikeus perustuu sähköpostitilisi olemassa oleviin käyttöoikeuksiin; nämä tunnistetiedot mahdollistavat KIRJOITUS-toiminnot (muokkaus / luonti / poisto) Google- tai Microsoft-lähteissä.",
       "oauthHeading": "OAuth-tunnistetiedot",
-      "oauthDescription": "Jokaisessa kohdassa on saatavilla Aerionin vahvistetut tunnistetiedot; vaihda Mukautettu-tilaan antaaksesi oman projektisi Client ID- ja Secret-tiedot.",
+      "oauthDescription": "Jokaisessa kohdassa on saatavilla sisäänrakennetut tunnistetiedot; vaihda Mukautettu-tilaan antaaksesi oman projektisi Client ID- ja Secret-tiedot.",
       "googleLabel": "Google-yhteystiedot",
       "microsoftLabel": "Microsoft-yhteystiedot",
       "writeAccessHeading": "Kirjoitusoikeus",

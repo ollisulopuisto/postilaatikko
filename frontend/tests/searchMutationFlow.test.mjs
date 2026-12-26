@@ -154,7 +154,7 @@ test('the single Search close control runs one reset and restores normal-list st
   const { outputText } = ts.transpileModule(`
     let allMailSearch = true
     const releaseFrozenOrder = () => {}
-    const providers = { issues: 'one account is away', cancel() { providers.cancelled = true } }
+    const providers = { searchClosed() { providers.closed = true }, cancel() { providers.cancelled = true } }
     let searchQuery = 'needle'
     let localCleared = 0
     const local = { clear() { localCleared += 1 } }
@@ -170,7 +170,7 @@ test('the single Search close control runs one reset and restores normal-list st
     function state() {
       return {
         searchQuery, showSearch, searchSource, localCleared, serverCleared,
-        issues: providers.issues, providersCancelled: providers.cancelled,
+        warningsClosed: providers.closed, providersCancelled: providers.cancelled,
       }
     }
   `, {
@@ -186,7 +186,7 @@ test('the single Search close control runs one reset and restores normal-list st
     searchSource: 'local',
     localCleared: 1,
     serverCleared: 1,
-    issues: '',
+    warningsClosed: true,
     providersCancelled: true,
   })
   const gmail = createHarness(true)

@@ -35,6 +35,14 @@ function mail(onDisk = {}, isFlatpak = false) {
   })
   return seen
 }
+// The user picks these in the window that opens.
+async function picks(files, open, done) {
+  const input = { style: {}, remove() {}, files, click() { this.onchange() } }
+  globalThis.document = { createElement: () => input, body: { appendChild() {} } }
+  open()
+  for (let i = 0; i < 50 && !done(); i++) await new Promise(resolve => setTimeout(resolve, 2))
+  delete globalThis.document
+}
 let heard = 0
 const said = () => { const fresh = get(toasts).slice(heard); heard += fresh.length; return fresh.map(toast => toast.message).join() }
 const picture = { filename: 'dot.png', contentType: 'image/png', size: 5, data: 'iVBORw0=' }
@@ -43,10 +51,24 @@ const pdf = { filename: 'plan.pdf', contentType: 'application/pdf', size: 3, dat
 test('dropped files are attached together; one too large or unreadable does not stop the others', async t => {
   t.mock.method(console, 'error', () => {})
   const m = mail()
-  await m.intake.attachDropped(file('a.txt', 'text/plain'), file('big.iso', '', 100 * MB + 1), file('bad', '', 1, { unreadable: true }), file('b', '', 100 * MB))
+  await m.intake.attachFiles(file('a.txt', 'text/plain'), file('big.iso', '', 100 * MB + 1), file('bad', '', 1, { unreadable: true }), file('b', '', 100 * MB))
   assert.deepEqual(m.attached.map(f => [f.filename, f.contentType]), [['a.txt', 'text/plain'], ['b', 'application/octet-stream']])
   assert.equal(m.changes, 1)
   assert.match(said(), /too large \(max 100 MB\)/)
+})
+
+// As a browser reads it: nothing follows the comma, and Chromium once left the comma out.
+const empty = (name, over) => file(name, 'text/plain', 0, { content: '', ...over })
+
+test('an empty file is attached as it is, and one that cannot be read is told about', async t => {
+  t.mock.method(console, 'error', () => {})
+  for (const how of ['picked', 'dropped']) {
+    const m = mail()
+    const files = [empty('empty.txt'), file('plan.pdf', 'application/pdf'), file('gone.txt', 'text/plain', 1, { unreadable: true }), file('last.txt', 'text/plain')]
+    await (how === 'dropped' ? m.intake.attachFiles(...files) : picks(files, () => m.intake.pickFiles(), () => m.changes))
+    assert.deepEqual(m.attached.map(f => [f.filename, f.size, f.data]), [['empty.txt', 0, ''], ['plan.pdf', 1, 'YQ=='], ['last.txt', 1, 'YQ==']], how)
+    assert.equal(said(), 'Failed to attach files', how)
+  }
 })
 
 test('a path dropped on the text: a picture goes into it, another file is attached', async () => {
@@ -72,11 +94,14 @@ test('too large pictures and files are refused with a reason', async () => {
   assert.deepEqual([m.attached, m.inserted, m.images.list], [[], [], []])
 })
 
-test('a path that cannot be read is explained in Flatpak only', async () => {
+test('a path that cannot be read is told about, and does not stop the others', async t => {
+  t.mock.method(console, 'error', () => {})
   for (const isFlatpak of [true, false]) {
     const m = mail({ '/plan.pdf': pdf }, isFlatpak)
-    await m.intake.dropPathsOnText(['/plan.pdf', '/secret', '/plan.pdf'])
-    assert.equal(m.intake.refusedByFlatpak, isFlatpak); assert.equal(m.attached.length, 1)
+    await m.intake.dropPathsOnText(['/plan.pdf', '/secret', '/gone', '/plan.pdf'])
+    assert.equal(m.attached.length, 2); assert.equal(m.changes, 1)
+    // Flatpak has a dialog of its own, on how to allow it.
+    assert.equal(m.intake.refusedByFlatpak, isFlatpak); assert.equal(said(), isFlatpak ? '' : 'Failed to attach files')
   }
 })
 

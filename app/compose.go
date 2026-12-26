@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"crypto/tls"
+	"database/sql"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -313,64 +314,71 @@ func (ops *composeOps) saveToSentFolder(ctx context.Context, accountID string, a
 	return nil
 }
 
-// hasSMIMECertificate returns whether the account has a valid default S/MIME certificate.
-func (ops *composeOps) hasSMIMECertificate(accountID string) bool {
-	cert, _, err := ops.smimeStore.GetDefaultCertificate(accountID)
-	return err == nil && cert != nil && !cert.IsExpired
+// hasSMIMECertificate returns whether the sender has a valid certificate: that
+// of the address, which the composer shows, or else the account's default.
+func (ops *composeOps) hasSMIMECertificate(accountID, email string) (bool, error) {
+	cert, _, err := ops.smimeStore.GetCertificateByEmail(accountID, email)
+	if err == nil && (cert == nil || cert.IsExpired) {
+		cert, _, err = ops.smimeStore.GetDefaultCertificate(accountID)
+		if errors.Is(err, sql.ErrNoRows) {
+			return false, nil
+		}
+	}
+	return cert != nil && !cert.IsExpired, err
 }
 
-// hasPGPKey returns whether the account has a valid default PGP key.
-func (ops *composeOps) hasPGPKey(accountID string) bool {
-	key, _, err := ops.pgpStore.GetDefaultKey(accountID)
-	return err == nil && key != nil && !key.IsExpired
+// hasPGPKey returns whether the sender has a valid key, as hasSMIMECertificate.
+func (ops *composeOps) hasPGPKey(accountID, email string) (bool, error) {
+	key, _, err := ops.pgpStore.GetKeyByEmail(accountID, email)
+	if err == nil && (key == nil || key.IsExpired) {
+		key, _, err = ops.pgpStore.GetDefaultKey(accountID)
+		if errors.Is(err, sql.ErrNoRows) {
+			return false, nil
+		}
+	}
+	return key != nil && !key.IsExpired, err
 }
 
-// shouldSignMessage determines whether a message should be S/MIME signed.
-func (ops *composeOps) shouldSignMessage(accountID string, perMessageOverride bool) bool {
-	if perMessageOverride {
-		return ops.hasSMIMECertificate(accountID)
-	}
-	policy, err := ops.smimeStore.GetSignPolicy(accountID)
-	if err != nil || policy != "always" {
-		return false
-	}
-	return ops.hasSMIMECertificate(accountID)
+// securityStep is one way to protect a mail: to sign or encrypt it, with S/MIME
+// or PGP.
+type securityStep struct {
+	name   string
+	asked  bool // for this mail, by its writer
+	policy func(accountID string) (string, error)
+	hasKey func(accountID, email string) (bool, error)
+	apply  func() ([]byte, error)
 }
 
-// shouldEncryptMessage determines whether a message should be S/MIME encrypted.
-func (ops *composeOps) shouldEncryptMessage(accountID string, perMessageOverride bool) bool {
-	if perMessageOverride {
-		return ops.hasSMIMECertificate(accountID)
+// applySecurity takes the step if the mail or the account's rule calls for it.
+// What the writer asked for is done, or the mail does not go: it is never
+// quietly left out, and nor is a rule that cannot be read.
+func applySecurity(accountID, email string, rawMsg []byte, step securityStep) ([]byte, error) {
+	if !step.asked {
+		policy, err := step.policy(accountID)
+		if err != nil {
+			return nil, fmt.Errorf("read the account's rule for %s: %w", step.name, err)
+		}
+		if policy != "always" {
+			return rawMsg, nil
+		}
 	}
-	policy, err := ops.smimeStore.GetEncryptPolicy(accountID)
-	if err != nil || policy != "always" {
-		return false
+	hasKey, err := step.hasKey(accountID, email)
+	if err != nil {
+		return nil, fmt.Errorf("look up the sender's key for %s: %w", step.name, err)
 	}
-	return ops.hasSMIMECertificate(accountID)
-}
-
-// shouldPGPSignMessage determines whether a message should be PGP signed.
-func (ops *composeOps) shouldPGPSignMessage(accountID string, perMessageOverride bool) bool {
-	if perMessageOverride {
-		return ops.hasPGPKey(accountID)
+	if !hasKey {
+		if step.asked {
+			return nil, fmt.Errorf("the mail was not sent: %s has no valid key or certificate for %s", email, step.name)
+		}
+		return rawMsg, nil
 	}
-	policy, err := ops.pgpStore.GetSignPolicy(accountID)
-	if err != nil || policy != "always" {
-		return false
+	protected, err := step.apply()
+	if err != nil {
+		return nil, fmt.Errorf("%s failed: %w", step.name, err)
 	}
-	return ops.hasPGPKey(accountID)
-}
-
-// shouldPGPEncryptMessage determines whether a message should be PGP encrypted.
-func (ops *composeOps) shouldPGPEncryptMessage(accountID string, perMessageOverride bool) bool {
-	if perMessageOverride {
-		return ops.hasPGPKey(accountID)
-	}
-	policy, err := ops.pgpStore.GetEncryptPolicy(accountID)
-	if err != nil || policy != "always" {
-		return false
-	}
-	return ops.hasPGPKey(accountID)
+	log := logging.WithComponent("composeOps")
+	log.Info().Str("accountID", accountID).Str("step", step.name).Msg("Message security applied")
+	return protected, nil
 }
 
 // prepareMessage serializes and applies message security once. Scheduled sends
@@ -380,7 +388,6 @@ func (ops *composeOps) prepareMessage(accountID string, msg smtp.ComposeMessage)
 }
 
 func (ops *composeOps) prepareMessageAt(accountID string, msg smtp.ComposeMessage, date time.Time) ([]byte, error) {
-	log := logging.WithComponent("composeOps")
 	// Build RFC822 message
 	rawMsg, err := msg.ToRFC822At(date)
 	if err != nil {
@@ -389,44 +396,26 @@ func (ops *composeOps) prepareMessageAt(accountID string, msg smtp.ComposeMessag
 
 	fromEmail := msg.From.Address
 
-	// S/MIME signing (if configured for this account/message)
-	if ops.shouldSignMessage(accountID, msg.SignMessage) {
-		signedMsg, signErr := ops.smimeSigner.SignMessage(accountID, fromEmail, rawMsg)
-		if signErr != nil {
-			return nil, fmt.Errorf("failed to sign message: %w", signErr)
-		}
-		rawMsg = signedMsg
-		log.Info().Str("accountID", accountID).Msg("Message signed with S/MIME")
+	// Sign, then encrypt (RFC 5751). A mail marked for S/MIME takes no PGP.
+	recipients := msg.AllRecipients()
+	steps := []securityStep{
+		{"an S/MIME signature", msg.SignMessage, ops.smimeStore.GetSignPolicy, ops.hasSMIMECertificate, func() ([]byte, error) { return ops.smimeSigner.SignMessage(accountID, fromEmail, rawMsg) }},
+		{"S/MIME encryption", msg.EncryptMessage, ops.smimeStore.GetEncryptPolicy, ops.hasSMIMECertificate, func() ([]byte, error) {
+			return ops.smimeEncryptor.EncryptMessage(accountID, fromEmail, recipients, rawMsg)
+		}},
 	}
-
-	// S/MIME encryption (if configured) — sign-then-encrypt per RFC 5751
-	if ops.shouldEncryptMessage(accountID, msg.EncryptMessage) {
-		encryptedMsg, encErr := ops.smimeEncryptor.EncryptMessage(accountID, fromEmail, msg.AllRecipients(), rawMsg)
-		if encErr != nil {
-			return nil, fmt.Errorf("failed to encrypt message: %w", encErr)
-		}
-		rawMsg = encryptedMsg
-		log.Info().Str("accountID", accountID).Msg("Message encrypted with S/MIME")
+	if !msg.SignMessage {
+		steps = append(steps, securityStep{"a PGP signature", msg.PGPSignMessage, ops.pgpStore.GetSignPolicy, ops.hasPGPKey, func() ([]byte, error) { return ops.pgpSigner.SignMessage(accountID, fromEmail, rawMsg) }})
 	}
-
-	// PGP signing (mutually exclusive with S/MIME — only if S/MIME sign was not applied)
-	if !msg.SignMessage && ops.shouldPGPSignMessage(accountID, msg.PGPSignMessage) {
-		signedMsg, signErr := ops.pgpSigner.SignMessage(accountID, fromEmail, rawMsg)
-		if signErr != nil {
-			return nil, fmt.Errorf("failed to PGP sign message: %w", signErr)
-		}
-		rawMsg = signedMsg
-		log.Info().Str("accountID", accountID).Msg("Message signed with PGP")
+	if !msg.EncryptMessage {
+		steps = append(steps, securityStep{"PGP encryption", msg.PGPEncryptMessage, ops.pgpStore.GetEncryptPolicy, ops.hasPGPKey, func() ([]byte, error) {
+			return ops.pgpEncryptor.EncryptMessage(accountID, fromEmail, recipients, rawMsg)
+		}})
 	}
-
-	// PGP encryption (mutually exclusive with S/MIME — only if S/MIME encrypt was not applied)
-	if !msg.EncryptMessage && ops.shouldPGPEncryptMessage(accountID, msg.PGPEncryptMessage) {
-		encryptedMsg, encErr := ops.pgpEncryptor.EncryptMessage(accountID, fromEmail, msg.AllRecipients(), rawMsg)
-		if encErr != nil {
-			return nil, fmt.Errorf("failed to PGP encrypt message: %w", encErr)
+	for _, step := range steps {
+		if rawMsg, err = applySecurity(accountID, fromEmail, rawMsg, step); err != nil {
+			return nil, err
 		}
-		rawMsg = encryptedMsg
-		log.Info().Str("accountID", accountID).Msg("Message encrypted with PGP")
 	}
 
 	return rawMsg, nil

@@ -61,6 +61,8 @@ async function open({ gmail }) {
     const { createClassComponent } = await import('/fixture-mount.js')
     const List = (await import('/src/lib/components/list/MessageList.svelte')).default
     window.opened = []
+    const { toasts } = await import('/src/lib/stores/toast.ts')
+    window.said = () => { let last; toasts.subscribe(all => { last = all.at(-1)?.message })(); return last }
     window.list = createClassComponent({ component: List, target: document.querySelector('#app'), props: { accountId: 'demo', folderId: 'inbox', folderName: 'Saapuneet', folderType: 'folder', onConversationSelect: (...args) => window.opened.push(args) } })
   }, gmail)
   const rows = page.locator('[data-mail-row-key]')
@@ -87,7 +89,7 @@ async function open({ gmail }) {
   const waiting = () => page.evaluate(() => window.asked.map(item => item.name))
   // For the native menu; not on the screen.
   const refresh = () => page.locator('[data-native-action="list.refresh"]').evaluate(node => node.click())
-  return { page, errors, refresh, rows, box, row, shown, status, settle, take, found, waiting, opened: () => page.evaluate(() => window.opened) }
+  return { page, errors, refresh, rows, box, row, shown, status, settle, take, found, waiting, said: () => page.evaluate(() => window.said()), opened: () => page.evaluate(() => window.opened) }
 }
 const text = key => key.split('.').reduce((at, part) => at[part], fi)
 const count = n => text('searchUI.resultCount').includes('plural') ? new RegExp(`^${n}\\b`) : new RegExp(String(n))
@@ -126,7 +128,7 @@ test('server search: only the answer to the latest question is shown', { skip, t
 })
 
 test('server search: a result that is not on this computer is fetched when it is opened', { skip, timeout: 90000 }, async () => {
-  const { page, errors, box, row, shown, status, settle, take, found, opened } = await open({ gmail: true })
+  const { page, errors, box, row, shown, status, settle, take, found, opened, said } = await open({ gmail: true })
   const away = { isLocal: false, messageId: '' }
   await box.fill('hei')
   await (await take('IMAPSearchFolder')).answer(await found([1, [2, away], [3, away], [4, away]], 9))
@@ -153,6 +155,11 @@ test('server search: a result that is not on this computer is fetched when it is
   await row(3).click()
   await (await take('FetchServerMessage')).answer({ id: 'mx', accountId: 'other', threadId: 'whole-x' })
   assert.equal((await opened()).length, 3)
+  // One that cannot be fetched now stays, and the user is told.
+  await row(4).click()
+  await (await take('FetchServerMessage')).fail('connection reset')
+  assert.deepEqual(await shown(), [1, 2, 3, 4])
+  assert.equal(await said(), text('messageList.serverResultFailed'))
   // A message that is gone from the server leaves the results.
   await row(4).click()
   await (await take('FetchServerMessage')).fail('message not found on server')
@@ -339,6 +346,17 @@ test('all mail: emptying the search box leaves nothing to load', { skip, timeout
   await box.fill('')
   await settle()
   assert.deepEqual([await shown(), await more.count()], [[], 0])
+
+  // What a mail server said about a search goes away with it.
+  for (const close of [() => box.fill(''), () => box.press('Escape')]) {
+    await box.fill('hei')
+    await (await take('SearchMail')).answer({ conversations: [], cursor: '', issues: [{ accountId: 'demo', accountName: 'Koti', message: 'hidas', warning: true }, { accountId: 'other', accountName: 'Muu', message: 'poissa' }] })
+    const said = page.getByRole('status').filter({ hasText: /Koti: hidas|Muu: poissa/ })
+    assert.equal(await said.count(), 2)
+    await close()
+    await settle()
+    assert.equal(await said.count(), 0)
+  }
   assert.deepEqual(errors, [])
   await page.close()
 })

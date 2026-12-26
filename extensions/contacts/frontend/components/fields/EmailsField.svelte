@@ -25,7 +25,7 @@
   const atMax = $derived(
     constraint.kind === 'max' && emails.length >= constraint.max,
   )
-  const maxReason = $derived(constraint.kind === 'max' ? constraint.reason : '')
+  const maxReason = $derived(constraint.kind === 'max' ? $_(constraint.reason) : '')
 
   function add() {
     emails = [...emails, { email: '', type: '', isPrimary: emails.length === 0 }]

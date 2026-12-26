@@ -184,7 +184,7 @@
   async function handleTargetedUndo(toastId: string, operationID: string) {
     if (!operationID || undoInFlight.has(operationID)) return
     undoInFlight.add(operationID)
-    toasts.replace(toastId, { message: 'Undoing...', actions: [], duration: 20_000 })
+    toasts.replace(toastId, { message: $_('toast.undoing'), actions: [], duration: 20_000 })
     try {
       const description = await UndoOperation(operationID)
       publishUndoOperationCompleted(operationID)

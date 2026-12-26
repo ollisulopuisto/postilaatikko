@@ -17,22 +17,20 @@
           kind: 'maxByType',
           type: 'mobile',
           max: 1,
-          reason:
-            'Microsoft Contacts only supports one mobile phone. Change one phone’s type or remove it.',
+          reason: 'contacts.edit.microsoftOneMobile',
         },
         // Microsoft has 3 address slots (home, business, other) only.
         addresses: {
           kind: 'max',
           max: 3,
-          reason: 'Microsoft Contacts supports up to 3 addresses.',
+          reason: 'contacts.edit.microsoftThreeAddresses',
         },
         // Microsoft has 1 native URL slot (businessHomePage). Aerion's
         // sidecar persists the rest, so the user isn't blocked, but show
         // an info note so they know what other clients will see.
         urls: {
           kind: 'info',
-          message:
-            'Only the first URL is visible in Outlook.com / other Microsoft clients. Additional URLs persist in Aerion only.',
+          message: 'contacts.edit.microsoftFirstUrl',
         },
         impps: { kind: 'none' },
       }

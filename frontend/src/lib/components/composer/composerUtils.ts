@@ -68,9 +68,9 @@ export function readFileAsBase64(file: File): Promise<string> {
     const reader = new FileReader()
     reader.onload = () => {
       const result = reader.result as string
-      // Remove the data URL prefix (e.g., "data:image/png;base64,")
-      const base64 = result.split(',')[1]
-      resolve(base64)
+      // Remove the data URL prefix (e.g., "data:image/png;base64,"). An empty
+      // file has nothing after it, or no comma at all.
+      resolve(result.split(',')[1] ?? '')
     }
     reader.onerror = () => reject(reader.error)
     reader.readAsDataURL(file)

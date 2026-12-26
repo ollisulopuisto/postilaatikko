@@ -161,7 +161,7 @@
       const target = c.type.toLowerCase()
       const count = phones.filter(p => p.type.toLowerCase() === target).length
       if (count > c.max) {
-        toasts.error(c.reason)
+        toasts.error($_(c.reason))
         return false
       }
     }

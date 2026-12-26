@@ -22,10 +22,29 @@ test('a list asks in one session of its own, and cancels only that', async () =>
   assert.notEqual(elsewhere[1].sessionId, sessionId)
 })
 
+const slow = { accountName: 'Työ', message: 'hidas', warning: true }, silent = { accountName: 'Koti', message: 'ei vastaa' }, gone = { accountName: 'Muu', message: 'poissa' }
+
 test('a warning and a failure are told apart, each with the account it is about', () => {
   const search = new ProviderSearch()
-  search.report({ issues: [{ accountName: 'Työ', message: 'hidas', warning: true }, { accountName: 'Koti', message: 'ei vastaa' }, { accountName: 'Muu', message: 'poissa', warning: false }] })
+  search.report({ issues: [slow, silent, gone] })
   assert.deepEqual([search.warnings, search.issues], ['Työ: hidas', 'Koti: ei vastaa · Muu: poissa'])
   search.report({ issues: null })
+  assert.deepEqual([search.warnings, search.issues], ['', ''])
+})
+
+test('what is said about a search goes with it, and what was said about the folder comes back', () => {
+  const search = new ProviderSearch()
+  search.report({ issues: [slow] })
+  search.reportSearch({ issues: [silent] })
+  assert.deepEqual([search.warnings, search.issues], ['', 'Koti: ei vastaa'])
+  // The folder is refreshed meanwhile, and fails.
+  search.failed('palvelin poissa')
+  assert.equal(search.issues, 'Koti: ei vastaa')
+  search.searchClosed()
+  assert.deepEqual([search.warnings, search.issues], ['Työ: hidas', 'palvelin poissa'])
+  search.failed('')
+  assert.deepEqual([search.warnings, search.issues], ['Työ: hidas', ''])
+  search.reportSearch({ issues: [gone] })
+  search.clear()
   assert.deepEqual([search.warnings, search.issues], ['', ''])
 })
