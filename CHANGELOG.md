@@ -46,6 +46,12 @@
 - Closing a mail tab where you had searched all mail no longer stops the main list, the sidebar and the other tabs from updating by themselves. Before, new mail appeared only after a restart or a manual refresh.
 - A mail you have read stays read when you change the grouping, fold a card or start another action. Before, the unread mark could come back until the next sync, and in the Unread view the list could say that it had changed only because you had read something.
 - Search no longer gets stuck on "Searching…" when you leave a folder, or choose a filter, while the mail server is still searching. Archiving or moving another mail no longer makes a running server search end with no results. Undoing while the results are being refreshed brings the mail back at once. Emptying the search box ends the search, and no longer leaves a "Load more" button that does nothing.
+- The app opens faster. It now reads only what the mail list and the reader need before it shows them; the composer, the settings, the calendar and the contacts come right after, in the background.
+- The folder that was open when you closed the app opens again also when your mail is on another computer that answers slowly. Before, All folders could open instead.
+- Moving through a long mail list with the arrow keys is smoother on a Mac.
+- A newsletter opens faster on a Mac, by about a third of the time the app itself takes.
+- A mail opens at its full height at once. Before, it was cut to a low box for a moment on a Mac and then jumped.
+- In the dark theme, a mail is dark as soon as it opens. Before, it was white until its last picture had come.
 - With the HTML composer, an answer you had started could lose its text when a signature was added to it: when the list of senders arrived late, or when you changed to a sender who has a signature. The text now stays.
 - A draft you open again, or move to its own window, no longer gets a second signature. A signature you edited is not joined by a new one when you add recipients, and one you removed stays away while the composer is open.
 - Undo in the composer no longer drops the files you had attached. A draft opened again no longer shows the same file twice, or says that files could not be restored when they are there.

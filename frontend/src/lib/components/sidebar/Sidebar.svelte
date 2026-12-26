@@ -12,9 +12,9 @@
   import { folderQueueCounts } from '$lib/stores/folderQueueCounts.svelte'
   import { onMount, tick } from 'svelte'
   import AccountSection from './AccountSection.svelte'
-  import AccountDialog from '$lib/components/settings/AccountDialog.svelte'
+  import Late from '$lib/late/Late.svelte'
+  import { accountPart, settingsPart } from '$lib/late/parts'
   import DeleteAccountDialog from '$lib/components/settings/DeleteAccountDialog.svelte'
-  import SettingsDialog from '$lib/components/settings/SettingsDialog.svelte'
   import VirtualFolderDialog from './VirtualFolderDialog.svelte'
   import { Button } from '$lib/components/ui/button'
   import Avatar from '$lib/components/kit/Avatar.svelte'
@@ -934,6 +934,7 @@
 </div>
 
 <!-- Account Dialog -->
+<Late part={accountPart} wanted={showAccountDialog} onFail={() => (showAccountDialog = false)}>{#snippet children(AccountDialog)}
 <AccountDialog
   bind:open={showAccountDialog}
   editAccount={editingAccount}
@@ -943,6 +944,7 @@
     setFocusedPane('messageList')
   }}
 />
+{/snippet}</Late>
 
 <!-- Delete Confirmation Dialog -->
 <DeleteAccountDialog
@@ -956,6 +958,7 @@
 />
 
 <!-- Settings Dialog -->
+<Late part={settingsPart} wanted={showSettingsDialog} onFail={() => (showSettingsDialog = false)}>{#snippet children(SettingsDialog)}
 <SettingsDialog
   bind:open={showSettingsDialog}
   onClose={() => {
@@ -963,6 +966,7 @@
     setFocusedPane('messageList')
   }}
 />
+{/snippet}</Late>
 
 <VirtualFolderDialog
   bind:open={showVirtualFolderDialog}

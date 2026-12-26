@@ -30,7 +30,8 @@
 
 <DialogPrimitive.Portal>
   <DialogOverlay />
-  <div class="fixed inset-0 z-50 flex items-center justify-center pointer-events-none">
+  <!-- Stays when the dialog is closed; then it must not be a layer over the window. -->
+  <div class="fixed inset-0 z-50 flex items-center justify-center pointer-events-none empty:hidden">
     <DialogPrimitive.Content
       {style}
       {onOpenAutoFocus}

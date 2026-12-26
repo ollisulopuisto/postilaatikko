@@ -44,8 +44,9 @@ export function isExtensionEnabled(name: string): boolean {
 
 export async function refreshExtensionRegistry(): Promise<void> {
   try {
-    enabledExtensions = await ListEnabledExtensions() || []
-    railTabs = await ListExtensionRailTabs() || []
+    const [enabled, tabs] = await Promise.all([ListEnabledExtensions(), ListExtensionRailTabs()])
+    enabledExtensions = enabled || []
+    railTabs = tabs || []
   } catch (err) {
     console.error('Failed to refresh extension registry:', err)
     enabledExtensions = []

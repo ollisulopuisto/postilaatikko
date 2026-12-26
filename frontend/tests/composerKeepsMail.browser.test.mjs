@@ -26,7 +26,7 @@ test('the composer keeps what is written, attached and marked', { skip: !browser
     cacheDir: fileURLToPath(new URL(`../node_modules/.vite-test/${process.pid}/composerKeepsMail`, import.meta.url)),
     root,
     plugins: [{ name: 'mount', resolveId: id => id === '/test-mount.js' ? id : null, load: id => id === '/test-mount.js' ? `export {mount, unmount} from 'svelte'` : null }],
-    server: { host: '127.0.0.1', port: 5521, strictPort: true },
+    server: { host: '127.0.0.1', port: 5525, strictPort: true },
     logLevel: 'error',
   })
   await server.listen()
@@ -39,7 +39,7 @@ test('the composer keeps what is written, attached and marked', { skip: !browser
     page.errors = []; page.on('pageerror', err => page.errors.push(err.message))
     await page.clock.install()
     await page.route('**/keeps-fixture', r => r.fulfill({ contentType: 'text/html', body: '<html><body class="bg-background text-foreground"><div id="fixture" style="height:850px"></div></body></html>' }))
-    await page.goto('http://127.0.0.1:5521/keeps-fixture')
+    await page.goto('http://127.0.0.1:5525/keeps-fixture')
     await page.evaluate(async ({ format, props, backend, before, late }) => {
       window.runtime = { EventsOnMultiple: (name, fn) => { (window.events ??= {})[name] = fn; return () => {} }, EventsOff: () => {} }
       window.go = { app: { App: new Proxy({}, { get: () => async () => [] }) } }
