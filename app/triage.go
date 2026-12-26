@@ -197,28 +197,10 @@ func (a *App) GetReadLaterQueue() ([]triage.Ref, error) {
 	return a.triageStore.ListReadLater()
 }
 
-func (a *App) IsReadLater(accountID, conversationID string) (bool, error) {
-	queue, err := a.GetReadLaterQueue()
-	if err != nil {
-		return false, err
-	}
-	for _, ref := range queue {
-		if ref.AccountID == accountID && ref.ConversationID == conversationID {
-			return true, nil
-		}
-	}
-	return false, nil
-}
-
 // TriageChangeResult identifies a helper-owned queue operation for targeted Undo.
 type TriageChangeResult struct {
 	Changed     bool   `json:"changed"`
 	OperationID string `json:"operationId"`
-}
-
-func (a *App) ChangeReadLater(accountID, conversationID string, inQueue bool) (bool, error) {
-	result, err := a.ChangeReadLaterWithUndo(accountID, conversationID, inQueue)
-	return result.Changed, err
 }
 
 // ChangeReadLaterWithUndo sets Read Later membership and returns its helper operation receipt.

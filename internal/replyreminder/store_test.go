@@ -224,3 +224,8 @@ func TestAddValidatesReplacesAndRemoves(t *testing.T) {
 		t.Fatalf("%d rows", n)
 	}
 }
+
+func (s *Store) count() (n int, err error) {
+	err = s.db.QueryRow(`SELECT COUNT(*) FROM reply_reminders`).Scan(&n)
+	return n, err
+}

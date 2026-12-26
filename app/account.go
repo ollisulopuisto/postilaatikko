@@ -704,11 +704,6 @@ func (a *App) GetIdentities(accountID string) ([]*account.Identity, error) {
 	return a.accountStore.GetIdentities(accountID)
 }
 
-// GetIdentity returns a single identity by ID
-func (a *App) GetIdentity(identityID string) (*account.Identity, error) {
-	return a.accountStore.GetIdentity(identityID)
-}
-
 // CreateIdentity creates a new email identity for an account
 func (a *App) CreateIdentity(accountID string, config account.IdentityConfig) (*account.Identity, error) {
 	ctx := a.accountContext()

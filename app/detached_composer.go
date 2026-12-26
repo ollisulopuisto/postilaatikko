@@ -15,12 +15,10 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/ollisulopuisto/postilaatikko/internal/account"
-	v1 "github.com/ollisulopuisto/postilaatikko/internal/automation/v1"
 	"github.com/ollisulopuisto/postilaatikko/internal/contact"
 	"github.com/ollisulopuisto/postilaatikko/internal/draft"
 	"github.com/ollisulopuisto/postilaatikko/internal/ipc"
 	"github.com/ollisulopuisto/postilaatikko/internal/logging"
-	"github.com/ollisulopuisto/postilaatikko/internal/message"
 	"github.com/ollisulopuisto/postilaatikko/internal/pgp"
 	"github.com/ollisulopuisto/postilaatikko/internal/platform"
 	"github.com/ollisulopuisto/postilaatikko/internal/smime"
@@ -81,10 +79,9 @@ type ComposerApp struct {
 	initialMessage *smtp.ComposeMessage // draft content loaded at startup, handed out once
 
 	// Composer state
-	originalMessage *message.Message     // For reply/forward
-	currentDraft    *draft.Draft         // Current draft being edited
-	composeMessage  *smtp.ComposeMessage // Prepared compose message
-	pendingDraftID  string               // Stable helper idempotency key across ambiguous create retries
+	currentDraft   *draft.Draft         // Current draft being edited
+	composeMessage *smtp.ComposeMessage // Prepared compose message
+	pendingDraftID string               // Stable helper idempotency key across ambiguous create retries
 }
 
 // NewComposerApp creates a new ComposerApp with the given configuration.
@@ -430,25 +427,6 @@ func (c *ComposerApp) GetComposeMode() *ComposeMode {
 	}
 }
 
-// GetOriginalMessage returns the account-scoped cached message for a composer.
-func (a *App) GetOriginalMessage(messageID string) (*message.Message, error) {
-	if a == nil || a.messageStore == nil {
-		return nil, fmt.Errorf("message service is unavailable")
-	}
-	return a.messageStore.Get(messageID)
-}
-
-// GetComposerOriginalMessage reads account-qualified composer context through
-// the helper, with the cached desktop path retained when the helper is absent.
-func (a *App) GetComposerOriginalMessage(accountID, messageID string) (*message.Message, error) {
-	ctx := a.accountContext()
-	client, err := a.composerServiceClient(ctx, v1.CapabilityMailRead)
-	if err != nil {
-		return nil, err
-	}
-	return client.GetMessage(ctx, accountID, messageID)
-}
-
 // GetShowTitleBar returns whether the custom title bar should be shown.
 func (c *ComposerApp) GetShowTitleBar() (bool, error) {
 	return callParentValue[bool](c, "GetShowTitleBar")
@@ -492,18 +470,6 @@ func (c *ComposerApp) IsFlatpak() bool {
 // → real window handoff cleanly (avoiding the taskbar-icon flash from #154).
 func (c *ComposerApp) NotifyStartupComplete() {
 	platform.NotifyStartupComplete()
-}
-
-// GetOriginalMessage returns the original message for reply/forward.
-func (c *ComposerApp) GetOriginalMessage() (*message.Message, error) {
-	c.waitInit()
-	if c.originalMessage != nil {
-		return c.originalMessage, nil
-	}
-	if c.config.MessageID == "" {
-		return nil, nil
-	}
-	return callParentValue[*message.Message](c, "GetComposerOriginalMessage", c.config.AccountID, c.config.MessageID)
 }
 
 // GetDraft returns the current draft being edited. When the draft did not load

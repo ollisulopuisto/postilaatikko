@@ -82,26 +82,12 @@ type AttachmentReadOperations interface {
 	ReadAttachmentBytes(accountID, messageID, attachmentID string) ([]byte, string, error)
 }
 
-// ReadOperations defines the complete read surface for callers that implement
-// catalog, search, message, and attachment reads together.
-type ReadOperations interface {
-	CatalogOperations
-	SearchOperations
-	MessageReadOperations
-	AttachmentReadOperations
-}
-
 // ReadHandler routes and handles read/search/thread/body/attachment requests.
 type ReadHandler struct {
 	search      SearchOperations
 	messages    MessageReadOperations
 	attachments AttachmentReadOperations
 	catalog     CatalogOperations
-}
-
-// NewReadHandler creates a ReadHandler backed by the provided operations.
-func NewReadHandler(ops ReadOperations) *ReadHandler {
-	return &ReadHandler{search: ops, messages: ops, attachments: ops, catalog: ops}
 }
 
 // MountCatalogRoutes mounts only the account, folder, and saved-view routes.
@@ -126,14 +112,6 @@ func MountThreadBodyRoutes(mux RouteMux, ops MessageReadOperations, requireCap f
 // MountAttachmentRoutes mounts account-qualified metadata and byte reads.
 func MountAttachmentRoutes(mux RouteMux, messages MessageReadOperations, attachments AttachmentReadOperations, requireCap func(http.ResponseWriter, *http.Request, Capability) bool) {
 	(&ReadHandler{messages: messages, attachments: attachments}).mountAttachmentRoutes(mux, requireCap)
-}
-
-// MountRoutes mounts read API endpoints onto a standard http.ServeMux.
-func (h *ReadHandler) MountRoutes(mux RouteMux, requireCap func(http.ResponseWriter, *http.Request, Capability) bool) {
-	h.mountCatalogRoutes(mux, requireCap)
-	h.mountSearchRoute(mux, requireCap)
-	h.mountThreadBodyRoutes(mux, requireCap)
-	h.mountAttachmentRoutes(mux, requireCap)
 }
 
 func (h *ReadHandler) mountSearchRoute(mux RouteMux, requireCap func(http.ResponseWriter, *http.Request, Capability) bool) {

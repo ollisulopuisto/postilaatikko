@@ -68,11 +68,6 @@ func (a *App) messageFromHelper(id string) (*message.Message, error) {
 	return client.GetMessage(a.accountContext(), refs[0].AccountID, id)
 }
 
-// GetMessageSource fetches the raw RFC822 source of a message.
-func (a *App) GetMessageSource(messageID string) (string, error) {
-	return a.GetMessageSourceForAccount("", messageID)
-}
-
 // GetMessageSourceForAccount fetches the raw source of a message. A desktop
 // without its own mailbox asks the helper, which needs the account.
 func (a *App) GetMessageSourceForAccount(accountID, messageID string) (string, error) {
@@ -311,24 +306,6 @@ func (a *App) serviceConversationCount(scope views.Scope, filter string) (int, b
 	return count, true, err
 }
 
-// GetUnifiedInboxConversations returns conversations from all inbox folders across all accounts
-func (a *App) GetUnifiedInboxConversations(offset, limit int, sortOrder, filter string) ([]*message.Conversation, error) {
-	conversations, handled, err := a.listServiceConversations(views.Scope{Kind: views.ScopeAllInboxes}, offset, limit, sortOrder, filter)
-	if err != nil {
-		return nil, err
-	}
-	if handled {
-		go a.enqueueUnifiedInboxConversationPrefetch(conversations)
-		return conversations, nil
-	}
-	conversations, err = a.listLocalConversations(views.Scope{Kind: views.ScopeAllInboxes}, offset, limit, sortOrder, filter)
-	if err != nil {
-		return nil, err
-	}
-	go a.enqueueUnifiedInboxConversationPrefetch(conversations)
-	return conversations, nil
-}
-
 func (a *App) listServiceConversations(scope views.Scope, offset, limit int, sortOrder, filter string) ([]*message.Conversation, bool, error) {
 	if a.mailboxService == nil {
 		return nil, false, nil
@@ -447,24 +424,6 @@ func pageConversationWindowFrom(fetch func(v1.ConversationListRequest) (*v1.Conv
 		cursor = page.NextCursor
 	}
 	return items, nil
-}
-
-// GetUnifiedInboxCount returns the total conversation count across all inbox folders
-func (a *App) GetUnifiedInboxCount(filter string) (int, error) {
-	count, handled, err := a.serviceConversationCount(views.Scope{Kind: views.ScopeAllInboxes}, filter)
-	if handled || err != nil {
-		return count, err
-	}
-	return a.countLocalConversations(views.Scope{Kind: views.ScopeAllInboxes}, filter)
-}
-
-// GetUnifiedInboxUnreadCount returns the total unread count across all inbox folders
-func (a *App) GetUnifiedInboxUnreadCount() (int, error) {
-	folderIDs, err := a.unifiedSpecialFolderIDs(string(folder.TypeInbox))
-	if err != nil {
-		return 0, err
-	}
-	return a.messageStore.GetUnreadCountByFolderIDs(folderIDs)
 }
 
 // GetConversation returns all messages in a conversation/thread

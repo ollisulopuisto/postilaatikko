@@ -623,19 +623,6 @@ func (b *CalendarBridge) Calendar_SetSyncInterval(sourceID string, minutes int) 
 	return nil
 }
 
-// Calendar_DismissAlarm marks a pending alarm as dismissed. Idempotent
-// for already-fired/dismissed rows. The frontend doesn't surface a
-// dismiss button yet, but the method exists for future UI + scripting.
-func (b *CalendarBridge) Calendar_DismissAlarm(alarmID string) error {
-	if !b.gateEnabled() {
-		return nil
-	}
-	if err := b.ensureInit(); err != nil {
-		return err
-	}
-	return b.api.store.MarkAlarmDismissed(alarmID)
-}
-
 // Calendar_DetectDateTimes recognizes absolute date/time mentions in the
 // supplied message text and returns conservative "Add to Calendar"
 // candidates in document order. Parsing requires an explicit four-digit

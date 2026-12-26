@@ -226,29 +226,6 @@ func (a *App) GetSourceAddressbooks(sourceID string) ([]*carddav.Addressbook, er
 	return a.carddavStore.ListAddressbooks(sourceID)
 }
 
-// SetAddressbookEnabled enables or disables an addressbook
-func (a *App) SetAddressbookEnabled(addressbookID string, enabled bool) error {
-	if a.remoteContactsActive() {
-		client, err := a.remoteContactsClient()
-		if err != nil {
-			return err
-		}
-		req := v1.ContactsMutationRequest{Operation: "set_addressbook_enabled", AddressbookID: addressbookID, Enabled: enabled}
-		body := contactsCanonicalBody(req)
-		key, err := contactsIdempotencyKey("mutate", body)
-		if err != nil {
-			return err
-		}
-		_, err = client.MutateContact(a.ctx, req, key)
-		settleContactsMutation(err, "mutate", body)
-		return remoteContactsError(err, v1.CapabilityContactsWrite)
-	}
-	if err := a.requireLocalContacts(); err != nil {
-		return err
-	}
-	return a.carddavStore.SetAddressbookEnabled(addressbookID, enabled)
-}
-
 // SetContactSourceWritable flips the writable flag for a source that supports
 // writes. Google Contacts sources are permanently read-only.
 func (a *App) SetContactSourceWritable(sourceID string, writable bool) error {

@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -15,7 +14,6 @@ import (
 	"github.com/ollisulopuisto/postilaatikko/internal/database"
 	"github.com/ollisulopuisto/postilaatikko/internal/logging"
 	"github.com/ollisulopuisto/postilaatikko/internal/message"
-	"github.com/ollisulopuisto/postilaatikko/internal/views"
 	"github.com/ollisulopuisto/postilaatikko/internal/virtualfolder"
 )
 
@@ -146,52 +144,6 @@ func (a *App) mutateVirtualFolderThroughService(req v1.VirtualFolderMutationRequ
 	return true, nil
 }
 
-// GetVirtualFolderConversations returns conversations matching a virtual folder's criteria
-func (a *App) GetVirtualFolderConversations(virtualFolderID string, offset, limit int, sortOrder string) ([]*message.Conversation, error) {
-	if a.syncEngine != nil || a.remoteServiceMode {
-		result := []*message.Conversation{}
-		cursor := ""
-		if limit <= 0 {
-			limit = 50
-		}
-		for pages := 0; pages < 100; pages++ {
-			// SearchMail applies the folder's saved search query itself.
-			page, err := a.SearchMail(MailSearchRequest{VirtualFolderID: virtualFolderID, Cursor: cursor, Limit: 100})
-			if err != nil {
-				return nil, err
-			}
-			if len(page.Issues) > 0 {
-				return nil, fmt.Errorf("virtual-folder account unavailable: %s", page.Issues[0].Message)
-			}
-			result = append(result, page.Conversations...)
-			cursor = page.Cursor
-			if cursor == "" || len(result) >= offset+limit {
-				break
-			}
-		}
-		if sortOrder == "oldest" {
-			sort.Slice(result, func(i, j int) bool { return result[i].LatestDate.Before(result[j].LatestDate) })
-		}
-		if offset >= len(result) {
-			return []*message.Conversation{}, nil
-		}
-		end := offset + limit
-		if end > len(result) {
-			end = len(result)
-		}
-		return result[offset:end], nil
-	}
-
-	vf, err := a.virtualFolderStore.Get(virtualFolderID)
-	if err != nil {
-		return nil, fmt.Errorf("failed to get virtual folder: %w", err)
-	}
-	if vf == nil {
-		return nil, fmt.Errorf("virtual folder not found: %s", virtualFolderID)
-	}
-	return a.listVirtualFolderConversationsLocal(vf, offset, limit, sortOrder)
-}
-
 // listVirtualFolderConversationsLocal reads a virtual folder's conversations
 // straight from the message store, bypassing the cached index. WAL readers do
 // not block on writers, so this stays available while the write side (cache
@@ -265,55 +217,6 @@ func (a *App) virtualFolderDirectView(virtualFolderID string) (*VirtualFolderCac
 	}, true
 }
 
-// GetVirtualFolderCount returns the count of conversations matching a virtual folder's criteria.
-func (a *App) GetVirtualFolderCount(virtualFolderID string) (int, error) {
-	count, handled, err := a.serviceConversationCount(views.Scope{Kind: views.ScopeVirtualFolder, VirtualFolderID: virtualFolderID}, "")
-	if handled || err != nil {
-		return count, err
-	}
-	if a.virtualFolderStore == nil || a.messageStore == nil {
-		return 0, fmt.Errorf("virtual-folder counts require a connected mailbox service")
-	}
-	vf, err := a.virtualFolderStore.Get(virtualFolderID)
-	if err != nil {
-		return 0, fmt.Errorf("failed to get virtual folder: %w", err)
-	}
-	if vf == nil {
-		return 0, fmt.Errorf("virtual folder not found: %s", virtualFolderID)
-	}
-
-	folderIDs, err := a.virtualFolderStore.QueryFolderIDs(vf)
-	if err != nil {
-		return 0, fmt.Errorf("failed to resolve virtual folder members: %w", err)
-	}
-	if len(folderIDs) == 0 {
-		return 0, nil
-	}
-	if vf.SearchQuery != "" {
-		_, count, err := a.messageStore.SearchVirtualFolderConversations(folderIDs, vf.SearchQuery, 0, 0, virtualFolderMessageCriteria(vf))
-		return count, err
-	}
-	return a.messageStore.CountVirtualFolderConversations(folderIDs, virtualFolderMessageCriteria(vf))
-}
-
-// SearchVirtualFolder searches messages in a virtual folder's member folders.
-func (a *App) SearchVirtualFolder(virtualFolderID, query string, offset, limit int, _ string) ([]*message.ConversationSearchResult, error) {
-	vf, err := a.virtualFolderStore.Get(virtualFolderID)
-	if err != nil {
-		return nil, fmt.Errorf("failed to get virtual folder: %w", err)
-	}
-	if vf == nil {
-		return nil, fmt.Errorf("virtual folder not found: %s", virtualFolderID)
-	}
-	folderIDs, err := a.virtualFolderStore.QueryFolderIDs(vf)
-	if err != nil {
-		return nil, fmt.Errorf("failed to resolve virtual folder members: %w", err)
-	}
-	query = combineVirtualFolderQueries(vf.SearchQuery, query)
-	results, _, err := a.messageStore.SearchVirtualFolderConversations(folderIDs, query, offset, limit, virtualFolderMessageCriteria(vf))
-	return results, err
-}
-
 func virtualFolderMessageCriteria(vf *virtualfolder.VirtualFolder) message.VirtualFolderCriteria {
 	return message.VirtualFolderCriteria{
 		ReadStatus:  vf.ReadStatus,
@@ -321,13 +224,6 @@ func virtualFolderMessageCriteria(vf *virtualfolder.VirtualFolder) message.Virtu
 		StarStatus:  vf.StarStatus,
 		DateWindow:  vf.DateWindow,
 	}
-}
-
-// combineVirtualFolderQueries ANDs a saved search query with a typed in-folder
-// search. FTS5 treats space-separated terms as AND, and both sides go through
-// the same term preparation in the message store.
-func combineVirtualFolderQueries(stored, typed string) string {
-	return strings.TrimSpace(strings.TrimSpace(stored) + " " + strings.TrimSpace(typed))
 }
 
 // virtualFolderCacheLimit caps how many conversations one cached index holds.

@@ -76,11 +76,6 @@ func (s *Store) Due(accountID, messageID string, now time.Time) (due bool, err e
 	return due, err
 }
 
-func (s *Store) count() (n int, err error) {
-	err = s.db.QueryRow(`SELECT COUNT(*) FROM reply_reminders`).Scan(&n)
-	return n, err
-}
-
 type row struct {
 	Reminder
 	id           int64

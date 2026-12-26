@@ -212,11 +212,6 @@ func (s *Store) decryptPassword(encrypted sql.NullString, label string) (string,
 	return password, nil
 }
 
-// clearDBPassword clears the encrypted password from the database
-func (s *Store) clearDBPassword(accountID string) {
-	s.execCleanup("UPDATE accounts SET encrypted_password = NULL WHERE id = ?", accountID)
-}
-
 // DeleteAllCredentials removes all credentials for an account
 func (s *Store) DeleteAllCredentials(accountID string) error {
 	return errors.Join(s.DeletePassword(accountID), s.DeleteSMTPPassword(accountID), s.DeleteOAuthTokens(accountID), s.DeleteCustomOAuthProvider(accountID))

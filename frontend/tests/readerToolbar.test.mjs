@@ -22,7 +22,6 @@ test('Done is archive and mark as read, with its key, in the reader and on a row
   assert.match(viewer, /id: 'done'[^\n]*shortcut: 'mail\.archiveAndMarkRead'[^\n]*run: archiveAndMarkRead/)
   const row = await read('lib/components/list/ConversationRow.svelte')
   assert.match(row.slice(row.indexOf('async function handleDoneClick')), /^[^]*?await archiveAndMarkReadWithUndo\(messageIds, folderId\)/)
-  assert.doesNotMatch(viewer + row, /RemoveFromInboxWithUndo/)
 })
 
 test('what has no button is in the menu, once', () => {

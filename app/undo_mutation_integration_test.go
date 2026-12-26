@@ -360,9 +360,9 @@ func TestTrashWithUndoReturnsRegisteredSingleUseToken(t *testing.T) {
 	assertUndoTokenLifecycle(t, app, result.OperationID, messageID)
 }
 
-func TestRemoveFromInboxWithUndoReturnsRegisteredSingleUseToken(t *testing.T) {
+func TestArchiveWithUndoReturnsRegisteredSingleUseToken(t *testing.T) {
 	app, _, messageID := undoMutationFixture(t)
-	result, err := app.RemoveFromInboxWithUndo([]string{messageID})
+	result, err := app.ArchiveWithUndo([]string{messageID})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -553,7 +553,7 @@ func startUndoScenarioMutation(t *testing.T, app *App, action, messageID string)
 	t.Helper()
 	switch action {
 	case "done":
-		result, err := app.RemoveFromInboxWithUndo([]string{messageID})
+		result, err := app.ArchiveWithUndo([]string{messageID})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -623,7 +623,7 @@ func TestReverseUndoLeaseSerializesImmediateNextMove(t *testing.T) {
 				switch test.nextAction {
 				case "done":
 					var result UndoableActionResult
-					result, err = app.RemoveFromInboxWithUndo([]string{messageID})
+					result, err = app.ArchiveWithUndo([]string{messageID})
 					operationID = result.OperationID
 				case "trash":
 					var result TrashUndoResult
@@ -709,7 +709,7 @@ func TestReverseUndoLeaseDoesNotBlockIndependentMessage(t *testing.T) {
 
 	bResult := make(chan error, 1)
 	go func() {
-		_, err := app.RemoveFromInboxWithUndo([]string{messageB})
+		_, err := app.ArchiveWithUndo([]string{messageB})
 		bResult <- err
 	}()
 	select {
@@ -736,7 +736,7 @@ func TestMoveWithTemporarySourceUIDFailsBeforeLocalMoveOrUndoPush(t *testing.T) 
 		t.Fatal(err)
 	}
 
-	result, err := app.RemoveFromInboxWithUndo([]string{messageID})
+	result, err := app.ArchiveWithUndo([]string{messageID})
 	if err == nil {
 		t.Fatal("move with a temporary source UID unexpectedly succeeded")
 	}
@@ -769,7 +769,7 @@ func TestMoveCompensatesAndInvalidatesTokenWhenRemoteCannotStart(t *testing.T) {
 		}
 	}
 
-	result, err := app.RemoveFromInboxWithUndo([]string{messageID})
+	result, err := app.ArchiveWithUndo([]string{messageID})
 	if err != nil {
 		t.Fatalf("local-first call returned before remote start failure: %v", err)
 	}
@@ -843,11 +843,11 @@ func TestConcurrentRemoveFromInboxCoalescesOneRemoteMoveAndUndoOperation(t *test
 
 	results := runConcurrentMoveCalls(t,
 		func() (string, bool, error) {
-			result, err := app.RemoveFromInboxWithUndo([]string{messageID})
+			result, err := app.ArchiveWithUndo([]string{messageID})
 			return result.OperationID, result.Coalesced, err
 		},
 		func() (string, bool, error) {
-			result, err := app.RemoveFromInboxWithUndo([]string{messageID})
+			result, err := app.ArchiveWithUndo([]string{messageID})
 			return result.OperationID, result.Coalesced, err
 		},
 	)
@@ -891,7 +891,7 @@ func TestConcurrentDoneAndTrashCoalesceWithoutDuplicateRemoteMove(t *testing.T) 
 
 	results := runConcurrentMoveCalls(t,
 		func() (string, bool, error) {
-			result, err := app.RemoveFromInboxWithUndo([]string{messageID})
+			result, err := app.ArchiveWithUndo([]string{messageID})
 			return result.OperationID, result.Coalesced, err
 		},
 		func() (string, bool, error) {
@@ -1067,7 +1067,7 @@ func TestMoveReconcileMergesConcurrentSyncRowAndUndoKeepsLocalIdentity(t *testin
 	}
 	server.mu.Unlock()
 
-	result, err := app.RemoveFromInboxWithUndo([]string{messageA})
+	result, err := app.ArchiveWithUndo([]string{messageA})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1139,7 +1139,7 @@ func TestMoveReconcileDoesNotMergeDifferentMessageOwningDestinationUID(t *testin
 	}
 	server.mu.Unlock()
 
-	result, err := app.RemoveFromInboxWithUndo([]string{messageA})
+	result, err := app.ArchiveWithUndo([]string{messageA})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1239,7 +1239,7 @@ func TestMoveWithoutRFC822MessageIDStillRegistersUndo(t *testing.T) {
 	if _, err := db.Exec("UPDATE messages SET message_id = NULL WHERE id = ?", messageID); err != nil {
 		t.Fatal(err)
 	}
-	result, err := app.RemoveFromInboxWithUndo([]string{messageID})
+	result, err := app.ArchiveWithUndo([]string{messageID})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1297,7 +1297,7 @@ func TestAttachmentRepairMoveCollisionDoesNotScheduleDestructiveFallback(t *test
 				hookErr <- err
 			}
 			server.mu.Unlock()
-			result, err := a.RemoveFromInboxWithUndo([]string{moving})
+			result, err := a.ArchiveWithUndo([]string{moving})
 			if err != nil {
 				t.Fatal(err)
 			}

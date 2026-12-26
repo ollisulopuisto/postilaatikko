@@ -82,10 +82,6 @@ func TestRemoteWorkspaceCoreReadsWithoutMailboxStores(t *testing.T) {
 	if err != nil || count != 9 {
 		t.Fatalf("GetConversationCount = %d, %v", count, err)
 	}
-	viewCount, err := app.GetVirtualFolderCount("view-a")
-	if err != nil || viewCount != 9 {
-		t.Fatalf("GetVirtualFolderCount = %d, %v", viewCount, err)
-	}
 	thread, err := app.GetConversation("thread-a", "folder-a")
 	if err != nil || thread.ThreadID != "thread-a" || thread.AccountID != "account-a" {
 		t.Fatalf("GetConversation = %#v, %v", thread, err)

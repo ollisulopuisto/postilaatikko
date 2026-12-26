@@ -13,7 +13,6 @@ import (
 	"time"
 
 	"github.com/ollisulopuisto/postilaatikko/internal/ipc"
-	"github.com/ollisulopuisto/postilaatikko/internal/platform"
 	"github.com/ollisulopuisto/postilaatikko/internal/readerbridge"
 	wailsRuntime "github.com/wailsapp/wails/v2/pkg/runtime"
 )
@@ -207,17 +206,6 @@ func (a *App) OpenReaderWindow(accountID, folderID, threadID, folderType string)
 	return nil
 }
 
-// GetOpenReaderInTabPreference reports whether macOS's current window-tab
-// preference favors opening a thread in the app's tabbed workspace. In the
-// "In Full Screen" setting, AppKit only enables tabs while this window is full
-// screen.
-func (a *App) GetOpenReaderInTabPreference() bool {
-	if a == nil || a.ctx == nil {
-		return platform.PrefersWindowTabs(false)
-	}
-	return platform.PrefersWindowTabs(wailsRuntime.WindowIsFullscreen(a.ctx))
-}
-
 func (a *App) handleReaderCall(clientID string, msg ipc.Message) {
 	const composerMaxBytes = 30 << 20
 	var request struct {
@@ -280,8 +268,6 @@ func (a *App) readerMethods() map[string]any {
 		"GetSnoozedCount":                      a.GetSnoozedCount,
 		"GetIdentities":                        a.GetIdentities,
 		"SuggestSender":                        a.SuggestSender,
-		"GetOriginalMessage":                   a.GetOriginalMessage,
-		"GetComposerOriginalMessage":           a.GetComposerOriginalMessage,
 		"GetDraft":                             a.GetDraft,
 		"GetDraftForEdit":                      a.GetDraftForEdit,
 		"GetComposerDraft":                     a.GetComposerDraft,
@@ -362,11 +348,9 @@ func (a *App) readerMethods() map[string]any {
 		"GetMarkAsReadDelay":                   a.GetMarkAsReadDelay,
 		"GetMessageListDensity":                a.GetMessageListDensity,
 		"GetMessageListSortOrder":              a.GetMessageListSortOrder,
-		"GetMessageSource":                     a.GetMessageSource,
 		"GetMessageSourceForAccount":           a.GetMessageSourceForAccount,
 		"SaveMessageSource":                    a.SaveMessageSource,
 		"GetNativeTitleBar":                    a.GetNativeTitleBar,
-		"GetOpenReaderInTabPreference":         a.GetOpenReaderInTabPreference,
 		"GetReadReceiptResponsePolicy":         a.GetReadReceiptResponsePolicy,
 		"GetReplyContent":                      a.GetReplyContent,
 		"GetRunBackground":                     a.GetRunBackground,
@@ -393,7 +377,6 @@ func (a *App) readerMethods() map[string]any {
 		"MoveToFolderWithUndo":                 a.MoveToFolderWithUndo,
 		"MoveFromFolderWithUndo":               a.MoveFromFolderWithUndo,
 		"MoveToInboxWithUndo":                  a.MoveToInboxWithUndo,
-		"OpenAttachment":                       a.OpenAttachment,
 		"OpenComposerWindow":                   a.OpenComposerWindow,
 		"OpenEncryptedAttachment":              a.OpenEncryptedAttachment,
 		"OpenFile":                             a.OpenFile,
@@ -401,7 +384,6 @@ func (a *App) readerMethods() map[string]any {
 		"OpenURL":                              a.OpenURL,
 		"ProcessPGPMessage":                    a.ProcessPGPMessage,
 		"ProcessSMIMEMessage":                  a.ProcessSMIMEMessage,
-		"RemoveFromInboxWithUndo":              a.RemoveFromInboxWithUndo,
 		"ResolveLinkViaCloudflareDNS":          a.ResolveLinkViaCloudflareDNS,
 		"SaveAllAttachments":                   a.SaveAllAttachments,
 		"SaveAllEncryptedAttachments":          a.SaveAllEncryptedAttachments,

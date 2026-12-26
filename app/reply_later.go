@@ -25,42 +25,10 @@ func (a *App) GetReplyLaterQueue() ([]replylater.Ref, error) {
 	return a.replyLaterStore.List()
 }
 
-// GetReplyLaterCount returns the number of explicit queued conversations.
-func (a *App) GetReplyLaterCount() (int, error) {
-	queue, err := a.GetReplyLaterQueue()
-	return len(queue), err
-}
-
-// IsReplyLater reports explicit queue membership for an account conversation.
-func (a *App) IsReplyLater(accountID, conversationID string) (bool, error) {
-	queue, err := a.GetReplyLaterQueue()
-	if err != nil {
-		return false, err
-	}
-	for _, ref := range queue {
-		if ref.AccountID == accountID && ref.ConversationID == conversationID {
-			return true, nil
-		}
-	}
-	return false, nil
-}
-
 // ReplyLaterChangeResult exposes a targeted undo token for one queue change.
 type ReplyLaterChangeResult struct {
 	Changed     bool   `json:"changed"`
 	OperationID string `json:"operationId"`
-}
-
-// AddReplyLater adds a conversation to the personal triage queue.
-func (a *App) AddReplyLater(accountID, conversationID string) (bool, error) {
-	result, err := a.ChangeReplyLaterWithUndo(accountID, conversationID, true)
-	return result.Changed, err
-}
-
-// RemoveReplyLater removes a conversation without changing provider flags.
-func (a *App) RemoveReplyLater(accountID, conversationID string) (bool, error) {
-	result, err := a.ChangeReplyLaterWithUndo(accountID, conversationID, false)
-	return result.Changed, err
 }
 
 // ChangeReplyLaterWithUndo sets explicit membership and returns the normal

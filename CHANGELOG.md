@@ -43,7 +43,7 @@
 - A signature that you removed no longer comes back when the draft is opened again, after Undo Send, or in a window of its own. A draft written in the Markdown editor gets no second signature when it is opened in the other one.
 - Without the background service: when a mail was sent but its copy could not be saved in Sent, the app says so and keeps the draft. Before, the draft was deleted and nothing was said.
 - Every mail now goes out through the main window, after the time to undo. An older way to send, which nothing used, is removed, and separate mail windows can no longer ask for it.
-- 34 internal functions that nothing used can no longer be called from the app's window, among them older ways to move, snooze and mark mail as spam.
+- 57 internal functions that nothing used can no longer be called from the app's window, among them older ways to move, snooze and mark mail as spam.
 - About 80 more functions that nothing reached are removed from the code, among them an older download of mail text in the background. Nothing changes in use.
 - A mail stays in the list when the connection breaks while it is being opened, on accounts that use IMAP. It could vanish from the list, or be kept cut short, and a search result from the server could be saved without its text. The app now tries once more over a new connection, and otherwise the mail loads the next time you open it.
 - A mail larger than 50 MB is no longer copied or moved to another account cut short. The app refuses, and the original stays.

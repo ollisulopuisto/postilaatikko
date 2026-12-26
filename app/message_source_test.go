@@ -26,7 +26,7 @@ func TestMessageSourceComesFromTheHelper(t *testing.T) {
 	if err != nil || got != string(raw) {
 		t.Fatalf("source = %q %v", got, err)
 	}
-	if _, err := a.GetMessageSource("m1"); err == nil {
+	if _, err := a.GetMessageSourceForAccount("", "m1"); err == nil {
 		t.Fatal("without an account there is nothing to ask for")
 	}
 }

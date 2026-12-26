@@ -56,14 +56,6 @@ func (a *App) RepairMessageAttachments(accountID, messageID string) (string, err
 	return a.attachmentStore.RepairFromMIME(accountID, messageID, digest, parts, a.paths.AttachmentsPath(), message.RepairSource{FolderID: msg.FolderID, UID: msg.UID, MessageID: msg.MessageID})
 }
 
-// RestoreMessageAttachmentRepair restores the specified local repair backup after ownership and generation checks.
-func (a *App) RestoreMessageAttachmentRepair(accountID, messageID, backupID string) error {
-	if a.remoteServiceMode || a.attachmentStore == nil {
-		return fmt.Errorf("restore must run on mailbox-owning local app")
-	}
-	return a.attachmentStore.RestoreRepair(accountID, messageID, backupID)
-}
-
 // This is only a trigger to request an authoritative parse, never a dedupe key.
 // Real repeated filenames stay separate in the strict parse and replacement.
 func hasRepeatedAttachmentMetadata(items []*message.Attachment) bool {

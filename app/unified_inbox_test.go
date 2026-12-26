@@ -56,30 +56,15 @@ func TestUnifiedInboxFallbackListAndCountsUseResolvedFolderIDs(t *testing.T) {
 		}
 	}
 
-	conversations, err := a.GetUnifiedInboxConversations(0, 20, "newest", "")
+	conversations, err := a.GetUnifiedFolderConversations(string(folder.TypeInbox), 0, 20, "newest", "")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(conversations) != 1 || conversations[0].FolderID != selected[0] {
 		t.Fatalf("fallback conversations = %#v, want only folder %q", conversations, selected[0])
 	}
-	count, err := a.GetUnifiedInboxCount("")
+	count, err := a.GetUnifiedFolderCount(string(folder.TypeInbox), "")
 	if err != nil || count != 1 {
-		t.Fatalf("unified inbox count = %d, err=%v; want 1", count, err)
-	}
-	viewCount, err := a.GetUnifiedFolderCount(string(folder.TypeInbox), "")
-	if err != nil || viewCount != count {
-		t.Fatalf("All Inboxes view count = %d, err=%v; explicit count = %d", viewCount, err, count)
-	}
-	unread, err := a.GetUnifiedInboxUnreadCount()
-	if err != nil {
-		t.Fatal(err)
-	}
-	wantUnread := 3
-	if selected[0] == "inbox-b" {
-		wantUnread = 5
-	}
-	if unread != wantUnread {
-		t.Fatalf("unified inbox unread count = %d, want selected folder count %d", unread, wantUnread)
+		t.Fatalf("All Inboxes count = %d, err=%v; want 1", count, err)
 	}
 }

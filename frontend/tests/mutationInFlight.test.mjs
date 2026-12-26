@@ -17,18 +17,18 @@ function deferred() {
   return { promise, resolve }
 }
 
-test('rapid Done calls for the same local ID call RemoveFromInboxWithUndo once', async () => {
+test('rapid Done calls for the same local ID call the app once', async () => {
   const { runMessageMutation } = await loadGuard()
   const gate = deferred()
   let backendCalls = 0
-  const removeFromInboxWithUndo = async () => {
+  const archive = async () => {
     backendCalls += 1
     await gate.promise
     return { operationId: 'done-operation' }
   }
 
-  const first = runMessageMutation(['A'], removeFromInboxWithUndo)
-  const second = await runMessageMutation(['A'], removeFromInboxWithUndo)
+  const first = runMessageMutation(['A'], archive)
+  const second = await runMessageMutation(['A'], archive)
   assert.deepEqual(second, { started: false })
   assert.equal(backendCalls, 1)
 

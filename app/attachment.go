@@ -385,18 +385,6 @@ func (a *App) attachmentPathForOpening(id string) (string, error) {
 	return a.DownloadAttachment(id, "")
 }
 
-// OpenAttachment downloads (if needed) and opens an attachment with the default application
-func (a *App) OpenAttachment(attachmentID string) error {
-	// Download if not already downloaded
-	localPath, err := a.attachmentPathForOpening(attachmentID)
-	if err != nil {
-		return err
-	}
-
-	// Open with default application using runtime
-	return a.openFile(localPath)
-}
-
 // OpenAttachmentForAccount opens an attachment after explicitly fetching it
 // from its owning helper account when configured for remote-only mode.
 func (a *App) OpenAttachmentForAccount(accountID, messageID, attachmentID string) error {

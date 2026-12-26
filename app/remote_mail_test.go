@@ -30,7 +30,7 @@ import (
 // do to the computer that runs it.
 var notCalled = map[string]string{
 	"starts or ends the app": "Startup BeforeClose NotifyStartupComplete QuitApp RequestQuitApp CancelQuitAppRequest CloseWindow ShowWindow " +
-		"RefreshWindowConstraints BroadcastThemeChange GetOpenReaderInTabPreference",
+		"RefreshWindowConstraints BroadcastThemeChange",
 	"opens a program, a window or a dialog": "OpenAttachmentForAccount OpenComposerWindow OpenFile OpenFolder OpenMacOSContact " +
 		"OpenMailWindow OpenReaderWindow OpenURL Calendar_OpenURL PickAttachmentFiles PrintHTML SaveMessageSource StartOAuthFlow " +
 		"StartCustomOAuthFlow StartContactsOnlyOAuthFlow CancelOAuthFlow CancelContactSourceOAuthFlow AuthorizeNativeGmailWorkspace " +

@@ -68,9 +68,15 @@ func (m *mockReadOperations) ReadAttachmentBytes(accountID, messageID, attachmen
 	return m.attachmentBytes, "text/plain", m.attachmentErr
 }
 
-func setupReadTestServer(ops v1.ReadOperations, grantedCaps map[v1.Capability]bool) (*http.ServeMux, *mockReadOperations) {
+type readOperations interface {
+	v1.CatalogOperations
+	v1.SearchOperations
+	v1.MessageReadOperations
+	v1.AttachmentReadOperations
+}
+
+func setupReadTestServer(ops readOperations, grantedCaps map[v1.Capability]bool) (*http.ServeMux, *mockReadOperations) {
 	mux := http.NewServeMux()
-	handler := v1.NewReadHandler(ops)
 
 	requireCap := func(w http.ResponseWriter, r *http.Request, cap v1.Capability) bool {
 		if !grantedCaps[cap] {
@@ -86,7 +92,10 @@ func setupReadTestServer(ops v1.ReadOperations, grantedCaps map[v1.Capability]bo
 		return true
 	}
 
-	handler.MountRoutes(mux, requireCap)
+	v1.MountCatalogRoutes(mux, ops, requireCap)
+	v1.MountSearchRoute(mux, ops, requireCap)
+	v1.MountThreadBodyRoutes(mux, ops, requireCap)
+	v1.MountAttachmentRoutes(mux, ops, ops, requireCap)
 	return mux, ops.(*mockReadOperations)
 }
 
