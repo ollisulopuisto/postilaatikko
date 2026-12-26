@@ -15,7 +15,7 @@
   import { Label } from '$lib/components/ui/label'
   import * as Dialog from '$lib/components/ui/dialog'
   import { aliasesToImport } from './gmailAliases'
-  import { gmailSendAsEnding, serverSummary } from './identityServer'
+  import { serverSummary } from './identityServer'
 
   interface Props {
     /** The account being edited */
@@ -304,9 +304,6 @@
             </div>
             <div class="text-xs text-muted-foreground truncate" data-identity-server-line>
               {serverSummary(identity) ?? $_('identity.accountServer')}
-              {#if gmailSendAsEnding(isGmail, identity)}
-                · <span class="text-amber-700 dark:text-amber-300" data-gmail-ending>{$_('identity.gmailSendAsEndingShort')}</span>
-              {/if}
             </div>
             <div class="text-xs text-muted-foreground truncate mt-0.5">
               <Icon icon="lucide:signature" class="w-3 h-3 inline-block mr-1" />
@@ -464,7 +461,6 @@
   bind:open={showEditor}
   {accountId}
   identity={editingIdentity}
-  isGmailAccount={isGmail}
   accountServerLabel={editAccount?.smtpHost || ''}
   onSave={handleSaveIdentity}
   onClose={() => { showEditor = false; editingIdentity = null }}

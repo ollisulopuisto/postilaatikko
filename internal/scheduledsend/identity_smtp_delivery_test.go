@@ -13,8 +13,7 @@ import (
 )
 
 // An alias with its own server on a Gmail account goes out through that
-// server, never the Gmail API (owner 2026-12-16; Gmail ends third-party
-// "Send as" in January 2027).
+// server, never the Gmail API.
 func TestDeliveryUsesTheIdentitysOwnServer(t *testing.T) {
 	transport, acc := refreshDeliveryFixture(t, true)
 	listener, err := net.Listen("tcp", "127.0.0.1:0")

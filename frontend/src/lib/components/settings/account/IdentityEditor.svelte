@@ -6,7 +6,7 @@
   import { Label } from '$lib/components/ui/label'
   import { _ } from '$lib/i18n'
   import SignatureEditor from './SignatureEditor.svelte'
-  import { gmailSendAsEnding, identityServerChange, ownServer, type ServerMode } from './identityServer'
+  import { identityServerChange, ownServer, type ServerMode } from './identityServer'
   // @ts-ignore - wailsjs path
   import { TestSMTPConnection } from '../../../../../wailsjs/go/app/App'
   // @ts-ignore - wailsjs path
@@ -23,8 +23,6 @@
     onClose?: () => void
     /** Callback when identity is saved */
     onSave?: (config: account.IdentityConfig) => Promise<void>
-    /** The account sends through Gmail (shows the January 2027 note) */
-    isGmailAccount?: boolean
     /** The account's outgoing server, shown beside "Account server" */
     accountServerLabel?: string
   }
@@ -35,7 +33,6 @@
     accountId: _accountId,
     onClose,
     onSave,
-    isGmailAccount = false,
     accountServerLabel = '',
   }: Props = $props()
 
@@ -350,14 +347,9 @@
           {$_('identity.accountServer')}
           {#if accountServerLabel}<span class="text-xs text-muted-foreground">({accountServerLabel})</span>{/if}
         </label>
-        <label class="flex items-start gap-2 cursor-pointer text-sm">
-          <input type="radio" name="identity-server" value="own" bind:group={serverMode} class="w-4 h-4 mt-0.5 accent-primary" />
-          <span>
-            {$_('identity.ownServer')}
-            {#if serverMode === 'account' && gmailSendAsEnding(isGmailAccount, { email })}
-              <span class="block text-xs text-muted-foreground">{$_('identity.gmailSendAsEnding')} {$_('identity.ownServerHint')}</span>
-            {/if}
-          </span>
+        <label class="flex items-center gap-2 cursor-pointer text-sm">
+          <input type="radio" name="identity-server" value="own" bind:group={serverMode} class="w-4 h-4 accent-primary" />
+          {$_('identity.ownServer')}
         </label>
 
         {#if serverMode === 'own'}

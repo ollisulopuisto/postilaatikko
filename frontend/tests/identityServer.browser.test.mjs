@@ -36,14 +36,17 @@ test('identity list shows each address\'s server; the editor saves, tests and cl
     })
     const lines=page.locator('[data-identity-server-line]');await lines.first().waitFor()
     assert.deepEqual((await lines.allTextContents()).map(t=>t.replace(/\s+/g,' ').trim()),[
-      'Tilin palvelin','smtp.example.test:587','Tilin palvelin · Gmail ei lähetä tätä 1/2027 alkaen'],'each address shows where it sends from; the warning only outside Gmail')
+      'Tilin palvelin','smtp.example.test:587','Tilin palvelin'],'each address shows where it sends from')
     if(captures)await page.screenshot({path:`${captures}/identity-list.png`,fullPage:true})
 
     // Give other@example.org its own server, test it, save.
     const row=email=>page.locator('div.group',{hasText:email})
     await row('other@example.org').hover();await row('other@example.org').getByRole('button',{name:'Muokkaa'}).click()
     const dialog=page.getByRole('dialog');await dialog.waitFor()
-    await dialog.getByText('Gmail lopettaa',{exact:false}).waitFor()
+    // Google took back its plan to end "Send as" for other addresses in 2027.
+    assert.equal(await dialog.getByLabel('Oma palvelin').isChecked(),false)
+    assert.doesNotMatch(await dialog.locator('[data-identity-server]').innerText(),/2027|Gmail lopettaa/)
+    if(captures)await page.screenshot({path:`${captures}/identity-editor-account.png`,fullPage:true})
     await dialog.getByLabel('Oma palvelin').check()
     await dialog.getByLabel('Palvelin',{exact:true}).fill('smtp.example.org')
     await dialog.getByLabel('Käyttäjätunnus').fill('other')

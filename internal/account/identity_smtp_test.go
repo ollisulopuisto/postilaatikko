@@ -5,8 +5,7 @@ import (
 	"testing"
 )
 
-// An identity can send through its own server (owner 2026-12-16: Gmail stops
-// "Send as" for third-party addresses in January 2027).
+// An identity can send through its own server.
 func TestIdentityOwnSMTPRoundTripAndPreserve(t *testing.T) {
 	db := openTestDB(t)
 	store := NewStore(db)
