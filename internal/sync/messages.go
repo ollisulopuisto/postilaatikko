@@ -981,13 +981,13 @@ func (e *Engine) fetchMessageHeaders(ctx context.Context, client *imapclient.Cli
 	// classification). If the existing-UID snapshot cannot be loaded, disable
 	// the handler for this batch: firing it for a message that already existed
 	// could re-route a message that was already handled.
-	newMessageHandler := e.newMessageHandler
+	announce := e.newMessageHandler != nil
 	var existingUIDs map[uint32]bool
-	if newMessageHandler != nil {
+	if announce {
 		localUIDs, uidErr := e.messageStore.GetAllUIDs(folderID)
 		if uidErr != nil {
 			e.log.Warn().Err(uidErr).Str("folder", folderID).Msg("Failed to load existing UIDs; new-message handler disabled for this batch")
-			newMessageHandler = nil
+			announce = false
 		} else {
 			existingUIDs = make(map[uint32]bool, len(localUIDs))
 			for _, uid := range localUIDs {
@@ -1101,20 +1101,8 @@ func (e *Engine) fetchMessageHeaders(ctx context.Context, client *imapclient.Cli
 			e.persistListID(m)
 		}
 
-		// Run the handler off the fetch loop so routing side effects (e.g. a
-		// cross-account filter move) never block the remaining header batch.
-		if newMessageHandler != nil && !existingUIDs[m.UID] {
-			go func(msg *message.Message) {
-				defer func() {
-					if r := recover(); r != nil {
-						e.log.Error().Interface("panic", r).
-							Str("account_id", accountID).
-							Str("folder_id", folderID).
-							Msg("New-message handler panicked")
-					}
-				}()
-				newMessageHandler(accountID, folderID, msg)
-			}(m)
+		if announce && !existingUIDs[m.UID] {
+			e.announceNew(m)
 		}
 	}
 

@@ -170,6 +170,26 @@ func (e *Engine) SetNewMessageHandler(handler NewMessageHandler) {
 	e.newMessageHandler = handler
 }
 
+// announceNew gives a message just stored for the first time to the handler,
+// without waiting: a filter move must not hold up the rest of the sync.
+func (e *Engine) announceNew(msg *message.Message) {
+	handler := e.newMessageHandler
+	if handler == nil {
+		return
+	}
+	go func() {
+		defer func() {
+			if r := recover(); r != nil {
+				e.log.Error().Interface("panic", r).
+					Str("account_id", msg.AccountID).
+					Str("folder_id", msg.FolderID).
+					Msg("New-message handler panicked")
+			}
+		}()
+		handler(msg.AccountID, msg.FolderID, msg)
+	}()
+}
+
 // SetSMIMEVerifier sets the S/MIME verifier for signature verification during body parsing
 func (e *Engine) SetSMIMEVerifier(verifier *smime.Verifier) {
 	e.smimeVerifier = verifier
