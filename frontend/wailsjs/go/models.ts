@@ -2623,6 +2623,8 @@ export namespace draft {
 	    encrypted?: boolean;
 	    pgpSignMessage?: boolean;
 	    pgpEncrypted?: boolean;
+	    signRuleOff?: boolean;
+	    encryptRuleOff?: boolean;
 	    syncStatus: string;
 	    imapUid?: number;
 	    folderId?: string;
@@ -2656,6 +2658,8 @@ export namespace draft {
 	        this.encrypted = source["encrypted"];
 	        this.pgpSignMessage = source["pgpSignMessage"];
 	        this.pgpEncrypted = source["pgpEncrypted"];
+	        this.signRuleOff = source["signRuleOff"];
+	        this.encryptRuleOff = source["encryptRuleOff"];
 	        this.syncStatus = source["syncStatus"];
 	        this.imapUid = source["imapUid"];
 	        this.folderId = source["folderId"];

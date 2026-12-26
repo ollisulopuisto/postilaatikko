@@ -265,3 +265,71 @@ func TestListedDraftsCarryStorageVersion(t *testing.T) {
 		t.Errorf("ListPendingSync revision = %q, want %q", pending[0].StorageVersion, got.StorageVersion)
 	}
 }
+
+// Signing or encryption that the writer turned off stays off on every way to
+// read the draft, and can be turned on again.
+func TestDraftKeepsTheRulesTurnedOff(t *testing.T) {
+	db := openTestDB(t)
+	accountID := insertTestAccount(t, db)
+	folderID := insertTestFolder(t, db, accountID)
+	store := NewStore(db)
+
+	d := &Draft{AccountID: accountID, FolderID: folderID, IMAPUID: 42, SyncStatus: SyncStatusPending, EncryptRuleOff: true}
+	if err := store.Create(d); err != nil {
+		t.Fatal(err)
+	}
+	check := func(step string, sign, encrypt bool) {
+		t.Helper()
+		one, err := store.Get(d.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		onServer, err := store.GetByIMAPUID(folderID, 42)
+		if err != nil {
+			t.Fatal(err)
+		}
+		listed, err := store.ListByAccount(accountID)
+		if err != nil || len(listed) != 1 {
+			t.Fatalf("ListByAccount: %v %d", err, len(listed))
+		}
+		pending, err := store.ListPendingSync(accountID)
+		if err != nil || len(pending) != 1 {
+			t.Fatalf("ListPendingSync: %v %d", err, len(pending))
+		}
+		for way, got := range map[string]*Draft{"Get": one, "GetByIMAPUID": onServer, "ListByAccount": listed[0], "ListPendingSync": pending[0]} {
+			if got.SignRuleOff != sign || got.EncryptRuleOff != encrypt {
+				t.Errorf("%s, %s: signing off %v, encryption off %v; want %v, %v", step, way, got.SignRuleOff, got.EncryptRuleOff, sign, encrypt)
+			}
+		}
+	}
+	check("created", false, true)
+	d.SignRuleOff, d.EncryptRuleOff = true, false
+	if err := store.Update(d); err != nil {
+		t.Fatal(err)
+	}
+	check("updated", true, false)
+}
+
+// A scheduled mail is compared with its draft by this hash, so it must not
+// change for the drafts that are already stored.
+func TestFingerprintCoversTheRulesTurnedOff(t *testing.T) {
+	plain := &Draft{ID: "d", AccountID: "a", Subject: "Retki", BodyText: "Moi", SignMessage: true}
+	const stored = "e677df23a5a7a752d5a1f6fd312f5b61c995e38632f797655b0459020b7c8b85"
+	if got := Fingerprint(plain); got != stored {
+		t.Errorf("the hash of a stored draft changed: %s", got)
+	}
+	seen := map[string]string{stored: "neither"}
+	for name, change := range map[string]func(*Draft){
+		"signing off":    func(d *Draft) { d.SignRuleOff = true },
+		"encryption off": func(d *Draft) { d.EncryptRuleOff = true },
+		"both off":       func(d *Draft) { d.SignRuleOff, d.EncryptRuleOff = true, true },
+	} {
+		changed := *plain
+		change(&changed)
+		hash := Fingerprint(&changed)
+		if other, taken := seen[hash]; taken {
+			t.Errorf("%s has the hash of %s", name, other)
+		}
+		seen[hash] = name
+	}
+}

@@ -284,8 +284,7 @@ On an IMAP server without UIDPLUS, deleting for good also removed what another p
 
 With "Always encrypt by default" or "Always sign by default", turning it off for one mail now holds when the mail is sent. With rules for both PGP and S/MIME, mail that did not come from the composer was protected with both; now with one.
 
-Known faults, not fixed:
-- A draft with encryption turned off by hand opens with it on again when the account always encrypts. The switch shows it, and the mail goes as the switch says.
+Its draft keeps that choice (schema 97, two columns in `drafts`), also when the background service keeps the draft; a service from before this version drops it, and the draft then opens with the account's rule on. A database opened once by this version does not open in 2026.12.26.1 or older.
 
 Filter rules ran on old mail that was only stored late, also rules that archive or delete; now only on mail that arrived (#740). On IMAP the folder's saved next number tells which that is, on Gmail the change log and when the mail was received. Tested with servers in memory. Left: mail that another program moves to a folder still counts as arrived on IMAP, because it gets a new number there.
 

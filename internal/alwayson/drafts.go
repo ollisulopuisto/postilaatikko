@@ -141,6 +141,7 @@ func (r *SyncRuntime) saveDraft(id string, mutation v1.DraftMutation) (*v1.Draft
 		current.ReferencesList = string(references)
 		current.IdentityID = composed.IdentityID
 		current.SignMessage, current.PGPSignMessage = composed.SignMessage, composed.PGPSignMessage
+		current.SignRuleOff, current.EncryptRuleOff = composed.SignRuleOff, composed.EncryptRuleOff
 		current.Encrypted, current.EncryptedBody = mutation.Encrypted, mutation.EncryptedBody
 		current.PGPEncrypted, current.PGPEncryptedBody = mutation.PGPEncrypted, mutation.PGPEncryptedBody
 		current.SyncStatus = draft.SyncStatusPending
@@ -194,6 +195,7 @@ func (r *SyncRuntime) saveDraft(id string, mutation v1.DraftMutation) (*v1.Draft
 		Subject: composed.Subject, BodyHTML: composed.HTMLBody, BodyText: composed.TextBody, InReplyToID: composed.InReplyTo, ReplyType: composed.ReplyMode,
 		ReferencesList: string(references), IdentityID: composed.IdentityID, SignMessage: composed.SignMessage,
 		Encrypted: mutation.Encrypted, EncryptedBody: mutation.EncryptedBody, PGPSignMessage: composed.PGPSignMessage,
+		SignRuleOff: composed.SignRuleOff, EncryptRuleOff: composed.EncryptRuleOff,
 		PGPEncrypted: mutation.PGPEncrypted, PGPEncryptedBody: mutation.PGPEncryptedBody,
 		AttachmentsData: attachments, SyncStatus: draft.SyncStatusPending}
 	if createErr := r.drafts.Create(item); createErr != nil {
@@ -680,7 +682,7 @@ func (r *SyncRuntime) draftDocument(item *draft.Draft) (*v1.DraftDocument, error
 		PGPEncryptedBody: item.PGPEncryptedBody, AttachmentsData: item.AttachmentsData,
 		Message: smtp.ComposeMessage{From: from, IdentityID: item.IdentityID, ReplyMode: item.ReplyType, To: to, Cc: cc, Bcc: bcc, Subject: item.Subject,
 			HTMLBody: item.BodyHTML, TextBody: item.BodyText, Attachments: attachments, InReplyTo: item.InReplyToID, References: references, RemindAt: remindAt,
-			SignMessage: item.SignMessage, PGPSignMessage: item.PGPSignMessage}}, nil
+			SignMessage: item.SignMessage, PGPSignMessage: item.PGPSignMessage, SignRuleOff: item.SignRuleOff, EncryptRuleOff: item.EncryptRuleOff}}, nil
 }
 
 // The reminder chosen in the composer stays with the draft, so Undo Send and

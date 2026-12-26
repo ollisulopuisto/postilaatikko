@@ -2257,4 +2257,10 @@ var migrations = []Migration{
    gmail_files_copy INTEGER NOT NULL DEFAULT 0
  );
  `},
+	// Signing or encryption that the account does for every mail, turned off by
+	// the writer for this one.
+	{Version: 97, SQL: `
+ ALTER TABLE drafts ADD COLUMN sign_rule_off INTEGER NOT NULL DEFAULT 0;
+ ALTER TABLE drafts ADD COLUMN encrypt_rule_off INTEGER NOT NULL DEFAULT 0;
+ `},
 }

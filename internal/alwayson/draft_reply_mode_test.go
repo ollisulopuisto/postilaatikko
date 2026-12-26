@@ -128,3 +128,32 @@ func TestHelperForwardRejectsMissingSnapshotFiles(t *testing.T) {
 		t.Fatal("forward silently omitted original file", got, err)
 	}
 }
+
+// Encryption that the writer turned off stays off when the draft is kept by
+// the helper.
+func TestHelperDraftKeepsTheRulesTurnedOff(t *testing.T) {
+	r := replyModeRuntime(t)
+	mail := smtp.ComposeMessage{From: smtp.Address{Address: "me@example.com"}, Subject: "x", EncryptRuleOff: true}
+	saved, err := r.SaveDraft("", v1.DraftMutation{AccountID: "a", Message: mail})
+	if err != nil {
+		t.Fatal(err)
+	}
+	check := func(step string, sign, encrypt bool) {
+		t.Helper()
+		read, err := r.GetDraft(saved.ID, "a")
+		if err != nil {
+			t.Fatal(err)
+		}
+		for way, got := range map[string]smtp.ComposeMessage{"answer": saved.Message, "read": read.Message} {
+			if got.SignRuleOff != sign || got.EncryptRuleOff != encrypt {
+				t.Errorf("%s, %s: signing off %v, encryption off %v; want %v, %v", step, way, got.SignRuleOff, got.EncryptRuleOff, sign, encrypt)
+			}
+		}
+	}
+	check("created", false, true)
+	mail.SignRuleOff, mail.EncryptRuleOff = true, false
+	if saved, err = r.SaveDraft(saved.ID, v1.DraftMutation{AccountID: "a", Revision: saved.Revision, Message: mail}); err != nil {
+		t.Fatal(err)
+	}
+	check("updated", true, false)
+}

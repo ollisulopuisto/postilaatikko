@@ -36,6 +36,13 @@ func Fingerprint(d *Draft) string {
 	write(d.EncryptedBody)
 	write(d.PGPEncryptedBody)
 	write(d.AttachmentsData)
+	// Only when used, so that the hashes of mail already scheduled stay valid.
+	if d.SignRuleOff {
+		write([]byte("sign-rule-off"))
+	}
+	if d.EncryptRuleOff {
+		write([]byte("encrypt-rule-off"))
+	}
 	return hex.EncodeToString(hash.Sum(nil))
 }
 

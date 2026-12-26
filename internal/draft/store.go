@@ -44,18 +44,18 @@ func (s *Store) Create(d *Draft) error {
 			id, account_id, to_list, cc_list, bcc_list, subject,
 			body_html, body_text, in_reply_to_id, reply_type, references_list,
 			identity_id, sign_message, encrypted, encrypted_body,
-			pgp_sign_message, pgp_encrypted, pgp_encrypted_body,
+			pgp_sign_message, pgp_encrypted, pgp_encrypted_body, sign_rule_off, encrypt_rule_off,
 			attachments_data,
 			sync_status, imap_uid, folder_id,
 			last_sync_attempt, sync_error, created_at, updated_at
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 	`
 
 	_, err := s.db.Exec(query,
 		d.ID, d.AccountID, d.ToList, d.CcList, d.BccList, d.Subject,
 		d.BodyHTML, d.BodyText, nullString(d.InReplyToID), nullString(d.ReplyType), nullString(d.ReferencesList),
 		nullString(d.IdentityID), d.SignMessage, d.Encrypted, nullBytes(d.EncryptedBody),
-		d.PGPSignMessage, d.PGPEncrypted, nullBytes(d.PGPEncryptedBody),
+		d.PGPSignMessage, d.PGPEncrypted, nullBytes(d.PGPEncryptedBody), d.SignRuleOff, d.EncryptRuleOff,
 		nullBytes(d.AttachmentsData),
 		d.SyncStatus, nullUint32(d.IMAPUID), nullString(d.FolderID),
 		nullTime(d.LastSyncAttempt), nullString(d.SyncError), d.CreatedAt, d.UpdatedAt,
@@ -94,7 +94,7 @@ func (s *Store) update(d *Draft, revision string) error {
 			body_html = ?, body_text = ?, in_reply_to_id = ?, reply_type = ?,
 			references_list = ?, identity_id = ?, sign_message = ?,
 			encrypted = ?, encrypted_body = ?,
-			pgp_sign_message = ?, pgp_encrypted = ?, pgp_encrypted_body = ?,
+			pgp_sign_message = ?, pgp_encrypted = ?, pgp_encrypted_body = ?, sign_rule_off = ?, encrypt_rule_off = ?,
 			attachments_data = ?,
 			sync_status = ?, imap_uid = ?,
 			folder_id = ?, last_sync_attempt = ?, sync_error = ?, updated_at = ?
@@ -110,7 +110,7 @@ func (s *Store) update(d *Draft, revision string) error {
 		d.BodyHTML, d.BodyText, nullString(d.InReplyToID), nullString(d.ReplyType),
 		nullString(d.ReferencesList), nullString(d.IdentityID), d.SignMessage,
 		d.Encrypted, nullBytes(d.EncryptedBody),
-		d.PGPSignMessage, d.PGPEncrypted, nullBytes(d.PGPEncryptedBody),
+		d.PGPSignMessage, d.PGPEncrypted, nullBytes(d.PGPEncryptedBody), d.SignRuleOff, d.EncryptRuleOff,
 		nullBytes(d.AttachmentsData),
 		d.SyncStatus, nullUint32(d.IMAPUID),
 		nullString(d.FolderID), nullTime(d.LastSyncAttempt), nullString(d.SyncError), d.UpdatedAt,
@@ -148,7 +148,7 @@ func (s *Store) Get(id string) (*Draft, error) {
 		SELECT id, account_id, to_list, cc_list, bcc_list, subject,
 			body_html, body_text, in_reply_to_id, reply_type, references_list,
 			identity_id, sign_message, encrypted, encrypted_body,
-			pgp_sign_message, pgp_encrypted, pgp_encrypted_body,
+			pgp_sign_message, pgp_encrypted, pgp_encrypted_body, sign_rule_off, encrypt_rule_off,
 			attachments_data,
 			sync_status, imap_uid, folder_id,
 			last_sync_attempt, sync_error, created_at, updated_at, quote(updated_at)
@@ -166,7 +166,7 @@ func (s *Store) Get(id string) (*Draft, error) {
 		&d.ID, &d.AccountID, &d.ToList, &d.CcList, &d.BccList, &d.Subject,
 		&d.BodyHTML, &d.BodyText, &inReplyToID, &replyType, &referencesList,
 		&identityID, &d.SignMessage, &d.Encrypted, &encryptedBody,
-		&d.PGPSignMessage, &d.PGPEncrypted, &pgpEncryptedBody,
+		&d.PGPSignMessage, &d.PGPEncrypted, &pgpEncryptedBody, &d.SignRuleOff, &d.EncryptRuleOff,
 		&attachmentsData,
 		&d.SyncStatus, &imapUID, &folderID,
 		&lastSyncAttempt, &syncError, &d.CreatedAt, &d.UpdatedAt, &d.StorageVersion,
@@ -203,7 +203,7 @@ func (s *Store) GetByIMAPUID(folderID string, imapUID uint32) (*Draft, error) {
 		SELECT id, account_id, to_list, cc_list, bcc_list, subject,
 			body_html, body_text, in_reply_to_id, reply_type, references_list,
 			identity_id, sign_message, encrypted, encrypted_body,
-			pgp_sign_message, pgp_encrypted, pgp_encrypted_body,
+			pgp_sign_message, pgp_encrypted, pgp_encrypted_body, sign_rule_off, encrypt_rule_off,
 			attachments_data,
 			sync_status, imap_uid, folder_id,
 			last_sync_attempt, sync_error, created_at, updated_at
@@ -221,7 +221,7 @@ func (s *Store) GetByIMAPUID(folderID string, imapUID uint32) (*Draft, error) {
 		&d.ID, &d.AccountID, &d.ToList, &d.CcList, &d.BccList, &d.Subject,
 		&d.BodyHTML, &d.BodyText, &inReplyToID, &replyType, &referencesList,
 		&identityID, &d.SignMessage, &d.Encrypted, &encryptedBody,
-		&d.PGPSignMessage, &d.PGPEncrypted, &pgpEncryptedBody,
+		&d.PGPSignMessage, &d.PGPEncrypted, &pgpEncryptedBody, &d.SignRuleOff, &d.EncryptRuleOff,
 		&attachmentsData,
 		&d.SyncStatus, &imapUIDVal, &folderIDVal,
 		&lastSyncAttempt, &syncError, &d.CreatedAt, &d.UpdatedAt,
@@ -288,7 +288,7 @@ func (s *Store) ListByAccount(accountID string) ([]*Draft, error) {
 		SELECT id, account_id, to_list, cc_list, bcc_list, subject,
 			body_html, body_text, in_reply_to_id, reply_type, references_list,
 			identity_id, sign_message, encrypted, encrypted_body,
-			pgp_sign_message, pgp_encrypted, pgp_encrypted_body,
+			pgp_sign_message, pgp_encrypted, pgp_encrypted_body, sign_rule_off, encrypt_rule_off,
 			attachments_data,
 			sync_status, imap_uid, folder_id,
 			last_sync_attempt, sync_error, created_at, updated_at, quote(updated_at)
@@ -312,7 +312,7 @@ func (s *Store) ListPendingSync(accountID string) ([]*Draft, error) {
 		SELECT id, account_id, to_list, cc_list, bcc_list, subject,
 			body_html, body_text, in_reply_to_id, reply_type, references_list,
 			identity_id, sign_message, encrypted, encrypted_body,
-			pgp_sign_message, pgp_encrypted, pgp_encrypted_body,
+			pgp_sign_message, pgp_encrypted, pgp_encrypted_body, sign_rule_off, encrypt_rule_off,
 			attachments_data,
 			sync_status, imap_uid, folder_id,
 			last_sync_attempt, sync_error, created_at, updated_at, quote(updated_at)
@@ -373,7 +373,7 @@ func (s *Store) scanDrafts(rows *sql.Rows) ([]*Draft, error) {
 			&d.ID, &d.AccountID, &d.ToList, &d.CcList, &d.BccList, &d.Subject,
 			&d.BodyHTML, &d.BodyText, &inReplyToID, &replyType, &referencesList,
 			&identityID, &d.SignMessage, &d.Encrypted, &encryptedBody,
-			&d.PGPSignMessage, &d.PGPEncrypted, &pgpEncryptedBody,
+			&d.PGPSignMessage, &d.PGPEncrypted, &pgpEncryptedBody, &d.SignRuleOff, &d.EncryptRuleOff,
 			&attachmentsData,
 			&d.SyncStatus, &imapUID, &folderID,
 			&lastSyncAttempt, &syncError, &d.CreatedAt, &d.UpdatedAt, &d.StorageVersion,

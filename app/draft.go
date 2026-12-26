@@ -325,6 +325,7 @@ func (ops *draftOps) saveDraftToDB(accountID string, localDraft *draft.Draft, ms
 		localDraft.Encrypted = enc.encrypted
 		localDraft.EncryptedBody = enc.encryptedBody
 		localDraft.PGPSignMessage = msg.PGPSignMessage
+		localDraft.SignRuleOff, localDraft.EncryptRuleOff = msg.SignRuleOff, msg.EncryptRuleOff
 		localDraft.PGPEncrypted = enc.pgpEncrypted
 		localDraft.PGPEncryptedBody = enc.pgpEncryptedBody
 		localDraft.AttachmentsData = enc.attachmentsData
@@ -363,6 +364,8 @@ func (ops *draftOps) saveDraftToDB(accountID string, localDraft *draft.Draft, ms
 		Encrypted:        enc.encrypted,
 		EncryptedBody:    enc.encryptedBody,
 		PGPSignMessage:   msg.PGPSignMessage,
+		SignRuleOff:      msg.SignRuleOff,
+		EncryptRuleOff:   msg.EncryptRuleOff,
 		PGPEncrypted:     enc.pgpEncrypted,
 		PGPEncryptedBody: enc.pgpEncryptedBody,
 		AttachmentsData:  enc.attachmentsData,
@@ -767,6 +770,8 @@ func (ops *draftOps) toComposeMessage(d *draft.Draft) *smtp.ComposeMessage {
 		EncryptMessage:    encryptMessage,
 		PGPSignMessage:    d.PGPSignMessage,
 		PGPEncryptMessage: pgpEncryptMessage,
+		SignRuleOff:       d.SignRuleOff,
+		EncryptRuleOff:    d.EncryptRuleOff,
 	}
 }
 
@@ -1263,6 +1268,7 @@ func draftFromHelperDocument(document *v1.DraftDocument) *draft.Draft {
 		BodyText: message.TextBody, InReplyToID: message.InReplyTo, ReplyType: message.ReplyMode, ReferencesList: marshalReferences(message.References),
 		IdentityID: message.IdentityID, SignMessage: message.SignMessage, Encrypted: document.Encrypted,
 		EncryptedBody: document.EncryptedBody, PGPSignMessage: message.PGPSignMessage,
+		SignRuleOff: message.SignRuleOff, EncryptRuleOff: message.EncryptRuleOff,
 		PGPEncrypted: document.PGPEncrypted, PGPEncryptedBody: document.PGPEncryptedBody,
 		AttachmentsData: document.AttachmentsData, SyncStatus: draft.SyncStatusPending}
 }
