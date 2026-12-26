@@ -344,38 +344,63 @@ type securityStep struct {
 	asked  bool // for this mail, by its writer
 	policy func(accountID string) (string, error)
 	hasKey func(accountID, email string) (bool, error)
-	apply  func() ([]byte, error)
+	apply  func(rawMsg []byte) ([]byte, error)
 }
 
-// applySecurity takes the step if the mail or the account's rule calls for it.
-// What the writer asked for is done, or the mail does not go: it is never
-// quietly left out, and nor is a rule that cannot be read.
-func applySecurity(accountID, email string, rawMsg []byte, step securityStep) ([]byte, error) {
-	if !step.asked {
-		policy, err := step.policy(accountID)
+// protect signs or encrypts a mail in at most one of the given ways: the one
+// its writer asked for, or else the first that a rule of the account calls for,
+// unless the writer turned the rules off for this mail. What was asked for is
+// done, or the mail does not go: it is never quietly left out, and nor is a
+// rule that cannot be read.
+func protect(accountID, email string, rawMsg []byte, rulesOff bool, ways ...securityStep) ([]byte, error) {
+	for _, way := range ways {
+		if !way.asked {
+			continue
+		}
+		hasKey, err := way.senderHasKey(accountID, email)
 		if err != nil {
-			return nil, fmt.Errorf("read the account's rule for %s: %w", step.name, err)
+			return nil, err
 		}
-		if policy != "always" {
-			return rawMsg, nil
+		if !hasKey {
+			return nil, fmt.Errorf("the mail was not sent: %s has no valid key or certificate for %s", email, way.name)
 		}
+		return way.take(accountID, rawMsg)
 	}
-	hasKey, err := step.hasKey(accountID, email)
-	if err != nil {
-		return nil, fmt.Errorf("look up the sender's key for %s: %w", step.name, err)
-	}
-	if !hasKey {
-		if step.asked {
-			return nil, fmt.Errorf("the mail was not sent: %s has no valid key or certificate for %s", email, step.name)
-		}
+	if rulesOff {
 		return rawMsg, nil
 	}
-	protected, err := step.apply()
+	for _, way := range ways {
+		policy, err := way.policy(accountID)
+		if err != nil {
+			return nil, fmt.Errorf("read the account's rule for %s: %w", way.name, err)
+		}
+		if policy != "always" {
+			continue
+		}
+		if hasKey, err := way.senderHasKey(accountID, email); err != nil {
+			return nil, err
+		} else if hasKey {
+			return way.take(accountID, rawMsg)
+		}
+	}
+	return rawMsg, nil
+}
+
+func (s securityStep) senderHasKey(accountID, email string) (bool, error) {
+	hasKey, err := s.hasKey(accountID, email)
 	if err != nil {
-		return nil, fmt.Errorf("%s failed: %w", step.name, err)
+		return false, fmt.Errorf("look up the sender's key for %s: %w", s.name, err)
+	}
+	return hasKey, nil
+}
+
+func (s securityStep) take(accountID string, rawMsg []byte) ([]byte, error) {
+	protected, err := s.apply(rawMsg)
+	if err != nil {
+		return nil, fmt.Errorf("%s failed: %w", s.name, err)
 	}
 	log := logging.WithComponent("composeOps")
-	log.Info().Str("accountID", accountID).Str("step", step.name).Msg("Message security applied")
+	log.Info().Str("accountID", accountID).Str("step", s.name).Msg("Message security applied")
 	return protected, nil
 }
 
@@ -394,29 +419,21 @@ func (ops *composeOps) prepareMessageAt(accountID string, msg smtp.ComposeMessag
 
 	fromEmail := msg.From.Address
 
-	// Sign, then encrypt (RFC 5751). A mail marked for S/MIME takes no PGP.
+	// Sign, then encrypt (RFC 5751).
+	rawMsg, err = protect(accountID, fromEmail, rawMsg, msg.SignRuleOff,
+		securityStep{"an S/MIME signature", msg.SignMessage, ops.smimeStore.GetSignPolicy, ops.hasSMIMECertificate, func(raw []byte) ([]byte, error) { return ops.smimeSigner.SignMessage(accountID, fromEmail, raw) }},
+		securityStep{"a PGP signature", msg.PGPSignMessage, ops.pgpStore.GetSignPolicy, ops.hasPGPKey, func(raw []byte) ([]byte, error) { return ops.pgpSigner.SignMessage(accountID, fromEmail, raw) }})
+	if err != nil {
+		return nil, err
+	}
 	recipients := msg.AllRecipients()
-	steps := []securityStep{
-		{"an S/MIME signature", msg.SignMessage, ops.smimeStore.GetSignPolicy, ops.hasSMIMECertificate, func() ([]byte, error) { return ops.smimeSigner.SignMessage(accountID, fromEmail, rawMsg) }},
-		{"S/MIME encryption", msg.EncryptMessage, ops.smimeStore.GetEncryptPolicy, ops.hasSMIMECertificate, func() ([]byte, error) {
-			return ops.smimeEncryptor.EncryptMessage(accountID, fromEmail, recipients, rawMsg)
+	return protect(accountID, fromEmail, rawMsg, msg.EncryptRuleOff,
+		securityStep{"S/MIME encryption", msg.EncryptMessage, ops.smimeStore.GetEncryptPolicy, ops.hasSMIMECertificate, func(raw []byte) ([]byte, error) {
+			return ops.smimeEncryptor.EncryptMessage(accountID, fromEmail, recipients, raw)
 		}},
-	}
-	if !msg.SignMessage {
-		steps = append(steps, securityStep{"a PGP signature", msg.PGPSignMessage, ops.pgpStore.GetSignPolicy, ops.hasPGPKey, func() ([]byte, error) { return ops.pgpSigner.SignMessage(accountID, fromEmail, rawMsg) }})
-	}
-	if !msg.EncryptMessage {
-		steps = append(steps, securityStep{"PGP encryption", msg.PGPEncryptMessage, ops.pgpStore.GetEncryptPolicy, ops.hasPGPKey, func() ([]byte, error) {
-			return ops.pgpEncryptor.EncryptMessage(accountID, fromEmail, recipients, rawMsg)
+		securityStep{"PGP encryption", msg.PGPEncryptMessage, ops.pgpStore.GetEncryptPolicy, ops.hasPGPKey, func(raw []byte) ([]byte, error) {
+			return ops.pgpEncryptor.EncryptMessage(accountID, fromEmail, recipients, raw)
 		}})
-	}
-	for _, step := range steps {
-		if rawMsg, err = applySecurity(accountID, fromEmail, rawMsg, step); err != nil {
-			return nil, err
-		}
-	}
-
-	return rawMsg, nil
 }
 
 // smtpConfig returns how to reach and log in to an account's sending server.

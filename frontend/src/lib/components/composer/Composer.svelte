@@ -517,7 +517,7 @@
   // The policies of the sender's account, and then what the draft was marked for.
   async function loadSecurity(): Promise<void> {
     if (senders.selected) await security.load(senders.selected.email)
-    restoreSecurityChoices()
+    if (initialMessage) security.restore(initialMessage)
   }
 
   // Guard to prevent concurrent save requests (which cause orphaned drafts)
@@ -912,15 +912,7 @@
     // If the sender is allowlisted or always-load is enabled, unblock immediately.
     pictures.offer(openedFrom(initialMessage))
 
-    restoreSecurityChoices()
-  }
-
-  // What the draft was marked for, whatever the account's policy says.
-  function restoreSecurityChoices() {
-    if (initialMessage?.sign_message) security.smime.sign = true
-    if (initialMessage?.encrypt_message) security.smime.encrypt = true
-    if (initialMessage?.pgp_sign_message) security.pgp.sign = true
-    if (initialMessage?.pgp_encrypt_message) security.pgp.encrypt = true
+    security.restore(initialMessage)
   }
 
   // Pre-send validation - returns true if we should proceed, false if waiting for confirmation

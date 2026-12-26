@@ -104,7 +104,7 @@ test('the composer keeps what is written, attached and marked', { skip: !browser
   const wanted = {
     from: full.from, identity_id: 'i2', reply_mode: 'reply-all', to: full.to, cc: full.cc, bcc: full.bcc, subject: full.subject,
     in_reply_to: full.in_reply_to, references: full.references, gmail_thread_id: 'g-1', request_read_receipt: false,
-    sign_message: true, encrypt_message: true, pgp_sign_message: false, pgp_encrypt_message: false,
+    sign_message: true, encrypt_message: true, pgp_sign_message: false, pgp_encrypt_message: false, sign_rule_off: false, encrypt_rule_off: false,
     text: 'More. Written text', picture: true,
     files: [['notes.txt', 'text/plain', 'aGVp', '', false], ['pic.png', 'image/png', PIXEL, 'pic-1', true]],
   }
@@ -511,6 +511,15 @@ test('the composer keeps what is written, attached and marked', { skip: !browser
       await page.getByText('Encrypted draft', { exact: true }).waitFor()
       assert.ok(await page.getByText('ABCDEF01', { exact: true }).count(), 'the certificate')
       assert.ok(await page.getByText('1234ABCD', { exact: true }).count(), 'the key')
+    })
+
+    await check('encryption that the account always uses can be turned off for one mail', async open => {
+      const page = await open({ props: { initialMessage: newTo() }, backend: { answers: { ...certs, getSMIMEEncryptPolicy: 'always' } } })
+      await page.locator('[title="S/MIME encrypt this message"] [role="switch"]').click()
+      await button(page, 'Send').click()
+      const [[, , payload]] = await count(page, 'queuePendingSend', 1)
+      const message = JSON.parse(payload)
+      assert.deepEqual([message.encrypt_message, message.encrypt_rule_off, message.sign_rule_off], [false, true, false])
     })
 
     await check('PGP and S/MIME exclude each other, by switch and by key', async open => {
