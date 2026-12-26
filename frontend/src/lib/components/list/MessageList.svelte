@@ -363,7 +363,7 @@
   function recipientForConversation(conversation: message.Conversation): string {
     const conversationAccountID = (conversation as any).accountId || accountId
     const account = accountStore.accounts.find(item => item.account.id === conversationAccountID)
-    return account?.account.email || conversation.accountName || 'Conta atual'
+    return account?.account.email || conversation.accountName || $_('messageList.thisAccount')
   }
 
   const inboxGroups = () => groupInboxRows(conversations, {
@@ -1209,7 +1209,7 @@
     if (allMailSearch) { performSearch(); return }
     if (!searchQuery.trim()) return
     if (isUnifiedView && folderId !== 'inbox') {
-      toasts.error('Server search is currently available for unified Inbox only')
+      toasts.error($_('search.serverInboxOnly'))
       return
     }
     // An explicit action is never a toggle and never a no-op for a same
@@ -1244,7 +1244,7 @@
     // Unified IMAP search is scoped to Inbox; startServerSearch keeps the
     // visible source local for unsupported unified folders.
     if (isUnifiedView && folderId !== 'inbox') {
-      toasts.error('Server search is currently available for unified Inbox only')
+      toasts.error($_('search.serverInboxOnly'))
       return
     }
     void server.run(query, openView(), all)
@@ -2694,7 +2694,7 @@
         {#if server.rows.length === 0}
           <div class="flex flex-col items-center justify-center h-full text-muted-foreground">
             <Icon icon="lucide:search" class="w-12 h-12 mb-2" />
-            <p>No results found on server for "{searchQuery}"</p>
+            <p>{$_('search.serverNoResults', { values: { query: searchQuery } })}</p>
             <button class="mt-2 text-sm text-primary hover:underline" onclick={switchToLocalSearch}>{$_('search.localSearch')}</button>
           </div>
         {:else}

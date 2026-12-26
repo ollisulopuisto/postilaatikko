@@ -1233,7 +1233,7 @@
     toasts.replace(
       toastId,
       {
-        message: 'Undoing...',
+        message: $_('toast.undoing'),
         actions: [],
         duration: 20000
       })
@@ -1677,7 +1677,7 @@
   async function handleUndo(toastId: string, operationID: string) {
     if (undoInFlight.has(operationID)) return
     undoInFlight.add(operationID)
-    toasts.replace(toastId, { message: 'Undoing...', actions: [], duration: 20000 })
+    toasts.replace(toastId, { message: $_('toast.undoing'), actions: [], duration: 20000 })
     try {
       const description = await UndoOperation(operationID)
       publishUndoOperationCompleted(operationID)

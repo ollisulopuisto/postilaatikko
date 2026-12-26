@@ -9,6 +9,8 @@ import { parse } from 'svelte/compiler'
 
 const UPSTREAM = /\b(aerion|eterno)\b/i
 const src = new URL('../src/', import.meta.url).pathname
+// The calendar and the contacts are extensions, with texts of their own.
+const extensions = new URL('../../extensions/', import.meta.url).pathname
 
 function files(dir, ext) {
   return readdirSync(dir).flatMap(name => {
@@ -28,9 +30,9 @@ function visibleText(node, out = []) {
 }
 
 test('no upstream name in Svelte markup', () => {
-  const hits = files(src, '.svelte').flatMap(path => {
+  const hits = [...files(src, '.svelte'), ...files(extensions, '.svelte')].flatMap(path => {
     const { fragment } = parse(readFileSync(path, 'utf8'), { modern: true })
-    return visibleText(fragment).filter(text => UPSTREAM.test(text)).map(text => `${path.slice(src.length)}: ${text.trim()}`)
+    return visibleText(fragment).filter(text => UPSTREAM.test(text)).map(text => `${path}: ${text.trim()}`)
   })
   assert.deepEqual(hits, [])
 })
@@ -41,6 +43,8 @@ test('no upstream name in locale strings', () => {
     if (typeof value === 'string') { if (UPSTREAM.test(value)) hits.push(`${file} ${key}: ${value}`) }
     else if (value && typeof value === 'object') for (const [k, v] of Object.entries(value)) walk(v, key ? `${key}.${k}` : k, file)
   }
-  for (const path of files(join(src, 'lib/i18n/locales'), '.json')) walk(JSON.parse(readFileSync(path, 'utf8')), '', path.slice(src.length))
+  const locales = [src, extensions].flatMap(folder => files(folder, '.json')).filter(path => path.includes('/i18n/locales/'))
+  assert.ok(locales.length > 30, `only ${locales.length} files read`)
+  for (const path of locales) walk(JSON.parse(readFileSync(path, 'utf8')), '', path)
   assert.deepEqual(hits, [])
 })

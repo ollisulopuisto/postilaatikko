@@ -573,7 +573,7 @@
       <!-- Post-Add Mode: Account-Setup Hooks -->
       <div class="flex-1 overflow-y-auto pl-1 pr-3 pb-4" style="max-height: calc(90vh - 140px);">
         <p class="text-sm text-muted-foreground mb-3">
-          Your account is added. Set up extras for this account, or skip.
+          {$_('account.addedSetUpExtras')}
         </p>
         {#each pendingHooks as hook (hook.extensionId)}
           {#if !resolvedHooks.has(hook.extensionId)}

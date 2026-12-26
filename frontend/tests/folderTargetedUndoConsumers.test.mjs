@@ -174,7 +174,7 @@ test('FolderTreeItem Undo double-click calls UndoOperation once and replaces the
 
   assert.deepEqual(harness.undoCalls, ['operation-A'])
   assert.equal(harness.replacements[0].id, 'toast-1')
-  assert.equal(harness.replacements[0].patch.message, 'Undoing...')
+  assert.equal(harness.replacements[0].patch.message, 'toast.undoing')
   assert.deepEqual(harness.replacements[0].patch.actions, [])
 
   harness.resolve()

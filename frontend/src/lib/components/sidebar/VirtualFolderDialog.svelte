@@ -165,7 +165,7 @@
       </div>
     {/if}
     {#if compactSave}
-      <p class="text-sm text-muted-foreground">All accounts, all folders. Saved folders rerun this search; no messages are moved.</p>
+      <p class="text-sm text-muted-foreground">{$_('search.saveFolderHelp')}</p>
     {:else}
     <label class="grid gap-1 text-sm">
       <span>{$_('sidebar.virtualFolderSelection')}</span>
