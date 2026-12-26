@@ -771,12 +771,6 @@ func (r *SyncRuntime) ListUncertainFilterJobs(offset, limit int) ([]mailfilter.F
 	return r.filterJobs.ListOutcomeUnknown(offset, limit)
 }
 
-// CatalogAPIHandler is kept as the compatible constructor for the mailbox read
-// API handler. Mount the result under the authenticated server's /v1/ prefix.
-func (r *SyncRuntime) CatalogAPIHandler() (http.Handler, error) {
-	return r.MailboxReadAPIHandler()
-}
-
 // MailboxReadAPIHandler creates the headless account, folder, saved-view, and
 // bounded message-header routes. Mount it under the authenticated automation
 // server's /v1/ prefix; this handler has no listener or authentication layer.

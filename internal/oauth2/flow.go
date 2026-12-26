@@ -39,12 +39,6 @@ type TokenResponse struct {
 	IDToken      string `json:"id_token,omitempty"` // OpenID Connect
 }
 
-// UserInfo represents basic user information from ID token or userinfo endpoint
-type UserInfo struct {
-	Email string `json:"email"`
-	Name  string `json:"name,omitempty"`
-}
-
 // Manager handles OAuth2 authorization flows
 type Manager struct {
 	log            zerolog.Logger

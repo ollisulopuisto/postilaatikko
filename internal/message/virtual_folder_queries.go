@@ -55,12 +55,6 @@ func (s *Store) CountVirtualFolderConversations(folderIDs []string, criteria Vir
 	return count, nil
 }
 
-// CountVirtualFolderUnreadConversations counts unread conversations after applying other saved criteria.
-func (s *Store) CountVirtualFolderUnreadConversations(folderIDs []string, criteria VirtualFolderCriteria) (int, error) {
-	criteria.ReadStatus = "unread"
-	return s.CountVirtualFolderConversations(folderIDs, criteria)
-}
-
 // SearchVirtualFolderConversations searches for matching text while applying saved criteria to the whole conversation.
 func (s *Store) SearchVirtualFolderConversations(folderIDs []string, query string, offset, limit int, criteria VirtualFolderCriteria) ([]*ConversationSearchResult, int, error) {
 	if len(folderIDs) == 0 || strings.TrimSpace(query) == "" {

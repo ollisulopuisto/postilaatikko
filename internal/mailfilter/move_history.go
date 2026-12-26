@@ -162,42 +162,6 @@ func nonNil(v []string) []string {
 	return v
 }
 
-// Pending lists every suggestion still waiting for the user's decision. It
-// does not derive new ones; SuggestionForRecentMove does that after a move.
-func (s *MoveHistory) Pending() ([]*SuggestedFilter, error) {
-	rows, err := s.db.Query(`SELECT payload_json FROM mail_filter_suggestions WHERE state='pending' ORDER BY updated_at DESC`)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var out []*SuggestedFilter
-	for rows.Next() {
-		var raw string
-		var v SuggestedFilter
-		if err := rows.Scan(&raw); err != nil {
-			return nil, err
-		}
-		if err := json.Unmarshal([]byte(raw), &v); err != nil {
-			return nil, err
-		}
-		out = append(out, &v)
-	}
-	return out, rows.Err()
-}
-
-// GetPending returns a suggestion only while it remains in the pending state.
-func (s *MoveHistory) GetPending(key string) (*SuggestedFilter, error) {
-	var raw string
-	if err := s.db.QueryRow(`SELECT payload_json FROM mail_filter_suggestions WHERE suggestion_key=? AND state='pending'`, key).Scan(&raw); err != nil {
-		return nil, err
-	}
-	var suggestion SuggestedFilter
-	if err := json.Unmarshal([]byte(raw), &suggestion); err != nil {
-		return nil, err
-	}
-	return &suggestion, nil
-}
-
 // SetState suppresses a pending suggestion after dismissal or creation.
 func (s *MoveHistory) SetState(key, state string) error {
 	if state != "dismissed" && state != "created" {

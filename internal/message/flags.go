@@ -60,23 +60,6 @@ func (s *Store) UpdateFlags(id string, isRead, isStarred, isAnswered, isForwarde
 	return nil
 }
 
-// UpdateFlagsByUID updates flags for a message by folder ID and UID
-func (s *Store) UpdateFlagsByUID(folderID string, uid uint32, isRead, isStarred, isAnswered, isForwarded, isDraft, isDeleted bool) error {
-	query := `
-		UPDATE messages SET
-			is_read = ?, is_starred = ?, is_answered = ?, is_forwarded = ?,
-			is_draft = ?, is_deleted = ?
-		WHERE folder_id = ? AND uid = ?
-	`
-
-	_, err := s.db.Exec(query, isRead, isStarred, isAnswered, isForwarded, isDraft, isDeleted, folderID, uid)
-	if err != nil {
-		return fmt.Errorf("failed to update flags by UID: %w", err)
-	}
-
-	return nil
-}
-
 // FlagUpdate represents a flag update for a single message by UID
 type FlagUpdate struct {
 	UID         uint32
@@ -89,7 +72,6 @@ type FlagUpdate struct {
 }
 
 // UpdateFlagsByUIDBatch updates flags for multiple messages in a single transaction.
-// This is much more efficient than calling UpdateFlagsByUID repeatedly.
 func (s *Store) UpdateFlagsByUIDBatch(folderID string, updates []FlagUpdate) error {
 	if len(updates) == 0 {
 		return nil

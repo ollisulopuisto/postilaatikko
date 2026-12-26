@@ -280,7 +280,7 @@ func (a *App) archiveCrossAccountWithService(messageIDs []string, operationID st
 	return operationID, firstErr
 }
 
-// moveToInboxCrossAccount fan-outs MoveToInbox() per account partition.
+// moveToInboxCrossAccount moves the mail back to the inbox account by account.
 func (a *App) moveToInboxCrossAccount(messageIDs []string, operationID string) (string, error) {
 	byAccount, err := a.partitionByAccount(messageIDs)
 	if err != nil {

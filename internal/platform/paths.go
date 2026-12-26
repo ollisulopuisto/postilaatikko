@@ -244,19 +244,7 @@ func (p *Paths) KeyringPath() string {
 	return filepath.Join(p.Data, "keys")
 }
 
-// ConfigFilePath returns the path to the main config file
-func (p *Paths) ConfigFilePath() string {
-	return filepath.Join(p.Config, "config.toml")
-}
-
 // AttachmentsPath returns the path to the attachments directory
 func (p *Paths) AttachmentsPath() string {
 	return filepath.Join(p.Data, "attachments")
-}
-
-// ExtensionsDir returns the root directory containing per-extension SQLite
-// databases at <ExtensionsDir>/<name>/data.db. Each extension owns its own
-// subdirectory; cross-extension data access goes through the v1 Core API.
-func (p *Paths) ExtensionsDir() string {
-	return filepath.Join(p.Data, "extensions")
 }

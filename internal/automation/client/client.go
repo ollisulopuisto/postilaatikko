@@ -4,8 +4,6 @@ import (
 	"bufio"
 	"bytes"
 	"context"
-	"crypto/rand"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -628,30 +626,6 @@ func (c *Client) GmailConsent(ctx context.Context, req v1.GmailConsentRequest) (
 	return response.Data, nil
 }
 
-// GetUncertainFilterJobs lists one bounded page of automatic moves for inspection.
-func (c *Client) GetUncertainFilterJobs(ctx context.Context, limit int, cursor string) (v1.FilterJobPage, error) {
-	query := url.Values{}
-	if limit > 0 {
-		query.Set("limit", fmt.Sprint(limit))
-	}
-	if cursor != "" {
-		query.Set("cursor", cursor)
-	}
-	path := "/v1/filter-jobs"
-	if encoded := query.Encode(); encoded != "" {
-		path += "?" + encoded
-	}
-	bytes, err := c.doRequest(ctx, http.MethodGet, path, nil, "")
-	if err != nil {
-		return v1.FilterJobPage{}, err
-	}
-	var resp v1.Response[v1.FilterJobPage]
-	if err := json.Unmarshal(bytes, &resp); err != nil {
-		return v1.FilterJobPage{}, err
-	}
-	return resp.Data, nil
-}
-
 // GetReplyLaterQueue lists helper-owned Reply Later entries.
 func (c *Client) GetReplyLaterQueue(ctx context.Context) ([]replylater.Ref, error) {
 	bytes, err := c.doRequest(ctx, http.MethodGet, "/v1/reply-later", nil, "")
@@ -663,19 +637,6 @@ func (c *Client) GetReplyLaterQueue(ctx context.Context) ([]replylater.Ref, erro
 		return nil, err
 	}
 	return resp.Data, nil
-}
-
-// SetReplyLaterMembership updates one account-qualified conversation's queue state.
-func (c *Client) SetReplyLaterMembership(ctx context.Context, ref replylater.Ref, inQueue bool) (bool, error) {
-	key, err := newTriageMutationKey()
-	if err != nil {
-		return false, err
-	}
-	response, err := c.SetReplyLaterMembershipWithKey(ctx, ref, inQueue, key)
-	if err != nil {
-		return false, err
-	}
-	return response.Changed, nil
 }
 
 // SetReplyLaterMembershipWithKey updates membership using a caller-stable receipt key.
@@ -702,19 +663,6 @@ func (c *Client) GetReadLaterQueue(ctx context.Context) ([]triage.Ref, error) {
 		return nil, err
 	}
 	return resp.Data, nil
-}
-
-// SetReadLater changes one account-qualified Read Later membership.
-func (c *Client) SetReadLater(ctx context.Context, ref triage.Ref, inQueue bool) (bool, error) {
-	key, err := newTriageMutationKey()
-	if err != nil {
-		return false, err
-	}
-	response, err := c.SetReadLaterWithKey(ctx, ref, inQueue, key)
-	if err != nil {
-		return false, err
-	}
-	return response.Changed, nil
 }
 
 // SetReadLaterWithKey changes membership using a caller-stable receipt key.
@@ -806,14 +754,6 @@ func (c *Client) UnsnoozeConversationWithKey(ctx context.Context, ref triage.Ref
 		return nil, err
 	}
 	return &resp.Data, nil
-}
-
-func newTriageMutationKey() (string, error) {
-	key := make([]byte, 16)
-	if _, err := rand.Read(key); err != nil {
-		return "", fmt.Errorf("generate triage idempotency key: %w", err)
-	}
-	return hex.EncodeToString(key), nil
 }
 
 // Search queries messages across a given view scope.
@@ -1293,15 +1233,6 @@ func (c *Client) ListContactSources(ctx context.Context) ([]v1.ContactsSourceInf
 	return resp.Data, nil
 }
 
-// GetContactStats returns aggregate contact source statistics.
-func (c *Client) GetContactStats(ctx context.Context) (*v1.ContactsStats, error) {
-	var resp v1.Response[*v1.ContactsStats]
-	if err := c.contactsGet(ctx, "/v1/contacts/stats", &resp); err != nil {
-		return nil, err
-	}
-	return resp.Data, nil
-}
-
 // ListContactAddressbooks lists addressbooks on the unified contacts surface.
 func (c *Client) ListContactAddressbooks(ctx context.Context, sourceID string) ([]v1.ContactsAddressbookInfo, error) {
 	var resp v1.Response[[]v1.ContactsAddressbookInfo]
@@ -1372,12 +1303,6 @@ func (c *Client) SaveContactAuthorization(ctx context.Context, req v1.ContactsAu
 		return nil, err
 	}
 	return resp.Data, nil
-}
-
-// StoreContactSourceTokens stores tokens for an existing contact source or
-// account client config (contacts.manage), idempotently.
-func (c *Client) StoreContactSourceTokens(ctx context.Context, req v1.ContactsSourceTokensRequest, idempotencyKey string) error {
-	return c.contactsPost(ctx, "/v1/contacts/sources/tokens", req, idempotencyKey, nil)
 }
 
 // SetFolderVisibility updates the mailbox-owned display preference.

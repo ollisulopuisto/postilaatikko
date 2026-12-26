@@ -84,9 +84,6 @@ type MessageRef = views.MessageRef
 // ThreadRef identifies one thread in one account.
 type ThreadRef = views.ThreadRef
 
-// Completeness reports whether message bodies are present in a response.
-type Completeness = views.Completeness
-
 // DefaultPageSize is used when a collection request omits its limit.
 const DefaultPageSize = 50
 
@@ -245,14 +242,6 @@ type IdempotencyKey string
 
 // Revision identifies the version of a resource a client last read.
 type Revision string
-
-// MutationPrecondition carries the idempotency key and optional optimistic
-// revision required by a state-changing operation. The HTTP adapter maps the
-// key to the Idempotency-Key header; it is not accepted from a target payload.
-type MutationPrecondition struct {
-	IdempotencyKey IdempotencyKey `json:"-"`
-	Expected       Revision       `json:"expectedRevision,omitempty"`
-}
 
 // OperationReceipt identifies a durable mutation or delivery job. State is a
 // stable operation state, not a claim that an external provider accepted mail.

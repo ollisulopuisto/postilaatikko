@@ -293,23 +293,6 @@ func (s *Store) DeleteSenderCert(id string) error {
 	return err
 }
 
-// GetSenderCertPEM returns the PEM-encoded certificate for a sender cert
-func (s *Store) GetSenderCertPEM(id string) (string, error) {
-	var certPEM string
-	err := s.db.QueryRow("SELECT cert_pem FROM smime_sender_certs WHERE id = ?", id).Scan(&certPEM)
-	return certPEM, err
-}
-
-// UpdateMessageSMIMEStatus stores the S/MIME verification result for a message
-func (s *Store) UpdateMessageSMIMEStatus(messageID string, result *SignatureResult) error {
-	_, err := s.db.Exec(`
-		UPDATE messages SET smime_status = ?, smime_signer_email = ?, smime_signer_subject = ?
-		WHERE id = ?`,
-		string(result.Status), result.SignerEmail, result.SignerName, messageID,
-	)
-	return err
-}
-
 // GetSignPolicy returns the S/MIME signing policy for an account
 func (s *Store) GetSignPolicy(accountID string) (string, error) {
 	var policy string

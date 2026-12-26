@@ -649,12 +649,6 @@ func (m *IdleManager) StopAccount(accountID string) {
 	}
 }
 
-// RestartAccount restarts IDLE for a specific account
-func (m *IdleManager) RestartAccount(accountID, accountName string) {
-	m.StopAccount(accountID)
-	m.StartAccount(accountID, accountName)
-}
-
 // nextReconnectBackoff doubles without overflowing time.Duration.
 func nextReconnectBackoff(current, maximum time.Duration) time.Duration {
 	if current >= maximum-current {

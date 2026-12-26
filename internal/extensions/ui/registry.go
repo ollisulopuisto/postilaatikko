@@ -127,17 +127,6 @@ func (r *Registry) ListRailTabs() []coreapi.RailTabRequest {
 	return out
 }
 
-// ListSettingsTabs returns all registered settings tabs.
-func (r *Registry) ListSettingsTabs() []coreapi.SettingsTabRequest {
-	r.mu.RLock()
-	defer r.mu.RUnlock()
-	out := make([]coreapi.SettingsTabRequest, 0, len(r.settingsTabs))
-	for _, t := range r.settingsTabs {
-		out = append(out, t)
-	}
-	return out
-}
-
 // ListContextMenuItems returns all context-menu items registered for the
 // given target (e.g., ContextMenuMessageRow). Pass an empty target to list all.
 func (r *Registry) ListContextMenuItems(target coreapi.ContextMenuTarget) []coreapi.ContextMenuRequest {
@@ -149,17 +138,6 @@ func (r *Registry) ListContextMenuItems(target coreapi.ContextMenuTarget) []core
 			continue
 		}
 		out = append(out, item)
-	}
-	return out
-}
-
-// ListInboxViews returns all registered inbox views.
-func (r *Registry) ListInboxViews() []coreapi.InboxViewRequest {
-	r.mu.RLock()
-	defer r.mu.RUnlock()
-	out := make([]coreapi.InboxViewRequest, 0, len(r.inboxViews))
-	for _, v := range r.inboxViews {
-		out = append(out, v)
 	}
 	return out
 }

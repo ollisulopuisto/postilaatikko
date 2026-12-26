@@ -362,7 +362,7 @@ func (a *API) createCardDAVContact(input coreapi.ContactCreateInput, email strin
 // UpdateContact mutates a contact by id. Source dispatch:
 //
 //   - Local (record.Source == "local"): updates display_name via
-//     contact.Store.UpdateRecordName, which also sets name_overridden=1 so
+//     contact.Store.UpsertRecord, and sets name_overridden=1 so
 //     future AddOrUpdate calls on sent mail won't clobber the user edit.
 //   - CardDAV (record.Source == "carddav"): PUTs the full record to the
 //     CardDAV server gated on the source's writable flag, then mirrors the
@@ -454,8 +454,7 @@ func applyContactPatchToRecord(rec *contact.Record, patch coreapi.ContactPatch) 
 	if patch.Name != nil {
 		rec.Fn = strings.TrimSpace(*patch.Name)
 		// Mark all emails as name_overridden so future AddOrUpdate calls from
-		// sent-mail auto-collection don't clobber the user edit. Matches the
-		// behavior the legacy UpdateRecordName path had.
+		// sent-mail auto-collection don't clobber the user edit.
 		for i := range rec.Emails {
 			rec.Emails[i].NameOverridden = true
 		}

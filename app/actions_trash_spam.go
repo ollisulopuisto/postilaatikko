@@ -21,7 +21,7 @@ type TrashUndoResult struct {
 	Coalesced    bool   `json:"coalesced"`
 }
 
-// SpamUndoResult preserves the legacy MarkAsSpam outcome while identifying its undo operation.
+// SpamUndoResult says whether the mail moved to Spam, and which operation undoes it.
 type SpamUndoResult struct {
 	MovedToSpam bool   `json:"movedToSpam"`
 	OperationID string `json:"operationId"`
@@ -469,7 +469,7 @@ func (a *App) trashCrossAccountWithService(messageIDs []string, operationID stri
 	return anyMoved, operationID, firstErr
 }
 
-// markAsSpamCrossAccount fan-outs MarkAsSpam() per account partition.
+// markAsSpamCrossAccount marks the mail as spam account by account.
 func (a *App) markAsSpamCrossAccount(messageIDs []string, operationID string) (bool, string, error) {
 	byAccount, err := a.partitionByAccount(messageIDs)
 	if err != nil {

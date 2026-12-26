@@ -519,12 +519,6 @@ func (s *Store) UpdateAddressbookSyncToken(id, syncToken string) error {
 	return err
 }
 
-// DeleteAddressbooksForSource deletes all addressbooks for a source
-func (s *Store) DeleteAddressbooksForSource(sourceID string) error {
-	_, err := s.db.Exec("DELETE FROM contact_source_addressbooks WHERE source_id = ?", sourceID)
-	return err
-}
-
 // DeleteAddressbookByID removes a single addressbook AND all the CardDAV
 // records it holds, in one transaction. Deleting contact_records cascades
 // through contact_emails + sub-tables AND carddav_record_state (which has
@@ -580,7 +574,7 @@ func (s *Store) DeleteAddressbookByID(id string) error {
 //     same (addressbook_id, href) converge on a single record_id.
 //
 // Two delete semantics are now distinct:
-//   - DeleteContactByHref / DeleteContactsByHrefs: delete the entire RECORD
+//   - DeleteContactsByHrefs: delete the entire RECORD
 //     (and cascade-delete all its emails). Used by sync's delta-deletion path.
 //   - ReplaceAddressbookRecords: delete the records the server no longer has.
 // ============================================================================
@@ -617,7 +611,6 @@ func (s *Store) UpsertContact(contact *Contact) error {
 }
 
 // upsertContactTx performs the actual upsert against either *sql.DB or *sql.Tx.
-// Extracted so UpsertContactsBatch can share the logic inside a transaction.
 func (s *Store) upsertContactTx(eq execQueryer, contact *Contact) error {
 	// Look up existing record by (addressbook_id, href).
 	var existingRecordID string
@@ -675,7 +668,7 @@ func (s *Store) upsertContactTx(eq execQueryer, contact *Contact) error {
 
 // RecordSyncEntry bundles a parsed multi-field contact record with the
 // addressbook/href/etag triplet needed to write its carddav_record_state row.
-// Used by UpsertRecordsBatch — the multi-field replacement for UpsertContactsBatch.
+// Used by UpsertRecordsBatch.
 type RecordSyncEntry struct {
 	Record        *contact.Record
 	AddressbookID string
@@ -823,51 +816,6 @@ func (s *Store) upsertRecordsTx(tx *sql.Tx, entries []RecordSyncEntry) error {
 		return fmt.Errorf("none of %d records could be written: %w", len(entries), lastErr)
 	}
 	s.log.Debug().Int("inserted", inserted).Int("total", len(entries)).Msg("Batch record upsert complete")
-	return nil
-}
-
-// UpsertContactsBatch creates or updates multiple CardDAV contacts in a single
-// transaction. Each contact goes through the same per-call upsert as
-// UpsertContact; entries sharing (addressbook_id, href) consolidate.
-//
-// Deprecated: legacy fan-out shape (one *Contact per email). Use UpsertRecordsBatch
-// for multi-field writes from the sync engine.
-func (s *Store) UpsertContactsBatch(contacts []*Contact) error {
-	if len(contacts) == 0 {
-		return nil
-	}
-
-	tx, err := s.db.Begin()
-	if err != nil {
-		return fmt.Errorf("begin transaction: %w", err)
-	}
-	defer func() { _ = tx.Rollback() }()
-
-	now := time.Now()
-	inserted := 0
-	for _, c := range contacts {
-		if c.Email == "" {
-			s.log.Warn().Str("href", c.Href).Msg("Skipping batch contact with empty email")
-			continue
-		}
-		if c.Href == "" {
-			if c.ID == "" {
-				c.ID = uuid.New().String()
-			}
-			c.Href = "/__synth__/" + c.ID + ".vcf"
-		}
-		c.SyncedAt = now
-		if err := s.upsertContactTx(tx, c); err != nil {
-			s.log.Warn().Err(err).Str("email", logging.RedactEmail(c.Email)).Msg("Failed to upsert contact in batch")
-			continue
-		}
-		inserted++
-	}
-
-	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("commit batch upsert: %w", err)
-	}
-	s.log.Debug().Int("inserted", inserted).Int("total", len(contacts)).Msg("Batch upsert complete")
 	return nil
 }
 
@@ -1191,19 +1139,6 @@ func ParsedRecordToContactRecord(p *ParsedRecord, recordID, addressbookID string
 	return rec
 }
 
-// DeleteContactByHref deletes a CardDAV contact (entire record) by its href.
-// Cascades to contact_emails and carddav_record_state.
-func (s *Store) DeleteContactByHref(addressbookID, href string) error {
-	_, err := s.db.Exec(`
-		DELETE FROM contact_records
-		WHERE id IN (
-			SELECT record_id FROM carddav_record_state
-			WHERE addressbook_id = ? AND href = ?
-		)
-	`, addressbookID, href)
-	return err
-}
-
 // DeleteContactsByHrefs deletes multiple CardDAV records by href in one transaction.
 func (s *Store) DeleteContactsByHrefs(addressbookID string, hrefs []string) error {
 	if len(hrefs) == 0 {
@@ -1379,34 +1314,6 @@ func (s *Store) scanContactRows(sqlQuery string, args ...any) ([]*Contact, error
 	return contacts, rows.Err()
 }
 
-// GetContactByID returns a CardDAV contact by record_id. Returns one
-// representative (record, primary-email) pair. Returns (nil, nil) when not found.
-func (s *Store) GetContactByID(id string) (*Contact, error) {
-	query := `
-		SELECT cr.id, crs.addressbook_id, ce.email, COALESCE(cr.fn, ''),
-		       crs.href, COALESCE(crs.etag, ''), COALESCE(crs.synced_at, cr.updated_at)
-		FROM contact_records cr
-		JOIN carddav_record_state crs ON crs.record_id = cr.id
-		JOIN contact_emails ce ON ce.record_id = cr.id
-		WHERE cr.id = ? AND cr.source = 'carddav'
-		ORDER BY ce.is_primary DESC, ce.email ASC
-		LIMIT 1
-	`
-	var c Contact
-	var syncedAt sql.NullString
-	err := s.db.QueryRow(query, id).Scan(&c.ID, &c.AddressbookID, &c.Email, &c.DisplayName, &c.Href, &c.ETag, &syncedAt)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, fmt.Errorf("get contact by id: %w", err)
-	}
-	if syncedAt.Valid {
-		c.SyncedAt = parseSyncedAt(syncedAt.String)
-	}
-	return &c, nil
-}
-
 // GetContactByEmail returns the most-recently-synced CardDAV contact matching
 // the given email across all enabled sources + addressbooks. Returns (nil, nil)
 // on no match.
@@ -1482,20 +1389,6 @@ func (s *Store) GetContactByHref(addressbookID, href string) (*Contact, error) {
 func (s *Store) CountContacts() (int, error) {
 	var count int
 	err := s.db.QueryRow(`SELECT COUNT(*) FROM contact_records WHERE source = 'carddav'`).Scan(&count)
-	return count, err
-}
-
-// CountContactsForSource returns the number of CardDAV records for a source.
-func (s *Store) CountContactsForSource(sourceID string) (int, error) {
-	query := `
-		SELECT COUNT(*)
-		FROM contact_records cr
-		JOIN carddav_record_state crs ON crs.record_id = cr.id
-		JOIN contact_source_addressbooks ab ON ab.id = crs.addressbook_id
-		WHERE ab.source_id = ? AND cr.source = 'carddav'
-	`
-	var count int
-	err := s.db.QueryRow(query, sourceID).Scan(&count)
 	return count, err
 }
 

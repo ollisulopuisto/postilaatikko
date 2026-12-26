@@ -66,13 +66,6 @@ func (s *VCardScanner) IsCacheValid() bool {
 	return time.Since(s.cacheTime) < s.cacheTTL
 }
 
-// CacheSize returns the number of contacts in the cache
-func (s *VCardScanner) CacheSize() int {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-	return len(s.cache)
-}
-
 // Scan scans all known paths for vCard files and updates the cache
 // Returns the list of contacts found
 func (s *VCardScanner) Scan() ([]*Contact, error) {
@@ -250,22 +243,6 @@ func (s *VCardScanner) Search(query string, limit int) ([]*Contact, error) {
 	}
 
 	return results, nil
-}
-
-// GetCachedContacts returns all cached contacts (for merging with other sources)
-// Does not trigger a scan - returns whatever is in the cache
-func (s *VCardScanner) GetCachedContacts() []*Contact {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-
-	if s.cache == nil {
-		return nil
-	}
-
-	// Return a copy to prevent external modification
-	result := make([]*Contact, len(s.cache))
-	copy(result, s.cache)
-	return result
 }
 
 // RefreshIfNeeded checks if the cache is expired and triggers a scan if needed

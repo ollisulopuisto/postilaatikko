@@ -379,37 +379,6 @@ func (s *Store) Upsert(m *Message) error {
 	return s.db.QueryRow(`SELECT id FROM messages WHERE folder_id=? AND uid=?`, m.FolderID, m.UID).Scan(&m.ID)
 }
 
-// Update updates an existing message
-func (s *Store) Update(m *Message) error {
-	query := `
-		UPDATE messages SET
-			message_id = ?, in_reply_to = ?, references_list = ?, thread_id = ?,
-			subject = ?, from_name = ?, from_email = ?,
-			to_list = ?, cc_list = ?, bcc_list = ?, reply_to = ?, date = ?,
-			snippet = ?, is_read = ?, is_starred = ?, is_answered = ?, is_forwarded = ?,
-			is_draft = ?, is_deleted = ?, size = ?, has_attachments = ?,
-			body_text = ?, body_html = ?, read_receipt_to = ?, read_receipt_handled = ?
-		WHERE id = ?
-	`
-
-	_, err := s.db.Exec(query,
-		nullString(m.MessageID), nullString(m.InReplyTo), nullString(m.References), nullString(m.ThreadID),
-		m.Subject, m.FromName, m.FromEmail,
-		nullString(m.ToList), nullString(m.CcList), nullString(m.BccList), nullString(m.ReplyTo),
-		m.Date, nullString(m.Snippet),
-		m.IsRead, m.IsStarred, m.IsAnswered, m.IsForwarded,
-		m.IsDraft, m.IsDeleted, m.Size, m.HasAttachments,
-		nullString(m.BodyText), nullString(m.BodyHTML),
-		nullString(m.ReadReceiptTo), m.ReadReceiptHandled,
-		m.ID,
-	)
-	if err != nil {
-		return fmt.Errorf("failed to update message: %w", err)
-	}
-
-	return nil
-}
-
 // Delete deletes a message
 func (s *Store) Delete(id string) error {
 	_, err := s.db.Exec("DELETE FROM messages WHERE id = ?", id)
@@ -424,15 +393,6 @@ func (s *Store) DeleteByUID(folderID string, uid uint32) error {
 	_, err := s.db.Exec("DELETE FROM messages WHERE folder_id = ? AND uid = ?", folderID, uid)
 	if err != nil {
 		return fmt.Errorf("failed to delete message: %w", err)
-	}
-	return nil
-}
-
-// DeleteByFolder deletes all messages in a folder
-func (s *Store) DeleteByFolder(folderID string) error {
-	_, err := s.db.Exec("DELETE FROM messages WHERE folder_id = ?", folderID)
-	if err != nil {
-		return fmt.Errorf("failed to delete messages: %w", err)
 	}
 	return nil
 }

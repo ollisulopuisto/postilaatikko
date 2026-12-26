@@ -235,38 +235,6 @@ func (s *Store) DeleteOAuthMailTokens(accountID string) error {
 	return nil
 }
 
-// UpdateOAuthAccessToken updates just the access token and expiry (after refresh)
-// for the account's mail tokens. Per-extension slots have their own update path
-// in UpdateOAuthAccessTokenForClientConfig (oauth_clientconfig.go).
-func (s *Store) UpdateOAuthAccessToken(accountID, accessToken string, expiresAt time.Time) error {
-	mailOAuthMu.Lock()
-	defer mailOAuthMu.Unlock()
-	// Store new access token
-	if err := s.setOAuthAccessToken(accountID, accessToken); err != nil {
-		return fmt.Errorf("failed to store access token: %w", err)
-	}
-
-	// Update expiry in database — restrict to the mail row so we don't
-	// clobber expiries for extension slots that share account_id.
-	_, err := s.db.Exec(`
-		UPDATE oauth_tokens
-		SET expires_at = ?, updated_at = CURRENT_TIMESTAMP
-		WHERE account_id = ?
-		  AND client_config_id IN ('google-mail', 'microsoft-mail', 'custom-mail')
-	`, expiresAt, accountID)
-
-	if err != nil {
-		return fmt.Errorf("failed to update OAuth expiry: %w", err)
-	}
-
-	s.log.Debug().
-		Str("account_id", accountID).
-		Time("expires_at", expiresAt).
-		Msg("OAuth access token updated")
-
-	return nil
-}
-
 // GetOAuthProvider returns the OAuth provider for an account, or empty string
 // if not OAuth. Reads the mail row specifically — extension-slot rows carry
 // per-slot provider names (e.g. "google-calendar") that would otherwise
@@ -288,17 +256,6 @@ func (s *Store) GetOAuthProvider(accountID string) (string, error) {
 	}
 
 	return provider, nil
-}
-
-// HasOAuthTokens returns true if the account has OAuth tokens stored
-func (s *Store) HasOAuthTokens(accountID string) bool {
-	var count int
-	err := s.db.QueryRow(
-		"SELECT COUNT(*) FROM oauth_tokens WHERE account_id = ?",
-		accountID,
-	).Scan(&count)
-
-	return err == nil && count > 0
 }
 
 // setOAuthAccessToken stores the access token in keyring or encrypted DB
@@ -564,32 +521,6 @@ func (s *Store) DeleteContactSourceOAuthTokens(sourceID string) error {
 	}
 
 	s.log.Debug().Str("source_id", sourceID).Msg("Contact source OAuth tokens deleted")
-	return nil
-}
-
-// UpdateContactSourceOAuthAccessToken updates just the access token and expiry (after refresh)
-func (s *Store) UpdateContactSourceOAuthAccessToken(sourceID, accessToken string, expiresAt time.Time) error {
-	// Store new access token
-	if err := s.setContactSourceAccessToken(sourceID, accessToken); err != nil {
-		return fmt.Errorf("failed to store access token: %w", err)
-	}
-
-	// Update expiry in database
-	_, err := s.db.Exec(`
-		UPDATE contact_source_oauth
-		SET expires_at = ?, updated_at = CURRENT_TIMESTAMP
-		WHERE source_id = ?
-	`, expiresAt, sourceID)
-
-	if err != nil {
-		return fmt.Errorf("failed to update contact source OAuth expiry: %w", err)
-	}
-
-	s.log.Debug().
-		Str("source_id", sourceID).
-		Time("expires_at", expiresAt).
-		Msg("Contact source OAuth access token updated")
-
 	return nil
 }
 
