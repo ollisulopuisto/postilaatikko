@@ -157,3 +157,52 @@ func TestMarkingAFolderWhenTheMailIsElsewhere(t *testing.T) {
 		t.Error("a folder that is gone was marked")
 	}
 }
+
+// A swipe, a drag, the Delete key in an open conversation and Undo of "read"
+// name only the messages. The helper then tells which accounts they are in.
+func TestActionOnMessagesWithoutTheirAccounts(t *testing.T) {
+	trips, acted, gone := []string{}, []operations.MessageRef{}, false
+	a, _ := remoteMailbox(t, func(w http.ResponseWriter, r *http.Request) {
+		trips = append(trips, r.URL.Path)
+		switch r.URL.Path {
+		case "/v1/actions/resolve":
+			var req struct{ Target operations.Target }
+			if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Target.Kind != operations.TargetMessageIDs || !slices.Equal(req.Target.MessageIDs, []string{"m1", "m2"}) {
+				t.Errorf("asked about %+v (%v)", req, err)
+			}
+			if gone {
+				w.WriteHeader(http.StatusBadRequest)
+				_, _ = w.Write([]byte(`{"error":{"code":"invalid_request","message":"no longer available"}}`))
+				return
+			}
+			_, _ = w.Write([]byte(`{"data":{"messages":[{"accountId":"b","messageId":"m2"},{"accountId":"a","messageId":"m1"}]}}`))
+		case "/v1/actions":
+			var req v1.ActionRequest
+			if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+				t.Error(err)
+			}
+			acted = req.Target.Messages
+			_, _ = w.Write([]byte(`{"data":{"receipt":{"state":"sent","operationId":"op"},"affected":[]}}`))
+		}
+	})
+	a.mailboxService.credential = &desktopMailboxCredential{Token: "t"}
+	a.mailboxService.statusFunc = func(context.Context) MailboxServiceStatus {
+		return MailboxServiceStatus{Connected: true, WriteAuthorized: true}
+	}
+	a.runtimeEventEmitter = func(string, ...any) {}
+	want := []operations.MessageRef{{AccountID: "a", MessageID: "m1"}, {AccountID: "b", MessageID: "m2"}}
+	for name, act := range map[string]func() error{
+		"trash":  func() error { _, err := a.TrashWithUndo([]string{"m1", "m2"}); return err },
+		"move":   func() error { _, err := a.MoveToFolderWithUndo([]string{"m1", "m2"}, "news"); return err },
+		"unread": func() error { return a.MarkAsUnread([]string{"m1", "m2"}) },
+	} {
+		trips, acted, gone = trips[:0], nil, false
+		if err := act(); err != nil || !slices.Equal(acted, want) || !slices.Equal(trips, []string{"/v1/actions/resolve", "/v1/actions"}) {
+			t.Errorf("%s: error %v, acted on %v, trips %v", name, err, acted, trips)
+		}
+		trips, gone = trips[:0], true
+		if err := act(); err == nil || !slices.Equal(trips, []string{"/v1/actions/resolve"}) {
+			t.Errorf("%s of mail that is gone: error %v, trips %v", name, err, trips)
+		}
+	}
+}

@@ -800,7 +800,7 @@ func (c *mailboxServiceConnector) resolveActionTarget(ctx context.Context, targe
 		return nil, err
 	}
 	refs := target.Messages
-	if c.isRemote() && target.Kind != operations.TargetThread && target.Kind != operations.TargetFolder {
+	if c.isRemote() && (target.Kind == operations.TargetMessage || target.Kind == operations.TargetMatchedMessages) {
 		// The action route checks that these messages exist in these accounts
 		// before it changes anything, so asking first only adds a trip.
 		_, err = operations.Resolve(target, namedMessages(refs))
@@ -845,6 +845,36 @@ func (c *mailboxServiceConnector) consumeActionRefs(ids []string) {
 	}
 }
 
+// namedActionRefs tells which account each message of an action is in. Not every
+// place in the windows says it, and then whoever has the mail knows.
+func (a *App) namedActionRefs(ctx context.Context, service *mailboxServiceConnector, ids []string) ([]operations.MessageRef, error) {
+	refs, err := service.actionRefs(ids)
+	if err == nil {
+		return refs, nil
+	}
+	if service.isRemote() {
+		if _, err := service.resolveActionTarget(ctx, operations.Target{Kind: operations.TargetMessageIDs, MessageIDs: ids}); err != nil {
+			return nil, err
+		}
+		return service.actionRefs(ids)
+	}
+	messages, err := a.messageStore.GetByIDs(ids)
+	if err != nil {
+		return nil, err
+	}
+	if len(messages) != len(ids) {
+		return nil, errors.New("one or more action messages are unavailable")
+	}
+	refs = make([]operations.MessageRef, 0, len(messages))
+	for _, item := range messages {
+		if item == nil || item.ID == "" || item.AccountID == "" {
+			return nil, errors.New("action requires account-qualified message identities")
+		}
+		refs = append(refs, operations.MessageRef{AccountID: item.AccountID, MessageID: item.ID})
+	}
+	return refs, nil
+}
+
 func (a *App) mutateResolvedAction(ctx context.Context, ids []string, action v1.ActionKind, destination string) (*v1.ActionResponse, bool, error) {
 	if a.mailboxService == nil {
 		return nil, false, nil
@@ -856,25 +886,9 @@ func (a *App) mutateResolvedAction(ctx context.Context, ids []string, action v1.
 	if err != nil {
 		return nil, true, err
 	}
-	refs, err := service.actionRefs(ids)
+	refs, err := a.namedActionRefs(ctx, service, ids)
 	if err != nil {
-		if service.isRemote() {
-			return nil, true, err
-		}
-		messages, lookupErr := a.messageStore.GetByIDs(ids)
-		if lookupErr != nil {
-			return nil, true, lookupErr
-		}
-		if len(messages) != len(ids) {
-			return nil, true, errors.New("one or more action messages are unavailable")
-		}
-		refs = make([]operations.MessageRef, 0, len(messages))
-		for _, item := range messages {
-			if item == nil || item.ID == "" || item.AccountID == "" {
-				return nil, true, errors.New("action requires account-qualified message identities")
-			}
-			refs = append(refs, operations.MessageRef{AccountID: item.AccountID, MessageID: item.ID})
-		}
+		return nil, true, err
 	}
 	response, err := service.mutateAction(ctx, v1.ActionRequest{
 		Action:      action,

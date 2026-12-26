@@ -52,9 +52,14 @@ func resolveActionTarget(target operations.Target, lookup operations.MessageLook
 	if folders, ok := lookup.(operations.FolderLookup); ok && target.Kind == operations.TargetFolder {
 		return operations.ResolveFolder(target, folders)
 	}
-	ids, err := operations.Resolve(target, lookup)
-	if err != nil {
-		return nil, err
+	ids := target.MessageIDs
+	if target.Kind != operations.TargetMessageIDs {
+		var err error
+		if ids, err = operations.Resolve(target, lookup); err != nil {
+			return nil, err
+		}
+	} else if len(ids) == 0 || len(target.Messages) != 0 || target.Thread != nil || target.Folder != nil {
+		return nil, errors.New("a target by message IDs needs them and nothing else")
 	}
 	messages, err := lookup.GetByIDs(ids)
 	if err != nil || len(messages) != len(ids) {
