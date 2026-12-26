@@ -37,72 +37,12 @@ function transpile(source) {
   }).outputText
 }
 
-function createUndoHarness() {
-  const functions = [
-    extractFunction(treeSource, 'showTargetedUndoToast'),
-    extractFunction(treeSource, 'handleTargetedUndo'),
-  ].join('\n')
-  const successes = []
-  const replacements = []
-  const undoCalls = []
-  const completed = []
-  let resolveUndo
-  let deferredUndo = null
-  const toasts = {
-    success: (message, actions) => {
-      successes.push({ message, actions })
-      return `toast-${successes.length}`
-    },
-    replace: (id, patch) => {
-      replacements.push({ id, patch })
-      return true
-    },
-  }
-  const undoOperation = async operationID => {
-    undoCalls.push(operationID)
-    if (deferredUndo) await deferredUndo
-    return `description-${operationID}`
-  }
-  const factory = new Function(
-    'toasts',
-    'UndoOperation',
-    'publishUndoOperationCreated',
-    'publishUndoOperationCompleted',
-    '$_',
-    `${transpile(`const undoInFlight = new Set<string>()\n${functions}`)}\n` +
-      'return { showTargetedUndoToast, handleTargetedUndo }',
-  )
-  const handlers = factory(
-    toasts,
-    undoOperation,
-    () => {},
-    operationID => completed.push(operationID),
-    (key, options) => options?.values?.description
-      ? `${key}:${options.values.description}`
-      : key,
-  )
-
-  return {
-    ...handlers,
-    successes,
-    replacements,
-    undoCalls,
-    completed,
-    defer() {
-      deferredUndo = new Promise(resolve => { resolveUndo = resolve })
-    },
-    resolve() {
-      resolveUndo?.()
-    },
-  }
-}
-
 test('FolderTreeItem drag-drop owns one targeted MoveToFolder mutation and toast', () => {
   const drop = extractFunction(treeSource, 'handleDrop')
   assert.match(drop, /runMessageMutation\(payload\.messageIds,/)
   assert.match(drop, /await moveWithUndo\(payload\.messageIds, tree\.folder!\.id\)/)
-  assert.match(drop, /showTargetedUndoToast\([\s\S]*?result\.operationId,[\s\S]*?payload\.messageIds/)
-  assert.equal((drop.match(/showTargetedUndoToast\(/g) ?? []).length, 1)
+  assert.match(drop, /undoable\([\s\S]*?result\.operationId,[\s\S]*?payload\.messageIds/)
+  assert.equal((drop.match(/undoable\(/g) ?? []).length, 1)
   assert.doesNotMatch(treeSource, /GetUndoOperationForMessages/)
   assert.doesNotMatch(treeSource, /\bUndo\s*\(/)
   assert.doesNotMatch(treeSource, /\bMoveToFolder\s*\(/)
@@ -113,7 +53,7 @@ test('FolderTreeItem forwards the mutation token without a later lookup', async 
   const factory = new Function(
     'runMessageMutation',
     'moveWithUndo',
-    'showTargetedUndoToast',
+    'undoable',
     'onMessagesMoved',
     'toasts',
     '$_',
@@ -159,41 +99,7 @@ test('FolderTreeItem forwards the mutation token without a later lookup', async 
   assert.equal(calls.moved, 1)
   assert.equal(calls.toast.length, 1)
   assert.equal(calls.toast[0][1], 'operation-from-mutation')
-  assert.deepEqual(calls.toast[0][2], ['message-A', 'message-B'])
-})
-
-test('FolderTreeItem Undo double-click calls UndoOperation once and replaces the same toast', async () => {
-  const harness = createUndoHarness()
-  harness.defer()
-  harness.showTargetedUndoToast('Moved', 'operation-A', ['message-A'], 'move-to-folder')
-  const undoAction = harness.successes[0].actions[0]
-
-  const first = undoAction.onClick()
-  const second = undoAction.onClick()
-  await Promise.resolve(second)
-
-  assert.deepEqual(harness.undoCalls, ['operation-A'])
-  assert.equal(harness.replacements[0].id, 'toast-1')
-  assert.equal(harness.replacements[0].patch.message, 'toast.undoing')
-  assert.deepEqual(harness.replacements[0].patch.actions, [])
-
-  harness.resolve()
-  await first
-  await new Promise(resolve => setImmediate(resolve))
-  assert.deepEqual(harness.completed, ['operation-A'])
-  assert.equal(harness.replacements.at(-1).id, 'toast-1')
-  assert.deepEqual(harness.replacements.at(-1).patch.actions, [])
-})
-
-test('FolderTreeItem targeted Undo keeps independent drag-drop tokens isolated', async () => {
-  const harness = createUndoHarness()
-  await harness.handleTargetedUndo('toast-A', 'operation-A')
-  await harness.handleTargetedUndo('toast-B', 'operation-B')
-
-  assert.deepEqual(harness.undoCalls, ['operation-A', 'operation-B'])
-  assert.deepEqual(harness.completed, ['operation-A', 'operation-B'])
-  assert.equal(harness.replacements[0].id, 'toast-A')
-  assert.equal(harness.replacements[2].id, 'toast-B')
+  assert.deepEqual(calls.toast[0][2], { messageIds: ['message-A', 'message-B'], action: 'move-to-folder' })
 })
 
 test('FolderContextMenu read-state actions stay non-undoable and callbacks do not add a second toast', () => {

@@ -4,9 +4,9 @@
   import * as Dialog from '$lib/components/ui/dialog'
   import { _ } from '$lib/i18n'
   import { addToast } from '$lib/stores/toast'
-  import { publishUndoOperationCompleted } from '$lib/components/list/undoMutationEvents'
+  import { undoOperation } from '$lib/components/list/undoToast'
   // @ts-ignore - wailsjs path
-  import { GetUndoHistory, UndoOperation } from '../../../../wailsjs/go/app/App.js'
+  import { GetUndoHistory } from '../../../../wailsjs/go/app/App.js'
   // @ts-ignore - wailsjs runtime
   import { EventsOn } from '../../../../wailsjs/runtime/runtime'
 
@@ -66,8 +66,7 @@
     if (busyIds.includes(entry.operationId)) return
     busyIds = [...busyIds, entry.operationId]
     try {
-      const description = await UndoOperation(entry.operationId)
-      publishUndoOperationCompleted(entry.operationId)
+      const description = await undoOperation(entry.operationId)
       addToast({ type: 'success', message: $_('toast.undone', { values: { description } }) })
       entries = entries.filter(item => item.operationId !== entry.operationId)
     } catch (err) {

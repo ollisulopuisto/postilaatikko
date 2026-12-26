@@ -9,7 +9,7 @@
   // @ts-ignore - wailsjs path
   import { message, operations } from '../../../../wailsjs/go/models'
   // @ts-ignore - wailsjs path
-  import { OpenReaderWindow, MarkAsRead, MarkAsUnread, GetMessage, ResolveMailActionTarget, UndoOperation } from '../../../../wailsjs/go/app/App'
+  import { OpenReaderWindow, MarkAsRead, MarkAsUnread, GetMessage, ResolveMailActionTarget } from '../../../../wailsjs/go/app/App'
   import LaterQueueButton from '$lib/components/common/LaterQueueButton.svelte'
   import MessageContextMenu from '$lib/components/common/MessageContextMenu.svelte'
   import Avatar from '$lib/components/kit/Avatar.svelte'
@@ -21,7 +21,8 @@
   import { daysWaited } from '$lib/composer/replyReminder'
   import { contactPhotos } from '$lib/stores/contactPhotos.svelte'
   import { domainFromEmail, senderLogos } from '$lib/stores/senderLogos.svelte'
-  import { publishUndoOperationCompleted, publishUndoOperationCreated, rememberUnreadForUndo } from './undoMutationEvents'
+  import { rememberUnreadForUndo } from './undoMutationEvents'
+  import { undoable } from './undoToast'
   import { archiveAndMarkReadWithUndo } from '$lib/actions/actingFolder'
   import { withShortcut } from '$lib/keyboard/format'
   import { shownSender } from '$lib/utils/senderName'
@@ -116,7 +117,6 @@
 
   // Forward keyboard access (Alt+M / Alt+C) to this row's context-menu folder picker
   let contextMenuRef: MessageContextMenu | null = null
-  const undoInFlight = new Set<string>()
   let moveMutationInFlight = $state(false)
 
   export function isFolderPickerOpen(): boolean {
@@ -279,10 +279,8 @@
           const operationID = result.operationId
           // The older two-step way undoes only the move.
           if (!result.atomic) rememberUnreadForUndo(operationID, unreadIds)
-          publishUndoOperationCreated(operationID, messageIds, 'archive')
           if (result.readFailed) toasts.error($_('toast.failedToUpdateReadStatus'))
-          let toastId = ''
-          toastId = toasts.success($_('toast.archived'), operationID ? [{ label: $_('common.undo'), onClick: () => handleUndo(toastId, operationID) }] : [])
+          undoable($_('toast.archived'), operationID, { messageIds, action: 'archive', after: () => onActionComplete?.() })
           onActionComplete?.(true, [conversation.threadId])
         } finally {
           moveMutationInFlight = false
@@ -323,23 +321,6 @@
     // Trash opens a confirmation dialog; its parent starts any removal.
     if (folderType !== 'trash') messageAnimations.startRemoval(ownMessageIds, 'trash')
     onDelete?.(ownMessageIds)
-  }
-
-  async function handleUndo(toastId: string, operationID: string) {
-    if (undoInFlight.has(operationID)) return
-    undoInFlight.add(operationID)
-    toasts.replace(toastId, { actions: [], duration: 20_000 })
-    try {
-      const description = await UndoOperation(operationID)
-      publishUndoOperationCompleted(operationID)
-      toasts.replace(toastId, { message: $_('toast.undone', { values: { description } }), type: 'success', actions: [], duration: 4000 })
-      onActionComplete?.()
-    } catch (err) {
-      console.error('Undo failed:', err)
-      toasts.replace(toastId, { message: $_('toast.undoFailed'), type: 'error', actions: [], duration: 6000 })
-    } finally {
-      undoInFlight.delete(operationID)
-    }
   }
 
   function handleCheckboxClick(e: MouseEvent) {

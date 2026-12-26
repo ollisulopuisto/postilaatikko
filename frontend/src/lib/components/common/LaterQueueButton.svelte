@@ -2,7 +2,8 @@
   import { onMount } from 'svelte'
   import Icon from '@iconify/svelte'
   import { _ } from '$lib/i18n'
-  import { laterQueue, undoLaterChange } from '$lib/stores/later.svelte'
+  import { laterQueue } from '$lib/stores/later.svelte'
+  import { undoable } from '$lib/components/list/undoToast'
   import { toasts } from '$lib/stores/toast'
   import { withShortcut, ariaKeyshortcuts } from '$lib/keyboard/format'
   import ShortcutHint from '$lib/components/shortcuts/ShortcutHint.svelte'
@@ -22,10 +23,7 @@
     const target = !inQueue
     try {
       const result = await laterQueue.setWithUndo(accountId, conversationId, target)
-      if (result?.changed) toasts.success($_(`readLater.${target ? 'added' : 'removed'}`), result.operationId ? [{
-        label: $_('common.undo'),
-        onClick: () => { void undoLaterChange(result).then(() => onComplete?.()).catch(() => toasts.error($_('toast.undoFailed'))) },
-      }] : undefined)
+      if (result?.changed) undoable($_(`readLater.${target ? 'added' : 'removed'}`), result.operationId, { after: onComplete })
       onComplete?.()
     } catch (err) { toasts.error(`${$_(`readLater.failed`)}: ${String(err)}`) }
   }

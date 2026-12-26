@@ -2,8 +2,9 @@
   import Icon from '@iconify/svelte'
   import { _ } from '$lib/i18n'
   import { accountStore } from '$lib/stores/accounts.svelte'
-  import { laterQueue as replyLaterQueue, type LaterRef as ReplyLaterRef, undoLaterChange } from '$lib/stores/later.svelte'
+  import { laterQueue as replyLaterQueue, type LaterRef as ReplyLaterRef } from '$lib/stores/later.svelte'
   import { toasts } from '$lib/stores/toast'
+  import { undoable } from './undoToast'
 
   let { entry }: { entry: ReplyLaterRef } = $props()
   const accountLabel = $derived.by(() => {
@@ -16,10 +17,7 @@
     try {
       const result = await replyLaterQueue.set(entry.accountId, entry.conversationId, false)
       if (!result?.changed) return
-      toasts.success($_('replyLater.removed'), [{
-        label: $_('common.undo'),
-        onClick: () => { void undoLaterChange(result).catch(() => toasts.error($_('toast.undoFailed'))) },
-      }])
+      undoable($_('replyLater.removed'), result.operationId)
     } catch (err) {
       toasts.error(`${$_('replyLater.failed')}: ${String(err)}`)
     }

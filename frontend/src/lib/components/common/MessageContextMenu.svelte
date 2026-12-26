@@ -3,7 +3,7 @@
   import { openComposers, registerMenuAction } from '$lib/nativeMenu'
   import Icon from '@iconify/svelte'
   import { laterQueue as replyLaterQueue } from '$lib/stores/later.svelte'
-  import { laterQueue as readLaterQueue, undoLaterChange } from '$lib/stores/later.svelte'
+  import { laterQueue as readLaterQueue } from '$lib/stores/later.svelte'
   import { ContextMenu as ContextMenuPrimitive } from 'bits-ui'
   import {
     ContextMenuContent,
@@ -23,7 +23,6 @@
     DeletePermanently,
     CopyToFolder,
     ResolveMailActionTarget,
-    UndoOperation,
     UnsnoozeConversationWithUndo,
   } from '../../../../wailsjs/go/app/App'
   import { archiveWithUndo, moveWithUndo } from '$lib/actions/actingFolder'
@@ -40,7 +39,7 @@
   import { runMessageMutation } from '$lib/components/list/mutationInFlight'
   import { messageAnimations, type MessageAnimationKind } from '$lib/stores/messageAnimations.svelte'
   import ShortcutHint from '$lib/components/shortcuts/ShortcutHint.svelte'
-  import { publishUndoOperationCompleted, publishUndoOperationCreated } from '$lib/components/list/undoMutationEvents'
+  import { undoable } from '$lib/components/list/undoToast'
 
   interface Props {
     nativeActive?: boolean
@@ -133,7 +132,6 @@
   const isSingleMessage = $derived(messageIds.length === 1)
   const replyTargetMessageId = $derived(replyMessageId || (isSingleMessage ? messageIds[0] : ''))
   const canReply = $derived(Boolean(replyTargetMessageId && onReply))
-  const undoInFlight = new Set<string>()
 
   async function resolveActionMessages(): Promise<string[]> {
     if (!messageIds.length) return []
@@ -171,42 +169,6 @@
     onOpenChange?.(open)
   }
 
-  function showTargetedUndoToast(message: string, operationID: string, action: string, undoable = true) {
-    const canUndo = undoable && typeof operationID === 'string' && operationID.length > 0
-    if (canUndo) publishUndoOperationCreated(operationID, messageIds, action)
-    let toastId = ''
-    const actions = canUndo
-      ? [{ label: $_('common.undo'), onClick: () => { void handleTargetedUndo(toastId, operationID) } }]
-      : []
-    toastId = toasts.success(message, actions)
-  }
-
-  async function handleTargetedUndo(toastId: string, operationID: string) {
-    if (!operationID || undoInFlight.has(operationID)) return
-    undoInFlight.add(operationID)
-    toasts.replace(toastId, { message: $_('toast.undoing'), actions: [], duration: 20_000 })
-    try {
-      const description = await UndoOperation(operationID)
-      publishUndoOperationCompleted(operationID)
-      toasts.replace(toastId, {
-        message: $_('toast.undone', { values: { description } }),
-        type: 'success',
-        actions: [],
-        duration: 4000,
-      })
-    } catch (err) {
-      console.error('Undo failed:', err)
-      toasts.replace(toastId, {
-        message: $_('toast.undoFailed'),
-        type: 'error',
-        actions: [],
-        duration: 6000,
-      })
-    } finally {
-      undoInFlight.delete(operationID)
-    }
-  }
-
   async function toggleLater(kind: 'readLater' | 'replyLater') {
     const targets = queueTargets.map(ref => ({ ...ref }))
     if (!laterActionsEnabled || laterBusy || targets.length === 0) return
@@ -218,9 +180,7 @@
       for (const ref of targets) {
         try {
           const result = await readLaterQueue.setWithUndo(ref.accountId, ref.conversationId, inQueue)
-          if (result?.changed) toasts.success($_(`${kind}.${inQueue ? 'added' : 'removed'}`), result.operationId ? [{
-            label: $_('common.undo'), onClick: () => { void undoLaterChange(result).then(() => onActionComplete?.(false)).catch(() => toasts.error($_('toast.undoFailed'))) },
-          }] : undefined)
+          if (result?.changed) undoable($_(`${kind}.${inQueue ? 'added' : 'removed'}`), result.operationId, { after: () => onActionComplete?.(false) })
         } catch { failures += 1 }
       }
       onActionComplete?.(false)
@@ -232,12 +192,7 @@
     if (!conversationId) return
     try {
       const result = await UnsnoozeConversationWithUndo(accountId, conversationId)
-      if (result.changed) {
-        toasts.success($_('snooze.restored'), result.operationId ? [{
-          label: $_('common.undo'),
-          onClick: () => { void UndoOperation(result.operationId).catch(() => toasts.error($_('toast.undoFailed'))) },
-        }] : undefined)
-      }
+      if (result.changed) undoable($_('snooze.restored'), result.operationId)
       onActionComplete?.(true, undefined, messageIds)
     } catch (err) { toasts.error(`${$_('snooze.failed')}: ${String(err)}`) }
   }
@@ -282,7 +237,7 @@
       await runRemoval(targetIds, 'move', async () => {
         const result = await MoveToInboxWithUndo(targetIds)
         if (result.coalesced) return
-        showTargetedUndoToast($_('toast.movedTo', { values: { folder: $_('sidebar.inbox') } }), result.operationId, 'move-to-inbox')
+        undoable($_('toast.movedTo', { values: { folder: $_('sidebar.inbox') } }), result.operationId, { messageIds, action: 'move-to-inbox' })
         onActionComplete?.(true, undefined, messageIds)
       })
     } catch (err) {
@@ -297,7 +252,7 @@
       await runRemoval(targetIds, 'archive', async () => {
         const result = await archiveWithUndo(targetIds)
         if (result.coalesced) return
-        showTargetedUndoToast($_('toast.archived'), result.operationId, 'archive')
+        undoable($_('toast.archived'), result.operationId, { messageIds, action: 'archive' })
         onActionComplete?.(true, undefined, messageIds)
       })
     } catch (err) {
@@ -318,12 +273,12 @@
         try {
           await MarkAsRead(targetIds)
         } catch (err) {
-          showTargetedUndoToast($_('toast.archived'), result.operationId, 'archive')
+          undoable($_('toast.archived'), result.operationId, { messageIds, action: 'archive' })
           onActionComplete?.(true, undefined, messageIds)
           throw err
         }
 
-        showTargetedUndoToast($_('toast.archived'), result.operationId, 'archive')
+        undoable($_('toast.archived'), result.operationId, { messageIds, action: 'archive' })
         onActionComplete?.(true, undefined, messageIds)
       })
     } catch (err) {
@@ -342,7 +297,7 @@
           const result = await TrashWithUndo(targetIds)
           if (result.coalesced) return
           const toastMsg = result.movedToTrash ? $_('toast.movedToTrash') : $_('toast.deletedFromFolder')
-          showTargetedUndoToast(toastMsg, result.operationId, 'trash', result.movedToTrash)
+          undoable(toastMsg, result.movedToTrash ? result.operationId : '', { messageIds, action: 'trash' })
           onActionComplete?.(true, undefined, messageIds)
         })
       } catch (err) {
@@ -376,7 +331,7 @@
           // If we're in spam folder, mark as NOT spam
           const result = await MarkAsNotSpamWithUndo(targetIds)
           if (result.coalesced) return
-          showTargetedUndoToast($_('toast.markedAsNotSpam'), result.operationId, 'mark-as-not-spam')
+          undoable($_('toast.markedAsNotSpam'), result.operationId, { messageIds, action: 'mark-as-not-spam' })
           onActionComplete?.(true, undefined, messageIds)
           return
         }
@@ -384,7 +339,7 @@
         const result = await MarkAsSpamWithUndo(targetIds)
         if (result.coalesced) return
         const toastMsg = result.movedToSpam ? $_('toast.markedAsSpam') : $_('toast.deletedFromFolder')
-        showTargetedUndoToast(toastMsg, result.operationId, 'mark-as-spam', result.movedToSpam)
+        undoable(toastMsg, result.movedToSpam ? result.operationId : '', { messageIds, action: 'mark-as-spam' })
         onActionComplete?.(true, undefined, messageIds)
       })
     } catch (err) {
@@ -482,7 +437,7 @@
       await runRemoval(targetIds, 'move', async () => {
         const result = await moveWithUndo(targetIds, destFolderId)
         if (result.coalesced) return
-        showTargetedUndoToast($_('toast.movedTo', { values: { folder: folderName } }), result.operationId, 'move-to-folder')
+        undoable($_('toast.movedTo', { values: { folder: folderName } }), result.operationId, { messageIds, action: 'move-to-folder' })
         onActionComplete?.(true, undefined, messageIds)
       })
     } catch (err) {

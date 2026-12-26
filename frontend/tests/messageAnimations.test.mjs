@@ -159,7 +159,7 @@ test('archive-and-read animates and mutates only resolved matched targets', asyn
     MarkAsRead: async ids => { calls.push(['read', ids]) },
     publishUndoOperationCreated: () => {},
     rememberUnreadForUndo: () => {},
-    showArchiveUndoToast: () => {},
+    archives: { add: () => {} },
     onActionComplete: () => {},
     toasts: { error: message => assert.fail(message) },
     $_: key => key,

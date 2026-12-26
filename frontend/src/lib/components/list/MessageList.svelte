@@ -44,7 +44,7 @@
   import { cn } from '$lib/utils'
   import { Button } from '$lib/components/ui/button'
   // @ts-ignore - wailsjs bindings
-  import { GetMessage, GetPersonThreads, RefreshViewHeaders, MoveToInboxWithUndo, GetConversations, GetConversationCount, SyncFolder, ForceSyncFolder, CancelFolderSync, SetMessageListSortOrder, GetUnifiedFolderConversations, GetUnifiedFolderCount, SearchConversations, SearchUnifiedFolder, GetSearchCount, GetSearchCountUnifiedFolder, SyncUnifiedFolder, SyncVirtualFolder, EmptyUnifiedTrash, TrashWithUndo, DeletePermanently, EmptyTrash, UndoOperation, GetVirtualFolderCachedView } from '../../../../wailsjs/go/app/App'
+  import { GetMessage, GetPersonThreads, RefreshViewHeaders, MoveToInboxWithUndo, GetConversations, GetConversationCount, SyncFolder, ForceSyncFolder, CancelFolderSync, SetMessageListSortOrder, GetUnifiedFolderConversations, GetUnifiedFolderCount, SearchConversations, SearchUnifiedFolder, GetSearchCount, GetSearchCountUnifiedFolder, SyncUnifiedFolder, SyncVirtualFolder, EmptyUnifiedTrash, TrashWithUndo, DeletePermanently, EmptyTrash, GetVirtualFolderCachedView } from '../../../../wailsjs/go/app/App'
   import { toasts } from '$lib/stores/toast'
   import { snoozeDialog } from '$lib/stores/snoozeDialog.svelte'
   import { withShortcut, ariaKeyshortcuts } from '$lib/keyboard/format'
@@ -62,7 +62,7 @@
   import { selectionActions } from './selectionActions'
   import { virtualFoldersStore } from '$lib/stores/virtualFolders.svelte'
   import { laterQueue as replyLaterQueue } from '$lib/stores/later.svelte'
-  import { laterQueue as readLaterQueue, undoLaterChange } from '$lib/stores/later.svelte'
+  import { laterQueue as readLaterQueue } from '$lib/stores/later.svelte'
   import { getLayoutMode, hideViewer } from '$lib/stores/layout.svelte'
   import { isDialogGuardActive, onDialogGuardChange } from '$lib/stores/dialogGuard'
   import { captureAutoSelectNext, findAutoSelectNext, openConversationAffected, threadIdsForMessageIds } from './autoSelectNext'
@@ -70,7 +70,8 @@
   import { serverSearchResultIdentity } from './serverSearchResults'
   import { LocalSearch, type SearchPage } from './localSearch.svelte'
   import { ServerSearch } from './serverSearch.svelte'
-  import { publishUndoOperationCompleted, publishUndoOperationCreated, UNDO_OPERATION_COMPLETED_EVENT, UNDO_OPERATION_CREATED_EVENT, type UndoOperationCreatedDetail } from './undoMutationEvents'
+  import { undoable } from './undoToast'
+  import { UNDO_OPERATION_COMPLETED_EVENT, UNDO_OPERATION_CREATED_EVENT, type UndoOperationCreatedDetail } from './undoMutationEvents'
   import { runMessageMutation } from './mutationInFlight'
   import { openCommandPalette } from '$lib/stores/commandPalette.svelte'
   import { messageAnimations, MESSAGE_EXIT_ANIM_DURATION_MS, type RemovalPhase } from '$lib/stores/messageAnimations.svelte'
@@ -396,7 +397,6 @@
   const server = new ServerSearch(rows => folderRows.withoutRemoved(rows), row => focusConversation(row))
   const found = $derived(searchSource === 'server' ? server : local)
   let pendingServerActionSelection = $state<ReturnType<typeof captureAutoSelectNext> | null>(null)
-  const undoInFlight = new Set<string>()
 
   const searchIndex = new SearchIndexStatus(() => isVirtualFolderView ? null : folderId)
   let searchInputRef = $state<HTMLInputElement | null>(null)
@@ -478,11 +478,7 @@
         }
         const confirmed = (data.groups || []).filter(group => group.state === 'confirmed').length
         const uncertain = (data.groups || []).filter(group => group.state !== 'confirmed').length
-        let toastId = ''
-        toastId = toasts.warning(
-          $_('toast.partialActionOutcome', { values: { confirmed, uncertain } }),
-          data.undoAvailable ? [{ label: $_('common.undo'), onClick: () => handleUndo(toastId, data.operationId!) }] : []
-        )
+        undoable($_('toast.partialActionOutcome', { values: { confirmed, uncertain } }), data.undoAvailable ? data.operationId : '', { type: 'warning' })
       }
       if (data.state !== 'sent' && data.state !== 'undone' && data.state !== 'outcome_unknown') return
       for (const removal of folderRows.removalsOf((data.affected || []).flatMap(ref => ref.messageId ? [ref.messageId] : []))) {
@@ -2183,10 +2179,7 @@
         try {
           const result = await MoveToInboxWithUndo(messageIds)
           if (result.coalesced) return
-          const operationID = result.operationId
-          publishUndoOperationCreated(operationID, messageIds, 'move-to-inbox')
-          let toastId = ''
-          toastId = toasts.success($_('toast.movedTo', { values: { folder: $_('sidebar.inbox') } }), operationID ? [{ label: $_('common.undo'), onClick: () => handleUndo(toastId, operationID) }] : [])
+          undoable($_('toast.movedTo', { values: { folder: $_('sidebar.inbox') } }), result.operationId, { messageIds, action: 'move-to-inbox' })
           const affected = threadIdsForMessageIds(activeList, messageIds)
           clearChecked()
           handleActionComplete(true, affected)
@@ -2217,24 +2210,6 @@
 
   function undoRemovals(operationID: string) {
     folderRows.removals.filter(item => item.operation === operationID).forEach(cancelRemoval)
-  }
-
-  async function handleUndo(toastId: string, operationID: string) {
-    releaseFrozenOrder()
-    if (undoInFlight.has(operationID)) return
-    undoInFlight.add(operationID)
-    if (toastId) toasts.replace(toastId, { actions: [], duration: 20_000 })
-    try {
-      const description = await UndoOperation(operationID)
-      publishUndoOperationCompleted(operationID)
-      const message = $_('toast.undone', { values: { description } })
-      toasts.replace(toastId, { message, type: 'success', actions: [], duration: 4000 })
-    } catch (err) {
-      console.error('Undo failed:', err)
-      toasts.replace(toastId, { message: $_('toast.undoFailed'), type: 'error', actions: [], duration: 6000 })
-    } finally {
-      undoInFlight.delete(operationID)
-    }
   }
 
   async function handleConfirmPermanentDelete() {
@@ -2288,11 +2263,7 @@
         const result = await TrashWithUndo(messageIds)
         if (result.coalesced) return
         const toastMsg = result.movedToTrash ? $_('toast.movedToTrash') : $_('toast.deletedFromFolder')
-        const operationID = result.operationId
-        publishUndoOperationCreated(operationID, messageIds, 'trash')
-        let toastId = ''
-        const actions = operationID ? [{ label: $_('common.undo'), onClick: () => handleUndo(toastId, operationID) }] : []
-        toastId = toasts.success(toastMsg, actions)
+        undoable(toastMsg, result.operationId, { messageIds, action: 'trash' })
         handleActionComplete(true, threadIdsForMessageIds(activeList, messageIds))
         clearChecked()
       } finally {
@@ -2340,11 +2311,7 @@
           const result = await readLaterQueue.setWithUndo(ref.accountId, ref.conversationId, inQueue)
           if (!result?.changed) continue
           changed += 1
-          const operationId = result.operationId
-          toasts.success($_(inQueue ? `${kind}.added` : `${kind}.removed`), operationId ? [{
-            label: $_('common.undo'),
-            onClick: () => { void undoLaterChange(result).then(() => handleActionComplete(false)).catch(() => toasts.error($_('toast.undoFailed'))) },
-          }] : undefined)
+          undoable($_(inQueue ? `${kind}.added` : `${kind}.removed`), result.operationId, { after: () => handleActionComplete(false) })
         } catch (err) {
           failed += 1
           console.error(`Failed to update ${kind} queue for selected conversation:`, err)
