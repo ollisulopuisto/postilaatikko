@@ -2,25 +2,19 @@
 // Wall-clock ratios on shared runners are not a reproducible regression guard.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
-import { runInNewContext } from 'node:vm'
-import ts from 'typescript'
+import { loadModule } from './support/loadModule.mjs'
 
 // Reference: current pre-optimisation logic (parses per comparison).
 function sortSearchRowsDate(rows, direction) {
   return [...rows].sort((a, b) => direction * (new Date(a.latestDate).getTime() - new Date(b.latestDate).getTime()))
 }
 
-// Exercise the production handler, not a separately maintained copy.
-const component = readFileSync(new URL('../src/lib/components/list/MessageList.svelte', import.meta.url), 'utf8')
-const start = component.indexOf('  function sortSearchRows(')
-const end = component.indexOf('  export function startAllMailSearch(', start)
-assert.ok(start >= 0 && end > start, 'production sort handler boundaries must exist')
-const production = ts.transpileModule(component.slice(start, end), { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText
+// The module the list uses, not a separately maintained copy.
+const list = await loadModule('components/list/searchRows.ts')
 function productionSort(rows, direction, DateClass = Date) {
-  const context = { searchSort: direction === 1 ? 'oldest' : 'newest', Date: DateClass, rows }
-  runInNewContext(production + '\nresult = sortSearchRows(rows)', context)
-  return Array.from(context.result)
+  const real = globalThis.Date
+  globalThis.Date = DateClass
+  try { return list.sortSearchRows(rows, direction === 1 ? 'oldest' : 'newest') } finally { globalThis.Date = real }
 }
 const sortSearchRows = productionSort
 
@@ -118,7 +112,7 @@ for (const order of ['sorted', 'reversed', 'shuffled']) {
     let parses = 0, reads = 0
     class CountingDate extends Date {
       constructor(...args) { super(...args); parses++ }
-      static parse(value) { parses++; return Date.parse(value) }
+      static parse(value) { parses++; return super.parse(value) }
     }
     const rows = isoRows(base, 500, 60000)
     if (order === 'reversed') rows.reverse()
@@ -141,3 +135,14 @@ for (const order of ['sorted', 'reversed', 'shuffled']) {
     assert.equal(rows.length, 500)
   })
 }
+
+test('a message found on the server is a row of its own mailbox, without a conversation yet', () => {
+  const found = { accountId: 'A', folderId: 'inbox', uid: 42, messageId: '', subject: 'Hei', snippet: 'secret', isLocal: false, isRead: false, fromName: 'Matti', fromEmail: 'matti@example.test', date: '2026-11-18T12:00:00Z' }
+  const row = list.serverResultRow(found)
+  assert.equal(row.threadId, 'server-A:inbox:uid:42')
+  assert.notEqual(list.serverResultRow({ ...found, accountId: 'B' }).threadId, row.threadId)
+  assert.deepEqual([row._canonicalConversationId, row._queueCanonical, row._isLocal, row._uid], ['', false, false, 42])
+  assert.deepEqual([row.messageIds, row.snippet, row.unreadCount], [[], '', 1])
+  const local = list.serverResultRow({ ...found, isLocal: true, isRead: true, messageId: 'm1' })
+  assert.deepEqual([local.messageIds, local.snippet, local.unreadCount], [['m1'], 'secret', 0])
+})

@@ -1,77 +1,74 @@
 <script lang="ts" module>
-  // Session-only memory of how far the user paginated ("Load more"), where
-  // they scrolled, and which thread was selected (the keyboard-nav anchor),
-  // per folder view. Module scope so it survives folder switches and
-  // component remounts for the life of the app session; gone on quit.
-  // Keyed "accountId:folderId" ("unified:inbox" for the unified view).
-  const sessionListState = new Map<
-    string,
-    { loadedCount: number; scrollTop: number; selectedThreadId: string | null; focusedRowIdentity: string | null; conversations: unknown[]; totalCount: number; filter: string }
-  >()
-  const MAX_CACHED_FOLDER_LISTS = 8
-  const MAX_CACHED_FOLDER_ROWS = 50
   const partialActionNotices = new Set<string>()
 </script>
 
 <script lang="ts">
-  import { getThreadSnapshot, loadThread } from '../viewer/threadSnapshotCache'
-  import { warmReplyPlans } from '../viewer/replyPlans'
-  import { isTransientLoadError, MAX_TRANSIENT_LOAD_RETRIES, TRANSIENT_LOAD_RETRY_DELAY_MS, loadFailureKind, autoRetryDelaySeconds, type LoadFailureKind } from '$lib/list/loadFailure'
+  import { isTransientLoadError, MAX_TRANSIENT_LOAD_RETRIES, TRANSIENT_LOAD_RETRY_DELAY_MS, loadFailureKind, withLoadTimeout, type LoadFailureKind } from '$lib/list/loadFailure'
   import { ARCHIVE_DISPLAY_EVENT, type ArchiveDisplayDetail } from './mutationInFlight'
   import { refreshVirtualView, isExpectedSearchCancellation } from './virtualFolderRefresh'
   import ListLoadError from './ListLoadError.svelte'
-  import { freezeOrder, updateFrozenOrder, frozenRows, appendFrozenRows, dropFrozenRows, restoreFrozenRows, type FrozenOrder, type FrozenRules } from './frozenOrder'
+  import { ProviderSearch } from './providerSearch.svelte'
+  import { AutoRetry } from './autoRetry.svelte'
+  import { FolderRows, type LoadMode, type Removal } from './folderRows.svelte'
   import { focusedRowKey, findFocusedRow } from './focusedRow'
   import { selectionAfterFolderSwitch, selectionSurvivesRefresh } from './selectionReconcile'
-  import { mailRowKey, captureScrollAnchor, anchoredScrollTop, newRowsBeforeAnchor, extendAnchorWindow } from './scrollAnchor'
+  import { captureScrollAnchor, anchoredScrollTop, extendAnchorWindow } from './scrollAnchor'
   import { folderDependencies } from '$lib/sidebar/folderVisibility'
-  import { dayGroupFor } from '$lib/components/list/dayGroup'
-  import { app as searchModels, mailservice } from '../../../../wailsjs/go/models'
+  import { recallFolder, rememberFolder } from './folderMemory'
+  import { BackendEvents } from './backendEvents'
+  import { SearchIndexStatus } from './searchIndexStatus.svelte'
+  import { ViewCounts } from './viewCounts.svelte'
+  import { RowPrefetch } from './rowPrefetch'
+  import { ensureSenderPictures, ownAddresses } from './senderPictures'
+  import { InboxGrouping } from './inboxGrouping.svelte'
+  import { groupInboxRows, groupUnreadLabel, type InboxDisplayGroup } from './inboxGroups'
+  import { app as searchModels } from '../../../../wailsjs/go/models'
 
   import { onMount, onDestroy, tick, untrack } from 'svelte'
   import { replyReminders } from '$lib/stores/replyReminders.svelte'
   import OnlineViewCount from './OnlineViewCount.svelte'
   import Icon from '@iconify/svelte'
   import ConversationRow from './ConversationRow.svelte'
+  import ListViewBar from './ListViewBar.svelte'
+  import PersonHeader from './PersonHeader.svelte'
+  import SearchScopeMenu from './SearchScopeMenu.svelte'
+  import OpenRowMarker from './OpenRowMarker.svelte'
   import SelectionObject from './SelectionObject.svelte'
   import ReplyLaterUnavailable from './ReplyLaterUnavailable.svelte'
   import ActionBar from '../kit/ActionBar.svelte'
   import SearchOperators from '../common/SearchOperators.svelte'
-  import { ContextMenu, DropdownMenu } from 'bits-ui'
+  import { ContextMenu } from 'bits-ui'
   import TriageScopeMenu from './TriageScopeMenu.svelte'
-  import { domainHas } from './domainHas'
   import { isTriageScopeId, type TriageScope } from '$lib/list/triageScope'
-  import { nextGroupingMode } from '$lib/list/grouping'
   import { cn } from '$lib/utils'
   import { Button } from '$lib/components/ui/button'
   // @ts-ignore - wailsjs bindings
-  import { GetMessage, GetPersonThreads, RefreshViewHeaders, SearchMail, CancelMailSearch, MoveToInboxWithUndo, GetConversations, GetConversationCount, SyncFolder, ForceSyncFolder, CancelFolderSync, SetMessageListSortOrder, GetUnifiedFolderConversations, GetUnifiedFolderCount, SearchConversations, SearchUnifiedFolder, GetSearchCount, GetSearchCountUnifiedFolder, SyncUnifiedFolder, SyncVirtualFolder, EmptyUnifiedTrash, GetFTSIndexStatus, IsFTSIndexing, TrashWithUndo, DeletePermanently, EmptyTrash, UndoOperation, IMAPSearchFolder, IMAPSearchUnifiedInbox, FetchServerMessage, GetVirtualFolderConversations, GetVirtualFolderCount, GetVirtualFolderCachedView, PrefetchMessageBodies, GetConversation, GetReplyContent } from '../../../../wailsjs/go/app/App'
+  import { GetMessage, GetPersonThreads, RefreshViewHeaders, MoveToInboxWithUndo, GetConversations, GetConversationCount, SyncFolder, ForceSyncFolder, CancelFolderSync, SetMessageListSortOrder, GetUnifiedFolderConversations, GetUnifiedFolderCount, SearchConversations, SearchUnifiedFolder, GetSearchCount, GetSearchCountUnifiedFolder, SyncUnifiedFolder, SyncVirtualFolder, EmptyUnifiedTrash, TrashWithUndo, DeletePermanently, EmptyTrash, UndoOperation, GetVirtualFolderCachedView } from '../../../../wailsjs/go/app/App'
   import { toasts } from '$lib/stores/toast'
   import { snoozeDialog } from '$lib/stores/snoozeDialog.svelte'
-  import { withShortcut, ariaKeyshortcuts, formatShortcut } from '$lib/keyboard/format'
+  import { withShortcut, ariaKeyshortcuts } from '$lib/keyboard/format'
   import { nextTriageView, type TriageView } from '$lib/list/triageCycle'
   import { _ } from '$lib/i18n'
   import { ConfirmDialog } from '$lib/components/ui/confirm-dialog'
   // @ts-ignore - wailsjs path
   import { folder, message } from '../../../../wailsjs/go/models'
-  // @ts-ignore - wailsjs runtime
-  import { EventsOn, EventsOff } from '../../../../wailsjs/runtime/runtime'
-  import { getLanguage, getMessageListDensity, getMessageListSortOrder, setMessageListSortOrder, getShowMessageListProfilePics } from '$lib/stores/settings.svelte'
-  import { getInboxDisplayMode, setInboxDisplayMode as setInboxDisplayPreference, initializeInboxDisplayPreferences, getInboxCardGrouping, getInboxCardVisibleCount, isInboxCardAccountVisible, type InboxDisplayMode } from '$lib/stores/inboxDisplay.svelte'
-  import { contactPhotos } from '$lib/stores/contactPhotos.svelte'
-  import { domainFromEmail, senderLogos } from '$lib/stores/senderLogos.svelte'
+  import { getLanguage, getMessageListDensity, getMessageListSortOrder, setMessageListSortOrder } from '$lib/stores/settings.svelte'
   import { accountStore } from '$lib/stores/accounts.svelte'
-  import Avatar from '$lib/components/kit/Avatar.svelte'
   import PersonAttachments from './PersonAttachments.svelte'
   import { personRows, type Person } from './personRows'
+  import { viewDependsOnLater, viewHoldsFolder, type FolderRef, type OpenView } from './viewScope'
+  import { conversationsKnown, distinctConversations, distinctMailIds, distinctMailRefs, mailIds, mailRefs, unreadAmong } from './rowMails'
+  import { selectionActions } from './selectionActions'
   import { virtualFoldersStore } from '$lib/stores/virtualFolders.svelte'
   import { laterQueue as replyLaterQueue } from '$lib/stores/later.svelte'
   import { laterQueue as readLaterQueue, undoLaterChange } from '$lib/stores/later.svelte'
   import { getLayoutMode, hideViewer } from '$lib/stores/layout.svelte'
   import { isDialogGuardActive, onDialogGuardChange } from '$lib/stores/dialogGuard'
-  import { captureAutoSelectNext, findAutoSelectNext, flattenVisibleInboxGroups, openConversationAffected, threadIdsForMessageIds } from './autoSelectNext'
+  import { captureAutoSelectNext, findAutoSelectNext, openConversationAffected, threadIdsForMessageIds } from './autoSelectNext'
   import { applyReadDelta } from './readCounts'
-  import { removeServerSearchResults, restoreSearchResults, serverSearchResultIdentity, ServerSearchRequestState, updateServerSearchCounts } from './serverSearchResults'
+  import { serverSearchResultIdentity } from './serverSearchResults'
+  import { LocalSearch, type SearchPage } from './localSearch.svelte'
+  import { ServerSearch } from './serverSearch.svelte'
   import { publishUndoOperationCompleted, publishUndoOperationCreated, UNDO_OPERATION_COMPLETED_EVENT, UNDO_OPERATION_CREATED_EVENT, type UndoOperationCreatedDetail } from './undoMutationEvents'
   import { runMessageMutation } from './mutationInFlight'
   import { openCommandPalette } from '$lib/stores/commandPalette.svelte'
@@ -138,13 +135,15 @@
   }: Props = $props()
 
   // State
-  let conversations = $state<message.Conversation[]>([])
+  const folderRows = new FolderRows(
+    () => ({ accountId, folderId, filterMode, isVirtual: isVirtualFolderView, bySender: grouping.mode === 'categories' }),
+    scheduleReload,
+  )
+  const conversations = $derived(folderRows.rows)
   let laterQueueMutationInFlight = $state(false)
-  let totalCount = $state(0)
+  const totalCount = $derived(folderRows.total)
   let virtualCursor = $state('')
   let onlineCountRevision = $state(0)
-  let virtualIssues = $state('')
-  let virtualWarnings = $state('')
   const hiddenVirtualSource = $derived.by(() => {
     if (!isVirtualFolderView) return false
     const view = virtualFoldersStore.folders.find(item => item.id === folderId)
@@ -152,21 +151,14 @@
     return !!view && folderDependencies(hidden, [view], []).views.length > 0
   })
   let virtualCacheRefreshedAt = $state<Date | null>(null)
-  let virtualQueryCursor = $state('')
-  const virtualSearchSession = crypto.randomUUID()
+  const providers = new ProviderSearch()
   let loading = $state(false)
   let moveMutationInFlight = $state(false)
   // Each visible list owns its error. A background inbox reload must never
   // replace an active search with an unrelated failure panel.
   let listError = $state<string | null>(null)
-  let localSearchError = $state<string | null>(null)
-  let serverSearchError = $state<string | null>(null)
   let listErrorKind = $state<LoadFailureKind>('other')
-  let searchErrorKind = $state<LoadFailureKind>('other')
-  // Automatic retry after a failed list load: counts down in the fail state.
-  let autoRetryIn = $state<number | null>(null)
-  let autoRetryAttempt = 0
-  let autoRetryTimer: ReturnType<typeof setInterval> | undefined
+  const autoRetry = new AutoRetry()
   // Immediate UI lock for manual syncs. Backend progress events may arrive
   // slightly later, especially for unified folders.
   let manualSyncing = $state(false)
@@ -189,6 +181,8 @@
   function openRowThreadId(): string | null {
     return activeList.find(row => isOpenRow(row))?.threadId ?? null
   }
+  const focusedRow = (): any => findFocusedRow(activeList, focusedRowIdentity, selectedThreadId, accountId || '', folderId || '')
+
   // Reader/history restoration must also move the list's keyboard-action target.
   // Reapply after a folder load, which itself leaves nothing selected.
   function serverRowForReaderSelection(rows: any[], selection: { accountId: string; folderId: string; threadId: string }, currentRowId: string | null) {
@@ -207,8 +201,8 @@
       if (key === appliedReaderKey && untrack(() => selectedThreadId) !== null) return
       // Focus-only moves must not reapply the old reader selection. Keep the
       // opened UID when multiple messages share one canonical conversation.
-      const serverRow = serverRowForReaderSelection(serverSearchResults, selection, untrack(() => selectedThreadId))
-      const rows = showSearch ? (searchSource === 'server' ? serverSearchResults : searchResults) : conversations
+      const serverRow = serverRowForReaderSelection(server.rows, selection, untrack(() => selectedThreadId))
+      const rows = showSearch ? found.rows : conversations
       const readerRow = serverRow && showSearch && searchSource === 'server' ? serverRow : rows.find((row: any) =>
         (row._canonicalConversationId || row.threadId) === selection.threadId &&
         (row.accountId || accountId) === selection.accountId &&
@@ -248,9 +242,6 @@
   const PAGE_SIZE = 50
   let offset = $state(0)
 
-  // Debounce timer for reloading after flag changes
-  let reloadTimer: ReturnType<typeof setTimeout> | null = null
-
   // Debounce timer for coalescing sync event reloads (fixes event flooding with 3+ accounts)
   let syncReloadTimer: ReturnType<typeof setTimeout> | null = null
 
@@ -274,16 +265,11 @@
   let personFiles = $state<PersonAttachments | undefined>()
   let personFileMessage = $state('')
   let beforePerson: { row: string | null; thread: string | null; scrollTop: number } | null = null
-  let searchSort = $state('newest')
-  let searchTypedAt = 0
-  let searchLatencyMs = $state<number | null>(null)
   let showSearch = $state(false)
   let searchQuery = $state('')
-  let searchResults = $state<any[]>([])  // ConversationSearchResult from backend
-  let searchTotalCount = $state(0)
-  let searchOffset = $state(0)
-  let isSearching = $state(false)
-  let localSearchGeneration = 0
+  const local = new LocalSearch(PAGE_SIZE, askLocalSearch, rows => folderRows.withoutRemoved(rows), rows => {
+    if (!filesShown) focusConversation((person && rows.find(row => isOpenRow(row))) || rows[0])
+  })
   let searchDebounceTimer: ReturnType<typeof setTimeout> | null = null
 
   // Filter state
@@ -293,86 +279,21 @@
   // need their removable chip because they have no selected top tab.
   let filterViaTriage = $state(false)
 
-  type InboxDisplayGroup = {
-    id: string
-    label: string
-    icon: string
-    category: string
-    recipient?: string
-    conversations: message.Conversation[]
-  }
-
-  let inboxDisplayMode = $state<InboxDisplayMode>(getInboxDisplayMode())
-  let collapsedInboxGroups = $state<Set<string>>(new Set())
-  let expandedInboxGroups = $state<Set<string>>(new Set())
-  let inboxCardPreferencesVersion = $state(0)
-  let frozen = $state<FrozenOrder<message.Conversation> | null>(null)
-  const rowKey = (row: message.Conversation) => mailRowKey(row, accountId)
-  // Snapshot only header fields. Never recursively copy any hydrated message bodies.
-  const cloneHeader = (row: message.Conversation): message.Conversation => new message.Conversation({
-    ...row, messages: undefined, messageIds: [...(row.messageIds ?? [])],
-    participants: (row.participants ?? []).map(person => ({ ...person })),
-  })
-  const frozenRules: FrozenRules<message.Conversation> = {
-    // Cards by sender keep read mail apart, so there reading does move a row.
-    place: row => JSON.stringify([row.latestDate, inboxDisplayMode === 'categories' && (row.unreadCount || 0) > 0]),
-    newer: (row, before) => Date.parse(String(row.latestDate)) > Date.parse(String(before.latestDate)),
-    expected: row => removals.some(item => item.keys.has(rowKey(row))) || (filterMode === 'unread' || filterMode === 'needsMe') && (row.unreadCount || 0) === 0,
-    clone: cloneHeader,
-  }
-  type LoadMode = 'passive' | 'replace' | 'append'
+  const grouping = new InboxGrouping(releaseFrozenOrder)
   let deferredLoad: { limit?: number; mode: LoadMode } | null = null
-  const frozenGroupBasis = $derived(new Map((frozen?.baseline ?? []).map(row => [rowKey(row), row])))
-  const newMailCount = $derived(frozen?.fresh.length ?? 0)
-  const orderChanged = $derived((frozen?.changed.length ?? 0) > 0)
 
-  // A deliberate mutation/context action releases the whole view, never merely
-  // the selected thread. Reading and j/k navigation do not call this.
+  // A deliberate action shows the rows in their present order. Reading and j/k
+  // navigation do not call this.
   export function releaseFrozenOrder() {
-    if (frozen) conversations = frozen.latest
-    frozen = freezeOrder(conversations, cloneHeader)
-    newAboveKeys = new Set()
+    folderRows.settleOrder()
   }
 
-  // Rows the user removed (archive, bin, move, spam) leave at once; the server's
-  // answer takes up to seconds. Until it is in, results that still hold them are
-  // out of date. A failure, or a view the message stays in, brings them back.
-  interface Removal {
-    ids: Set<string>
-    view: string
-    rows: { row: message.Conversation; index: number }[]
-    keys: Set<string> // rows of the folder's list
-    threads: Set<string> // every removed row, also of search results
-    search: string // the search the rows were removed from, if any
-    started: number
-    settled: boolean
-    reconciled: boolean // the provider has the change
-    operation: string
-    timer: ReturnType<typeof setTimeout> | null
-    drop: () => void
-  }
-  // A virtual folder asks the provider, which can go on returning a removed row
-  // after the action. Such an answer counts only when this has passed.
-  const REMOVAL_EXPIRY_MS = 30_000
-  let removals: Removal[] = []
-  let settledRemovals: Removal[] = [] // those the running load can already know about
-  const folderView = () => `${accountId}:${folderId}:${filterMode}`
   const searchView = () => isSearchMode ? `${searchSource}:${searchQuery}` : ''
-  // The rows of virtual folders and searches can name messages the action did not
-  // touch, such as the user's own replies, so there one message decides.
-  const removedBy = (row: message.Conversation, ids: ReadonlySet<string>, loose = isVirtualFolderView) =>
-    !!row.messageIds?.length && (loose ? row.messageIds.some(id => ids.has(id)) : row.messageIds.every(id => ids.has(id)))
-  const removalsOf = (ids: readonly string[]) => removals.filter(item => ids.some(id => item.ids.has(id)))
 
   function handleRemoval(phase: RemovalPhase, ids: string[], delay = MESSAGE_EXIT_ANIM_DURATION_MS) {
-    if (phase === 'start') { beginRemoval(new Set(ids), delay); return }
-    for (const removal of removalsOf(ids)) {
-      if (phase === 'failed') { cancelRemoval(removal); continue }
-      if (removal.settled) continue
-      removal.settled = true
-      scheduleReload()
-      if (isVirtualFolderView) setTimeout(() => { if (removals.includes(removal)) scheduleReload() }, Math.max(0, removal.started + REMOVAL_EXPIRY_MS - Date.now()))
-    }
+    if (phase === 'start') beginRemoval(ids, delay)
+    else if (phase === 'failed') folderRows.removalsOf(ids).forEach(cancelRemoval)
+    else folderRows.settle(ids)
   }
 
   // Archives announce themselves here too, also from places without the exit animation.
@@ -381,62 +302,25 @@
   }
 
   function cancelRemoval(removal: Removal) {
-    if (removal.timer) clearTimeout(removal.timer)
-    removals = removals.filter(item => item !== removal)
-    if (frozen && removal.rows.length && removal.view === folderView()) {
-      frozen = restoreFrozenRows(frozen, removal.rows, rowKey, cloneHeader)
-      conversations = frozenRows(frozen, rowKey)
-      totalCount += removal.rows.length
-    }
-    if (removal.search) restoreSearchSnapshots(takeSearchSnapshots(removal.ids))
-    scheduleReload()
+    folderRows.cancel(removal)
+    if (removal.search) found.putBack(removal.ids, searchQuery)
   }
 
-  function rowsWithPlaces(keys: ReadonlySet<string>): Removal['rows'] {
-    const shown = new Map(conversations.map(row => [rowKey(row), row]))
-    return (frozen?.baseline ?? []).flatMap((row, index) => keys.has(rowKey(row)) ? [{ row: shown.get(rowKey(row)) ?? row, index }] : [])
-  }
-
-  function beginRemoval(ids: Set<string>, delay: number) {
-    const pending = removals.filter(item => !item.settled)
-    if (!frozen && conversations.length) frozen = freezeOrder(conversations, cloneHeader)
-    const rows = conversations.filter(row => removedBy(row, ids) && !pending.some(item => item.keys.has(rowKey(row))))
-    const search = searchView()
-    const found = search ? activeList.filter(row => removedBy(row, ids, true) && !pending.some(item => item.search === search && item.threads.has(row.threadId))) : []
-    if (!rows.length && !found.length) return
+  function beginRemoval(ids: string[], delay: number) {
     const selection = captureAutoSelectNext(activeList, selectedThreadId, checkedThreadIds)
-    const removal: Removal = {
-      ids, view: folderView(), rows: rowsWithPlaces(new Set(rows.map(rowKey))), keys: new Set(rows.map(rowKey)), threads: new Set([...rows, ...found].map(row => row.threadId)),
-      search: found.length ? search : '', started: Date.now(), settled: false, reconciled: false, operation: '', timer: null,
-      drop: () => { removal.timer = null; dropRemovedRows(removal, selection) },
-    }
-    removals = [...removals, removal]
-    if (delay) removal.timer = setTimeout(removal.drop, delay)
-    else removal.drop()
-  }
-
-  /** The action was quicker than the exit animation: what follows needs the rows gone. */
-  function finishRemovalAnimation(ids: readonly string[]) {
-    for (const removal of removalsOf(ids)) if (removal.timer) { clearTimeout(removal.timer); removal.drop() }
+    folderRows.remove(ids, delay, searchView(), activeList, removal => dropRemovedRows(removal, selection))
   }
 
   function dropRemovedRows(removal: Removal, selection: ReturnType<typeof captureAutoSelectNext>) {
-    const gone = (row: message.Conversation) => isSearchMode ? removedBy(row, removal.ids, true) : removal.keys.has(rowKey(row))
-    const visible = isSearchMode ? removal.search === searchView() : removal.view === folderView()
+    const gone = (row: message.Conversation) => isSearchMode ? folderRows.takesOutResult(removal, row) : folderRows.takesOut(removal, row)
+    const visible = isSearchMode ? removal.search === searchView() : folderRows.isOpen(removal)
     const openRow = activeList.find(row => isOpenRow(row))
     const openGone = visible && !!openRow && gone(openRow)
     const activeGone = visible && activeList.some(row => gone(row) && focusedRowIdentity === focusedRowKey(row, accountId || '', folderId || ''))
-    if (frozen && removal.view === folderView()) {
-      // A load that landed during the animation has left them out already.
-      const present = rowsWithPlaces(removal.keys)
-      if (present.length) removal.rows = present
-      frozen = dropFrozenRows(frozen, removal.keys, rowKey)
-      conversations = frozenRows(frozen, rowKey)
-      totalCount = Math.max(conversations.length, totalCount - present.length)
-    }
+    folderRows.takeOut(removal)
     if (!visible) return
     if (isSearchMode) {
-      invalidateActiveSearchResults(removal.ids)
+      removeSearchResults(removal.ids)
       pendingServerActionSelection = null
     }
     if ([...checkedThreadIds].some(id => removal.threads.has(id))) checkedThreadIds = new Set([...checkedThreadIds].filter(id => !removal.threads.has(id)))
@@ -452,119 +336,23 @@
     if (next) selectAutoSelectedConversation(next, activeIndexOf(next as message.Conversation), isNarrow)
   }
 
-  /** True when the rows of a finished action were already taken off the list. */
-  function removalInProgress(affectedThreadIds?: readonly string[]): boolean {
-    return removals.some(item => !item.settled && (!affectedThreadIds?.length || affectedThreadIds.some(id => item.threads.has(id))))
-  }
-
-  /** A search answered while an action runs can still hold the rows it removes. */
-  const withoutRemoved = (rows: any[]) => rows.filter(row => !removals.some(item => !item.settled && removedBy(row, item.ids, true)))
-
-  /** The removals this result settles; the others keep hiding their rows. */
-  function answeredRemovals(received: message.Conversation[], mode: LoadMode): Removal[] {
-    if (!isVirtualFolderView) return settledRemovals
-    return settledRemovals.filter(item => item.view !== folderView() || Date.now() - item.started >= REMOVAL_EXPIRY_MS ||
-      (mode !== 'append' && item.reconciled && !received.some(row => removedBy(row, item.ids))))
-  }
-
-  function reconcilePassiveRows(received: message.Conversation[], mode: LoadMode): message.Conversation[] {
-    // An unchanged row keeps its object, so it is not drawn again.
-    const shown = new Map(conversations.map(row => [rowKey(row), row]))
-    const answered = answeredRemovals(received, mode)
-    const next = received
-      .filter(row => !removals.some(item => !answered.includes(item) && removedBy(row, item.ids)))
-      .map(row => {
-        const same = shown.get(rowKey(row))
-        return same && JSON.stringify(same) === JSON.stringify(row) ? same : row
-      })
-    settledRemovals = []
-    // A virtual folder can hold the rest of a conversation whose message left.
-    const returning = isVirtualFolderView ? removals : answered
-    removals = removals.filter(item => !answered.includes(item))
-    if (frozen && mode !== 'replace') {
-      // Still here after the action, as archived mail is in All Mail.
-      const keys = new Set(next.map(rowKey))
-      const staying = returning.filter(item => item.view === folderView()).flatMap(item => item.rows.filter(({ row }) => keys.has(rowKey(row))))
-      if (staying.length) frozen = restoreFrozenRows(frozen, staying, rowKey, cloneHeader)
-    }
-    if (!frozen || mode === 'replace') {
-      frozen = freezeOrder(next, cloneHeader)
-      return frozenRows(frozen, rowKey)
-    }
-    frozen = mode === 'append'
-      ? appendFrozenRows(frozen, next, rowKey, cloneHeader)
-      : updateFrozenOrder(frozen, next, rowKey, frozenRules)
-    return frozenRows(frozen, rowKey)
-  }
-
-  function flagChangesPending() {
-    if (frozen) frozen = updateFrozenOrder(frozen, frozen.latest, rowKey, frozenRules)
-  }
-
-  const inboxDisplayOptions = $derived<Array<{ id: InboxDisplayMode; label: string; description: string; icon: string }>>([
-    { id: 'categories', label: $_('listHeader.bySender'), description: $_('inbox.categoriesDescription'), icon: 'lucide:users-round' },
-    { id: 'chronological', label: $_('listHeader.byDay'), description: $_('inbox.chronologicalDescription'), icon: 'lucide:calendar' },
-  ])
-
   const headerTitle = $derived(folderType === 'inbox' && !folderName ? $_('sidebar.inbox') : folderName)
-  const inboxDisplayLabel = $derived(inboxDisplayOptions.find(option => option.id === inboxDisplayMode)?.label ?? $_('inbox.categories'))
 
   onMount(() => {
     replyReminders.refresh()
     void replyLaterQueue.load().catch(() => {})
     void readLaterQueue.load().catch(() => {})
-    initializeInboxDisplayPreferences()
-    inboxDisplayMode = getInboxDisplayMode()
-    const handleInboxDisplayChange = (event: Event) => {
-      const mode = (event as CustomEvent<InboxDisplayMode>).detail
-      if (mode !== 'categories' && mode !== 'chronological') return
-      inboxDisplayMode = mode
-      collapsedInboxGroups = new Set()
-      expandedInboxGroups = new Set()
-      releaseFrozenOrder()
-    }
-    const handleInboxCardPreferencesChange = () => {
-      // Recreate the category view after an option is changed in Settings.
-      // This prevents stale grouped rows when the two panels are open together.
-      releaseFrozenOrder()
-      inboxCardPreferencesVersion += 1
-      collapsedInboxGroups = new Set()
-      expandedInboxGroups = new Set()
-    }
-    window.addEventListener('postilaatikko:inbox-display-change', handleInboxDisplayChange)
-    window.addEventListener('postilaatikko:inbox-card-preferences-change', handleInboxCardPreferencesChange)
-    return () => {
-      window.removeEventListener('postilaatikko:inbox-display-change', handleInboxDisplayChange)
-      window.removeEventListener('postilaatikko:inbox-card-preferences-change', handleInboxCardPreferencesChange)
-    }
+    return grouping.connect()
   })
-
-  function setInboxDisplayMode(mode: InboxDisplayMode) {
-    releaseFrozenOrder()
-    inboxDisplayMode = mode
-    setInboxDisplayPreference(mode)
-    collapsedInboxGroups = new Set()
-    expandedInboxGroups = new Set()
-  }
 
   // ⌘⇧D and the grouping link: by day ⇄ by sender, in every folder and view.
   export function toggleGrouping() {
-    setInboxDisplayMode(nextGroupingMode(inboxDisplayMode))
-  }
-
-  function toggleInboxGroup(groupID: string) {
-    releaseFrozenOrder()
-    const next = new Set(collapsedInboxGroups)
-    if (next.has(groupID)) next.delete(groupID)
-    else next.add(groupID)
-    collapsedInboxGroups = next
+    grouping.switchMode()
   }
 
   function markInboxGroupDone(group: InboxDisplayGroup, event: MouseEvent) {
     event.stopPropagation()
-    const messageIds = group.conversations.flatMap((conversation: any) =>
-      conversation.messageIds || conversation.messages?.map((item: any) => item.id) || []
-    )
+    const messageIds = group.conversations.flatMap(mailIds)
     if (messageIds.length) onBulkMarkRead?.(messageIds)
   }
 
@@ -577,137 +365,14 @@
     return account?.account.email || conversation.accountName || 'Conta atual'
   }
 
-  function visibleInboxConversations(group: InboxDisplayGroup): message.Conversation[] {
-    if (expandedInboxGroups.has(group.id)) return group.conversations
-    const limit = getInboxCardVisibleCount(group.category)
-    return limit === 0 ? group.conversations : group.conversations.slice(0, limit)
-  }
-
-  function showAllInboxConversations(groupID: string) {
-    releaseFrozenOrder()
-    expandedInboxGroups = new Set([...expandedInboxGroups, groupID])
-  }
-
-  function categoryForConversation(conversation: message.Conversation): { id: string; label: string; icon: string } {
-    // Newly synced messages carry a classification inferred from their real
-    // RFC/IMAP headers. Keep the old sender heuristic only as a fallback for
-    // messages that were already stored before this feature existed.
-    const headerCategory = (conversation as any).inboxCategory as string | undefined
-    if (headerCategory === 'news') return { id: 'news', label: $_('inbox.news'), icon: 'lucide:newspaper' }
-    if (headerCategory === 'notifications') return { id: 'notifications', label: $_('inbox.notifications'), icon: 'lucide:bell' }
-    if (headerCategory === 'commercial') return { id: 'commercial', label: $_('inbox.commercial'), icon: 'lucide:store' }
-
-    const sender = `${conversation.participants?.[0]?.name ?? ''} ${conversation.participants?.[0]?.email ?? ''}`.toLowerCase()
-    const senderEmail = `${conversation.participants?.[0]?.email ?? ''}`.toLowerCase()
-    const subject = `${conversation.subject ?? ''} ${conversation.snippet ?? ''}`.toLowerCase()
-    // Only inspect the mailbox name (the part before @), normalised so
-    // doNotReply, do-not-reply and do_not_reply all mean the same thing.
-    const mailbox = (senderEmail.split('@')[0] ?? '').replace(/[^a-z0-9]/g, '')
-    const domain = senderEmail.split('@')[1] ?? ''
-    const automatedMailboxNames = [
-      // Replies, system mail and mail transport.
-      'noreply', 'donotreply', 'notreply', 'autoreply', 'automaticreply',
-      'auto', 'automatic', 'automated', 'automacao', 'automatico', 'automatica',
-      'system', 'sistema', 'mailer', 'mailbot', 'bot', 'robot', 'daemon',
-      'postmaster', 'bounce', 'bounces', 'returnpath',
-      // Notifications, lists and editorial/marketing mail.
-      'notification', 'notifications', 'notificacao', 'notificacoes', 'alert',
-      'alerts', 'aviso', 'avisos', 'update', 'updates', 'newsletter', 'news',
-      'digest', 'mailinglist', 'broadcast', 'bulk', 'marketing', 'campaign',
-      'campaigns', 'promo', 'promotions', 'offers', 'deals',
-      // Commercial and customer-service addresses.
-      'sales', 'vendas', 'commercial', 'comercial', 'service', 'services',
-      'support', 'suporte', 'help', 'ajuda', 'atendimento', 'sac', 'contact',
-      'contato', 'faleconosco', 'info', 'information', 'comunicacao',
-      'relacionamento', 'financeiro', 'billing', 'invoice', 'faturamento',
-      'cobranca', 'payment', 'payments', 'pagamento', 'orders', 'order',
-      'pedido', 'pedidos', 'shipping', 'delivery', 'entrega', 'account',
-      'accounts', 'conta', 'security', 'seguranca', 'verify', 'verification',
-      'verificacao', 'transaction', 'transactions', 'transacional',
-    ]
-    const isAutomatedMailbox = automatedMailboxNames.some(name =>
-      mailbox === name || mailbox.startsWith(name) || mailbox.endsWith(name)
-    )
-
-    // Newsletters are determined from the sender address, not from the
-    // subject. A commercial subject such as an offer must not turn an order
-    // confirmation into "Notícias". The mailbox rules cover names such as
-    // deals@ and contato@; domain rules cover shop/news/comunicacao and their
-    // common variations.
-    if (/(deal|deals|oferta|ofertas|contato|contact|newsletter|news|boletim|informativo|comunicado|comunicados|novidades|promo|promocao|promocoes|offers|conteudo|editorial|imprensa|press|digest|weekly|daily|semanal|diario|community|comunidade)/.test(mailbox) ||
-        /(deal|deals|oferta|ofertas|contato|contact|newsletter|news|boletim|informativo|comunicado|novidades|promo|promocao|offers|conteudo|editorial|imprensa|press|digest|community|comunidade)/.test(sender) ||
-        /(^|[.-])(shop|shops|store|stores|news|newsletter|noticias|comunicacao|comunicacoes|comunica|marketing|promo|promos|promocao|promocoes|offers|ofertas|deals|blog|blogs|media|mailing|updates|update|digest|conteudo|content|editorial|press|imprensa|community|comunidade|campaign|campaigns)([.-]|$)/.test(domain)) {
-      return { id: 'news', label: $_('inbox.news'), icon: 'lucide:newspaper' }
-    }
-
-    // These are messages that usually require attention or report a state
-    // change: security, sign-in, payment, support ticket and similar events.
-    if (domainHas(domain, ['alert', 'alerts', 'notify', 'notification', 'notifications', 'security', 'secure', 'account', 'accounts', 'auth', 'login', 'status', 'support']) ||
-        /(google search console|discord|support|mercado pago|google)/.test(sender) ||
-        /(alert|security|notification|notifica|confirm|approved|aprovad|cancel|payment|pagamento|pix|login|sign-in|access code|c[oó]digo|ticket|verification|verifica[cç][aã]o)/.test(subject)) {
-      return { id: 'notifications', label: $_('inbox.notifications'), icon: 'lucide:bell' }
-    }
-
-    // A company address or an automated mailbox is useful to keep separate
-    // from actual people, even when its subject is neither a promotion nor an
-    // alert. The remaining fallback is intentionally reserved for people.
-    if (isAutomatedMailbox ||
-        domainHas(domain, ['bank', 'banco', 'finance', 'financial', 'financas', 'pay', 'payment', 'payments', 'billing', 'invoice', 'cobranca', 'insurance', 'seguro', 'health', 'saude', 'travel', 'viagens', 'hotel', 'delivery', 'entrega', 'food', 'market', 'marketplace', 'commerce', 'ecommerce', 'business', 'empresa', 'corp', 'corporate', 'service', 'services']) ||
-        /(deals|empresa|empresas|tower|comunica[cç][aã]o|academy|academia|platform|shop|store|business|bank|banco|giga|pandap[eé]|livelo|caixa|tns money|smiles|gopro|vivo)/.test(sender)) {
-      return { id: 'commercial', label: $_('inbox.commercial'), icon: 'lucide:store' }
-    }
-    // Common consumer-mail domains are a strong signal that the sender is a
-    // person. Unknown domains retain the conservative Pessoas fallback below.
-    if (domainHas(domain, ['gmail', 'googlemail', 'outlook', 'hotmail', 'live', 'yahoo', 'icloud', 'me', 'mac', 'protonmail', 'proton', 'zoho', 'uol', 'bol', 'terra'])) {
-      return { id: 'people', label: $_('inbox.people'), icon: 'lucide:user' }
-    }
-    return { id: 'people', label: $_('inbox.people'), icon: 'lucide:user' }
-  }
-
-  function inboxGroups(): InboxDisplayGroup[] {
-    const groups = new Map<string, InboxDisplayGroup>()
-    const add = (id: string, label: string, icon: string, category: string, conversation: message.Conversation, recipient?: string) => {
-      const existing = groups.get(id)
-      if (existing) existing.conversations.push(conversation)
-      else groups.set(id, { id, label, icon, category, recipient, conversations: [conversation] })
-    }
-
-    for (const conversation of conversations) {
-      const basis = frozenGroupBasis.get(rowKey(conversation)) ?? conversation
-
-      if (inboxDisplayMode === 'categories') {
-        // Read/priority grouping uses the frozen snapshot. Indicators update
-        // live, but reading cannot move a row to another card.
-        const isRead = (basis.unreadCount || 0) === 0
-        const classified = categoryForConversation(basis)
-        const category = isRead
-          ? { id: 'read', label: $_('inbox.read'), icon: 'lucide:eye' }
-          // Commercial mail is a type of notification in this compact inbox,
-          // so the view intentionally has no separate commercial card.
-          : classified.id === 'commercial'
-            ? { id: 'notifications', label: $_('inbox.notifications'), icon: 'lucide:bell' }
-            : classified
-        const personAccountID = (conversation as any).accountId || accountId || ''
-        if (personAccountID && !isInboxCardAccountVisible(category.id, personAccountID)) continue
-        const recipient = getInboxCardGrouping(category.id) === 'per-account'
-          ? recipientForConversation(conversation)
-          : undefined
-        const groupID = recipient ? `${category.id}:${recipient.toLowerCase()}` : category.id
-        add(groupID, category.label, category.icon, category.id, conversation, recipient)
-      } else {
-        const day = dayGroupFor(basis.latestDate, getLanguage() || 'en', { today: $_('inbox.today'), yesterday: $_('inbox.yesterday') })
-        add(day.id, day.label, 'lucide:calendar', 'chronological', conversation)
-      }
-    }
-
-    const order = inboxDisplayMode === 'categories'
-      ? ['people', 'notifications', 'news', 'read']
-      : []
-    return [...groups.values()].sort((a, b) => {
-      if (order.length === 0) return 0
-      return order.indexOf(a.category) - order.indexOf(b.category)
-    })
-  }
+  const inboxGroups = () => groupInboxRows(conversations, {
+    mode: grouping.mode,
+    accountId,
+    language: getLanguage() || 'en',
+    text: $_,
+    settledRow: folderRows.settledRow,
+    recipientOf: recipientForConversation,
+  })
 
   const filterLabel = $derived((() => {
     switch (filterMode) {
@@ -721,101 +386,28 @@
     }
   })())
 
-  let viewCounts = $state<{ unread: number | null; readLater: number | null }>({ unread: null, readLater: null })
-  const triageSegments = $derived([
-    { value: '', label: $_('triage.all'), shortcut: 'list.filterAll', active: !filterMode || (filterMode !== 'unread' && filterMode !== 'readLater'), count: null as number | null },
-    { value: 'unread', label: $_('messageList.filterUnread'), shortcut: 'list.filterUnread', active: filterMode === 'unread', count: viewCounts.unread },
-    { value: 'readLater', label: $_('messageList.filterNeedsMe'), shortcut: 'list.filterReadLater', active: filterMode === 'readLater', count: viewCounts.readLater },
-  ])
-  const extraFilterOptions = $derived([
-    { value: 'starred', label: $_('messageList.filterStarred') },
-    { value: 'attachments', label: $_('messageList.filterAttachments') },
-  ])
-  const extraFilterActive = $derived(filterMode === 'starred' || filterMode === 'attachments')
-
   type SearchSource = 'local' | 'server'
 
   // The active source is explicit while a query is visible. Results, loading
   // and errors are independent caches for the two sources.
   let searchSource = $state<SearchSource>('local')
   const preferServerSearch = $derived(accountId !== 'unified' && folderType !== 'virtual' && accountStore.accounts.some(item => item.account.id === accountId && item.account.authType === 'oauth2' && item.account.imapHost?.toLowerCase() === 'imap.gmail.com'))
-  const serverSearchMode = $derived(searchSource === 'server')
-  let serverSearchResults = $state<any[]>([])
-  let serverSearchCount = $state(0)
-  let serverSearchTotalCount = $state(0)  // Total matching UIDs on server (may exceed serverSearchCount when limited)
-  let isServerSearching = $state(false)
-  const SERVER_SEARCH_LIMIT = 200
+  const server = new ServerSearch(rows => folderRows.withoutRemoved(rows), row => focusConversation(row))
+  const found = $derived(searchSource === 'server' ? server : local)
   let pendingServerActionSelection = $state<ReturnType<typeof captureAutoSelectNext> | null>(null)
-  type SearchMutationSnapshot = { source: SearchSource; query: string; result: any; index: number }
-  const removedSearchSnapshots = new Map<string, SearchMutationSnapshot>()
-  const undoSearchSnapshots = new Map<string, SearchMutationSnapshot[]>()
   const undoInFlight = new Set<string>()
-  let serverSearchSelectionLocked = $state(false)
-  const serverSearchRequestState = new ServerSearchRequestState()
-  let serverResultFetchGeneration = 0
 
-  // FTS indexing state
-  let indexProgress = $state(0)
-  let indexComplete = $state(true)
-  let isIndexing = $state(false)
+  const searchIndex = new SearchIndexStatus(() => isVirtualFolderView ? null : folderId)
   let searchInputRef = $state<HTMLInputElement | null>(null)
 
-  function isUnifiedSpecialFolder(acctId: string, fldId: string): boolean {
-    const acct = accountStore.accounts.find(a => a.account.id === acctId)
-    if (!acct) return false
-    if (isTriageScopeId(folderId)) return true // aggregate scope reloads after any account folder update
-    const configuredPath = (() => {
-      const account: any = acct.account
-      switch (folderId) {
-        case 'archive': return account.archiveFolderPath
-        case 'spam': return account.spamFolderPath
-        case 'all': return account.allMailFolderPath
-        case 'starred': return account.starredFolderPath
-        case 'sent': return account.sentFolderPath
-        case 'drafts': return account.draftsFolderPath
-        case 'trash': return account.trashFolderPath
-        default: return undefined
-      }
-    })()
-    const fld = accountStore.folderIndex[fldId]
-    if (fld && fld.accountId === acctId) {
-      return fld.type === folderId || fld.path === configuredPath
-    }
-    return false
-  }
+  const openView = (): OpenView => ({ accountId, folderId, isUnified: isUnifiedView, isVirtual: isVirtualFolderView, filterMode })
+  const holdsFolder = (changed: FolderRef) => viewHoldsFolder(openView(), changed, {
+    account: id => accountStore.accounts.find(item => item.account.id === id)?.account,
+    folder: id => accountStore.folderIndex[id],
+    virtualFolder: id => virtualFoldersStore.folders.find(item => item.id === id),
+  })
 
-  // Viewport and hover body prefetch to make conversation opening instant.
-  const prefetchedMessages = new Set<string>()
-  let hoverPrefetchTimer: ReturnType<typeof setTimeout> | null = null
-
-  function prefetchConversationBodies(conv: any) {
-    if (!conv) return
-    const targetAccountId = conv.accountId || accountId
-    const targetFolderId = conv.folderId || folderId
-    if (!targetAccountId || !targetFolderId || targetAccountId === 'virtual') return
-    const ids: string[] = (conv.messageIds || conv.messages?.map((m: any) => m.id) || []).filter((id: string) => id && !prefetchedMessages.has(id))
-    if (!ids.length) return
-    for (const id of ids) prefetchedMessages.add(id)
-    void PrefetchMessageBodies(targetAccountId, targetFolderId, ids.slice(0, 10)).catch(() => {})
-  }
-
-  // Pointing at a row reads its thread from the helper's own store, and how its
-  // text is split, so opening it draws at once. Only what is already downloaded: no new texts.
-  function prefetchThread(conv: any) {
-    const targetAccountId = conv?.accountId || accountId, targetFolderId = conv?.folderId || folderId
-    if (!conv?.threadId || !targetFolderId || isSearchMode || getThreadSnapshot(targetAccountId, targetFolderId, conv.threadId)) return
-    void loadThread(targetAccountId, targetFolderId, conv.threadId, () => GetConversation(conv.threadId, targetFolderId))
-      .then(thread => warmReplyPlans(thread?.messages, (account, id) => GetReplyContent(account, id, '', false))).catch(() => {})
-  }
-
-  function handleRowHover(conv: any) {
-    if (hoverPrefetchTimer) clearTimeout(hoverPrefetchTimer)
-    hoverPrefetchTimer = setTimeout(() => {
-      hoverPrefetchTimer = null
-      prefetchConversationBodies(conv)
-      prefetchThread(conv)
-    }, 80)
-  }
+  const prefetch = new RowPrefetch(() => ({ accountId, folderId, searching: isSearchMode }))
 
   // Schedule a debounced reload — coalesces rapid sync events from multiple accounts
   // into a single loadConversations() call after they settle (300ms).
@@ -850,6 +442,8 @@
     }, 300)
   }
 
+  const events = new BackendEvents()
+
   // Listen for folder sync events from backend
   onMount(() => {
     window.addEventListener(ARCHIVE_DISPLAY_EVENT, handleArchiveDisplay as (e: Event) => void)
@@ -859,14 +453,9 @@
       window.removeEventListener(ARCHIVE_DISPLAY_EVENT, handleArchiveDisplay as (e: Event) => void)
     })
     void virtualFoldersStore.load()
-    EventsOn('folder:synced', (data: { accountId: string; folderId: string }) => {
-      // Reload if this is the current folder, or unified inbox when an inbox folder synced
-      if ((isUnifiedView && isUnifiedSpecialFolder(data.accountId, data.folderId)) || (isVirtualFolderView && virtualFolderContains(data.folderId)) || (!isUnifiedView && !isVirtualFolderView && accountId && folderId && data.accountId === accountId && data.folderId === folderId)) {
-        scheduleReload()
-      }
-    })
+    events.on('folder:synced', (data: FolderRef) => { if (holdsFolder(data)) scheduleReload() })
 
-    EventsOn('mail:reconciled', (data: {
+    events.on('mail:reconciled', (data: {
       operationId?: string
       state: string
       partial?: boolean
@@ -876,7 +465,7 @@
     }) => {
       if (data.state === 'undone' && data.operationId) undoRemovals(data.operationId)
       if (data.state === 'reset_required') {
-        if (isVirtualFolderView) removals.forEach(cancelRemoval)
+        if (isVirtualFolderView) folderRows.removals.forEach(cancelRemoval)
         scheduleReload()
         return
       }
@@ -895,24 +484,16 @@
         )
       }
       if (data.state !== 'sent' && data.state !== 'undone' && data.state !== 'outcome_unknown') return
-      for (const removal of removalsOf((data.affected || []).flatMap(ref => ref.messageId ? [ref.messageId] : []))) {
+      for (const removal of folderRows.removalsOf((data.affected || []).flatMap(ref => ref.messageId ? [ref.messageId] : []))) {
         if (data.state === 'outcome_unknown' && isVirtualFolderView) cancelRemoval(removal)
         else removal.reconciled = true
       }
-      for (const ref of data.affected || []) {
-        const relevant = (isUnifiedView && isUnifiedSpecialFolder(ref.accountId, ref.folderId)) ||
-          (isVirtualFolderView && virtualFolderContains(ref.folderId)) ||
-          (!isUnifiedView && !isVirtualFolderView && accountId && folderId && ref.accountId === accountId && ref.folderId === folderId)
-        if (relevant) {
-          scheduleReload()
-          return
-        }
-      }
+      if ((data.affected || []).some(holdsFolder)) scheduleReload()
     })
 
     // The backend refreshes cached virtual-folder indexes in the background;
     // reload an open view when its index changes.
-    EventsOn('virtualfolder:cacheUpdated', (data: { virtualFolderId: string }) => {
+    events.on('virtualfolder:cacheUpdated', (data: { virtualFolderId: string }) => {
       if (isVirtualFolderView && folderId === data.virtualFolderId) {
         if (!manualSyncing) {
           if (!searchQuery.trim()) scheduleReload()
@@ -920,56 +501,37 @@
       }
     })
 
-    EventsOn('virtualfolder:refreshComplete', (data: { virtualFolderId: string }) => {
-      if (isVirtualFolderView && folderId === data.virtualFolderId) virtualIssues = ''
+    events.on('virtualfolder:refreshComplete', (data: { virtualFolderId: string }) => {
+      if (isVirtualFolderView && folderId === data.virtualFolderId) providers.issues = ''
     })
 
-    EventsOn('virtualfolder:refreshError', (data: { virtualFolderId: string; error: string }) => {
+    events.on('virtualfolder:refreshError', (data: { virtualFolderId: string; error: string }) => {
       if (isVirtualFolderView && folderId === data.virtualFolderId) {
-        virtualIssues = data.error
+        providers.issues = data.error
       }
     })
 
-    // Listen for messages:updated events (e.g., from IDLE push notifications)
-    EventsOn('messages:updated', (data: { accountId: string; folderId: string }) => {
-      // Reload if this is the current folder, or unified inbox when an inbox folder updated
-      if ((isUnifiedView && isUnifiedSpecialFolder(data.accountId, data.folderId)) || (isVirtualFolderView && virtualFolderContains(data.folderId)) || (!isUnifiedView && !isVirtualFolderView && accountId && folderId && data.accountId === accountId && data.folderId === folderId)) {
-        scheduleReload()
-      }
-    })
+    // Mail the server pushed (IDLE).
+    events.on('messages:updated', (data: FolderRef) => { if (holdsFolder(data)) scheduleReload() })
 
-    stopReplyLaterListener = EventsOn('replyLater:changed', () => {
-      if (['needsMe', 'readLater', 'replyLater'].includes(filterMode) || (isUnifiedView && ['readLater', 'replyLater'].includes(folderId || ''))) scheduleReload()
-    })
-    EventsOn('replyLater:refresh', () => {
-      if (['needsMe', 'readLater', 'replyLater'].includes(filterMode) || (isUnifiedView && ['readLater', 'replyLater'].includes(folderId || ''))) scheduleReload()
-    })
-
-    EventsOn('readLater:changed', () => {
-      if (['needsMe', 'readLater', 'replyLater'].includes(filterMode) || (isUnifiedView && ['readLater', 'replyLater'].includes(folderId || ''))) scheduleReload()
-    })
-    EventsOn('readLater:refresh', () => {
-      if (['needsMe', 'readLater', 'replyLater'].includes(filterMode) || (isUnifiedView && ['readLater', 'replyLater'].includes(folderId || ''))) scheduleReload()
-    })
-    EventsOn('snooze:changed', () => scheduleReload())
-    EventsOn('snooze:refresh', () => scheduleReload())
-    EventsOn('snooze:expired', () => scheduleReload())
+    for (const name of ['replyLater:changed', 'replyLater:refresh', 'readLater:changed', 'readLater:refresh']) {
+      events.on(name, () => { if (viewDependsOnLater(openView())) scheduleReload() })
+    }
+    events.on('snooze:changed', () => scheduleReload())
+    events.on('snooze:refresh', () => scheduleReload())
+    events.on('snooze:expired', () => scheduleReload())
 
     // Listen for message read-state changes. Star changes ride their own
     // `messages:starredChanged` event and don't affect unread counts here.
-    EventsOn('messages:readChanged', (data: { messageIds: string[], isRead: boolean }) => {
-      // Update conversations locally instead of reloading from DB
-      let anyUpdated: boolean
-      // Search rows are separate cached arrays with their own unread counts. Keep them in
+    events.on('messages:readChanged', (data: { messageIds: string[], isRead: boolean }) => {
+      // Update the rows in place instead of reading the folder again. Search
+      // rows are separate cached arrays with their own unread counts. Keep them in
       // step, or the unread snapshot taken for archive-and-mark-read (and the unread dots)
       // would use a count that is already out of date.
       const touched = new Set<object>()
-      anyUpdated = applyReadDelta(conversations, data.messageIds, data.isRead, touched)
-      if (applyReadDelta(searchResults, data.messageIds, data.isRead, touched)) searchResults = searchResults
-      if (applyReadDelta(serverSearchResults, data.messageIds, data.isRead, touched)) serverSearchResults = serverSearchResults
-      if (anyUpdated) {
-        conversations = conversations
-        flagChangesPending()
+      const listed = folderRows.countRead(data.messageIds, data.isRead, touched)
+      for (const search of [local, server]) applyReadDelta(search.rows, data.messageIds, data.isRead, touched)
+      if (listed) {
         if (isVirtualFolderView) scheduleReload()
         return
       }
@@ -983,51 +545,20 @@
     // A server-search result is scoped to its original mailbox. Moving or
     // deleting its local message makes that row invalid immediately; waiting
     // for another IMAP SEARCH leaves a stale, clickable result behind.
-    EventsOn('messages:moved', (data: { messageIds: string[] }) => {
-      finishRemovalAnimation(data.messageIds)
-      invalidateActiveSearchResults(data.messageIds)
+    events.on('messages:moved', (data: { messageIds: string[] }) => {
+      folderRows.finishAnimation(data.messageIds)
+      removeSearchResults(data.messageIds)
     })
-    EventsOn('messages:deleted', (messageIds: string[]) => {
-      finishRemovalAnimation(messageIds)
-      invalidateActiveSearchResults(messageIds)
+    events.on('messages:deleted', (messageIds: string[]) => {
+      folderRows.finishAnimation(messageIds)
+      removeSearchResults(messageIds)
     })
 
     window.addEventListener(UNDO_OPERATION_CREATED_EVENT, handleUndoOperationCreated as (e: Event) => void)
     window.addEventListener(UNDO_OPERATION_COMPLETED_EVENT, handleUndoOperationCompleted as (e: Event) => void)
 
-    // Listen for FTS indexing progress
-    EventsOn('fts:progress', (data: { folderId: string; indexed: number; total: number; percentage: number }) => {
-      if (folderId && data.folderId === folderId) {
-        indexProgress = data.percentage
-        indexComplete = false
-        isIndexing = true
-      }
-    })
-
-    // Listen for FTS indexing completion
-    EventsOn('fts:complete', (data: { folderId: string }) => {
-      if (folderId && data.folderId === folderId) {
-        indexComplete = true
-        isIndexing = false
-        indexProgress = 100
-      }
-    })
-
-    // Listen for FTS indexing status changes
-    EventsOn('fts:indexing', (data: { status: string }) => {
-      switch (data.status) {
-        case 'completed':
-          indexComplete = true
-          isIndexing = false
-          break
-        case 'started':
-          isIndexing = true
-          break
-      }
-    })
-
-    // Check initial FTS index status for current folder
-    checkFTSIndexStatus()
+    searchIndex.listen(events)
+    void searchIndex.check()
 
     // Flush deferred reloads as soon as the last blocking dialog closes.
     stopDialogGuardListener = onDialogGuardChange(active => {
@@ -1039,45 +570,17 @@
   })
 
   let stopDialogGuardListener: (() => void) | null = null
-  let stopReplyLaterListener: (() => void) | null = null
 
   onDestroy(() => {
-    stopAutoRetry()
-    void CancelMailSearch(virtualSearchSession)
-    EventsOff('folder:synced')
-    EventsOff('mail:reconciled')
-    EventsOff('messages:updated')
-    stopReplyLaterListener?.()
-    EventsOff('messages:readChanged')
-    EventsOff('messages:moved')
-    EventsOff('messages:deleted')
-    EventsOff('fts:progress')
-    EventsOff('fts:complete')
-    EventsOff('fts:indexing')
+    autoRetry.stop()
+    providers.cancel()
+    events.stop()
     window.removeEventListener(UNDO_OPERATION_CREATED_EVENT, handleUndoOperationCreated as (e: Event) => void)
     window.removeEventListener(UNDO_OPERATION_COMPLETED_EVENT, handleUndoOperationCompleted as (e: Event) => void)
-    if (reloadTimer) clearTimeout(reloadTimer)
     if (syncReloadTimer) clearTimeout(syncReloadTimer)
     if (searchDebounceTimer) clearTimeout(searchDebounceTimer)
     stopDialogGuardListener?.()
   })
-
-  // Check FTS index status for current folder
-  async function checkFTSIndexStatus() {
-    if (!folderId || isVirtualFolderView) return
-    try {
-      const status = await GetFTSIndexStatus(folderId)
-      if (status) {
-        indexComplete = status.isComplete
-        if (status.totalCount > 0) {
-          indexProgress = Math.round((status.indexedCount / status.totalCount) * 100)
-        }
-      }
-      isIndexing = await IsFTSIndexing()
-    } catch (err) {
-      console.error('Failed to check FTS index status:', err)
-    }
-  }
 
   // Track previous folder to detect actual changes
   let prevAccountId: string | null = null
@@ -1087,20 +590,14 @@
   // returning to it restores the view (follow-up to #348).
   function rememberListState() {
     if (prevAccountId === null || prevFolderId === null) return
-    sessionListState.set(`${prevAccountId}:${prevFolderId}`, {
-      loadedCount: conversations.length,
+    rememberFolder(`${prevAccountId}:${prevFolderId}`, {
       scrollTop: listContainerRef?.scrollTop ?? 0,
       selectedThreadId,
       focusedRowIdentity,
-      conversations: conversations.slice(0, MAX_CACHED_FOLDER_ROWS),
+      conversations,
       totalCount,
       filter: filterMode,
     })
-    while (sessionListState.size > MAX_CACHED_FOLDER_LISTS) {
-      const oldestKey = sessionListState.keys().next().value
-      if (oldestKey === undefined) break
-      sessionListState.delete(oldestKey)
-    }
   }
 
   // Clear selection and search when folder changes
@@ -1112,9 +609,7 @@
       rememberListState()
       prevAccountId = null
       prevFolderId = null
-      conversations = []
-      frozen = null
-      totalCount = 0
+      folderRows.clear()
       checkedThreadIds = new Set()
       return
     }
@@ -1130,40 +625,28 @@
     filterViaTriage = !!triageFilter
     loadGeneration++ // Invalidate any in-flight loads from the previous folder (#200)
     offset = 0
-    virtualWarnings = ''; virtualCursor = ''; virtualIssues = ''; virtualQueryCursor = ''
+    providers.warnings = ''; virtualCursor = ''; providers.issues = ''
     virtualCacheRefreshedAt = null
-    void CancelMailSearch(virtualSearchSession)
+    providers.cancel()
     checkedThreadIds = new Set()
     lastClickedIndex = null
     // Clear search state when folder changes
     allMailSearch = false
     person = null; beforePerson = null
-    localSearchGeneration++
     showSearch = false
     searchQuery = ''
-    searchResults = []
-    searchTotalCount = 0
-    searchOffset = 0
+    local.clear()
     searchSource = preferServerSearch ? 'server' : 'local'
-    serverSearchResults = []
-    serverSearchCount = 0
-    serverSearchTotalCount = 0
-    serverSearchSelectionLocked = false
-    serverSearchRequestState.cancel()
+    server.clear()
     // Show only this folder's own small, session-only header cache while its
     // index reloads. Never leave the previous folder's rows under the new name.
-    const cached = sessionListState.get(`${currentAccount}:${currentFolder}`)
-    const remembered = cached?.filter === filterMode ? cached : undefined
+    const remembered = recallFolder(`${currentAccount}:${currentFolder}`, filterMode)
     if (remembered) {
-      sessionListState.delete(`${currentAccount}:${currentFolder}`)
-      sessionListState.set(`${currentAccount}:${currentFolder}`, remembered)
-      conversations = remembered.conversations as message.Conversation[]
-      totalCount = remembered.totalCount
+      folderRows.show(remembered.conversations, remembered.totalCount)
       focusConversation(selectionAfterFolderSwitch(conversations, remembered, accountId || '', folderId || ''))
     }
     if (!remembered) {
-      conversations = []
-      totalCount = 0
+      folderRows.show([])
       focusConversation(undefined)
     }
     listError = null
@@ -1191,65 +674,25 @@
         })
       }
     })
-    checkFTSIndexStatus()
+    void searchIndex.check()
   })
 
   const filesShown = $derived(!!person && personTab === 'files')
   const isSearchMode = $derived(showSearch && (allMailSearch || searchQuery.trim().length > 0))
 
-  // Compute selected message IDs from all checked conversations (for multi-select context menu)
-  // Check normal, local-search and server-search result caches.
-  // Use Set to deduplicate in case same conversation appears in both arrays
-  const selectedMessageIds = $derived(
-    [...new Set(
-      [...conversations, ...searchResults, ...serverSearchResults]
-        .filter((c) => checkedThreadIds.has(c.threadId))
-        .flatMap((c: any) => c.messageIds || c.messages?.map((m: any) => m.id) || [])
-    )]
-  )
-
-  // Keep account identity attached to list targets. Message IDs are local DB
-  // keys, but the explicit operation contract must still prove which account
-  // each selected copy belongs to before a mutation runs.
-  function refsForConversation(conversation: any): { accountId: string; messageId: string }[] {
-    const owningAccountId = conversation.accountId || accountId || ''
-    if (!owningAccountId) return []
-    const ids: string[] = conversation.messageIds || conversation.messages?.map((message: any) => message.id) || []
-    return ids.map((messageId) => ({ accountId: owningAccountId, messageId }))
-  }
-
-  const selectedMessageRefs = $derived(
-    [...new Map(
-      [...conversations, ...searchResults, ...serverSearchResults]
-        .filter((conversation: any) => checkedThreadIds.has(conversation.threadId))
-        .flatMap((conversation: any) => refsForConversation(conversation))
-        .map((ref) => [`${ref.accountId}:${ref.messageId}`, ref] as const)
-    ).values()]
-  )
+  // Rows of every list count: a ticked search result can also be in the folder.
+  const tickedRows = $derived([...conversations, ...local.rows, ...server.rows].filter((row: any) => checkedThreadIds.has(row.threadId)))
+  const selectedMessageIds = $derived(distinctMailIds(tickedRows))
+  const selectedMessageRefs = $derived(distinctMailRefs(tickedRows, accountId))
 
   // Queue decisions must use the active source, not hidden search caches that
   // can carry the same message ID with a different canonical-resolution state.
   const selectedQueueRows = $derived(
-    (isSearchMode ? (serverSearchMode ? serverSearchResults : searchResults) : conversations)
+    (isSearchMode ? found.rows : conversations)
       .filter((conversation: any) => checkedThreadIds.has(conversation.threadId))
   )
-  const selectedQueueReady = $derived(!selectedQueueRows.some(
-    (conversation: any) => conversation._queueCanonical === false
-  ))
-
-  const selectedQueueRefs = $derived(
-    [...new Map(
-      selectedQueueRows
-        .filter((conversation: any) => conversation._queueCanonical !== false)
-        .map((conversation: any) => {
-          const owningAccountId = conversation.accountId || accountId || ''
-          return owningAccountId && owningAccountId !== 'unified' && owningAccountId !== 'virtual'
-            ? [`${owningAccountId}:${conversation._canonicalConversationId || conversation.threadId}`, { accountId: owningAccountId, conversationId: conversation._canonicalConversationId || conversation.threadId }] as const
-            : null
-        })
-        .filter((ref) => ref !== null)
-    ).values()]
-  )
+  const selectedQueueReady = $derived(conversationsKnown(selectedQueueRows))
+  const selectedQueueRefs = $derived(distinctConversations(selectedQueueRows, accountId))
 
   const selectedAllReadLater = $derived(
     selectedQueueRefs.length > 0 && selectedQueueRefs.every(ref => readLaterQueue.has(ref.accountId, ref.conversationId))
@@ -1257,16 +700,8 @@
 
   // Aggregated star/read state for multi-select context menu
   // Show "Star" if any selected is unstarred, show "Mark as Read" if any selected is unread
-  const selectedHasUnstarred = $derived(
-    [...conversations, ...searchResults, ...serverSearchResults]
-      .filter((c) => checkedThreadIds.has(c.threadId))
-      .some((c: any) => !c.isStarred)
-  )
-  const selectedHasUnread = $derived(
-    [...conversations, ...searchResults, ...serverSearchResults]
-      .filter((c) => checkedThreadIds.has(c.threadId))
-      .some((c: any) => (c.unreadCount || 0) > 0)
-  )
+  const selectedHasUnstarred = $derived(tickedRows.some((row: any) => !row.isStarred))
+  const selectedHasUnread = $derived(tickedRows.some((row: any) => (row.unreadCount || 0) > 0))
 
   // Clear multi-select (called when right-clicking on unchecked row)
   function clearSelection() {
@@ -1277,11 +712,6 @@
   // Check if viewing unified inbox
   const isUnifiedView = $derived(accountId === 'unified' && !!folderId)
   const isVirtualFolderView = $derived(folderType === 'virtual' && !!folderId)
-
-  function virtualFolderContains(realFolderId: string): boolean {
-    const view = virtualFoldersStore.folders.find((item) => item.id === folderId)
-    return !!view && (view.folderMode === 'exclude' ? !view.folderIds.includes(realFolderId) : view.folderIds.includes(realFolderId))
-  }
 
   const folderTypesByID = $derived.by(() => {
     const result: Record<string, string> = {}
@@ -1314,66 +744,26 @@
     manualSyncing || syncing || (isUnifiedView && accountStore.isAnySyncing)
   )
 
-  // A bound backend call can occasionally stall while SQLite is recovering a
-  // lock after a hot reload. Never leave the message pane in a permanent
-  // loading state: surface a retryable error instead.
   // Surface the underlying cause next to the generic text: a wedged backend,
   // a timeout and a bad query used to be indistinguishable in the banner.
   // The banner never shows raw internal error chains (#392); the full error is
   // logged to the console by each catch, and the helper logs its own cause.
   const loadFailureText = (_err: unknown) => $_('viewer.failedToLoadMessagesFriendly')
-  const searchFailureText = (err: unknown) => {
-    searchErrorKind = loadFailureKind(err)
-    if (searchErrorKind === 'timeout') return $_('viewer.searchTimedOut')
-    if (searchErrorKind === 'unreachable') return $_('viewer.searchHelperUnreachable')
-    return loadFailureText(err)
-  }
 
-  function stopAutoRetry() {
-    if (autoRetryTimer !== undefined) clearInterval(autoRetryTimer)
-    autoRetryTimer = undefined
-    autoRetryIn = null
-  }
-
-  // The list keeps trying on its own after a failure (10 s, 30 s, then every
-  // minute). A folder switch, search or manual retry cancels the countdown.
+  // A folder switch, search or manual retry cancels the countdown.
   function scheduleAutoRetry(customLimit: number | undefined, mode: LoadMode) {
-    stopAutoRetry()
     const generation = loadGeneration
-    autoRetryIn = autoRetryDelaySeconds(autoRetryAttempt)
-    autoRetryAttempt += 1
-    autoRetryTimer = setInterval(() => {
-      if (generation !== loadGeneration || isSearchMode || !listError) {
-        stopAutoRetry()
-        return
-      }
-      autoRetryIn = (autoRetryIn ?? 1) - 1
-      if (autoRetryIn <= 0) {
-        stopAutoRetry()
-        void loadConversations(customLimit, mode === 'replace' ? 'passive' : mode)
-      }
-    }, 1000)
+    autoRetry.start(
+      () => generation === loadGeneration && !isSearchMode && !!listError,
+      () => void loadConversations(customLimit, mode === 'replace' ? 'passive' : mode),
+    )
   }
 
   function retryListNow() {
-    stopAutoRetry()
+    autoRetry.stop()
     void loadConversations(undefined, 'replace')
   }
   let transientLoadRetries = 0
-
-  async function withLoadTimeout<T>(operation: Promise<T>, label: string, timeoutMs = 12_000): Promise<T> {
-    let timeoutID: ReturnType<typeof setTimeout> | undefined
-    try {
-      return await Promise.race([
-        operation,
-        new Promise<T>((_resolve, reject) => {
-          timeoutID = setTimeout(() => reject(new Error(`${label} timed out`)), timeoutMs)
-        }),
-      ])
-    } finally {
-      if (timeoutID !== undefined) clearTimeout(timeoutID)
-    }
-  }
 
   async function loadConversations(customLimit?: number, mode: LoadMode = 'passive', isTransientRetry = false) {
     if (!isTransientRetry) transientLoadRetries = 0
@@ -1397,7 +787,7 @@
 
     loading = true
     listError = null
-    settledRemovals = removals.filter(item => item.settled && !item.timer)
+    folderRows.loadStarted()
 
     // Capture offset and generation at start — both may change during async operations
     const currentOffset = offset
@@ -1420,29 +810,27 @@
             if (generation !== loadGeneration || isSearchMode || !view) return
             virtualCacheRefreshedAt = view.refreshedAt ? new Date(view.refreshedAt) : null
             if (conversations.length === 0 && (view.conversations?.length ?? 0) > 0) {
-              conversations = withoutRemoved(view.conversations)
-              totalCount = conversations.length
+              folderRows.show(folderRows.withoutRemoved(view.conversations))
             }
           }).catch((cacheError: unknown) => console.warn('Virtual folder cache view failed:', cacheError))
         }
-        const response = await SearchMail(new mailservice.MailSearchRequest({sessionId: virtualSearchSession, query: '', accountIds: [], virtualFolderId: folderId!, filter: filterMode, cursor: currentOffset === 0 ? '' : virtualCursor, limit: Math.min(limit, 100)}))
+        const response = await providers.page({ virtualFolderId: folderId!, filter: filterMode, limit: Math.min(limit, 100) }, currentOffset === 0 ? '' : virtualCursor)
         if (generation !== loadGeneration || isSearchMode) return
         virtualCursor = response.cursor || ''
-        virtualWarnings = (response.issues || []).filter(item => item.warning).map(item => `${item.accountName}: ${item.message}`).join(' · ')
-        virtualIssues = (response.issues || []).filter(item => !item.warning).map(item => `${item.accountName}: ${item.message}`).join(' · ')
+        providers.report(response)
         let items = response.conversations || []
         if (currentOffset === 0 && lastLoadedFolderId === folderId && virtualCursor) {
-          items = await extendAnchorWindow(items, viewportAnchorKey(), row => mailRowKey(row, accountId), async () => {
+          items = await extendAnchorWindow(items, viewportAnchorKey(), row => folderRows.key(row), async () => {
             if (!virtualCursor || generation !== loadGeneration || isSearchMode) return []
-            const page = await SearchMail(new mailservice.MailSearchRequest({sessionId: virtualSearchSession, query: '', accountIds: [], virtualFolderId: folderId!, filter: filterMode, cursor: virtualCursor, limit: 100}))
+            const page = await providers.page({ virtualFolderId: folderId!, filter: filterMode, limit: 100 }, virtualCursor)
             virtualCursor = page.cursor || ''
             return page.conversations || []
           })
           if (generation !== loadGeneration || isSearchMode) return
         }
         // A page of known mail only would make "load more" do nothing.
-        while (currentOffset !== 0 && virtualCursor && items.every(item => frozen?.latest.some(row => rowKey(row) === rowKey(item)))) {
-          const page = await SearchMail(new mailservice.MailSearchRequest({sessionId: virtualSearchSession, query: '', accountIds: [], virtualFolderId: folderId!, filter: filterMode, cursor: virtualCursor, limit: 100}))
+        while (currentOffset !== 0 && virtualCursor && items.every(item => folderRows.inLatest(item))) {
+          const page = await providers.page({ virtualFolderId: folderId!, filter: filterMode, limit: 100 }, virtualCursor)
           if (generation !== loadGeneration || isSearchMode) return
           virtualCursor = page.cursor || ''
           items = page.conversations || []
@@ -1450,9 +838,9 @@
         // A quiet refresh asks for the first page only. It says nothing about
         // the older mail loaded below it, which stays.
         const oldest = items.at(-1)
-        if (currentOffset === 0 && mode === 'passive' && virtualCursor && oldest && frozen && lastLoadedFolderId === folderId) {
-          const keys = new Set(items.map(rowKey)), end = Date.parse(String(oldest.latestDate))
-          items = [...items, ...frozen.latest.filter(row => !keys.has(rowKey(row)) && Date.parse(String(row.latestDate)) < end)]
+        if (currentOffset === 0 && mode === 'passive' && virtualCursor && oldest && lastLoadedFolderId === folderId) {
+          const keys = new Set(items.map(folderRows.key)), end = Date.parse(String(oldest.latestDate))
+          items = [...items, ...folderRows.latest.filter(row => !keys.has(folderRows.key(row)) && Date.parse(String(row.latestDate)) < end)]
         }
         // Keep already visible mail during provider failures; errors are not an
         // empty mailbox. Accounts that returned successfully still contribute.
@@ -1461,21 +849,19 @@
           const keys = new Set(items.map(item => `${item.accountId}:${item.threadId}`))
           for (const prior of conversations) if (failedAccounts.has(prior.accountId || '') && !keys.has(`${prior.accountId}:${prior.threadId}`)) items.push(prior)
         }
-        await replaceConversationRows(currentOffset === 0 ? items : [...new Map([...(frozen?.latest ?? conversations), ...items].map(c => [rowKey(c), c])).values()], currentOffset === 0, mode)
+        await replaceConversationRows(currentOffset === 0 ? items : [...new Map([...folderRows.latest, ...items].map(c => [folderRows.key(c), c])).values()], currentOffset === 0, mode)
 
-        listError = conversations.length === 0 && virtualIssues ? virtualIssues : null
-        totalCount = (frozen?.latest.length ?? conversations.length) + (virtualCursor ? 1 : 0)
+        listError = conversations.length === 0 && providers.issues ? providers.issues : null
+        folderRows.total = folderRows.latest.length + (virtualCursor ? 1 : 0)
         lastLoadedFolderId = folderId
         return
       }
       let resolvedCount: number | null = null
       let listRendered = false
       const countPromise = withLoadTimeout(
-        isVirtualFolderView
-          ? GetVirtualFolderCount(folderId!)
-          : isUnifiedView
-            ? GetUnifiedFolderCount(folderId!, filterMode)
-            : GetConversationCount(accountId!, folderId!, filterMode),
+        isUnifiedView
+          ? GetUnifiedFolderCount(folderId!, filterMode)
+          : GetConversationCount(accountId!, folderId!, filterMode),
         'conversation count',
         4_000,
       ).catch((countError) => {
@@ -1486,15 +872,13 @@
         if (count === null || generation !== loadGeneration || countRequest !== countRequestSequence) return
         resolvedCount = count
         if (listRendered) {
-          totalCount = count
+          folderRows.total = count
         }
       })
       let convList = await withLoadTimeout(
-        isVirtualFolderView
-          ? GetVirtualFolderConversations(folderId!, currentOffset, limit, getMessageListSortOrder())
-          : isUnifiedView
-            ? GetUnifiedFolderConversations(folderId!, currentOffset, limit, getMessageListSortOrder(), filterMode)
-            : GetConversations(accountId!, folderId!, currentOffset, limit, getMessageListSortOrder(), filterMode),
+        isUnifiedView
+          ? GetUnifiedFolderConversations(folderId!, currentOffset, limit, getMessageListSortOrder(), filterMode)
+          : GetConversations(accountId!, folderId!, currentOffset, limit, getMessageListSortOrder(), filterMode),
         'conversation list',
       )
       // Discard stale result — folder was switched while this load was in-flight (#200)
@@ -1503,16 +887,15 @@
       }
 
       if (currentOffset !== 0) {
-        conversations = reconcilePassiveRows(convList || [], 'append')
-        totalCount = Math.max(totalCount, currentOffset + (convList?.length ?? 0))
+        folderRows.receive(convList || [], 'append')
+        folderRows.total = resolvedCount ?? Math.max(totalCount, currentOffset + (convList?.length ?? 0))
         listRendered = true
-        if (resolvedCount !== null) totalCount = resolvedCount
         return
       }
 
       if (lastLoadedFolderId === folderId && convList?.length) {
         let nextOffset = convList.length
-        convList = await extendAnchorWindow(convList, viewportAnchorKey(), row => mailRowKey(row, accountId), async () => {
+        convList = await extendAnchorWindow(convList, viewportAnchorKey(), row => folderRows.key(row), async () => {
           if (generation !== loadGeneration || isSearchMode) return []
           const rows = await withLoadTimeout(
             isUnifiedView
@@ -1526,27 +909,13 @@
         if (generation !== loadGeneration || isSearchMode) return
       }
       await replaceConversationRows(convList || [], true, mode)
-      totalCount = (frozen?.latest.length ?? conversations.length) + ((convList?.length ?? 0) >= limit ? 1 : 0)
+      folderRows.total = resolvedCount ?? folderRows.latest.length + ((convList?.length ?? 0) >= limit ? 1 : 0)
       listRendered = true
-      if (resolvedCount !== null) totalCount = resolvedCount
 
       // Apply any flag changes that arrived while we were loading.
       // This fixes the race where MarkAsRead fires before the new array is ready.
-      if (pendingFlagChanges.length > 0) {
-        for (const change of pendingFlagChanges) {
-          for (const c of conversations) {
-            const affectedCount = (c.messageIds || []).filter(
-              (id: string) => change.messageIds.includes(id)
-            ).length
-            if (affectedCount > 0) {
-              const delta = change.isRead ? -affectedCount : affectedCount
-              c.unreadCount = Math.max(0, (c.unreadCount || 0) + delta)
-            }
-          }
-        }
-        pendingFlagChanges = []
-        flagChangesPending()
-      }
+      for (const change of pendingFlagChanges) folderRows.countRead(change.messageIds, change.isRead)
+      pendingFlagChanges = []
 
       lastLoadedFolderId = folderId
 
@@ -1560,7 +929,7 @@
         return
       }
       for (const conv of conversations.slice(0, 5)) {
-        prefetchConversationBodies(conv)
+        prefetch.bodies(conv)
       }
     } catch (err) {
       // Discard stale error — folder was switched while this load was in-flight (#200)
@@ -1585,8 +954,7 @@
       }
     } finally {
       if (generation === loadGeneration && listError === null && !keepLoadingForRetry) {
-        autoRetryAttempt = 0
-        stopAutoRetry()
+        autoRetry.succeeded()
       }
       if (!keepLoadingForRetry) loading = false
       if (deferredLoad) {
@@ -1636,10 +1004,10 @@
           },
           reload: () => loadConversations(Math.max(conversations.length, PAGE_SIZE), 'replace'),
         })
-        virtualIssues = ''
+        providers.issues = ''
       } catch (err) {
         if (folderId === view && generation === loadGeneration && !isExpectedSearchCancellation(err)) {
-          virtualIssues = String(err)
+          providers.issues = String(err)
         }
       } finally {
         manualSyncing = false
@@ -1727,171 +1095,73 @@
   // Handle search input with debounce
   function handleSearchInput() {
     releaseFrozenOrder()
-    searchTypedAt = performance.now()
     checkedThreadIds = new Set()
     selectedThreadId = null
-    localSearchGeneration++
-    serverSearchRequestState.cancel()
-    void CancelMailSearch(virtualSearchSession)
+    local.supersede()
+    server.supersede()
+    providers.cancel()
     onSearchQueryChange?.(searchQuery)
     if (searchDebounceTimer) clearTimeout(searchDebounceTimer)
 
     if (!searchQuery.trim()) {
       // Clear search immediately if query is empty
-      searchResults = []
-      searchTotalCount = 0
-      serverSearchResults = []
-      serverSearchCount = 0
-      serverSearchTotalCount = 0
       searchSource = !allMailSearch && preferServerSearch ? 'server' : 'local'
-      localSearchGeneration += 1
-      isSearching = false
-      serverSearchSelectionLocked = false
-      localSearchError = null
-      serverSearchError = null
-      serverSearchRequestState.cancel()
-      serverResultFetchGeneration += 1
+      local.clear()
+      server.clear()
       return
     }
 
-    if (searchSource === 'server') serverSearchError = null
-    else localSearchError = null
+    found.error = null
 
     searchDebounceTimer = setTimeout(() => {
       if (searchSource === 'server') {
-        void performServerSearch()
+        performServerSearch()
       } else {
-        void performSearch()
+        performSearch()
       }
     }, 300)
   }
 
-  // Perform the actual search
-  async function performSearch(preserveSelection: boolean = false) {
-    const query = searchQuery.trim()
-    if (!query) {
-      searchResults = []
-      searchTotalCount = 0
-      searchOffset = 0
-      return
+  /** A page from whatever the open view searches when the mail server is not asked. */
+  async function askLocalSearch(query: string, offset: number, cursor: string): Promise<SearchPage | null> {
+    if (person) {
+      const asked = person
+      const page = await GetPersonThreads(asked.email, offset, PAGE_SIZE)
+      return { rows: personRows(page.conversations || [], asked, sentToLabel), total: page.total }
     }
-
-    isSearching = true
-    localSearchError = null
-    searchOffset = 0  // Reset offset for new search
-    const generation = ++localSearchGeneration
-    const started = performance.now()
-
-    try {
-      let results: any[] = []
-      let count = 0
-
-      if (person) {
-        const page = await GetPersonThreads(person.email, 0, PAGE_SIZE)
-        if (generation !== localSearchGeneration || !person) return
-        results = personRows(page.conversations || [], person, sentToLabel)
-        count = page.total
-      } else if (allMailSearch || isVirtualFolderView) {
-        const response = await SearchMail(new mailservice.MailSearchRequest({sessionId: virtualSearchSession, query, accountIds: allMailSearch && searchAccountScope ? [searchAccountScope] : [], virtualFolderId: allMailSearch ? '' : folderId!, filter: filterMode, cursor: '', limit: PAGE_SIZE}))
-        results = response.conversations || []
-        if (generation !== localSearchGeneration || query !== searchQuery.trim()) return
-        virtualQueryCursor = response.cursor || ''
-        count = results.length + (virtualQueryCursor ? 1 : 0)
-        virtualWarnings = (response.issues || []).filter(item => item.warning).map(item => `${item.accountName}: ${item.message}`).join(' · ')
-        virtualIssues = (response.issues || []).filter(item => !item.warning).map(item => `${item.accountName}: ${item.message}`).join(' · ')
-
-      } else if (isUnifiedView) {
-        ;[results, count] = await Promise.all([
-          SearchUnifiedFolder(folderId!, query, 0, PAGE_SIZE, filterMode),
-          GetSearchCountUnifiedFolder(folderId!, query, filterMode),
-        ])
-      } else if (accountId && folderId) {
-        ;[results, count] = await Promise.all([
-          SearchConversations(accountId, folderId, query, 0, PAGE_SIZE, filterMode),
-          GetSearchCount(accountId, folderId, query, filterMode),
-        ])
-      }
-
-      if (generation !== localSearchGeneration || query !== searchQuery.trim() || searchSource !== 'local') {
-        return
-      }
-      const received = results || []
-      results = withoutRemoved(received)
-      count = Math.max(results.length, count - (received.length - results.length))
-      searchResults = sortSearchRows(results)
-      searchLatencyMs = Math.round(performance.now() - started)
-      if (import.meta.env.DEV && allMailSearch) console.debug('[search timing]', {phase: 'list-first-page', query, requestMs: searchLatencyMs, inputToResultsMs: Math.round(performance.now() - searchTypedAt), count: searchResults.length})
-      searchTotalCount = count
-      // A list action chooses its own successor. Ordinary local searches
-      // retain the existing keyboard-navigation anchor behavior.
-      if (!preserveSelection && !filesShown && searchResults.length > 0) {
-        focusConversation((person && searchResults.find(row => isOpenRow(row))) || searchResults[0])
-      }
-    } catch (err) {
-      if (generation !== localSearchGeneration || query !== searchQuery.trim() || searchSource !== 'local') {
-        return
-      }
-      if (isExpectedSearchCancellation(err)) return
-      console.error('Search failed:', err)
-      localSearchError = searchFailureText(err)
-    } finally {
-      if (generation === localSearchGeneration) isSearching = false
+    if (allMailSearch || isVirtualFolderView) {
+      if (offset > 0 && !cursor) return null
+      const response = await providers.page({
+        query, accountIds: allMailSearch && searchAccountScope ? [searchAccountScope] : [], virtualFolderId: allMailSearch ? '' : folderId!, filter: filterMode, limit: PAGE_SIZE,
+      }, cursor)
+      return { rows: response.conversations || [], cursor: response.cursor || '', shown: () => providers.report(response) }
     }
+    if (isUnifiedView) {
+      const rows = SearchUnifiedFolder(folderId!, query, offset, PAGE_SIZE, filterMode)
+      if (offset > 0) return { rows: await rows || [] }
+      const [first, total] = await Promise.all([rows, GetSearchCountUnifiedFolder(folderId!, query, filterMode)])
+      return { rows: first || [], total }
+    }
+    if (!accountId || !folderId) return null
+    const rows = SearchConversations(accountId, folderId, query, offset, PAGE_SIZE, filterMode)
+    if (offset > 0) return { rows: await rows || [] }
+    const [first, total] = await Promise.all([rows, GetSearchCount(accountId, folderId, query, filterMode)])
+    return { rows: first || [], total }
   }
 
-  // Load more search results (pagination)
-  async function loadMoreSearchResults() {
+  function performSearch(keepSelection = false) {
     const query = searchQuery.trim()
-    if (!query || isSearching) return
+    if (query) void local.run(query, keepSelection)
+    else local.clear()
+  }
 
-    // Cancel any pending search debounce to prevent race conditions
-    if (searchDebounceTimer) {
-      clearTimeout(searchDebounceTimer)
-      searchDebounceTimer = null
-    }
-
-    isSearching = true
-    const generation = ++localSearchGeneration
-    const newOffset = searchOffset + PAGE_SIZE
-
-    try {
-      let results: any[] = []
-      if (person) {
-        const page = await GetPersonThreads(person.email, newOffset, PAGE_SIZE)
-        if (generation !== localSearchGeneration || !person) return
-        results = personRows(page.conversations || [], person, sentToLabel)
-        // An empty page ends the list even if mail left it meanwhile.
-        searchTotalCount = results.length ? page.total : searchResults.length
-      } else if (allMailSearch || isVirtualFolderView) {
-        if (!virtualQueryCursor) return
-        const response = await SearchMail(new mailservice.MailSearchRequest({ sessionId: virtualSearchSession, query, accountIds: allMailSearch && searchAccountScope ? [searchAccountScope] : [], virtualFolderId: allMailSearch ? '' : folderId!, filter: filterMode, cursor: virtualQueryCursor, limit: PAGE_SIZE }))
-        if (generation !== localSearchGeneration || query !== searchQuery.trim()) return
-        results = response.conversations || []
-        virtualQueryCursor = response.cursor || ''
-        virtualWarnings = (response.issues || []).filter(item => item.warning).map(item => `${item.accountName}: ${item.message}`).join(' · ')
-        virtualIssues = (response.issues || []).filter(item => !item.warning).map(item => `${item.accountName}: ${item.message}`).join(' · ')
-      } else if (isUnifiedView) {
-        results = await SearchUnifiedFolder(folderId!, query, newOffset, PAGE_SIZE, filterMode)
-      } else if (accountId && folderId) {
-        results = await SearchConversations(accountId, folderId, query, newOffset, PAGE_SIZE, filterMode)
-      }
-
-      if (generation !== localSearchGeneration || query !== searchQuery.trim()) return
-      results = withoutRemoved(results || [])
-      if (results.length > 0) {
-        const seen = new Set(searchResults.map(item => `${item.accountId}:${item.threadId}`))
-        searchResults = sortSearchRows([...searchResults, ...results.filter(item => !seen.has(`${item.accountId}:${item.threadId}`))])
-        searchOffset = newOffset
-      }
-      if (!person && (allMailSearch || isVirtualFolderView)) searchTotalCount = searchResults.length + (virtualQueryCursor ? 1 : 0)
-    } catch (err) {
-      if (generation !== localSearchGeneration || query !== searchQuery.trim()) return
-      if (isExpectedSearchCancellation(err)) return
-      console.error('Load more search results failed:', err)
-      localSearchError = searchFailureText(err)
-    } finally {
-      if (generation === localSearchGeneration) isSearching = false
-    }
+  function loadMoreSearchResults() {
+    const query = searchQuery.trim()
+    if (!query || local.busy) return
+    // The search that is still to come would replace the page.
+    if (searchDebounceTimer) clearTimeout(searchDebounceTimer)
+    searchDebounceTimer = null
+    void local.more(query)
   }
 
   // Clear search and return to normal view
@@ -1899,24 +1169,14 @@
     releaseFrozenOrder()
     allMailSearch = false
     person = null
-    virtualIssues = ''; virtualQueryCursor = ''
-    void CancelMailSearch(virtualSearchSession)
+    providers.issues = ''
+    providers.cancel()
     searchQuery = ''
     onSearchQueryChange?.('')
-    searchResults = []
-    searchTotalCount = 0
-    searchOffset = 0
     showSearch = false
     searchSource = preferServerSearch ? 'server' : 'local'
-    localSearchGeneration += 1
-    isSearching = false
-    serverSearchResults = []
-    serverSearchCount = 0
-    serverSearchTotalCount = 0
-    isServerSearching = false
-    serverSearchRequestState.cancel()
-    serverResultFetchGeneration += 1
-    serverSearchSelectionLocked = false
+    local.clear()
+    server.clear()
     if (searchDebounceTimer) clearTimeout(searchDebounceTimer)
   }
 
@@ -1945,44 +1205,38 @@
   }
 
   function startServerSearch() {
-    if (allMailSearch) { void performSearch(); return }
+    if (allMailSearch) { performSearch(); return }
     if (!searchQuery.trim()) return
     if (isUnifiedView && folderId !== 'inbox') {
       toasts.error('Server search is currently available for unified Inbox only')
       return
     }
     // An explicit action is never a toggle and never a no-op for a same
-    // query. It either shows the current server cache while the request runs
-    // or replaces it with the authoritative reply.
+    // query: the server is asked again, and its answer replaces the last one.
     if (searchSource !== 'server') {
       searchSource = 'server'
-      localSearchGeneration += 1
-      isSearching = false
+      local.stop()
       loadGeneration += 1
       loading = false
-      serverSearchSelectionLocked = false
     }
-    void performServerSearch()
+    performServerSearch()
   }
 
   function switchToLocalSearch() {
     searchSource = 'local'
-    serverSearchRequestState.cancel()
-    serverResultFetchGeneration += 1
-    isServerSearching = false
+    server.stop()
   }
 
   function refreshActiveSearch() {
     releaseFrozenOrder()
     if (searchSource === 'server') {
-      void performServerSearch()
+      performServerSearch()
       return
     }
-    void performSearch(true)
+    performSearch(true)
   }
 
-  // Perform IMAP server-side search. limit=0 means no limit (show all).
-  async function performServerSearch(limit: number = SERVER_SEARCH_LIMIT, preserveSelection: boolean = false) {
+  function performServerSearch(all = false) {
     const query = searchQuery.trim()
     if (!query || isVirtualFolderView || (!isUnifiedView && (!accountId || !folderId))) return
 
@@ -1992,57 +1246,7 @@
       toasts.error('Server search is currently available for unified Inbox only')
       return
     }
-
-    isServerSearching = true
-    serverSearchError = null
-    const requestGeneration = serverSearchRequestState.begin(query)
-    try {
-      const response = isUnifiedView
-        ? await IMAPSearchUnifiedInbox(query, limit)
-        : await IMAPSearchFolder(accountId!, folderId!, query, limit)
-      if (!serverSearchRequestState.accepts(requestGeneration, query) || searchSource !== 'server') {
-        return
-      }
-      const receivedItems = (response?.results || []).map(adaptServerResult)
-      const { results: items, suppressed } = serverSearchRequestState.filter(withoutRemoved(receivedItems))
-      serverSearchResults = items
-      serverSearchCount = items.length
-      serverSearchTotalCount = Math.max(items.length, (response?.totalCount ?? receivedItems.length) - suppressed)
-      if (!preserveSelection && !serverSearchSelectionLocked && items.length > 0) {
-        focusConversation(items[0])
-      }
-    } catch (err) {
-      if (!serverSearchRequestState.accepts(requestGeneration, query) || searchSource !== 'server') {
-        return
-      }
-      console.error('Server search failed:', err)
-      serverSearchError = searchFailureText(err)
-    } finally {
-      if (serverSearchRequestState.accepts(requestGeneration, query)) isServerSearching = false
-    }
-  }
-
-  // Map IMAPSearchResult to ConversationRow-compatible shape
-  function adaptServerResult(r: any): any {
-    return {
-      // Stable UI identity never becomes a bare canonical ID: those can match across accounts.
-      threadId: `server-${serverSearchResultIdentity({ accountId: r.accountId, folderId: r.folderId, _uid: r.uid, threadId: r.messageId || '' })}`,
-      _canonicalConversationId: '',
-      subject: r.subject,
-      snippet: r.isLocal ? r.snippet : '',
-      messageCount: 1,
-      unreadCount: r.isRead ? 0 : 1,
-      hasAttachments: r.hasAttachments,
-      isStarred: r.isStarred,
-      latestDate: r.date,
-      participants: [{ name: r.fromName, email: r.fromEmail }],
-      messageIds: r.messageId ? [r.messageId] : [],
-      accountId: r.accountId,
-      folderId: r.folderId,
-      _isLocal: r.isLocal,
-      _queueCanonical: false,
-      _uid: r.uid,
-    }
+    void server.run(query, openView(), all)
   }
 
   // Toggle search visibility
@@ -2065,10 +1269,10 @@
   )
   const visibleError = $derived(
     isSearchMode
-      ? (searchSource === 'server' ? serverSearchError : localSearchError)
+      ? found.error
       : listError
   )
-  const visibleErrorKind = $derived(isSearchMode ? searchErrorKind : listErrorKind)
+  const visibleErrorKind = $derived(isSearchMode ? found.error ?? 'other' : listErrorKind)
   // Grouping applies in every folder and view (#448); search has its own layout.
   const canUseInboxDisplay = $derived(!isSearchMode)
 
@@ -2077,15 +1281,8 @@
   // raw backend list here would select a conversation the user cannot see.
   const activeList = $derived(
     isSearchMode
-      ? (serverSearchMode ? serverSearchResults : searchResults)
-      : canUseInboxDisplay
-        ? flattenVisibleInboxGroups(
-          inboxGroups(),
-          collapsedInboxGroups,
-          inboxDisplayMode === 'chronological',
-          visibleInboxConversations,
-        )
-        : conversations
+      ? found.rows
+      : grouping.visibleRows(inboxGroups())
   )
   // What every row shares needs no mark on each (Selkeä, marks on the content).
   // The inboxes of several accounts count as one folder.
@@ -2097,52 +1294,23 @@
   // again. The same conversation can be listed twice, once per folder.
   const searchRowKeys = $derived.by(() => {
     const seen = new Map<string, number>()
-    return (serverSearchMode ? serverSearchResults : searchResults).map(row => {
-      const key = rowKey(row), nth = seen.get(key) ?? 0
+    return found.rows.map(row => {
+      const key = folderRows.key(row), nth = seen.get(key) ?? 0
       seen.set(key, nth + 1)
       return `${key}#${nth}`
     })
   })
   const activeCount = $derived(
     isSearchMode
-      ? (serverSearchMode ? serverSearchTotalCount : searchTotalCount)
+      ? found.total
       : totalCount
   )
 
-  // Resolve every visible sender through the same batch path. Contact photos are
-  // optional, but brand-logo lookup must not depend on that display preference.
   $effect(() => {
-    const list = activeList
-    const configuredAccountEmails = new Set(
-      accountStore.accounts.map(item => item.account.email.trim().toLowerCase()).filter(Boolean)
-    )
-    const t = setTimeout(() => {
-      const emails: string[] = []
-      for (const c of list) {
-        const email = c?.participants?.[0]?.email
-        if (email) {
-          emails.push(email)
-        }
-      }
-      const accountEmails = emails.filter(email => configuredAccountEmails.has(email.trim().toLowerCase()))
-      const ensureLogos = (logoEmails: string[]) => {
-        const domains = logoEmails.map(domainFromEmail).filter(Boolean)
-        if (!domains.length) return
-        void senderLogos.ensure(domains)
-      }
-      if (!getShowMessageListProfilePics()) {
-        void contactPhotos.ensure(accountEmails)
-        ensureLogos(emails.filter(email => !configuredAccountEmails.has(email.trim().toLowerCase())))
-        return
-      }
-      void contactPhotos.ensure(emails).then(() => {
-        ensureLogos(emails.filter(email => !configuredAccountEmails.has(email.trim().toLowerCase()) && !contactPhotos.get(email)))
-      }).catch(() => {
-        // A contact lookup must never suppress the independent logo fallback.
-        ensureLogos(emails.filter(email => !configuredAccountEmails.has(email.trim().toLowerCase())))
-      })
-    }, 150)
-    return () => clearTimeout(t)
+    const rows = activeList
+    const own = ownAddresses(accountStore.accounts)
+    const timer = setTimeout(() => ensureSenderPictures(rows, own), 150)
+    return () => clearTimeout(timer)
   })
 
   function toggleSetEntry(set: Set<string>, key: string) {
@@ -2187,7 +1355,7 @@
   // Opening is shared by mouse and keyboard. Only mouse selection resets checks.
   function openConversation(conversation: any) {
     if (!conversation) return
-    if (!isSearchMode && frozen && !frozen.latest.some(row => rowKey(row) === rowKey(conversation))) {
+    if (!isSearchMode && folderRows.isRetained(conversation)) {
       const view = currentListView()
       const selected = selectedThreadId
       const id = conversation.messageIds?.[0]
@@ -2199,10 +1367,7 @@
           // The backend answers null only when the row is gone (moved or
           // deleted elsewhere): drop it now rather than asking for a re-sort
           // on every click (owner 2026-12-15).
-          if (view === currentListView() && frozen) {
-            frozen = dropFrozenRows(frozen, new Set([rowKey(conversation)]), rowKey)
-            conversations = frozenRows(frozen, rowKey)
-          }
+          if (view === currentListView()) folderRows.forget(conversation)
           toasts.info($_('messageList.retainedGone'))
           return
         }
@@ -2218,80 +1383,37 @@
   }
 
   function openVerifiedConversation(conversation: any) {
-    serverResultFetchGeneration += 1
+    server.forgetOpening()
     const threadId = conversation.threadId
     // For unified view or search, use real folderId and accountId from conversation data
     const realFolderId = (isUnifiedView || isVirtualFolderView || isSearchMode) && conversation.folderId ? conversation.folderId : folderId!
     const realAccountId = (isUnifiedView || isVirtualFolderView || isSearchMode) && conversation.accountId ? conversation.accountId : accountId!
 
-    // If this is a non-local server result, fetch it first
-    if (searchSource === 'server' && conversation._isLocal === false && conversation._uid) {
-      fetchAndSelectServerResult(conversation, realFolderId, realAccountId)
-      return
-    }
-    if (searchSource === 'server' && conversation._queueCanonical === false && conversation._isLocal) {
-      void resolveLocalServerConversation(conversation, realFolderId, realAccountId)
+    // A server result may not be on this computer, or its conversation may not be known yet.
+    if (searchSource === 'server' && ((conversation._isLocal === false && conversation._uid) || (conversation._queueCanonical === false && conversation._isLocal))) {
+      void openServerResult(conversation, realFolderId, realAccountId)
       return
     }
     onConversationSelect?.(conversation._canonicalConversationId || threadId, realFolderId, realAccountId, conversation.subject)
   }
 
-  async function resolveLocalServerConversation(result: any, folder: string, account: string) {
-    const generation = ++serverResultFetchGeneration
+  async function openServerResult(result: any, folder: string, account: string) {
     const query = searchQuery.trim()
-    const selectionAtStart = selectedThreadId
+    const selected = selectedThreadId
     try {
-      const message = await GetMessage(result.messageIds?.[0] || '')
-      if (generation !== serverResultFetchGeneration || selectedThreadId !== selectionAtStart || searchSource !== 'server' || query !== searchQuery.trim() || !serverSearchResults.includes(result) || message?.accountId !== account || !message.id) return
-      const canonicalId = message.threadId || message.id
-      serverSearchResults = serverSearchResults.map(item => item === result ? { ...item, _canonicalConversationId: canonicalId, _queueCanonical: true } : item)
+      const conversation = await server.locate(result, folder, account, () =>
+        selectedThreadId === selected && searchSource === 'server' && query === searchQuery.trim())
+      if (!conversation) return
       focusConversation(result)
-      onConversationSelect?.(canonicalId, folder, account, result.subject)
-    } catch (error) {
-      if (generation !== serverResultFetchGeneration || selectedThreadId !== selectionAtStart) return
-      toasts.error(String(error))
-    }
-  }
-
-  // Fetch a non-local server result, save locally, update the result, then select
-  async function fetchAndSelectServerResult(conversation: any, realFolderId: string, realAccountId: string) {
-    const generation = ++serverResultFetchGeneration
-    const query = searchQuery.trim()
-    const selectionAtStart = selectedThreadId
-    const identity = serverSearchResultIdentity(conversation)
-    try {
-      const msg = await FetchServerMessage(realAccountId, realFolderId, conversation._uid)
-      if (generation !== serverResultFetchGeneration || selectedThreadId !== selectionAtStart || searchSource !== 'server' || query !== searchQuery.trim() || !serverSearchResults.some(result => serverSearchResultIdentity(result) === identity)) {
-        return
-      }
-      if (msg?.accountId === realAccountId && msg.id) {
-        // Update the server result to be local
-        const idx = serverSearchResults.findIndex(result => serverSearchResultIdentity(result) === identity)
-        if (idx >= 0) {
-          serverSearchResults[idx] = {
-            ...serverSearchResults[idx],
-            _canonicalConversationId: msg.threadId || msg.id,
-            messageIds: [msg.id],
-            snippet: msg.snippet || '',
-            _isLocal: true,
-            _queueCanonical: !!(msg.threadId || msg.id),
-            _uid: conversation._uid,
-          }
-          serverSearchResults = serverSearchResults
-          focusConversation(serverSearchResults[idx])
-        }
-        onConversationSelect?.(msg.threadId || msg.id, realFolderId, realAccountId, msg.subject)
-      }
+      onConversationSelect?.(conversation.id, folder, account, conversation.subject)
     } catch (err) {
-      if (generation !== serverResultFetchGeneration || selectedThreadId !== selectionAtStart || searchSource !== 'server' || query !== searchQuery.trim()) {
-        return
-      }
+      if (result._isLocal) { toasts.error(String(err)); return }
       if (isMissingServerSearchResult(err)) {
-        invalidateServerSearchResults([], [serverSearchResultIdentity(conversation)])
+        removeSearchResults([], [serverSearchResultIdentity(result)])
         return
       }
       console.error('Failed to fetch server message:', err)
-      serverSearchError = loadFailureText(err)
+      server.error = 'other'
     }
   }
 
@@ -2299,73 +1421,17 @@
     return /message not found on server|folder not found/i.test(String(err))
   }
 
-  function invalidateServerSearchResults(messageIds: Iterable<string>, identities: Iterable<string> = []) {
-    const affectedMessageIds = new Set(messageIds)
-    const affectedIdentities = new Set(identities)
-    const invalidatedIdentities = new Set(affectedIdentities)
-    for (const result of serverSearchResults) {
-      if (result.messageIds?.some((id: string) => affectedMessageIds.has(id))) {
-        invalidatedIdentities.add(serverSearchResultIdentity(result))
-      }
-    }
-    const selected = selectedThreadId
-    const selectedResult = selected
-      ? serverSearchResults.find(result => result.threadId === selected)
-      : undefined
-    if (selectedResult && (selectedResult.messageIds?.some((id: string) => affectedMessageIds.has(id)) || affectedIdentities.has(serverSearchResultIdentity(selectedResult)))) {
+  function removeSearchResults(messageIds: Iterable<string>, identities: Iterable<string> = []) {
+    if (!isSearchMode) return
+    const ids = [...messageIds], results = [...identities]
+    const selected = selectedThreadId ? found.rows.find(row => row.threadId === selectedThreadId) : undefined
+    if (selected && found.holding(ids, results).some(({ result }) => result === selected)) {
       // Events are emitted during the backend action, before its promise and
       // handleActionComplete resolve. Preserve the visual origin for the
       // shared auto-select rule before removing the row.
       pendingServerActionSelection ??= captureAutoSelectNext(activeList, selectedThreadId, checkedThreadIds)
     }
-    const updated = removeServerSearchResults(serverSearchResults, affectedMessageIds, affectedIdentities)
-    for (let index = 0; index < serverSearchResults.length; index += 1) {
-      const result = serverSearchResults[index]
-      if (result.messageIds?.some((id: string) => affectedMessageIds.has(id)) || affectedIdentities.has(serverSearchResultIdentity(result))) {
-        for (const messageID of result.messageIds || []) removedSearchSnapshots.set(messageID, { source: 'server', query: searchQuery, result, index })
-      }
-    }
-    serverSearchRequestState.invalidate(invalidatedIdentities)
-    if (invalidatedIdentities.size > 0) serverResultFetchGeneration += 1
-    // A superseded request no longer owns this UI state. Its finally block is
-    // intentionally ignored by the generation guard, so clear its spinner now.
-    isServerSearching = false
-    serverSearchSelectionLocked = true
-    if (!updated.removed) return
-    serverSearchResults = updated.results as any[]
-    const counts = updateServerSearchCounts(serverSearchCount, serverSearchTotalCount, updated.removed)
-    serverSearchCount = counts.count
-    serverSearchTotalCount = counts.totalCount
-  }
-
-  function invalidateLocalSearchResults(messageIds: Iterable<string>, identities: Iterable<string> = []) {
-    const affectedMessageIds = new Set(messageIds)
-    const affectedIdentities = new Set(identities)
-    const selection = selectedThreadId
-      ? searchResults.find(result => result.threadId === selectedThreadId)
-      : undefined
-    if (selection && (selection.messageIds?.some((id: string) => affectedMessageIds.has(id)) || affectedIdentities.has(serverSearchResultIdentity(selection)))) {
-      pendingServerActionSelection ??= captureAutoSelectNext(activeList, selectedThreadId, checkedThreadIds)
-    }
-    const updated = removeServerSearchResults(searchResults, affectedMessageIds, affectedIdentities)
-    for (let index = 0; index < searchResults.length; index += 1) {
-      const result = searchResults[index]
-      if (result.messageIds?.some((id: string) => affectedMessageIds.has(id)) || affectedIdentities.has(serverSearchResultIdentity(result))) {
-        for (const messageID of result.messageIds || []) removedSearchSnapshots.set(messageID, { source: 'local', query: searchQuery, result, index })
-      }
-    }
-    if (!updated.removed) return
-    searchResults = updated.results as any[]
-    searchTotalCount = Math.max(searchResults.length, searchTotalCount - updated.removed)
-  }
-
-  function invalidateActiveSearchResults(messageIds: Iterable<string>, identities: Iterable<string> = []) {
-    if (!isSearchMode) return
-    if (searchSource === 'server') {
-      invalidateServerSearchResults(messageIds, identities)
-      return
-    }
-    invalidateLocalSearchResults(messageIds, identities)
+    found.remove(searchQuery, ids, results)
   }
 
   function handleCheck(threadId: string, isChecked: boolean, index: number, event?: MouseEvent) {
@@ -2396,7 +1462,7 @@
     if (person) personReload = true // the list behind it changed too
     // The list and the reader moved on when the action started; the answer only
     // needs a quiet comparison, which `settled` starts.
-    if (autoSelectNext && removalInProgress(affectedThreadIds)) return
+    if (autoSelectNext && folderRows.removing(affectedThreadIds)) return
     if (messageAnimations.isAnyAnimating()) {
       // Allow the exit animation to visibly conclude before the backend reload
       // removes the elements from the DOM.
@@ -2431,9 +1497,8 @@
     // The backend action has completed. Invalidate the current result before
     // the viewer is cleared, even if runtime event delivery is delayed.
     if (openAffected && isSearchMode && selection?.originThreadId) {
-      const results = searchSource === 'server' ? serverSearchResults : searchResults
-      const origin = results.find(result => result.threadId === selection.originThreadId)
-      if (origin) invalidateActiveSearchResults([], [serverSearchResultIdentity(origin)])
+      const origin = found.rows.find(result => result.threadId === selection.originThreadId)
+      if (origin) removeSearchResults([], [serverSearchResultIdentity(origin)])
     }
     onRowActionComplete?.(autoSelectNext, openAffected)
     const scrollTop = listContainerRef?.scrollTop ?? 0
@@ -2570,17 +1635,15 @@
     onFilterChange?.(mode)
     filterViaTriage = false
     loadGeneration++
-    virtualCursor = ''; virtualQueryCursor = ''; virtualIssues = ''
-    conversations = []
-    totalCount = 0
+    virtualCursor = ''; local.cursor = ''; providers.issues = ''
+    folderRows.show([])
     checkedThreadIds = new Set()
     offset = 0
-    void CancelMailSearch(virtualSearchSession)
+    providers.cancel()
     if (isSearchMode) {
       // App-local queue membership cannot be expressed in IMAP SEARCH. Use the
       // local, filter-aware search path while a quick filter is active.
-      if (mode && searchSource === 'server') searchSource = 'local'
-      searchOffset = 0
+      if (mode && searchSource === 'server') switchToLocalSearch()
       refreshActiveSearch()
       return
     }
@@ -2613,48 +1676,18 @@
     if (mode !== undefined) untrack(() => { if (filterMode !== mode || !filterViaTriage) setQuickFilter(mode) })
   })
 
-  // Calculate total unread count
-
-  // Exact per-view counts for the view bar (#448): Lukemattomat and Vaatii
-  // minua show how much is waiting in this folder or scope. Kaikki has none.
-  let viewCountsKey = ''
-  let viewCountsTimer: ReturnType<typeof setTimeout> | undefined
-  async function loadViewCounts() {
-    if (!folderId || isVirtualFolderView || allMailSearch) { viewCounts = { unread: null, readLater: null }; return }
-    const key = `${accountId}:${folderId}`
-    viewCountsKey = key
-    const count = (filter: string) => (isUnifiedView ? GetUnifiedFolderCount(folderId!, filter) : GetConversationCount(accountId!, folderId!, filter))
-      .then(value => (typeof value === 'number' ? value : null))
-      .catch(() => null)
-    const [unread, readLater] = await Promise.all([count('unread'), count('readLater')])
-    if (viewCountsKey === key) viewCounts = { unread, readLater }
-  }
+  const viewCounts = new ViewCounts()
   $effect(() => {
     // Recount after the list changes (load, sync, read/Later changes), debounced.
     void conversations; void accountId; void folderId
-    clearTimeout(viewCountsTimer)
-    viewCountsTimer = setTimeout(() => void loadViewCounts(), 300)
-    return () => clearTimeout(viewCountsTimer)
+    const timer = setTimeout(() => void viewCounts.refresh(folderId && !isVirtualFolderView && !allMailSearch ? { accountId, folderId, unified: isUnifiedView } : null), 300)
+    return () => clearTimeout(timer)
   })
-
-  // Unread rows in a group; "+" while more rows can still load into it.
-  function groupUnreadLabel(group: { conversations: message.Conversation[] }): string {
-    const unread = group.conversations.filter(conversation => (conversation.unreadCount || 0) > 0).length
-    if (unread === 0) return ''
-    return conversations.length < totalCount ? `${unread}+` : String(unread)
-  }
 
   // Reference to the list container for scrolling
   let listContainerRef = $state<HTMLDivElement | null>(null)
 
-
-  let newAboveKeys = $state<Set<string>>(new Set())
-  let newAboveView = ''
   const currentListView = () => `${accountId}:${folderId}:${filterMode}:${isSearchMode}`
-  $effect(() => {
-    const view = `${accountId}:${folderId}:${filterMode}:${isSearchMode}`
-    if (view !== newAboveView) { newAboveKeys = new Set(); newAboveView = view }
-  })
 
   function viewportAnchorKey(): string | null {
     if (!listContainerRef) return null
@@ -2670,8 +1703,7 @@
     const anchor = refresh && lastLoadedFolderId === folderId && !isSearchMode && container
       ? captureScrollAnchor(rows.map(row => ({ key: row.dataset.mailRowKey!, top: row.getBoundingClientRect().top, bottom: row.getBoundingClientRect().bottom })), viewportTop, container.scrollTop)
       : null
-    const previousKeys = conversations.map(row => mailRowKey(row, accountId))
-    conversations = reconcilePassiveRows(next, mode)
+    folderRows.receive(next, mode)
     // A same-folder refresh can drop the selected conversation (snoozed or
     // moved from another client): clear the phantom so Space can't open a
     // bulk action on a row that no longer exists. Never auto-select a
@@ -2688,13 +1720,6 @@
     const target = anchoredScrollTop(anchor, row.getBoundingClientRect().top, container.getBoundingClientRect().top, container.scrollTop)
     if (target === null) return
     container.scrollTop = target
-    const nextKeys = next.map(row => mailRowKey(row, accountId))
-    const validKeys = new Set(nextKeys)
-    newAboveKeys = new Set([...newAboveKeys].filter(key => validKeys.has(key)))
-    if (container.scrollTop > 1) {
-      for (const key of newRowsBeforeAnchor(previousKeys, nextKeys, anchor.key)) newAboveKeys.add(key)
-      newAboveKeys = new Set(newAboveKeys)
-    }
   }
 
   function showNewestMail() {
@@ -2703,12 +1728,11 @@
     void loadConversations(Math.max(conversations.length, PAGE_SIZE), 'replace')
     // Navigation only: never change the selected/open message or mark anything read.
     listContainerRef?.scrollTo({ top: 0, behavior: 'instant' })
-    newAboveKeys = new Set()
     listContainerRef?.focus({ preventScroll: true })
   }
 
   function loadNextPage() {
-    const loaded = frozen?.latest.length ?? conversations.length
+    const loaded = folderRows.latest.length
     if (loading || loaded >= totalCount) return
     // Fetch a complete header prefix again: retained rows are not backend
     // offsets, and arrivals/removals can shift even the last known window.
@@ -2717,109 +1741,8 @@
     void loadConversations(isVirtualFolderView ? undefined : loaded + PAGE_SIZE, 'append')
   }
 
-  // The open message's chevron: the list pane's edge bulges toward the reading
-  // pane at that row. It crosses the pane edge, so it is drawn fixed on top of
-  // both panes and follows the row on scroll, resize and list changes.
-  const OPEN_MARKER_DEPTH = 18
-  let rootRef = $state<HTMLDivElement | null>(null)
-  let openMarker = $state<{ left: number, base: number, top: number, height: number, fill: string, tip: string, highlight: boolean, rowFill: string, rowStroke: string, pinned: '' | 'top' | 'bottom', clipTop: number, clipBottom: number } | null>(null)
-
-  function paneBackground(node: HTMLElement | null): string {
-    for (let element = node; element; element = element.parentElement) {
-      const color = getComputedStyle(element).backgroundColor
-      if (color && color !== 'transparent' && !/rgba\([^)]*,\s*0\)$/.test(color)) return color
-    }
-    return 'var(--background)'
-  }
-
-  // The reading pane's colour, lifted a little toward the text colour: in the
-  // dark theme the list and the reading pane share one background, so the pure
-  // colour would not show (owner picked the sketch's lifted tip, 2026-12-14).
-  const OPEN_MARKER_LIFT = 0.06
-  function readingPaneColor(): string | null {
-    const viewer = document.querySelector<HTMLElement>('.spark-viewer-scroll')
-    if (!viewer) return null
-    const base = paneBackground(viewer).match(/[\d.]+/g)?.map(Number)
-    const text = getComputedStyle(viewer).color.match(/[\d.]+/g)?.map(Number)
-    if (!base || base.length < 3 || !text || text.length < 3) return paneBackground(viewer)
-    const mix = [0, 1, 2].map(i => Math.round(base[i] + (text[i] - base[i]) * OPEN_MARKER_LIFT))
-    return `rgb(${mix.join(', ')})`
-  }
-
-  function updateOpenMarker() {
-    const container = listContainerRef
-    const row = container?.querySelector<HTMLElement>('[data-conversation-row][data-open="true"]')
-    if (!container || !row || !rootRef) { openMarker = null; return }
-    const rowRect = row.getBoundingClientRect()
-    const box = container.getBoundingClientRect()
-    const middle = (rowRect.top + rowRect.bottom) / 2
-    if (rowRect.height === 0) { openMarker = null; return }
-    // Scrolled out of view: the chevron stays at that edge, half height and
-    // dimmed, with an arrow toward the message (owner 2026-12-14, sketch B).
-    const pinned = middle < box.top ? 'top' : middle > box.bottom ? 'bottom' : ''
-    const pane = (rootRef.closest('.spark-mail-list-pane') as HTMLElement | null) ?? rootRef
-    const height = pinned ? rowRect.height / 2 : rowRect.height
-    const edge = pane.getBoundingClientRect().right
-    // The scrollbar lane runs along the edge; the chevron starts at its left
-    // side and covers it at the open row (owner 2026-12-14), so the bulge does
-    // not look fused to the scrollbar.
-    const laneLeft = Math.min(edge, box.left + container.clientLeft + container.clientWidth)
-    // Open and active: the row's highlight runs into the chevron as one shape
-    // (owner 2026-12-14). The row's right end is square then (sidebar-polish
-    // CSS); the point starts on its right border and takes its fill and outline.
-    const highlight = !pinned && row.dataset.active === 'true'
-    const rowStyle = getComputedStyle(row)
-    // Open but not active: the row's right end fades into the reading pane's
-    // colour (sidebar-polish CSS) and the point carries it on (owner 2026-12-14).
-    const tip = readingPaneColor() ?? paneBackground(pane)
-    const left = pinned ? laneLeft : Math.min(laneLeft, rowRect.right - 1)
-    const top = pinned === 'top' ? box.top : pinned === 'bottom' ? box.bottom - height : middle - height / 2
-    openMarker = { left, base: edge - left, top, height, fill: paneBackground(pane), tip, highlight, rowFill: rowStyle.backgroundColor, rowStroke: rowStyle.borderTopColor, pinned,
-      // A row partly under the list header: clip the chevron to the scroll
-      // area so it never covers the header (owner 2026-12-15).
-      clipTop: Math.max(0, box.top - top), clipBottom: Math.max(0, top + height - box.bottom) }
-    // On the row itself, after everything is measured: written to the list, it
-    // restyles every loaded row.
-    const fade = `linear-gradient(to right, transparent calc(100% - 28px), ${tip})`
-    if (row.style.getPropertyValue('--open-marker-fade') !== fade) row.style.setProperty('--open-marker-fade', fade)
-  }
-
-  function scrollToOpenRow() {
-    listContainerRef?.querySelector<HTMLElement>('[data-conversation-row][data-open="true"]')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
-  }
-
-  $effect(() => {
-    const container = listContainerRef
-    if (!container) return
-    let frame = 0
-    const schedule = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(updateOpenMarker) }
-    const mutations = new MutationObserver(schedule)
-    mutations.observe(container, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-open', 'data-active'] })
-    // The row highlight fades in; read its colours once the fade ends.
-    container.addEventListener('transitionend', schedule)
-    const sizes = new ResizeObserver(schedule)
-    sizes.observe(container)
-    container.addEventListener('scroll', schedule, { passive: true })
-    window.addEventListener('resize', schedule)
-    schedule()
-    return () => {
-      cancelAnimationFrame(frame)
-      mutations.disconnect()
-      sizes.disconnect()
-      container.removeEventListener('scroll', schedule)
-      container.removeEventListener('transitionend', schedule)
-      window.removeEventListener('resize', schedule)
-    }
-  })
-
   function handleListScroll(event: Event) {
     const container = event.currentTarget as HTMLDivElement
-    if (container.scrollTop <= 1) newAboveKeys = new Set()
-    else if (newAboveKeys.size) {
-      const top = container.getBoundingClientRect().top
-      const above = new Set([...container.querySelectorAll<HTMLElement>('[data-mail-row-key]')].filter(row => row.getBoundingClientRect().bottom <= top).map(row => row.dataset.mailRowKey!))
-      newAboveKeys = new Set([...newAboveKeys].filter(key => above.has(key)))
-    }
     // Start loading shortly before the user reaches the end so scrolling is
     // continuous rather than stopping at a manual "Load more" control.
     if (container.scrollHeight - container.scrollTop - container.clientHeight < 180) {
@@ -2832,12 +1755,12 @@
 
   // Get current selected index
   function activeIndexOf(row: message.Conversation): number {
-    return activeList.findIndex(item => rowKey(item as message.Conversation) === rowKey(row))
+    return activeList.findIndex(item => folderRows.key(item as message.Conversation) === folderRows.key(row))
   }
 
   function getSelectedIndex(): number {
     if (!selectedThreadId) return -1
-    const row = findFocusedRow(activeList, focusedRowIdentity, selectedThreadId, accountId || '', folderId || '')
+    const row = focusedRow()
     return row ? activeList.indexOf(row) : -1
   }
 
@@ -2944,26 +1867,6 @@
     }
   }
 
-  // latestDate is an ISO-8601 string from Go's time.Time JSON, which drops
-  // the fraction when it is zero, so "...:05Z" and "...:05.123Z" both occur
-  // and do NOT sort chronologically as plain strings ('.' < 'Z'). Parse each
-  // row's date once (decorate-sort-undecorate) instead of per comparison -
-  // O(n) parses instead of O(n log n) on every search reload / sort toggle.
-  // Date.parse returns NaN on a malformed date; NaN breaks a numeric
-  // comparator, so unparseable rows are pinned last in both directions.
-  function sortSearchRows(rows: any[]) {
-    const direction = searchSort === 'oldest' ? 1 : -1
-    return rows
-      .map((row) => ({ row, ts: Date.parse(row.latestDate) }))
-      .sort((a, b) => {
-        const aBad = Number.isNaN(a.ts)
-        const bBad = Number.isNaN(b.ts)
-        if (aBad || bBad) return aBad === bBad ? 0 : aBad ? 1 : -1
-        return direction * (a.ts - b.ts)
-      })
-      .map(({ row }) => row)
-  }
-
   export function startAllMailSearch(query: string, withPerson: Person | null = null) {
     person = withPerson
     personTab = 'threads'
@@ -2974,17 +1877,17 @@
     loading = false
     allMailSearch = true
     searchAccountScope = ''
-    serverSearchRequestState.cancel(); isServerSearching = false
+    server.stop()
     showSearch = true
     searchSource = 'local' // SearchMail owns provider selection, not the legacy folder IMAP path.
     searchQuery = query
     filterMode = ''
     checkedThreadIds = new Set()
     selectedThreadId = null
-    searchResults = []; searchTotalCount = 0; virtualQueryCursor = ''
+    local.clear()
     handleSearchInput()
     if (searchDebounceTimer) clearTimeout(searchDebounceTimer)
-    void performSearch()
+    performSearch()
     if (!withPerson) setTimeout(() => searchInputRef?.focus(), 0)
   }
 
@@ -2998,7 +1901,7 @@
     if (showSearch) clearSearch()
     beforePerson = back
     personReload = personReload || wasLoading
-    searchSort = 'newest'
+    local.order = 'newest'
     startAllMailSearch(next.email, next)
     if (listContainerRef) listContainerRef.scrollTop = 0
   }
@@ -3024,11 +1927,16 @@
     onOpenMessage?.(item)
   }
 
+  function chooseSearchAccount(id: string) {
+    searchAccountScope = id
+    handleSearchInput()
+  }
+
   function setPersonTab(tab: 'threads' | 'files') {
     personTab = tab
     clearChecked()
     // Commands act on the active row, so a hidden row must not stay active.
-    focusConversation(tab === 'files' ? undefined : searchResults.find(row => isOpenRow(row)) || searchResults[0])
+    focusConversation(tab === 'files' ? undefined : local.rows.find(row => isOpenRow(row)) || local.rows[0])
     if (listContainerRef) listContainerRef.scrollTop = 0
   }
 
@@ -3044,44 +1952,26 @@
 
   // Get the currently selected thread ID (exposed for parent access)
   export function getSelectedThreadId(): string | null {
-    const conversation = findFocusedRow(activeList, focusedRowIdentity, selectedThreadId, accountId || '', folderId || '') as any
+    const conversation = focusedRow()
     return conversation?._canonicalConversationId || (conversation?._queueCanonical === false ? null : conversation?.threadId || null)
   }
 
   // Get message IDs for the keyboard-focused thread (for delete without checking)
   export function getSelectedMessageIds(): string[] {
     if (!selectedThreadId) return []
-    const conv = findFocusedRow(activeList, focusedRowIdentity, selectedThreadId, accountId || '', folderId || '') as any
+    const conv = focusedRow()
     if (!conv) return []
-    return conv.messageIds || conv.messages?.map((m: any) => m.id) || []
+    return mailIds(conv)
   }
 
-  // Which of these messages are unread, from the rows already loaded (works without a
-  // local store). Returns undefined when a row is mixed read/unread, since the row only
-  // carries a count: the caller then asks the backend per message.
   export function getUnreadSnapshot(ids: string[]): string[] | undefined {
-    const wanted = new Set(ids)
-    const unread: string[] = []
-    const covered = new Set<string>()
-    for (const conv of activeList as any[]) {
-      const msgIds: string[] = conv.messageIds || conv.messages?.map((m: any) => m.id) || []
-      if (msgIds.length === 0 || !msgIds.every(id => wanted.has(id))) continue
-      const count = conv.unreadCount || 0
-      if (count === 0) {
-        msgIds.forEach(id => covered.add(id))
-      } else if (count >= msgIds.length) {
-        msgIds.forEach(id => { covered.add(id); unread.push(id) })
-      } else {
-        return undefined
-      }
-    }
-    return ids.every(id => covered.has(id)) ? unread : undefined
+    return unreadAmong(activeList, ids)
   }
 
   export function getSelectedMessageRefs(): { accountId: string; messageId: string }[] {
     if (!selectedThreadId) return []
-    const conversation = findFocusedRow(activeList, focusedRowIdentity, selectedThreadId, accountId || '', folderId || '') as any
-    return conversation ? refsForConversation(conversation) : []
+    const conversation = focusedRow()
+    return conversation ? mailRefs(conversation, accountId) : []
   }
 
   export function getCheckedMessageRefs(): { accountId: string; messageId: string }[] {
@@ -3091,7 +1981,7 @@
   // Get account and folder info for the keyboard-focused thread (for unified inbox)
   export function getSelectedConversationInfo(): { accountId: string; folderId: string } | null {
     if (!selectedThreadId) return null
-    const conv = findFocusedRow(activeList, focusedRowIdentity, selectedThreadId, accountId || '', folderId || '') as any
+    const conv = focusedRow()
     if (!conv) return null
 
     const realAccountId = (isUnifiedView || isSearchMode) && conv.accountId ? conv.accountId : accountId
@@ -3104,14 +1994,14 @@
   // Check if the keyboard-focused thread is starred
   export function isSelectedStarred(): boolean {
     if (!selectedThreadId) return false
-    const conv = findFocusedRow(activeList, focusedRowIdentity, selectedThreadId, accountId || '', folderId || '') as any
+    const conv = focusedRow()
     return conv?.isStarred ?? false
   }
 
   // True when the keyboard-focused conversation has unread messages
   export function isSelectedUnread(): boolean {
     if (!selectedThreadId) return false
-    const conv = findFocusedRow(activeList, focusedRowIdentity, selectedThreadId, accountId || '', folderId || '')
+    const conv = focusedRow()
     return (conv?.unreadCount ?? 0) > 0
   }
 
@@ -3256,7 +2146,7 @@
       if (selectedQueueReady) snoozeDialog.show(selectedQueueRefs)
       return true
     }
-    const activeRows: any[] = isSearchMode ? (serverSearchMode ? serverSearchResults : searchResults) : conversations
+    const activeRows: any[] = isSearchMode ? found.rows : conversations
     const focused = findFocusedRow(activeRows, focusedRowIdentity, selectedThreadId, accountId || '', folderId || '')
     if (!focused) return true
     // Same guard as queue actions: an unresolved row has no canonical conversation yet.
@@ -3309,60 +2199,22 @@
     }
   }
 
-  function takeSearchSnapshots(messageIds: Iterable<string>): SearchMutationSnapshot[] {
-    const snapshots: SearchMutationSnapshot[] = []
-    for (const messageID of messageIds) {
-      const snapshot = removedSearchSnapshots.get(messageID)
-      removedSearchSnapshots.delete(messageID)
-      if (snapshot) snapshots.push(snapshot)
-    }
-    return snapshots
-  }
-
-  function associateSearchSnapshot(operationID: string, messageIds: string[]) {
-    if (!operationID) return
-    const snapshots = takeSearchSnapshots(messageIds)
-    if (snapshots.length > 0) undoSearchSnapshots.set(operationID, snapshots)
-  }
-
   function handleUndoOperationCreated(event: CustomEvent<UndoOperationCreatedDetail>) {
-    finishRemovalAnimation(event.detail.messageIds)
-    for (const removal of removalsOf(event.detail.messageIds)) removal.operation = event.detail.operationId
-    associateSearchSnapshot(event.detail.operationId, event.detail.messageIds)
+    folderRows.finishAnimation(event.detail.messageIds)
+    for (const removal of folderRows.removalsOf(event.detail.messageIds)) removal.operation = event.detail.operationId
+    for (const search of [local, server]) search.undoableAs(event.detail.operationId, event.detail.messageIds)
   }
 
   function handleUndoOperationCompleted(event: CustomEvent<string>) {
     releaseFrozenOrder()
     undoRemovals(event.detail)
-    restoreSearchSnapshot(event.detail)
+    found.undo(event.detail, searchQuery)
     // The undone rows come back to their places, not as new mail to fetch.
     if (!isSearchMode) { offset = 0; void loadConversations(Math.max(conversations.length, PAGE_SIZE), 'replace') }
   }
 
   function undoRemovals(operationID: string) {
-    for (const removal of removals.filter(item => item.operation === operationID)) cancelRemoval(removal)
-  }
-
-  function restoreSearchSnapshot(operationID: string) {
-    const snapshots = undoSearchSnapshots.get(operationID) || []
-    undoSearchSnapshots.delete(operationID)
-    restoreSearchSnapshots(snapshots)
-  }
-
-  function restoreSearchSnapshots(snapshots: SearchMutationSnapshot[]) {
-    const eligible = snapshots.filter(snapshot => snapshot.source === searchSource && snapshot.query === searchQuery)
-    if (eligible.length === 0) return
-    if (searchSource === 'server') {
-      const restored = restoreSearchResults(serverSearchResults, eligible)
-      serverSearchRequestState.restore(eligible.map(snapshot => serverSearchResultIdentity(snapshot.result)))
-      serverSearchResults = restored.results
-      serverSearchCount += restored.restored
-      serverSearchTotalCount += restored.restored
-    } else {
-      const restored = restoreSearchResults(searchResults, eligible)
-      searchResults = restored.results
-      searchTotalCount += restored.restored
-    }
+    folderRows.removals.filter(item => item.operation === operationID).forEach(cancelRemoval)
   }
 
   async function handleUndo(toastId: string, operationID: string) {
@@ -3506,53 +2358,15 @@
     }
   }
 
-  const selectionActions = $derived.by(() => {
-    const actions = [
-      {
-        id: selectedHasUnread ? 'mail.markRead' : 'mail.markUnread',
-        label: $_(selectedHasUnread ? 'shortcuts.action.markRead' : 'shortcuts.action.markUnread'),
-        icon: selectedHasUnread ? 'lucide:mail-open' : 'lucide:mail',
-        shortcut: selectedHasUnread ? 'mail.markRead' : 'mail.markUnread',
-      },
-      {
-        id: 'mail.readLater',
-        label: $_(selectedAllReadLater ? 'readLater.remove' : 'shortcuts.action.readLater'),
-        icon: 'lucide:bookmark',
-        shortcut: 'mail.readLater',
-        disabled: !selectedQueueReady,
-      },
-      {
-        id: 'mail.snooze',
-        label: $_('snooze.title'),
-        icon: 'lucide:clock',
-        shortcut: 'mail.snooze',
-        disabled: selectedQueueRefs.length === 0 || folderType === 'snoozed' || !selectedQueueReady,
-      },
-      {
-        id: 'mail.star',
-        label: $_(selectedHasUnstarred ? 'viewer.star' : 'viewer.removeStar'),
-        icon: selectedHasUnstarred ? 'lucide:star' : 'lucide:star-off',
-        shortcut: 'mail.star',
-      },
-      { id: 'mail.moveTo', label: $_('shortcuts.action.moveTo'), icon: 'lucide:folder-input', shortcut: 'mail.moveTo' },
-    ]
-    if (folderType !== 'trash') {
-      actions.push({ id: 'mail.archiveAndMarkRead', label: $_('shortcuts.action.archiveAndMarkRead'), icon: 'lucide:package-check', shortcut: 'mail.archiveAndMarkRead' })
-      actions.push({
-        id: 'mail.spam',
-        label: $_(!allMailSearch && folderType === 'spam' ? 'contextMenu.markAsNotSpam' : 'shortcuts.action.spam'),
-        icon: !allMailSearch && folderType === 'spam' ? 'lucide:shield-check' : 'lucide:octagon-alert',
-        shortcut: 'mail.spam',
-      })
-    }
-    actions.push({
-      id: 'mail.trash',
-      label: $_((!allMailSearch && folderType === 'trash') ? 'shortcuts.action.deletePermanently' : 'viewer.delete'),
-      icon: (!allMailSearch && folderType === 'trash') ? 'lucide:trash' : 'lucide:trash-2',
-      shortcut: (!allMailSearch && folderType === 'trash') ? 'mail.deletePermanently' : 'mail.trash',
-    })
-    return actions
-  })
+  const barActions = $derived(selectionActions({
+    hasUnread: selectedHasUnread,
+    hasUnstarred: selectedHasUnstarred,
+    allReadLater: selectedAllReadLater,
+    queueReady: selectedQueueReady,
+    queueCount: selectedQueueRefs.length,
+    folderType,
+    allMailSearch,
+  }, key => $_(key)))
 
   // Scroll to a specific index in the list
   function scrollToIndex(index: number) {
@@ -3566,23 +2380,55 @@
   }
 </script>
 
-<div bind:this={rootRef} data-native-context={JSON.stringify([accountId,folderId,selectedThreadId,[...checkedThreadIds]])} class="spark-message-list relative flex flex-col h-full {isFlashing ? 'pane-focus-flash' : ''}">
+<!-- One mail in the folder or in search results. `index` is asked when it is
+     needed, as rows above can leave meanwhile. Only a server result can lack
+     its conversation (`_queueCanonical`) or its message on this computer. -->
+{#snippet mailRow(row: any, index: () => number, onHover?: () => void)}
+  {@const ownFolder = isSearchMode || isUnifiedView || isVirtualFolderView}
+  {@const rowFolderId = (ownFolder && row.folderId) || folderId!}
+  <ConversationRow
+    bind:this={rowRefs[row.threadId]}
+    conversation={row}
+    density={getMessageListDensity()}
+    showFolder={foldersDiffer}
+    selected={focusedRowIdentity === focusedRowKey(row, accountId || '', folderId || '')}
+    open={isOpenRow(row)}
+    checked={checkedThreadIds.has(row.threadId)}
+    selectionFooter={selectionFooterThread === row.threadId}
+    selectionActive={checkedThreadIds.size > 0}
+    accountId={(ownFolder && row.accountId) || accountId!}
+    folderId={rowFolderId}
+    folderType={isSearchMode
+      ? (allMailSearch || isVirtualFolderView ? row.folderType || 'folder' : folderType)
+      : (isVirtualFolderView ? folderTypesByID[rowFolderId] || 'folder' : folderType)}
+    {selectedMessageIds}
+    {selectedQueueRefs}
+    {selectedQueueReady}
+    selectedIsStarred={!selectedHasUnstarred}
+    selectedIsRead={!selectedHasUnread}
+    isNonLocal={row._isLocal === false}
+    queueActionsEnabled={row._queueCanonical !== false}
+    backendConversationId={row._queueCanonical === undefined ? undefined : row._canonicalConversationId || ''}
+    highlightedSubject={isSearchMode ? row.highlightedSubject : undefined}
+    highlightedSnippet={isSearchMode ? row.highlightedSnippet : undefined}
+    highlightedFromName={isSearchMode ? row.highlightedFromName : undefined}
+    searchFolderName={isSearchMode ? row.folderName : undefined}
+    searchFolderType={isSearchMode ? row.folderType : undefined}
+    {onOpenInTab}
+    {onReply}
+    {onHover}
+    onPointerActivate={() => focusConversation(row)}
+    onSelect={(event) => selectConversation(row.threadId, index(), event)}
+    onCheck={(checked, event) => handleCheck(row.threadId, checked, index(), event)}
+    onClearSelection={clearSelection}
+    onActionComplete={handleActionComplete}
+    onDelete={(ids) => requestDelete(ids)}
+  />
+{/snippet}
+
+<div data-native-context={JSON.stringify([accountId,folderId,selectedThreadId,[...checkedThreadIds]])} class="spark-message-list relative flex flex-col h-full {isFlashing ? 'pane-focus-flash' : ''}">
   {#if person}
-    <section class="shrink-0 space-y-2 border-b border-border p-3" aria-label={$_('person.mailWith', { values: { name: person.name || person.email } })}>
-      <div class="flex min-w-0 items-center gap-3">
-        <Avatar email={person.email} name={person.name} size={32} />
-        <div class="min-w-0 flex-1">
-          <h2 class="truncate text-sm font-semibold">{person.name || person.email}</h2>
-          <p class="truncate text-xs text-muted-foreground"><span title={person.email}>{person.email}</span> · <span role="status">{isSearching && !searchResults.length ? $_('searchUI.searching') : $_('person.threadCount', { values: { count: searchTotalCount } })}</span></p>
-        </div>
-        <button type="button" class="shrink-0 rounded-md p-2 text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label={$_('person.close')} title={$_('person.close')} onclick={closePerson}><Icon icon="lucide:x" class="h-4 w-4" /></button>
-      </div>
-      <div class="flex gap-1 rounded-lg bg-muted/40 p-1" role="group" aria-label={$_('person.show')}>
-        {#each [['threads', 'person.threads'], ['files', 'person.files']] as const as [tab, label] (tab)}
-          <button type="button" aria-pressed={personTab === tab} class="flex-1 rounded-md px-2 py-1 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring {personTab === tab ? 'bg-background font-medium text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'}" onclick={() => setPersonTab(tab)}>{$_(label)}</button>
-        {/each}
-      </div>
-    </section>
+    <PersonHeader {person} conversationCount={local.busy && !local.rows.length ? null : local.total} tab={personTab} onTab={setPersonTab} onClose={() => closePerson()} />
   {:else if showSearch}
     <!-- One search (#448): the scope is the first thing in the field, an active
          filter the second; the local index answers first and the server is one
@@ -3590,33 +2436,7 @@
     <section class="shrink-0 space-y-2 border-b border-border p-3" aria-label={$_('searchUI.workspace')}>
       <div class="flex min-w-0 items-center gap-1.5 rounded-lg border-2 border-ring/60 bg-muted/30 px-2 py-1 focus-within:border-ring">
         <Icon icon="lucide:search" width="18" class="shrink-0 text-muted-foreground" />
-        <DropdownMenu.Root>
-          <DropdownMenu.Trigger class="inline-flex max-w-[45%] shrink-0 items-center gap-1 rounded-md bg-primary/15 px-2 py-1 text-xs font-semibold text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label={`${$_('searchUI.scope')}: ${allMailSearch ? (searchAccountScope ? (accountStore.accounts.find(item => item.account.id === searchAccountScope)?.account.name || $_('searchUI.selectedScope')) : $_('searchUI.allMail')) : folderName}`}>
-            <span class="truncate">{allMailSearch ? (searchAccountScope ? (accountStore.accounts.find(item => item.account.id === searchAccountScope)?.account.name || $_('searchUI.selectedScope')) : $_('searchUI.allMail')) : folderName}</span>
-            <Icon icon="lucide:chevron-down" class="h-3.5 w-3.5 shrink-0" />
-          </DropdownMenu.Trigger>
-          <DropdownMenu.Portal>
-            <DropdownMenu.Content side="bottom" align="start" sideOffset={4} class="z-50 min-w-[200px] rounded-md border bg-popover p-1 text-popover-foreground shadow-md">
-              {#if !allMailSearch}
-                <DropdownMenu.Item class="relative flex cursor-default select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none focus:bg-accent focus:text-accent-foreground">
-                  <Icon icon="lucide:check" class="mr-2 h-4 w-4" />{folderName}
-                </DropdownMenu.Item>
-                <DropdownMenu.Item onSelect={() => onWidenSearch?.(searchQuery)} class="relative flex cursor-default select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none focus:bg-accent focus:text-accent-foreground">
-                  <Icon icon="lucide:check" class="mr-2 h-4 w-4 invisible" />{$_('searchUI.allMail')}
-                </DropdownMenu.Item>
-              {:else}
-                <DropdownMenu.Item onSelect={() => { searchAccountScope = ''; handleSearchInput() }} class="relative flex cursor-default select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none focus:bg-accent focus:text-accent-foreground">
-                  <Icon icon="lucide:check" class="mr-2 h-4 w-4 {searchAccountScope ? 'invisible' : ''}" />{$_('searchUI.allMail')}
-                </DropdownMenu.Item>
-                {#each accountStore.accounts as item (item.account.id)}
-                  <DropdownMenu.Item onSelect={() => { searchAccountScope = item.account.id; handleSearchInput() }} class="relative flex cursor-default select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none focus:bg-accent focus:text-accent-foreground">
-                    <Icon icon="lucide:check" class="mr-2 h-4 w-4 {searchAccountScope === item.account.id ? '' : 'invisible'}" />{item.account.name || item.account.email}
-                  </DropdownMenu.Item>
-                {/each}
-              {/if}
-            </DropdownMenu.Content>
-          </DropdownMenu.Portal>
-        </DropdownMenu.Root>
+        <SearchScopeMenu {allMailSearch} {folderName} accountId={searchAccountScope} onAccount={chooseSearchAccount} onAllMail={() => onWidenSearch?.(searchQuery)} />
         {#if filterMode}
           <span class="inline-flex shrink-0 items-center rounded-md bg-muted px-2 py-1 text-xs text-foreground">
             {filterLabel}
@@ -3626,12 +2446,12 @@
         <input bind:this={searchInputRef} bind:value={searchQuery} oninput={handleSearchInput} onkeydown={handleSearchKeydown} type="search" aria-label={$_('searchUI.searchMessages')} placeholder={$_('searchUI.searchMessagesPlaceholder')} class="min-w-[7rem] flex-1 bg-transparent px-1 py-1 text-sm focus:outline-none" />
         <button type="button" class="shrink-0 rounded px-1.5 py-0.5 text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label={$_('searchUI.closeSearch')} onclick={clearSearch}>×</button>
       </div>
-      <span role="status" class="text-xs text-muted-foreground" data-search-status>{isSearching || isServerSearching ? $_('searchUI.searching') : !searchQuery.trim() ? '' : allMailSearch && virtualQueryCursor ? `${searchResults.length}+` : $_('searchUI.resultCount', { values: { count: allMailSearch ? searchResults.length : activeCount } })}</span>
+      <span role="status" class="text-xs text-muted-foreground" data-search-status>{local.busy || server.busy ? $_('searchUI.searching') : !searchQuery.trim() ? '' : allMailSearch && local.cursor ? `${local.rows.length}+` : $_('searchUI.resultCount', { values: { count: allMailSearch ? local.rows.length : activeCount } })}</span>
       <button type="button" data-native-action="list.refresh" class="sr-only" onclick={refreshActiveSearch}>{$_('searchUI.refresh')}</button>
-      {#if allMailSearch || isVirtualFolderView || (searchSource === 'server' && preferServerSearch)}{#if allMailSearch || isVirtualFolderView || (searchSource === 'server' && preferServerSearch)}<SearchOperators compact limited={!allMailSearch} onInsert={insertSearchOperator} />{/if}{/if}
+      {#if allMailSearch || isVirtualFolderView || (searchSource === 'server' && preferServerSearch)}<SearchOperators compact limited={!allMailSearch} onInsert={insertSearchOperator} />{/if}
       {#if !allMailSearch && preferServerSearch && !isVirtualFolderView && !(isUnifiedView && folderId !== 'inbox')}
         {#if searchSource === 'server'}
-          <button type="button" class="text-xs text-primary hover:underline" onclick={() => { switchToLocalSearch(); void performSearch() }}>{$_('searchUI.searchLocalInstead')}</button>
+          <button type="button" class="text-xs text-primary hover:underline" onclick={() => { switchToLocalSearch(); performSearch() }}>{$_('searchUI.searchLocalInstead')}</button>
         {:else}
           <button type="button" class="text-xs text-primary hover:underline" onclick={startServerSearch}>{$_('searchUI.searchServerToo')}</button>
         {/if}
@@ -3639,7 +2459,7 @@
       {#if allMailSearch && searchQuery.trim()}
         <div class="flex flex-wrap items-center gap-2 text-xs">
           <button type="button" data-native-action="list.saveSearch" class="rounded border border-border px-3 py-2 text-sm disabled:opacity-50" disabled={!searchQuery.trim() || !!filterMode} title={filterMode ? $_('searchUI.clearFiltersHint') : $_('searchUI.saveFolder')} onclick={() => virtualFoldersStore.requestSaveSearch(searchQuery.trim(), null, searchAccountScope || null)}>{$_('searchUI.save')}</button>
-          <label class="flex items-center gap-1 text-muted-foreground">{$_('searchUI.sortLoaded')} <select bind:value={searchSort} onchange={() => searchResults = sortSearchRows(searchResults)} class="rounded border border-border bg-background p-1"><option value="newest">{$_('searchUI.newest')}</option><option value="oldest">{$_('searchUI.oldestLoaded')}</option></select></label>
+          <label class="flex items-center gap-1 text-muted-foreground">{$_('searchUI.sortLoaded')} <select bind:value={local.order} onchange={() => local.arrange()} class="rounded border border-border bg-background p-1"><option value="newest">{$_('searchUI.newest')}</option><option value="oldest">{$_('searchUI.oldestLoaded')}</option></select></label>
         </div>
       {/if}
     </section>
@@ -3745,100 +2565,8 @@
 
 
   {#if folderId && !allMailSearch && !isVirtualFolderView}
-    <!-- #448 header: which messages (⌘D, the main control), then how they are
-         grouped (⌘⇧D, a quiet link). Extra filters and the help card follow. -->
-    <div class="border-b border-border px-4 pb-2 pt-3" aria-label={$_('messageList.quickFilters')}>
-      <div class="flex gap-1 rounded-[10px] p-0.5 ring-1 ring-inset ring-border" role="group" aria-label={withShortcut($_('listHeader.show'), 'list.triageCycle')} data-list-view-bar>
-        {#each triageSegments as segment (segment.value)}
-          <button
-            type="button"
-            class="min-w-0 flex-auto truncate rounded-[7px] px-1.5 py-1.5 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring {segment.active ? 'bg-foreground/10 font-semibold text-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}"
-            aria-pressed={segment.active}
-            title={withShortcut(segment.count ? `${segment.label} · ${segment.count}` : segment.label, segment.shortcut)}
-            aria-label={segment.count ? `${segment.label}, ${segment.count}` : segment.label}
-            onclick={() => chooseView(segment.value)}
-          >{segment.label}{#if segment.count}<span class="ml-1.5 text-[11px] font-normal tabular-nums opacity-75" data-view-count={segment.value} aria-hidden="true">{segment.count}</span>{/if}</button>
-        {/each}
-      </div>
-      <div class="mt-1.5 flex h-6 min-w-0 items-center gap-2">
-        <button
-          type="button"
-          class="inline-flex min-w-0 items-center gap-1.5 rounded text-xs text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          data-list-grouping
-          data-native-action="list.group"
-          title={withShortcut($_('listHeader.groupingHint'), 'list.groupToggle')}
-          aria-label={`${$_('listHeader.grouping')}: ${inboxDisplayLabel}`}
-          onclick={toggleGrouping}
-        >
-          <Icon icon={inboxDisplayMode === 'categories' ? 'lucide:users-round' : 'lucide:calendar'} class="h-3.5 w-3.5 shrink-0" />
-          <span class="truncate">{inboxDisplayLabel}</span>
-          <Icon icon="lucide:chevron-down" class="h-3.5 w-3.5 shrink-0" />
-        </button>
-        {#if extraFilterActive}
-          <span class="inline-flex h-6 items-center rounded-md bg-primary/15 pl-2 text-xs text-primary">
-            {filterLabel}
-            <button
-              type="button"
-              class="rounded-md p-0.5 hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              aria-label={$_('messageList.clearFilter')}
-              title={$_('messageList.clearFilter')}
-              onclick={() => setFilter('')}
-            ><Icon icon="lucide:x" class="h-3.5 w-3.5" /></button>
-          </span>
-        {/if}
-        <div class="-mr-1 ml-auto flex shrink-0 items-center gap-0.5">
-          <DropdownMenu.Root>
-            <DropdownMenu.Trigger
-              class="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring {extraFilterActive ? 'text-primary' : ''}"
-              data-native-action="list.filters"
-              aria-label={$_('listHeader.moreFilters')}
-              title={$_('listHeader.moreFilters')}
-            ><Icon icon="lucide:list-filter" class="h-4 w-4" /></DropdownMenu.Trigger>
-            <DropdownMenu.Portal>
-              <DropdownMenu.Content side="bottom" align="end" sideOffset={4} class="z-50 min-w-[180px] rounded-md border bg-popover p-1 text-popover-foreground shadow-md">
-                {#each extraFilterOptions as opt (opt.value)}
-                  <DropdownMenu.Item
-                    onSelect={() => setFilter(filterMode === opt.value ? '' : opt.value)}
-                    class="relative flex cursor-default select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none focus:bg-accent focus:text-accent-foreground"
-                  >
-                    <Icon icon="lucide:check" class="mr-2 h-4 w-4 {filterMode === opt.value ? '' : 'invisible'}" />
-                    {opt.label}
-                  </DropdownMenu.Item>
-                {/each}
-              </DropdownMenu.Content>
-            </DropdownMenu.Portal>
-          </DropdownMenu.Root>
-          <DropdownMenu.Root>
-            <DropdownMenu.Trigger
-              class="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              aria-label={$_('listHeader.help')}
-              title={$_('listHeader.help')}
-            ><Icon icon="lucide:info" class="h-4 w-4" /></DropdownMenu.Trigger>
-            <DropdownMenu.Portal>
-              <DropdownMenu.Content side="bottom" align="end" sideOffset={4} class="z-50 w-[300px] space-y-2 rounded-md border bg-popover p-3 text-xs text-popover-foreground shadow-md">
-                <p class="text-sm font-semibold">{$_('listHeader.show')}</p>
-                {#each triageSegments as segment (segment.value)}
-                  <p class="flex justify-between gap-2"><span>{segment.label}</span><kbd class="text-muted-foreground">{formatShortcut(segment.shortcut)}</kbd></p>
-                {/each}
-                <p class="flex justify-between gap-2 text-muted-foreground"><span>{$_('listHeader.cycle')}</span><kbd>{formatShortcut('list.triageCycle')}</kbd></p>
-                <div class="h-px bg-border"></div>
-                <p class="text-sm font-semibold">{$_('listHeader.grouping')}</p>
-                {#each inboxDisplayOptions as option (option.id)}
-                  <p><span class="font-medium">{option.label}</span> – <span class="text-muted-foreground">{option.description}</span></p>
-                {/each}
-                <p class="flex justify-between gap-2 text-muted-foreground"><span>{$_('listHeader.switch')}</span><kbd>{formatShortcut('list.groupToggle')}</kbd></p>
-                <div class="h-px bg-border"></div>
-                <p class="text-muted-foreground">{$_('listHeader.appliesEverywhere')}</p>
-              </DropdownMenu.Content>
-            </DropdownMenu.Portal>
-          </DropdownMenu.Root>
-        </div>
-      </div>
-    </div>
+    <ListViewBar {filterMode} counts={viewCounts} groupingMode={grouping.mode} onView={chooseView} onFilter={setFilter} onToggleGrouping={toggleGrouping} />
   {/if}
-
-
-  <!-- Active filter chip (top-tab Unread already has a selected tab) -->
 
   <!-- Empty Trash bar (only shown when viewing trash folder with messages, not in search mode) -->
   {#if (!allMailSearch && folderType === 'trash') && totalCount > 0 && !isSearchMode}
@@ -3856,33 +2584,33 @@
   {/if}
 
   <!-- FTS Indexing indicator (only shown when searching and index is incomplete) -->
-  {#if showSearch && !indexComplete && isIndexing}
+  {#if showSearch && !searchIndex.complete && searchIndex.running}
     <div class="px-4 py-2 bg-muted/50 border-b border-border">
       <div class="flex items-center gap-2 text-sm text-muted-foreground">
         <Icon icon="lucide:database" class="w-4 h-4 animate-pulse" />
-        <span>{$_('messageList.ftsBuilding', { values: { percentage: indexProgress } })}</span>
+        <span>{$_('messageList.ftsBuilding', { values: { percentage: searchIndex.progress } })}</span>
       </div>
       <div class="h-1 bg-muted rounded-full mt-1.5 overflow-hidden">
         <div
           class="h-full bg-primary transition-all duration-300"
-          style="width: {indexProgress}%"
+          style="width: {searchIndex.progress}%"
         ></div>
       </div>
     </div>
   {/if}
 
   {#if isVirtualFolderView && folderId && !isSearchMode && !filterMode}<OnlineViewCount {folderId} revision={onlineCountRevision} />{/if}
-  {#if virtualWarnings}<p class="px-3 py-2 text-xs text-amber-500" role="status">{virtualWarnings}</p>{:else if hiddenVirtualSource}<p class="px-3 py-2 text-xs text-amber-500" role="status">{$_('folderVisibility.viewsWarning')}</p>{/if}
-  {#if virtualIssues}<p class="px-3 py-2 text-xs text-destructive" role="status">{virtualIssues}</p>{/if}
+  {#if providers.warnings}<p class="px-3 py-2 text-xs text-amber-500" role="status">{providers.warnings}</p>{:else if hiddenVirtualSource}<p class="px-3 py-2 text-xs text-amber-500" role="status">{$_('folderVisibility.viewsWarning')}</p>{/if}
+  {#if providers.issues}<p class="px-3 py-2 text-xs text-destructive" role="status">{providers.issues}</p>{/if}
   {#if isVirtualFolderView && virtualCacheRefreshedAt && !isSearchMode}
     <p class="px-3 pb-1 text-[10px] text-muted-foreground" role="status">{$_('search.virtualFolderCacheUpdated', { values: { time: virtualCacheRefreshedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) } })}</p>
   {/if}
-  {#if isVirtualFolderView && virtualCursor && !loading && !isSearchMode && !virtualIssues}<button type="button" class="px-3 py-2 text-sm text-primary" onclick={loadNextPage}>{$_('search.loadMore')}</button>{/if}
+  {#if isVirtualFolderView && virtualCursor && !loading && !isSearchMode && !providers.issues}<button type="button" class="px-3 py-2 text-sm text-primary" onclick={loadNextPage}>{$_('search.loadMore')}</button>{/if}
   <div class="relative flex flex-col flex-1 min-h-0">
-  {#if orderChanged && !isSearchMode}
+  {#if folderRows.orderChanged && !isSearchMode}
     <div class="shrink-0 px-2 py-1.5" role="status">
-      <button type="button" class="w-full rounded-full border px-3 py-1.5 text-xs font-medium leading-snug {newMailCount ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-background text-foreground hover:bg-muted'} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2" onclick={showNewestMail}>
-        {newMailCount ? $_('messageList.newMail', { values: { count: newMailCount } }) : $_('messageList.orderChanged')}
+      <button type="button" class="w-full rounded-full border px-3 py-1.5 text-xs font-medium leading-snug {folderRows.newMailCount ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-background text-foreground hover:bg-muted'} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2" onclick={showNewestMail}>
+        {folderRows.newMailCount ? $_('messageList.newMail', { values: { count: folderRows.newMailCount } }) : $_('messageList.orderChanged')}
       </button>
     </div>
   {/if}
@@ -3891,9 +2619,7 @@
     <ActionBar
       attached
       count={checkedThreadIds.size}
-      actions={(!allMailSearch && folderType === 'trash')
-        ? [{ id: 'mail.moveToInbox', label: $_('viewer.moveToInbox'), icon: 'lucide:inbox' }, ...selectionActions]
-        : selectionActions}
+      actions={barActions}
       disabled={moveMutationInFlight || laterQueueMutationInFlight}
       onAction={runSelectedAction}
       onMove={toggleMoveToDialog}
@@ -3904,35 +2630,9 @@
   {/if}
 
 
+  <OpenRowMarker container={listContainerRef} />
+
   <!-- Conversation List -->
-  {#if openMarker}
-    {@const base = openMarker.base}
-    {@const h = openMarker.height}
-    {@const shape = `M0 0 L${base + 1} 0 L${base + OPEN_MARKER_DEPTH + 1} ${h / 2} L${base + 1} ${h} L0 ${h} Z`}
-    {#if openMarker.pinned}
-      {@const up = openMarker.pinned === 'top'}
-      {@const ax = base + OPEN_MARKER_DEPTH * 0.4}
-      {@const ay = h / 2}
-      <button type="button" data-open-marker data-pinned={openMarker.pinned} aria-label={$_('messageList.showOpenMessage')} title={$_('messageList.showOpenMessage')} class="fixed z-30 cursor-pointer border-0 bg-transparent p-0 opacity-60 transition-opacity hover:opacity-100" style:left="{openMarker.left - 1}px" style:top="{openMarker.top}px" style:width="{base + OPEN_MARKER_DEPTH + 2}px" style:height="{h}px" onclick={scrollToOpenRow}>
-        <svg aria-hidden="true" class="block" width={base + OPEN_MARKER_DEPTH + 2} height={h} viewBox="0 0 {base + OPEN_MARKER_DEPTH + 2} {h}">
-          <path d={shape} fill={openMarker.tip} />
-          <path d="M{base + 1} 0 L{base + OPEN_MARKER_DEPTH + 1} {h / 2} L{base + 1} {h}" fill="none" stroke="var(--border)" stroke-width="1" stroke-linejoin="round" />
-          <path data-marker-arrow={up ? 'up' : 'down'} d={up ? `M${ax - 3} ${ay + 1.5} L${ax} ${ay - 1.5} L${ax + 3} ${ay + 1.5}` : `M${ax - 3} ${ay - 1.5} L${ax} ${ay + 1.5} L${ax + 3} ${ay - 1.5}`} fill="none" stroke="var(--muted-foreground)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
-        </svg>
-      </button>
-    {:else}
-    <svg data-open-marker data-highlight={openMarker.highlight} aria-hidden="true" class="pointer-events-none fixed z-30" style:left="{openMarker.left - 1}px" style:top="{openMarker.top}px" style:clip-path="inset({openMarker.clipTop}px 0 {openMarker.clipBottom}px 0)" width={base + OPEN_MARKER_DEPTH + 2} height={h} viewBox="0 0 {base + OPEN_MARKER_DEPTH + 2} {h}">
-      <path d={shape} fill={openMarker.fill} />
-      {#if openMarker.highlight}
-        <path d={shape} fill={openMarker.rowFill} />
-        <path data-marker-outline d="M0 0.5 L{base + 1} 0.5 L{base + OPEN_MARKER_DEPTH + 0.5} {h / 2} L{base + 1} {h - 0.5} L0 {h - 0.5}" fill="none" stroke={openMarker.rowStroke} stroke-width="1" stroke-linejoin="round" />
-      {:else}
-        <path data-marker-tip d={shape} fill={openMarker.tip} />
-        <path data-marker-outline d="M{base + 1} 0 L{base + OPEN_MARKER_DEPTH + 1} {h / 2} L{base + 1} {h}" fill="none" stroke="var(--border)" stroke-width="1" stroke-linejoin="round" />
-      {/if}
-    </svg>
-    {/if}
-  {/if}
   <div bind:this={listContainerRef} tabindex="-1" style="overflow-anchor: none" class="message-list-scroll flex-1 min-h-0 overflow-y-auto scrollbar-thin" onscroll={handleListScroll}>
     <div
       class={cn(
@@ -3941,14 +2641,14 @@
           unavailableReplyLaterRefs.length === 0 &&
           'flex items-center justify-center'
       )}
-      class:inbox-category-list={canUseInboxDisplay && conversations.length > 0 && inboxDisplayMode === 'categories'}
-      class:inbox-chronological-list={canUseInboxDisplay && conversations.length > 0 && inboxDisplayMode === 'chronological'}
+      class:inbox-category-list={canUseInboxDisplay && conversations.length > 0 && grouping.mode === 'categories'}
+      class:inbox-chronological-list={canUseInboxDisplay && conversations.length > 0 && grouping.mode === 'chronological'}
     >
     {#if visibleError && !isSearchMode && activeList.length > 0}
       <ListLoadError
         compact
         kind={visibleErrorKind}
-        retryInSeconds={autoRetryIn}
+        retryInSeconds={autoRetry.secondsLeft}
         retrying={loading}
         onRetry={retryListNow}
       />
@@ -3968,8 +2668,8 @@
       <ListLoadError
         kind={visibleErrorKind}
         context={isSearchMode ? 'search' : 'list'}
-        retryInSeconds={isSearchMode ? null : autoRetryIn}
-        retrying={loading || isSearching || isServerSearching}
+        retryInSeconds={isSearchMode ? null : autoRetry.secondsLeft}
+        retrying={loading || local.busy || server.busy}
         onRetry={() => isSearchMode ? refreshActiveSearch() : retryListNow()}
       />
     {:else if !allMailSearch && !isUnifiedView && !isVirtualFolderView && (!accountId || !folderId)}
@@ -3981,16 +2681,16 @@
       <PersonAttachments bind:this={personFiles} email={person.email} openMessageId={personFileMessage} onOpen={openPersonFile} />
     {:else if isSearchMode}
       <!-- Search Results -->
-      {#if (isSearching || isServerSearching) && !(allMailSearch && searchResults.length)}
+      {#if (local.busy || server.busy) && !(allMailSearch && local.rows.length)}
         <div class="flex flex-col items-center justify-center h-32 gap-2">
           <Icon icon="lucide:loader-circle" class="w-6 h-6 animate-spin text-muted-foreground" />
-          {#if isServerSearching}
+          {#if server.busy}
             <span class="text-xs text-muted-foreground">{$_('search.serverSearching')}</span>
           {/if}
         </div>
       {:else if searchSource === 'server'}
         <!-- Server search results -->
-        {#if serverSearchResults.length === 0}
+        {#if server.rows.length === 0}
           <div class="flex flex-col items-center justify-center h-full text-muted-foreground">
             <Icon icon="lucide:search" class="w-12 h-12 mb-2" />
             <p>No results found on server for "{searchQuery}"</p>
@@ -4000,10 +2700,10 @@
           <!-- Server results header -->
           <div class="flex items-center justify-between px-4 py-2 bg-muted/30 border-b border-border text-sm text-muted-foreground">
             <span>
-              {#if serverSearchCount < serverSearchTotalCount}
-                {$_('search.serverResultsCapped', { values: { shown: serverSearchCount, total: serverSearchTotalCount, query: searchQuery } })}
+              {#if server.rows.length < server.total}
+                {$_('search.serverResultsCapped', { values: { shown: server.rows.length, total: server.total, query: searchQuery } })}
               {:else}
-                {$_('search.serverResults', { values: { count: serverSearchCount, query: searchQuery } })}
+                {$_('search.serverResults', { values: { count: server.rows.length, query: searchQuery } })}
               {/if}
             </span>
             <span class="text-xs font-medium bg-primary/20 text-primary rounded-full px-1.5 py-0.5">{$_('search.server')}</span>
@@ -4011,58 +2711,25 @@
               {$_('search.localSearch')}
             </button>
           </div>
-          {#each serverSearchResults as result, index (searchRowKeys[index])}
-            {@const resultAccountId = result.accountId || accountId}
-            {@const resultFolderId = result.folderId || folderId}
-            <ConversationRow
-              bind:this={rowRefs[result.threadId]}
-              showFolder={foldersDiffer}
-              conversation={result}
-              density={getMessageListDensity()}
-              selected={focusedRowIdentity === focusedRowKey(result, accountId || '', folderId || '')}
-                  open={isOpenRow(result)}
-                  onPointerActivate={() => focusConversation(result)}
-              checked={checkedThreadIds.has(result.threadId)}
-              selectionFooter={selectionFooterThread === result.threadId}
-              selectionActive={checkedThreadIds.size > 0}
-              accountId={resultAccountId}
-              folderId={resultFolderId}
-              {folderType}
-              {selectedMessageIds}
-              {selectedQueueRefs}
-              {selectedQueueReady}
-              selectedIsStarred={!selectedHasUnstarred}
-              selectedIsRead={!selectedHasUnread}
-              isNonLocal={result._isLocal === false}
-              queueActionsEnabled={result._queueCanonical === true}
-              backendConversationId={result._canonicalConversationId || ''}
-              searchFolderName={result.folderName}
-              searchFolderType={result.folderType}
-              onOpenInTab={onOpenInTab}
-              onSelect={(e) => selectConversation(result.threadId, index, e)}
-              onCheck={(checked, e) => handleCheck(result.threadId, checked, index, e)}
-              onClearSelection={clearSelection}
-              onActionComplete={handleActionComplete}
-              {onReply}
-              onDelete={(ids) => requestDelete(ids)}
-            />
+          {#each server.rows as result, index (searchRowKeys[index])}
+            {@render mailRow(result, () => index)}
           {/each}
 
           <!-- Show all results button (when results are capped) -->
-          {#if serverSearchCount < serverSearchTotalCount}
+          {#if server.rows.length < server.total}
             <div class="flex justify-center py-4">
               <button
                 bind:this={loadMoreButtonRef}
                 class="text-sm text-primary hover:underline focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 rounded px-2 py-1"
-                onclick={() => performServerSearch(0)}
-                disabled={isServerSearching}
+                onclick={() => performServerSearch(true)}
+                disabled={server.busy}
               >
-                {isServerSearching ? $_('common.loading') : $_('search.showAllResults', { values: { total: serverSearchTotalCount } })}
+                {server.busy ? $_('common.loading') : $_('search.showAllResults', { values: { total: server.total } })}
               </button>
             </div>
           {/if}
         {/if}
-      {:else if searchResults.length === 0}
+      {:else if local.rows.length === 0}
         <div class="flex flex-col items-center justify-center h-full text-muted-foreground">
           <Icon icon="lucide:search" class="w-12 h-12 mb-2" />
           {#if !searchQuery.trim()}
@@ -4072,12 +2739,12 @@
           {:else}
             <p>{$_('messageList.noResults', { values: { query: searchQuery } })}</p>
           {/if}
-          {#if virtualQueryCursor}
-            <button class="mt-3 rounded px-3 py-2 text-sm text-primary hover:underline" disabled={isSearching} onclick={() => loadMoreSearchResults()}>
-              {isSearching ? $_('common.loading') : $_('messageList.loadMore', {values:{remaining:1}})}
+          {#if local.cursor}
+            <button class="mt-3 rounded px-3 py-2 text-sm text-primary hover:underline" disabled={local.busy} onclick={() => loadMoreSearchResults()}>
+              {local.busy ? $_('common.loading') : $_('messageList.loadMore', {values:{remaining:1}})}
             </button>
           {/if}
-          {#if !allMailSearch && !indexComplete}
+          {#if !allMailSearch && !searchIndex.complete}
             <p class="text-xs mt-1">{$_('messageList.indexBuilding')}</p>
           {/if}
           {#if !allMailSearch && !isVirtualFolderView && (isUnifiedView || (accountId && folderId))}
@@ -4093,7 +2760,7 @@
         <!-- Local search results header -->
         {#if !allMailSearch}
         <div class="flex items-center justify-between px-4 py-2 bg-muted/30 border-b border-border text-sm text-muted-foreground">
-          <span>{$_('messageList.foundResults', { values: { count: searchTotalCount, query: searchQuery } })}</span>
+          <span>{$_('messageList.foundResults', { values: { count: local.total, query: searchQuery } })}</span>
           {#if !allMailSearch && !isVirtualFolderView && (isUnifiedView || (accountId && folderId))}
             <button
               class="text-xs text-primary hover:underline"
@@ -4104,53 +2771,20 @@
           {/if}
         </div>
         {/if}
-        {#each searchResults as result, index (searchRowKeys[index])}
-          {@const resultAccountId = result.accountId || accountId}
-          {@const resultFolderId = result.folderId || folderId}
-          <ConversationRow
-            bind:this={rowRefs[result.threadId]}
-            showFolder={foldersDiffer}
-            conversation={result}
-            density={getMessageListDensity()}
-            selected={focusedRowIdentity === focusedRowKey(result, accountId || '', folderId || '')}
-                  open={isOpenRow(result)}
-                  onPointerActivate={() => focusConversation(result)}
-            checked={checkedThreadIds.has(result.threadId)}
-              selectionFooter={selectionFooterThread === result.threadId}
-              selectionActive={checkedThreadIds.size > 0}
-            accountId={resultAccountId!}
-            folderId={resultFolderId!}
-            folderType={allMailSearch || isVirtualFolderView ? result.folderType || 'folder' : folderType}
-            {selectedMessageIds}
-            {selectedQueueRefs}
-            {selectedQueueReady}
-            selectedIsStarred={!selectedHasUnstarred}
-            selectedIsRead={!selectedHasUnread}
-            highlightedSubject={result.highlightedSubject}
-            highlightedSnippet={result.highlightedSnippet}
-            highlightedFromName={result.highlightedFromName}
-            searchFolderName={result.folderName}
-            searchFolderType={result.folderType}
-            onOpenInTab={onOpenInTab}
-            onSelect={(e) => selectConversation(result.threadId, index, e)}
-            onCheck={(checked, e) => handleCheck(result.threadId, checked, index, e)}
-            onClearSelection={clearSelection}
-            onActionComplete={handleActionComplete}
-            {onReply}
-            onDelete={(ids) => requestDelete(ids)}
-          />
+        {#each local.rows as result, index (searchRowKeys[index])}
+          {@render mailRow(result, () => index)}
         {/each}
 
         <!-- Load more search results -->
-        {#if searchResults.length < searchTotalCount}
+        {#if local.rows.length < local.total}
           <div class="flex justify-center py-4">
             <button
               bind:this={loadMoreButtonRef}
               class="text-sm text-primary hover:underline focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 rounded px-2 py-1"
               onclick={() => loadMoreSearchResults()}
-              disabled={isSearching}
+              disabled={local.busy}
             >
-              {isSearching ? $_('common.loading') : $_('messageList.loadMore', { values: { remaining: searchTotalCount - searchResults.length } })}
+              {local.busy ? $_('common.loading') : $_('messageList.loadMore', { values: { remaining: local.total - local.rows.length } })}
             </button>
           </div>
         {/if}
@@ -4187,23 +2821,24 @@
     {:else if canUseInboxDisplay}
       <!-- A keyed branch makes a display-mode change rebuild the group layout
            instead of reusing a previous category card with stale children. -->
-      {#key `${inboxDisplayMode}:${inboxCardPreferencesVersion}`}
+      {#key `${grouping.mode}:${grouping.optionsVersion}`}
       {#each inboxGroups() as group (group.id)}
+        {@const groupUnread = groupUnreadLabel(group, conversations.length < totalCount)}
         <section
           class="inbox-display-group"
-          class:inbox-display-category={inboxDisplayMode === 'categories'}
-          class:inbox-display-chronological={inboxDisplayMode === 'chronological'}
+          class:inbox-display-category={grouping.mode === 'categories'}
+          class:inbox-display-chronological={grouping.mode === 'chronological'}
           data-category={group.category}
           aria-label={group.recipient ? `${group.label}: ${group.recipient}` : group.label}
         >
-          {#if inboxDisplayMode === 'chronological'}
+          {#if grouping.mode === 'chronological'}
             <h3 class="inbox-chronological-heading">{group.label}</h3>
           {:else}
             <div class="inbox-category-header">
-              <button class="flex min-w-0 flex-1 items-center gap-2 text-left" onclick={() => toggleInboxGroup(group.id)} aria-expanded={!collapsedInboxGroups.has(group.id)}>
+              <button class="flex min-w-0 flex-1 items-center gap-2 text-left" onclick={() => grouping.toggleFolded(group.id)} aria-expanded={!grouping.isFolded(group.id)}>
                 <span class="inbox-category-icon"><Icon icon={group.icon} class="h-4 w-4" /></span>
                 <span class="min-w-0 flex-1">
-                  <span class="flex items-baseline gap-1.5 text-sm font-semibold text-foreground">{group.label}{#if groupUnreadLabel(group)}<span class="text-xs font-normal tabular-nums text-muted-foreground" data-group-unread title={$_('messageList.unread', { values: { count: groupUnreadLabel(group) } })}>{groupUnreadLabel(group)}</span>{/if}</span>
+                  <span class="flex items-baseline gap-1.5 text-sm font-semibold text-foreground">{group.label}{#if groupUnread}<span class="text-xs font-normal tabular-nums text-muted-foreground" data-group-unread title={$_('messageList.unread', { values: { count: groupUnread } })}>{groupUnread}</span>{/if}</span>
                   {#if group.recipient}<span class="mt-0.5 block truncate text-xs text-muted-foreground">{group.recipient}</span>{/if}
                 </span>
               </button>
@@ -4215,45 +2850,16 @@
               {/if}
             </div>
           {/if}
-          {#if inboxDisplayMode === 'chronological' || !collapsedInboxGroups.has(group.id)}
-            <div class="inbox-category-items" class:inbox-chronological-items={inboxDisplayMode === 'chronological'}>
-              {#each visibleInboxConversations(group) as conv (conv.threadId + '-' + ((conv as any).accountId || accountId || ''))}
-                {@const convAccountId = (conv as any).accountId || accountId}
-                {@const convFolderId = (conv as any).folderId || folderId}
-                <ConversationRow
-                  bind:this={rowRefs[conv.threadId]}
-                  showFolder={foldersDiffer}
-                  conversation={conv}
-                  density={getMessageListDensity()}
-                  selected={focusedRowIdentity === focusedRowKey(conv, accountId || '', folderId || '')}
-                  open={isOpenRow(conv)}
-                  onPointerActivate={() => focusConversation(conv)}
-                  checked={checkedThreadIds.has(conv.threadId)}
-              selectionFooter={selectionFooterThread === conv.threadId}
-              selectionActive={checkedThreadIds.size > 0}
-                  accountId={isUnifiedView || isVirtualFolderView ? convAccountId : accountId!}
-                  folderId={isUnifiedView || isVirtualFolderView ? convFolderId : folderId!}
-                  folderType={isVirtualFolderView ? folderTypesByID[convFolderId] || 'folder' : folderType}
-                  onOpenInTab={onOpenInTab}
-                  {selectedMessageIds}
-                  {selectedQueueRefs}
-                  {selectedQueueReady}
-                  selectedIsStarred={!selectedHasUnstarred}
-                  selectedIsRead={!selectedHasUnread}
-                  onSelect={(e) => selectConversation(conv.threadId, activeIndexOf(conv), e)}
-                  onCheck={(checked, e) => handleCheck(conv.threadId, checked, activeIndexOf(conv), e)}
-                  onClearSelection={clearSelection}
-                  onActionComplete={handleActionComplete}
-                  {onReply}
-                  onDelete={(ids) => requestDelete(ids)}
-                  onHover={() => handleRowHover(conv)}
-                />
+          {#if grouping.mode === 'chronological' || !grouping.isFolded(group.id)}
+            <div class="inbox-category-items" class:inbox-chronological-items={grouping.mode === 'chronological'}>
+              {#each grouping.rowsOf(group) as conv (conv.threadId + '-' + ((conv as any).accountId || accountId || ''))}
+                {@render mailRow(conv, () => activeIndexOf(conv), () => prefetch.hover(conv))}
               {/each}
-              {#if !expandedInboxGroups.has(group.id) && getInboxCardVisibleCount(group.category) > 0 && group.conversations.length > getInboxCardVisibleCount(group.category)}
+              {#if grouping.hasMore(group)}
                 <button
                   type="button"
                   class="inbox-category-show-all"
-                  onclick={() => showAllInboxConversations(group.id)}
+                  onclick={() => grouping.showAll(group.id)}
                 >
                   {$_('inbox.showAll', { values: { count: group.conversations.length } })}
                 </button>
@@ -4264,45 +2870,7 @@
       {/each}
       {/key}
 
-      {#if (frozen?.latest.length ?? conversations.length) < totalCount}
-        {#if loading}<div class="flex justify-center py-4 text-sm text-muted-foreground"><Icon icon="lucide:loader-circle" class="mr-2 h-4 w-4 animate-spin" />{$_('common.loading')}</div>{/if}
-      {/if}
-    {:else}
-      {#each conversations as conv, index (conv.threadId + '-' + (conv.accountId || accountId || ''))}
-        {@const convAccountId = (conv as any).accountId || accountId}
-        {@const convFolderId = (conv as any).folderId || folderId}
-        <ConversationRow
-          bind:this={rowRefs[conv.threadId]}
-          showFolder={foldersDiffer}
-          conversation={conv}
-          density={getMessageListDensity()}
-          selected={focusedRowIdentity === focusedRowKey(conv, accountId || '', folderId || '')}
-                  open={isOpenRow(conv)}
-                  onPointerActivate={() => focusConversation(conv)}
-          checked={checkedThreadIds.has(conv.threadId)}
-              selectionFooter={selectionFooterThread === conv.threadId}
-              selectionActive={checkedThreadIds.size > 0}
-          accountId={isUnifiedView || isVirtualFolderView ? convAccountId : accountId!}
-          folderId={isUnifiedView || isVirtualFolderView ? convFolderId : folderId!}
-          folderType={isVirtualFolderView ? folderTypesByID[convFolderId] || 'folder' : folderType}
-          onOpenInTab={onOpenInTab}
-          {selectedMessageIds}
-          {selectedQueueRefs}
-          {selectedQueueReady}
-          selectedIsStarred={!selectedHasUnstarred}
-          selectedIsRead={!selectedHasUnread}
-          onSelect={(e) => selectConversation(conv.threadId, index, e)}
-          onCheck={(checked, e) => handleCheck(conv.threadId, checked, index, e)}
-          onClearSelection={clearSelection}
-          onActionComplete={handleActionComplete}
-          {onReply}
-          onDelete={(ids) => requestDelete(ids)}
-          onHover={() => handleRowHover(conv)}
-        />
-      {/each}
-
-      <!-- Load more button for pagination -->
-      {#if (frozen?.latest.length ?? conversations.length) < totalCount}
+      {#if folderRows.latest.length < totalCount}
         {#if loading}<div class="flex justify-center py-4 text-sm text-muted-foreground"><Icon icon="lucide:loader-circle" class="mr-2 h-4 w-4 animate-spin" />{$_('common.loading')}</div>{/if}
       {/if}
     {/if}

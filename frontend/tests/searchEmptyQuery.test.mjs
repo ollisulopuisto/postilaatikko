@@ -7,7 +7,7 @@ const fi = JSON.parse(await readFile(new URL('../src/lib/i18n/locales/fi.json', 
 const en = JSON.parse(await readFile(new URL('../src/lib/i18n/locales/en.json', import.meta.url), 'utf8'))
 
 test('an empty search invites typing instead of reporting no results', () => {
-  const empty = list.slice(list.indexOf('{:else if searchResults.length === 0}'), list.indexOf("$_('messageList.noResults'"))
+  const empty = list.slice(list.indexOf('{:else if local.rows.length === 0}'), list.indexOf("$_('messageList.noResults'"))
   assert.match(empty, /\{#if !searchQuery\.trim\(\)\}[\s\S]*messageList\.searchPrompt/)
   assert.ok(fi.messageList.searchPrompt && en.messageList.searchPrompt)
 })
