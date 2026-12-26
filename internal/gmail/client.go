@@ -136,6 +136,7 @@ type Message struct {
 	LabelIDs                                    []string
 	Snippet                                     string
 	Date                                        time.Time
+	HistoryID                                   uint64 // the last change to it in the mailbox's change log
 	To, Cc, Bcc, ReplyTo, InReplyTo, References string
 	Headers                                     map[string]string
 	Size                                        int

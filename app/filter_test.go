@@ -1313,7 +1313,7 @@ func TestRecoveryDoesNotImportOrFilterHistoricalMail(t *testing.T) {
 	f.serverA.sess.messages[1002] = []byte(strings.ReplaceAll(cannedRaw, "m1@example.com", "unrelated@example.com"))
 	f.serverA.sess.copiedUIDs = map[uint32]string{1001: "Trash", 1002: "Trash"}
 	hooks := make(chan string, 4)
-	f.app.syncEngine.SetNewMessageHandler(func(_, _ string, m *message.Message) { hooks <- m.ID })
+	f.app.syncEngine.SetNewMessageHandler(func(_, _ string, m *message.Message, _ bool) { hooks <- m.ID })
 	if err := f.app.SyncFolder("acct-a", "a-trash"); err != nil {
 		t.Fatal(err)
 	}
@@ -2015,7 +2015,7 @@ func TestSyncKeepsCachedUIDInsideServerArrivalWindow(t *testing.T) {
 				t.Fatal(err)
 			}
 			hooks := make(chan string, 4)
-			f.app.syncEngine.SetNewMessageHandler(func(_, _ string, m *message.Message) { hooks <- m.ID })
+			f.app.syncEngine.SetNewMessageHandler(func(_, _ string, m *message.Message, _ bool) { hooks <- m.ID })
 			if err := f.app.syncEngine.SyncMessages(context.Background(), "acct-a", "a-inbox", 30, false); err != nil {
 				t.Fatal(err)
 			}

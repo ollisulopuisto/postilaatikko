@@ -144,7 +144,7 @@ func TestFetchMessageHeadersFiresNewMessageHandlerOncePerNewUID(t *testing.T) {
 	// The engine runs the handler in its own goroutine, so results arrive on a
 	// channel instead of being read from shared state right after the fetch.
 	fired := make(chan uint32, 8)
-	engine.SetNewMessageHandler(func(accountID, folderID string, m *message.Message) {
+	engine.SetNewMessageHandler(func(accountID, folderID string, m *message.Message, _ bool) {
 		fired <- m.UID
 	})
 	expectFired := func(want uint32) {
@@ -179,7 +179,7 @@ func TestFetchMessageHeadersFiresNewMessageHandlerOncePerNewUID(t *testing.T) {
 
 	var persist time.Duration
 
-	n, err := engine.fetchMessageHeaders(ctx, client, "account", "inbox", []uint32{10}, &persist)
+	n, err := engine.fetchMessageHeaders(ctx, client, "account", "inbox", []uint32{10}, 11, &persist)
 	if err != nil {
 		t.Fatalf("First fetch failed: %v", err)
 	}
@@ -189,7 +189,7 @@ func TestFetchMessageHeadersFiresNewMessageHandlerOncePerNewUID(t *testing.T) {
 	expectFired(10)
 
 	// Re-fetching the same UID is not a new message and must not fire again.
-	n, err = engine.fetchMessageHeaders(ctx, client, "account", "inbox", []uint32{10}, &persist)
+	n, err = engine.fetchMessageHeaders(ctx, client, "account", "inbox", []uint32{10}, 11, &persist)
 	if err != nil {
 		t.Fatalf("Second fetch failed: %v", err)
 	}
@@ -199,7 +199,7 @@ func TestFetchMessageHeadersFiresNewMessageHandlerOncePerNewUID(t *testing.T) {
 	expectNoFire()
 
 	// A genuinely new UID fires the handler again.
-	n, err = engine.fetchMessageHeaders(ctx, client, "account", "inbox", []uint32{11}, &persist)
+	n, err = engine.fetchMessageHeaders(ctx, client, "account", "inbox", []uint32{11}, 11, &persist)
 	if err != nil {
 		t.Fatalf("Third fetch failed: %v", err)
 	}

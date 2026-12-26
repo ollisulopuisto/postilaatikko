@@ -232,7 +232,7 @@ func TestReturnedMailSkipsFilterRules(t *testing.T) {
 	var routed []string
 	arrive := r.newMessageHandler(func(m *message.Message) { routed = append(routed, m.MessageID) })
 	for _, id := range []string{"<back@example.test>", "<waiting@example.test>", "<other@example.test>"} {
-		arrive("a", "in", &message.Message{AccountID: "a", MessageID: id})
+		arrive("a", "in", &message.Message{AccountID: "a", MessageID: id}, true)
 	}
 	if got := strings.Join(routed, " "); got != "<waiting@example.test> <other@example.test>" {
 		t.Fatalf("rules ran on %s", got)

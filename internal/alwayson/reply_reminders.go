@@ -112,15 +112,15 @@ func (r *SyncRuntime) processReplyReminders(ctx context.Context, now time.Time) 
 	return err
 }
 
-// newMessageHandler routes new mail through the filter rules, except a sent
-// mail that came back: a rule could take it out of the inbox again.
-func (r *SyncRuntime) newMessageHandler(route func(*message.Message)) func(accountID, folderID string, msg *message.Message) {
-	return func(accountID, folderID string, msg *message.Message) {
+// newMessageHandler routes mail that arrived through the filter rules, except a
+// sent mail that came back: a rule could take it out of the inbox again.
+func (r *SyncRuntime) newMessageHandler(route func(*message.Message)) func(accountID, folderID string, msg *message.Message, arrived bool) {
+	return func(accountID, folderID string, msg *message.Message, arrived bool) {
 		back := false
 		if r.reminders != nil && msg != nil {
 			back, _ = r.reminders.Due(accountID, msg.MessageID, time.Now())
 		}
-		if !back {
+		if arrived && !back {
 			route(msg)
 		}
 		r.publishChange(v1.EventMailboxChanged, accountID, folderID)
