@@ -15,10 +15,13 @@ const pause = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
 
 /** WebKit remembers a failed import() until the window is loaded again, and
  * Vite a style sheet that did not come. So the files are read once before the
- * import, where a failure can still be tried again. */
-async function readable(files: readonly string[]): Promise<void> {
+ * import, where a failure can still be tried again. On the `last` attempt a
+ * file that gives no answer at all is let through: the web view may not allow
+ * reading, and then only the import can tell. */
+async function readable(files: readonly string[], last: boolean): Promise<void> {
   await Promise.all(files.map(async file => {
-    const answer = await fetch(file)
+    const answer = await fetch(file).catch(error => { if (!last) throw error })
+    if (!answer) return
     if (!answer.ok) throw new Error(`${file}: ${answer.status}`)
     await answer.arrayBuffer()
   }))
@@ -32,7 +35,7 @@ export function latePart<C>(load: () => Promise<{ default: C }>, files: string |
   async function attempts(): Promise<C> {
     for (let attempt = 0; ; attempt++) {
       try {
-        if (typeof files !== 'string') await readable(files)
+        if (typeof files !== 'string') await readable(files, attempt >= pauses.length)
         const part = (await load()).default
         current = part
         return part

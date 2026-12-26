@@ -91,3 +91,14 @@ test('the files are read before the import, which a missing file never reaches',
   missing = false
   assert.equal(await editor.bring(), 'Editor')
 })
+
+// A web view may not let scripts read the app's own files. Then only the import
+// can tell, and it must be asked: without it the composer would never open.
+test('where files cannot be read at all, the part is imported in the end', async t => {
+  const { latePart: part } = await latePart()
+  let reads = 0, imports = 0
+  t.mock.method(globalThis, 'fetch', async () => { reads++; throw new TypeError('Load failed') })
+  const editor = part(async () => { imports++; return { default: 'Editor' } }, ['/assets/editor.js'], [1, 1])
+  assert.equal(await editor.bring(), 'Editor')
+  assert.deepEqual([reads, imports], [3, 1], 'a lost connection gets its chances first')
+})
