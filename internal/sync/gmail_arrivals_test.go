@@ -25,6 +25,9 @@ type gmailBox struct {
 	engine         *Engine
 	labels         map[string][]string
 	added, changed []string
+	expired        bool   // the change log no longer reaches back to the last sync
+	unlisted       string // a message the listing leaves out
+	failing        string // a message the server fails to give
 	arrived        chan string
 }
 
@@ -86,6 +89,9 @@ func (b *gmailBox) serve(w http.ResponseWriter, r *http.Request) {
 		answer = map[string]any{"labels": []any{map[string]string{"id": "INBOX", "name": "INBOX"}, map[string]string{"id": "Label_1", "name": "News"}}}
 	case r.URL.Path == "/profile":
 		answer = map[string]string{"historyId": "100"}
+	case r.URL.Path == "/history" && b.expired:
+		w.WriteHeader(http.StatusNotFound)
+		return
 	case r.URL.Path == "/history":
 		answer = map[string]any{"historyId": "101", "history": []any{
 			map[string]any{"messages": refs(b.added, false), "messagesAdded": refs(b.added, true)},
@@ -94,7 +100,7 @@ func (b *gmailBox) serve(w http.ResponseWriter, r *http.Request) {
 	case r.URL.Path == "/messages":
 		ids := []string{}
 		for id, labels := range b.labels {
-			if want := r.URL.Query()["labelIds"]; len(want) == 0 || slices.Contains(labels, want[0]) {
+			if want := r.URL.Query()["labelIds"]; id != b.unlisted && (len(want) == 0 || slices.Contains(labels, want[0])) {
 				ids = append(ids, id)
 			}
 		}
@@ -102,6 +108,12 @@ func (b *gmailBox) serve(w http.ResponseWriter, r *http.Request) {
 		answer = map[string]any{"messages": refs(ids, false)}
 	case strings.HasPrefix(r.URL.Path, "/labels/"):
 		answer = map[string]any{"messagesTotal": 1}
+	case id == b.failing:
+		w.WriteHeader(http.StatusForbidden)
+		return
+	case b.labels[id] == nil:
+		w.WriteHeader(http.StatusNotFound)
+		return
 	case b.labels[id] != nil:
 		answer = map[string]any{"id": id, "threadId": "t" + id, "internalDate": "1793000000000", "labelIds": b.labels[id],
 			"payload": map[string]any{"headers": []any{map[string]string{"name": "Message-ID", "value": "<" + id + ">"}}}}
@@ -199,5 +211,88 @@ func TestGmailArrivalsAreAnnouncedWhenTheSyncBreaksOff(t *testing.T) {
 	}
 	if got := b.sync(); !slices.Equal(got, []string{"second in inbox"}) {
 		t.Errorf("announced by the next sync: %v", got)
+	}
+}
+
+func (b *gmailBox) stored() []string {
+	b.t.Helper()
+	rows, err := b.db.Query("SELECT DISTINCT provider_id FROM gmail_message_refs ORDER BY 1")
+	if err != nil {
+		b.t.Fatal(err)
+	}
+	defer rows.Close()
+	ids := []string{}
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			b.t.Fatal(err)
+		}
+		ids = append(ids, id)
+	}
+	return ids
+}
+
+// Gmail keeps its change log for about a week. After a longer break nothing
+// tells which mail was deleted meanwhile, so it stayed in the lists for good.
+func TestMailDeletedDuringALongBreakLeavesTheLists(t *testing.T) {
+	b := newGmailBox(t, true)
+	b.labels["kept"], b.labels["deleted"] = []string{"INBOX"}, []string{"INBOX"}
+	b.sync()
+	if got := b.stored(); !slices.Equal(got, []string{"deleted", "kept"}) {
+		t.Fatalf("before the break: %v", got)
+	}
+	delete(b.labels, "deleted")
+	b.labels["new"], b.labels["new2"] = []string{"INBOX"}, []string{"INBOX"}
+	b.expired, b.unlisted = true, "kept"
+	b.sync()
+	if got := b.stored(); slices.Contains(got, "deleted") || !slices.Contains(got, "kept") {
+		t.Errorf("after the first sync: %v; only what Gmail says is gone may go", got)
+	}
+	b.expired, b.unlisted = false, ""
+	b.sync()
+	if got := b.stored(); !slices.Equal(got, []string{"kept", "new", "new2"}) {
+		t.Errorf("after the break: %v", got)
+	}
+}
+
+func TestMailStaysWhenGmailCannotSayWhetherItIsGone(t *testing.T) {
+	b := newGmailBox(t, true)
+	b.labels["kept"], b.labels["unclear"] = []string{"INBOX"}, []string{"INBOX"}
+	b.sync()
+	b.expired, b.unlisted, b.failing = true, "unclear", "unclear"
+	if _, err := b.engine.SyncGmailAccount(context.Background(), "g"); err == nil {
+		t.Error("the sync did not fail, so nothing asks again")
+	}
+	if got := b.stored(); !slices.Equal(got, []string{"kept", "unclear"}) {
+		t.Errorf("stored: %v", got)
+	}
+}
+
+// One sync reads one page of changes: about a hundred. The next page used to
+// wait for the account's whole interval.
+func TestGmailSyncIsDueSoonWhileMoreChangesWait(t *testing.T) {
+	b := newGmailBox(t, true)
+	folders := folder.NewStore(b.db)
+	scheduler := NewScheduler(nil, account.NewStore(b.db), folders)
+	acc := &account.Account{ID: "g", AuthType: account.AuthOAuth2, IMAPHost: "imap.gmail.com", SyncInterval: 30}
+	for _, c := range []struct {
+		historyPage string
+		lastSync    string
+		due         bool
+	}{
+		{"", "-2 minutes", false},
+		{"", "-31 minutes", true},
+		{"next", "-2 minutes", true},
+		{"next", "-10 seconds", false},
+	} {
+		if err := folders.SetGmailSyncCursor("g", "100", c.historyPage, "!done"); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := b.db.Exec("UPDATE folders SET last_sync = datetime('now', ?) WHERE id = 'inbox'", c.lastSync); err != nil {
+			t.Fatal(err)
+		}
+		if got := scheduler.isSyncDue(acc); got != c.due {
+			t.Errorf("page %q, last sync %s: due %v, want %v", c.historyPage, c.lastSync, got, c.due)
+		}
 	}
 }

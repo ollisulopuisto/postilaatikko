@@ -264,8 +264,9 @@ func (s *Scheduler) isSyncDue(acc *account.Account) bool {
 	// Calculate time since last sync
 	elapsed := time.Since(*inbox.LastSync)
 	if acc.AuthType == account.AuthOAuth2 && strings.EqualFold(acc.IMAPHost, "imap.gmail.com") {
-		_, _, backfill, err := s.folderStore.GmailSyncCursor(acc.ID)
-		if err == nil && backfill != "!done" {
+		// One sync takes one page of older mail and one of changes.
+		_, changes, backfill, err := s.folderStore.GmailSyncCursor(acc.ID)
+		if err == nil && (backfill != "!done" || changes != "") {
 			return elapsed >= time.Minute
 		}
 	}

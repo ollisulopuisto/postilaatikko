@@ -469,7 +469,21 @@ func (e *Engine) SyncGmailAccount(ctx context.Context, accountID string) ([]stri
 	}
 	changes, err := c.History(ctx, history, hpage)
 	if errors.Is(err, gmail.ErrNotFound) {
-		return nil, e.folderStore.SetGmailSyncCursor(accountID, "", "", "")
+		// Gmail keeps its change log for about a week. Start again from now, and
+		// go through the headers from the newest for what changed meanwhile.
+		unlock() // the listing takes a while, and what the user does goes first
+		unlock = nil
+		marker, gone, goneErr := e.gmailGoneSince(ctx, c, accountID)
+		if goneErr != nil {
+			return nil, goneErr
+		}
+		if unlock, err = e.folderLocks.lock(ctx, "gmail-account:"+accountID); err != nil {
+			return nil, err
+		}
+		if err = e.deleteGmailCopies(accountID, gone); err != nil {
+			return nil, err
+		}
+		changes, backfill = &gmail.HistoryPage{HistoryID: marker}, ""
 	}
 	if err != nil {
 		return nil, err
@@ -504,10 +518,8 @@ func (e *Engine) SyncGmailAccount(ctx context.Context, accountID string) ([]stri
 			return nil, err
 		}
 	}
-	for _, id := range deleted {
-		if err = e.messageStore.DeleteGmailProviderCopies(accountID, id); err != nil {
-			return nil, err
-		}
+	if err = e.deleteGmailCopies(accountID, deleted); err != nil {
+		return nil, err
 	}
 	if err = e.repairGmailTrash(ctx, c, accountID); err != nil {
 		return nil, err
@@ -564,6 +576,51 @@ func (e *Engine) SyncGmailAccount(ctx context.Context, accountID string) ([]stri
 	}
 
 	return touched, nil
+}
+
+func (e *Engine) deleteGmailCopies(accountID string, ids []string) error {
+	for _, id := range ids {
+		if err := e.messageStore.DeleteGmailProviderCopies(accountID, id); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// gmailGoneSince finds the stored messages that are no longer in the mailbox,
+// without the change log. Being absent from the listing is not enough: Gmail is
+// asked about each such message. The marker is from before the listing, so the
+// next sync hears of everything that changes during it.
+func (e *Engine) gmailGoneSince(ctx context.Context, c *gmail.Client, accountID string) (marker string, gone []string, err error) {
+	if marker, err = c.ProfileHistoryID(ctx); err != nil {
+		return "", nil, err
+	}
+	stored, err := e.messageStore.GmailProviderIDs(accountID)
+	if err != nil {
+		return "", nil, err
+	}
+	present := map[string]bool{}
+	for req := (gmail.SearchRequest{IncludeSpamTrash: true}); ; {
+		page, err := c.Search(ctx, req)
+		if err != nil {
+			return "", nil, err
+		}
+		for _, id := range page.MessageIDs {
+			present[id] = true
+		}
+		if req.PageToken = page.NextPageToken; req.PageToken == "" {
+			break
+		}
+	}
+	unlisted := slices.DeleteFunc(stored, func(id string) bool { return present[id] })
+	found, err := c.Metadata(ctx, unlisted) // leaves out what does not exist
+	if err != nil {
+		return "", nil, err
+	}
+	for _, m := range found {
+		present[m.ID] = true
+	}
+	return marker, slices.DeleteFunc(unlisted, func(id string) bool { return present[id] }), nil
 }
 
 // cacheGmailChanges stores changed messages and announces those that are new
