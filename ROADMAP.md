@@ -290,6 +290,8 @@ Filter rules ran on old mail that was only stored late, also rules that archive 
 
 Done took 1-2.5 s on the Cube on 25 December, measured from the helper's log: marking as read waited in the queue for the helper's own Gmail calls, and only the archiving went ahead of it. Now a person's changes and downloads go ahead, a few of them at once, and Done is one call. To check after the update: the time of `POST /v1/actions` in the helper's log, and `quota_wait_ms` on its "Gmail move" lines. The aim is under 0.7 s.
 
+Rows of deleted Gmail mail left in the lists before #704: 81 of 883,787 on the Cube on 26 December (label folders, trash, spam), found one at a time by the ten-minute check of 200 random rows. The service now looks through all rows once, a minute after it starts, about 13 s of reading there without the write lock, and records that in `summary_state`. To check after the update: the log says how many it took off, and no "drifted" warnings follow.
+
 Unused functions, 26 December: 23 more that no window called are gone, with what only they used. `boundFunctionsUsed.test.mjs` now fails when a function is offered to the windows and none calls it, and when the composer's own window asks the main one for something it does not offer. Kept without a caller: `AttachmentStore.RestoreRepair`, the only way to put back what an attachment repair replaced. Go's own `deadcode` lists about 35 more; most are used only by tests, on other systems, or come with the copied recurrence library.
 
 For the owner to decide:

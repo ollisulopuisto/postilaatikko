@@ -381,3 +381,45 @@ func TestDriftRepairClearsEveryLeftoverSummary(t *testing.T) {
 	rebuildAllSummaries(t, s)
 	assertSummaryParity(t, s, inbox)
 }
+
+// Rows left behind by mail that is gone are found all at once, not by chance,
+// and only once: what deletes mail now takes its rows along.
+func TestLeftoverSummariesAreClearedOnce(t *testing.T) {
+	s, inbox, sent := summaryFixture(t)
+	rebuildAllSummaries(t, s)
+	leave := func(thread, folder string) {
+		t.Helper()
+		if _, err := s.db.Exec(`INSERT INTO conversation_summaries (folder_id, account_id, thread_key, latest_date, subject, snippet, message_count, unread_count, has_attachments, is_starred, is_encrypted, message_ids, participants_json)
+			SELECT ?, account_id, ?, latest_date, subject, snippet, 1, 1, 0, 0, 0, 'no-such-message', participants_json FROM conversation_summaries WHERE folder_id = ? LIMIT 1`, folder, thread, inbox); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.db.Exec(`UPDATE folder_conversation_counts SET conversations = conversations + 1, unread_conversations = unread_conversations + 1 WHERE folder_id = ?`, folder); err != nil {
+			t.Fatal(err)
+		}
+	}
+	leave("gone", inbox)
+	leave("gone", sent)
+	leave("ts", inbox) // is in Sent, and no longer in the inbox
+	found, err := s.ClearLeftoverSummaries(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if found != 3 {
+		t.Errorf("found %d leftover rows, want 3", found)
+	}
+	var queued string
+	if err := s.db.QueryRow(`SELECT group_concat(thread_key || ' in ' || folder_id, ', ') FROM (SELECT * FROM conversation_summary_dirty ORDER BY thread_key, folder_id)`).Scan(&queued); err != nil {
+		t.Fatal(err)
+	}
+	if want := "gone in " + inbox + ", gone in " + sent + ", ts in " + inbox; queued != want {
+		t.Errorf("queued %q, want %q", queued, want)
+	}
+	rebuildAllSummaries(t, s)
+	assertSummaryParity(t, s, inbox)
+	assertSummaryParity(t, s, sent)
+
+	leave("later", inbox)
+	if found, err = s.ClearLeftoverSummaries(context.Background()); err != nil || found != 0 {
+		t.Errorf("a second run looked again: %d %v", found, err)
+	}
+}
