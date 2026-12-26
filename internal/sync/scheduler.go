@@ -3,13 +3,14 @@ package sync
 import (
 	"context"
 	"errors"
-	"github.com/ollisulopuisto/postilaatikko/internal/gmail"
+	"fmt"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/ollisulopuisto/postilaatikko/internal/account"
 	"github.com/ollisulopuisto/postilaatikko/internal/folder"
+	"github.com/ollisulopuisto/postilaatikko/internal/gmail"
 	"github.com/ollisulopuisto/postilaatikko/internal/logging"
 	"github.com/ollisulopuisto/postilaatikko/internal/platform"
 	"github.com/rs/zerolog"
@@ -60,6 +61,7 @@ type Scheduler struct {
 	syncDone           map[string]chan struct{}
 	syncingMu          sync.Mutex
 	hiddenInboxAttempt map[string]time.Time
+	lastSync           map[string]syncResult // how each account's last sync ended
 
 	// Per-account cancellation for running syncs
 	syncCancels  map[string]context.CancelFunc
@@ -79,6 +81,7 @@ func NewScheduler(engine *Engine, accountStore *account.Store, folderStore *fold
 		checkInterval: 1 * time.Minute, // Check every minute if any account is due
 		syncing:       make(map[string]bool),
 		syncDone:      make(map[string]chan struct{}),
+		lastSync:      make(map[string]syncResult),
 		syncCancels:   make(map[string]context.CancelFunc),
 	}
 }
@@ -152,21 +155,66 @@ func (s *Scheduler) Stop() {
 	s.log.Info().Msg("Email sync scheduler stopped")
 }
 
-// startAccountSync registers work before Stop can start waiting.
-func (s *Scheduler) startAccountSync(acc *account.Account) {
+// startAccountSync registers work before Stop can start waiting. The channel
+// closes when the work ends; it is nil when the scheduler is not running.
+func (s *Scheduler) startAccountSync(acc *account.Account) <-chan struct{} {
 	s.runningMu.Lock()
 	defer s.runningMu.Unlock()
 	if !s.running || s.ctx.Err() != nil {
-		return
+		return nil
 	}
 	ctx := s.ctx
+	ended := make(chan struct{})
 	s.wg.Add(1)
 	go func(ctx context.Context) {
 		defer s.wg.Done()
+		defer close(ended)
 		if ctx.Err() == nil {
-			s.syncAccountInbox(ctx, acc)
+			_ = s.syncAccountInbox(ctx, acc) // logged there, and kept in lastSync
 		}
 	}(ctx)
+	return ended
+}
+
+// syncResult is how an account's sync ended.
+type syncResult struct {
+	at  time.Time
+	err error
+}
+
+// syncNowFresh is how new a finished sync must be to answer a request for one.
+const syncNowFresh = 10 * time.Second
+
+// SyncNow syncs an account for someone who waits for the result. A sync that is
+// already running is waited for, and one that just ended is new enough. When ctx
+// ends first, the sync goes on.
+func (s *Scheduler) SyncNow(ctx context.Context, accountID string) error {
+	acc, err := s.accountStore.Get(accountID)
+	if err != nil {
+		return err
+	}
+	if acc == nil || !acc.Enabled {
+		return fmt.Errorf("account %s is not in use", accountID)
+	}
+	for waited := false; ; waited = true {
+		s.syncingMu.Lock()
+		last := s.lastSync[acc.ID]
+		var running <-chan struct{} = s.syncDone[acc.ID]
+		s.syncingMu.Unlock()
+		if running == nil {
+			if waited || last.err == nil && time.Since(last.at) < syncNowFresh {
+				return last.err
+			}
+			if running = s.startAccountSync(acc); running == nil {
+				return errors.New("mail sync is not running")
+			}
+		}
+		select {
+		case <-running:
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+	}
 }
 
 // run is the main scheduler loop
@@ -277,13 +325,13 @@ func (s *Scheduler) isSyncDue(acc *account.Account) bool {
 }
 
 // syncAccountInbox syncs the INBOX for an account
-func (s *Scheduler) syncAccountInbox(parent context.Context, acc *account.Account) {
+func (s *Scheduler) syncAccountInbox(parent context.Context, acc *account.Account) (failed error) {
 	// Prevent concurrent syncs for the same account
 	s.syncingMu.Lock()
 	if s.syncing[acc.ID] {
 		s.syncingMu.Unlock()
 		s.log.Debug().Str("account_id", acc.ID).Msg("Sync already in progress, skipping")
-		return
+		return nil
 	}
 	s.syncing[acc.ID] = true
 	done := make(chan struct{})
@@ -307,6 +355,7 @@ func (s *Scheduler) syncAccountInbox(parent context.Context, acc *account.Accoun
 		s.syncingMu.Lock()
 		delete(s.syncing, acc.ID)
 		delete(s.syncDone, acc.ID)
+		s.lastSync[acc.ID] = syncResult{at: time.Now(), err: failed}
 		close(done)
 		s.syncingMu.Unlock()
 	}()
@@ -335,10 +384,10 @@ func (s *Scheduler) syncAccountInbox(parent context.Context, acc *account.Accoun
 	if err := s.engine.SyncFolders(ctx, acc.ID); err != nil {
 		if ctx.Err() != nil {
 			s.log.Info().Str("account_id", acc.ID).Msg("Sync cancelled during folder sync")
-			return
+			return ctx.Err()
 		}
 		s.log.Error().Err(err).Str("account_id", acc.ID).Msg("Failed to sync folders")
-		return
+		return err
 	}
 
 	if _, apiErr := s.engine.GmailClient(ctx, acc.ID); apiErr == nil {
@@ -361,21 +410,21 @@ func (s *Scheduler) syncAccountInbox(parent context.Context, acc *account.Accoun
 		if err != nil {
 			s.log.Warn().Err(err).Msg("Gmail metadata/history refresh failed")
 		}
-		return
+		return err
 	} else if !errors.Is(apiErr, gmail.ErrNotCapable) {
 		s.log.Warn().Err(apiErr).Msg("Gmail authorization required")
-		return
+		return apiErr
 	}
 
 	// Get the INBOX folder
 	inbox, err := s.folderStore.GetByType(acc.ID, folder.TypeInbox)
 	if err != nil {
 		s.log.Error().Err(err).Str("account_id", acc.ID).Msg("Failed to get INBOX folder")
-		return
+		return err
 	}
 	if inbox == nil {
 		s.log.Warn().Str("account_id", acc.ID).Msg("INBOX folder not found")
-		return
+		return errors.New("the account has no inbox")
 	}
 
 	// A hidden INBOX is not refreshed: skip its message sync and only catch
@@ -383,7 +432,7 @@ func (s *Scheduler) syncAccountInbox(parent context.Context, acc *account.Accoun
 	if inbox.Hidden {
 		s.log.Debug().Str("account_id", acc.ID).Msg("INBOX is hidden, skipping its scheduled refresh")
 		s.syncAdditionalFolders(ctx, acc, inbox)
-		return
+		return nil
 	}
 
 	// Get current message count before sync
@@ -398,14 +447,14 @@ func (s *Scheduler) syncAccountInbox(parent context.Context, acc *account.Accoun
 			if s.syncCompletedCallback != nil {
 				s.syncCompletedCallback(acc.ID, inbox.ID, nil)
 			}
-			return
+			return ctx.Err()
 		}
 		s.log.Error().Err(err).Str("account_id", acc.ID).Msg("Failed to sync messages")
 		// Notify completion with error so frontend clears progress
 		if s.syncCompletedCallback != nil {
 			s.syncCompletedCallback(acc.ID, inbox.ID, err)
 		}
-		return
+		return err
 	}
 
 	// Get updated folder info
@@ -416,7 +465,7 @@ func (s *Scheduler) syncAccountInbox(parent context.Context, acc *account.Accoun
 		if s.syncCompletedCallback != nil {
 			s.syncCompletedCallback(acc.ID, inbox.ID, err)
 		}
-		return
+		return err
 	}
 
 	// Check if there are new messages
@@ -448,6 +497,7 @@ func (s *Scheduler) syncAccountInbox(parent context.Context, acc *account.Accoun
 	s.syncAdditionalFolders(ctx, acc, inbox)
 
 	s.log.Debug().Str("account_id", acc.ID).Msg("Scheduled sync completed")
+	return nil
 }
 
 // syncAdditionalFolders syncs subscribed or all folders beyond Inbox,

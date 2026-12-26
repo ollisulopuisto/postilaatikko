@@ -8,9 +8,17 @@ import (
 	"context"
 )
 
-// FolderSyncRequest asks the helper to refresh one account's provider folders.
+// FolderSyncRequest asks the helper to refresh one account's provider folders,
+// and with Mail also its messages.
 type FolderSyncRequest struct {
 	AccountID string `json:"accountId"`
+	Mail      bool   `json:"mail,omitempty"`
+}
+
+// FolderSyncResult tells if the asked mail sync ended while the client waited.
+// When it did not, the sync goes on and change events tell what it brings.
+type FolderSyncResult struct {
+	MailSynced bool `json:"mailSynced,omitempty"`
 }
 
 // FolderSubscriptionRequest sets one account-qualified folder's subscription state.
@@ -29,6 +37,9 @@ type FolderSubscriptionsRequest struct {
 // FolderMutationOperations owns provider folder discovery and subscriptions.
 type FolderMutationOperations interface {
 	SyncFolders(context.Context, string) error
+	// SyncMail waits for the account's mail sync, but not for a slow one: then
+	// it returns false without an error.
+	SyncMail(context.Context, string) (bool, error)
 	SetFolderSubscription(context.Context, string, string, bool) error
 	SetAllFolderSubscriptions(context.Context, string, bool) error
 }
@@ -46,6 +57,15 @@ func MountFolderMutationRoutes(mux RouteMux, ops FolderMutationOperations, requi
 		var req FolderSyncRequest
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil || strings.TrimSpace(req.AccountID) == "" {
 			writeHeaderError(w, r, http.StatusBadRequest, CodeInvalidRequest, "A valid accountId is required", false)
+			return
+		}
+		if req.Mail {
+			synced, err := ops.SyncMail(r.Context(), req.AccountID)
+			if err != nil {
+				writeHeaderError(w, r, http.StatusBadGateway, CodeInternal, err.Error(), true)
+				return
+			}
+			writeAPIResponse(w, r, http.StatusOK, FolderSyncResult{MailSynced: synced})
 			return
 		}
 		if err := ops.SyncFolders(r.Context(), req.AccountID); err != nil {

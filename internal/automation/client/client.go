@@ -476,6 +476,13 @@ func (c *Client) SyncFolders(ctx context.Context, accountID string) error {
 	return err
 }
 
+// SyncMail has the helper get one account's new mail and waits for it. A helper
+// from before this only checks the folders.
+func (c *Client) SyncMail(ctx context.Context, accountID string) error {
+	_, err := c.doRequest(ctx, http.MethodPost, "/v1/folders/sync", v1.FolderSyncRequest{AccountID: accountID, Mail: true}, "")
+	return err
+}
+
 // SetFolderSubscription updates one account-qualified provider folder subscription.
 func (c *Client) SetFolderSubscription(ctx context.Context, accountID, folderID string, subscribed bool) error {
 	subscribedValue := subscribed

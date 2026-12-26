@@ -52,6 +52,7 @@ acknowledgement.
 - `POST /v1/folders/sync` (Requires `mail.write`)
   - Request body: `{ "accountId": "acc-1" }`.
   - Refreshes provider folders through helper-local credentials.
+  - With `"mail": true` it also gets the account's new mail and waits for that up to 20 seconds. The answer has `"mailSynced": true` when the sync ended in time; otherwise it goes on, and change events tell what it brings. A sync that is running, or ended less than 10 seconds ago, is not repeated. A failed sync answers 502 with the reason. Older helpers only refresh the folders.
 - `POST /v1/folders/subscription` (Requires `mail.write`)
   - Request body: `{ "accountId": "acc-1", "folderId": "folder-1", "subscribed": true }`.
   - Applies Gmail label visibility or IMAP SUBSCRIBE/UNSUBSCRIBE after verifying that the folder belongs to the account.

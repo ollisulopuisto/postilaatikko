@@ -177,19 +177,6 @@ func TestRemoteAttachmentReadsUseAccountScopedHelper(t *testing.T) {
 	}
 }
 
-func TestRemoteManualFolderRefreshIsANoOp(t *testing.T) {
-	app := &App{remoteServiceMode: true}
-	if err := app.SyncUnifiedFolder("inbox"); err != nil {
-		t.Fatalf("SyncUnifiedFolder in remote-helper mode: %v", err)
-	}
-	if err := app.SyncUnifiedFolder("replyLater"); err != nil {
-		t.Fatalf("SyncUnifiedFolder(replyLater) in remote-helper mode: %v", err)
-	}
-	if err := app.SyncFolder("account-a", "folder-a"); err != nil {
-		t.Fatalf("SyncFolder in remote-helper mode: %v", err)
-	}
-}
-
 // A new mail window on a real folder or a saved view must resolve its scope
 // through the helper: a remote workspace has no local folder or view stores.
 func TestRemoteMailWindowScopeResolvesThroughHelper(t *testing.T) {

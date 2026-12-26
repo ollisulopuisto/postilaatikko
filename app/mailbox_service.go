@@ -613,6 +613,15 @@ func (c *mailboxServiceConnector) syncFolders(ctx context.Context, accountID str
 	return client.SyncFolders(ctx, accountID)
 }
 
+// syncMail has the helper get an account's new mail and waits for it.
+func (c *mailboxServiceConnector) syncMail(ctx context.Context, accountID string) error {
+	client, err := c.getClient()
+	if err != nil {
+		return err
+	}
+	return client.WithTimeout(mailboxMutationTimeout).SyncMail(ctx, accountID)
+}
+
 func (c *mailboxServiceConnector) setFolderSubscription(ctx context.Context, accountID, folderID string, subscribed bool) error {
 	client, err := c.getClient()
 	if err != nil {

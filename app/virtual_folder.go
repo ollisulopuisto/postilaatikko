@@ -447,7 +447,7 @@ func (a *App) RefreshVirtualFolderCache(virtualFolderID string) error {
 // API when the view reloads, so only non-Gmail folders need IMAP sync here.
 func (a *App) SyncVirtualFolder(virtualFolderID string) error {
 	if a.remoteServiceMode {
-		return a.RefreshVirtualFolderCache(virtualFolderID) // by the helper, which syncs the folders itself
+		return errors.Join(a.syncAllMailThroughHelper(), a.RefreshVirtualFolderCache(virtualFolderID))
 	}
 	vf, err := a.virtualFolderStore.Get(virtualFolderID)
 	if err != nil {

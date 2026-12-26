@@ -29,6 +29,7 @@ type gmailBox struct {
 	unlisted       string // a message the listing leaves out
 	failing        string // a message the server fails to give
 	arrived        chan string
+	asked          func(path string) // called for each request
 }
 
 func newGmailBox(t *testing.T, collapsed bool) *gmailBox {
@@ -72,6 +73,9 @@ func newGmailBox(t *testing.T, collapsed bool) *gmailBox {
 }
 
 func (b *gmailBox) serve(w http.ResponseWriter, r *http.Request) {
+	if b.asked != nil {
+		b.asked(r.URL.Path)
+	}
 	refs := func(ids []string, wrap bool) []any {
 		out := []any{}
 		for _, id := range ids {

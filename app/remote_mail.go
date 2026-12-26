@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"runtime/debug"
 	"strings"
+	"sync"
 
 	"github.com/ollisulopuisto/postilaatikko/internal/account"
 	"github.com/ollisulopuisto/postilaatikko/internal/folder"
@@ -25,11 +26,49 @@ func (a *App) requireLocalMail() error {
 	return nil
 }
 
-// refreshFromHelper has the helper check an account's folders. The helper syncs
-// the mail itself; the windows are told to read what it has.
+// syncMailThroughHelper has the helper get an account's new mail now, and waits
+// for it. The helper tells the windows itself which folders changed.
+func (a *App) syncMailThroughHelper(accountID string) error {
+	ctx := a.helperCommandContext()
+	status := a.mailboxService.status(ctx)
+	if !status.Connected {
+		return fmt.Errorf("the mail helper cannot sync now: %s", status.Message)
+	}
+	if !status.WriteAuthorized {
+		return errDesktopMailboxWriteAuthorizationRequired
+	}
+	return a.mailboxService.syncMail(ctx, accountID)
+}
+
+// syncAllMailThroughHelper does the same for every account in use, for a view
+// that shows mail from many. One account's fault does not stop the others.
+func (a *App) syncAllMailThroughHelper() error {
+	accounts, err := a.GetAccounts()
+	if err != nil {
+		return err
+	}
+	faults := make([]error, len(accounts))
+	var wg sync.WaitGroup
+	for i, acc := range accounts {
+		if !acc.Enabled {
+			continue
+		}
+		wg.Go(func() {
+			defer recoverPanic("app.sync", "sync through helper")
+			if err := a.syncMailThroughHelper(acc.ID); err != nil {
+				faults[i] = fmt.Errorf("%s: %w", acc.Name, err)
+			}
+		})
+	}
+	wg.Wait()
+	return errors.Join(faults...)
+}
+
+// refreshFromHelper is a full sync of an account. The windows wait for word of
+// a folder, also when nothing changed.
 func (a *App) refreshFromHelper(accountID string) error {
-	if err := a.SyncFolders(accountID); err != nil {
-		return fmt.Errorf("folder sync failed: %w", err)
+	if err := a.syncMailThroughHelper(accountID); err != nil {
+		return err
 	}
 	folders, err := a.GetFolders(accountID)
 	if err != nil {

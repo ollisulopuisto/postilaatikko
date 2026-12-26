@@ -106,13 +106,14 @@ func runAccountSyncs(
 // SyncFolder synchronizes message headers and flags for a folder. Message
 // bodies and attachment metadata are fetched on demand when a message is opened.
 func (a *App) SyncFolder(accountID, folderID string) error {
+	if a.remoteServiceMode {
+		return a.syncMailThroughHelper(accountID)
+	}
 	return a.syncFolder(accountID, folderID, true)
 }
 func (a *App) syncFolder(accountID, folderID string, restart bool) error {
 	if a.remoteServiceMode {
-		// The remote helper owns mailbox sync, so a manual refresh only
-		// reloads what the helper already has: nothing to do here.
-		return nil
+		return nil // the helper keeps the mail up to date without being asked
 	}
 	if err := a.ensureSyncOwnership(); err != nil {
 		return err

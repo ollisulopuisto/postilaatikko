@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io/fs"
 	"net/http"
@@ -14,6 +15,7 @@ import (
 	"runtime/debug"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -279,38 +281,75 @@ func TestSigningInAgainWhenTheMailIsElsewhere(t *testing.T) {
 	}
 }
 
-// "Sync account" has the helper check the folders, and the windows then read
-// what it has. The event ends the account's progress sign.
-func TestSyncingAnAccountWhenTheMailIsElsewhere(t *testing.T) {
-	asked := 0
+// Refresh has the helper get new mail, not only show again what it has. The
+// event after a full sync ends the account's progress sign.
+func TestRefreshGetsNewMailFromTheHelper(t *testing.T) {
+	var mu sync.Mutex
+	asked := []string{}
+	connected := MailboxServiceStatus{Connected: true, WriteAuthorized: true, Capabilities: []string{string(v1.CapabilityContactsRead), string(v1.CapabilityContactsWrite)}}
 	a, _ := remoteMailbox(t, func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/v1/accounts" {
-			_ = json.NewEncoder(w).Encode(v1.Response[[]v1.AccountSummary]{Data: []v1.AccountSummary{{ID: "acc", Enabled: true}, {ID: "off"}}})
+		switch r.URL.Path {
+		case "/v1/accounts":
+			_ = json.NewEncoder(w).Encode(v1.Response[[]v1.AccountSummary]{Data: []v1.AccountSummary{{ID: "acc", Name: "One", Enabled: true}, {ID: "two", Name: "Two", Enabled: true}, {ID: "off"}}})
 			return
-		}
-		if r.URL.Path == "/v1/folders/sync" {
-			asked++
+		case "/v1/folders/sync":
+			var req v1.FolderSyncRequest
+			if err := json.NewDecoder(r.Body).Decode(&req); err != nil || !req.Mail {
+				t.Errorf("sync request %+v %v", req, err)
+			}
+			mu.Lock()
+			asked = append(asked, req.AccountID)
+			mu.Unlock()
+			if req.AccountID == "two" {
+				w.WriteHeader(http.StatusBadGateway)
+				_, _ = w.Write([]byte(`{"error":{"code":"internal","message":"sign in again","retryable":true}}`))
+				return
+			}
 		}
 		_, _ = w.Write([]byte(`{"data":{}}`))
 	})
-	a.mailboxService.statusFunc = func(context.Context) MailboxServiceStatus {
-		return MailboxServiceStatus{Connected: true, WriteAuthorized: true, Capabilities: []string{string(v1.CapabilityContactsRead), string(v1.CapabilityContactsWrite)}}
-	}
-	synced := []any{}
+	a.mailboxService.statusFunc = func(context.Context) MailboxServiceStatus { return connected }
+	told := []any{}
 	a.runtimeEventEmitter = func(name string, data ...any) {
 		if name == "folder:synced" {
-			synced = append(synced, data...)
+			mu.Lock()
+			told = append(told, data...)
+			mu.Unlock()
 		}
 	}
-	want := map[string]string{"accountId": "acc", "folderId": "in"}
-	for i, sync := range []func() error{func() error { return a.SyncAccountComplete("acc") }, a.SyncAllComplete} {
-		synced, asked = synced[:0], 0
-		if err := sync(); err != nil {
-			t.Errorf("sync %d: %v", i, err)
+	inbox := []any{map[string]string{"accountId": "acc", "folderId": "in"}}
+	for _, c := range []struct {
+		name  string
+		sync  func() error
+		asked []string
+		told  []any
+		fails string
+	}{
+		{"one folder", func() error { return a.SyncFolder("acc", "in") }, []string{"acc"}, []any{}, ""},
+		{"all inboxes", func() error { return a.SyncUnifiedFolder("inbox") }, []string{"acc", "two"}, []any{}, "Two: "},
+		{"a view", func() error { return a.SyncVirtualFolder("view") }, []string{"acc", "two"}, []any{}, "Two: "},
+		{"an account", func() error { return a.SyncAccountComplete("acc") }, []string{"acc"}, inbox, ""},
+		{"a failing account", func() error { return a.SyncAccountComplete("two") }, []string{"two"}, []any{}, "sign in again"},
+		{"everything", a.SyncAllComplete, []string{"acc", "two"}, inbox, "sign in again"},
+		{"opening a folder", func() error { return a.RefreshViewHeaders("acc", "in") }, []string{}, []any{}, ""},
+	} {
+		asked, told = asked[:0], told[:0]
+		err := c.sync()
+		slices.Sort(asked)
+		if (err == nil) != (c.fails == "") || err != nil && !strings.Contains(err.Error(), c.fails) {
+			t.Errorf("%s: error %v, want %q", c.name, err, c.fails)
 		}
-		if asked != 1 || len(synced) != 1 || !reflect.DeepEqual(synced[0], want) {
-			t.Errorf("sync %d: helper asked %d times, windows told %v", i, asked, synced)
+		if !slices.Equal(asked, c.asked) || !reflect.DeepEqual(told, c.told) {
+			t.Errorf("%s: helper asked for %v, windows told %v", c.name, asked, told)
 		}
+	}
+	connected = remoteStatusUnavailable
+	if err := a.SyncFolder("acc", "in"); err == nil {
+		t.Error("a refresh without the helper was reported as done")
+	}
+	connected = MailboxServiceStatus{Connected: true}
+	if err := a.SyncFolder("acc", "in"); !errors.Is(err, errDesktopMailboxWriteAuthorizationRequired) {
+		t.Errorf("without the right to change mail: %v", err)
 	}
 }
 
