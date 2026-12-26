@@ -386,7 +386,8 @@ func (s *Store) QueryFolderIDs(vf *VirtualFolder) ([]string, error) {
 // The rest cannot count, and there are far more of them: walking every message
 // of the folders took 2 to 4 s on a mailbox of 600,000, asked for after every
 // change. CROSS JOIN and INDEXED BY keep SQLite from going
-// back to that order, whatever its statistics say.
+// back to that order, whatever its statistics say. A mail is in the folder of
+// its row and, in Gmail, of every label it has.
 var unreadCountsSQL = fmt.Sprintf(`
 		WITH unread AS MATERIALIZED (
 			SELECT DISTINCT account_id, COALESCE(thread_id, id) AS conversation_id FROM messages INDEXED BY idx_messages_unread WHERE is_read = 0
@@ -396,16 +397,15 @@ var unreadCountsSQL = fmt.Sprintf(`
 				m.is_read, m.is_answered, m.is_starred, %s AS date_epoch
 			FROM unread u
 			CROSS JOIN messages m ON m.account_id = u.account_id AND COALESCE(m.thread_id, m.id) = u.conversation_id
-			INNER JOIN folders f ON f.id = m.folder_id
-			INNER JOIN accounts a ON a.id = f.account_id AND a.enabled = 1
+			INNER JOIN accounts a ON a.id = m.account_id AND a.enabled = 1
 			CROSS JOIN virtual_folders v
-			WHERE (v.folder_mode = 'include' AND EXISTS (
-				SELECT 1 FROM virtual_folder_members selected
-				WHERE selected.virtual_folder_id = v.id AND selected.folder_id = f.id
-			)) OR (v.folder_mode = 'exclude' AND NOT EXISTS (
-				SELECT 1 FROM virtual_folder_members excluded
-				WHERE excluded.virtual_folder_id = v.id AND excluded.folder_id = f.id
-			))
+			WHERE EXISTS (
+				SELECT 1 FROM (SELECT m.folder_id UNION ALL SELECT r.folder_id FROM gmail_message_refs r WHERE r.message_id = m.id) place
+				WHERE (v.folder_mode = 'include') = EXISTS (
+					SELECT 1 FROM virtual_folder_members listed
+					WHERE listed.virtual_folder_id = v.id AND listed.folder_id = place.folder_id
+				)
+			)
 		), virtual_folder_conversations AS (
 			SELECT virtual_folder_id, read_status, reply_status, star_status, date_window, account_id, conversation_id,
 				SUM(CASE WHEN is_read = 0 THEN 1 ELSE 0 END) AS unread_count,
