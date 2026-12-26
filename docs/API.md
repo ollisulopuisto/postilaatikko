@@ -192,6 +192,9 @@ For encrypted drafts, the desktop encrypts the draft body and attachments locall
       }
     }
     ```
+- `POST /v1/messages/copy` (requires `mail.write`)
+  - Copies mail to a folder, also to another account's, and leaves the mail where it is: `{ "messages": [{ "accountId": "acc-1", "messageId": "msg-1" }], "destinationFolderId": "folder-news" }`. In Gmail, a copy within the account adds the folder's label to the mail.
+  - It has no undo and no idempotency key: asking twice makes two copies on an IMAP server. The helper answers after at most 20 seconds; without `"finished": true` the copying goes on for up to 5 minutes.
 - `POST /v1/messages/delete` (requires both `mail.write` and `account.manage`)
   - Deletes mail for good. There is no undo, so an agent that may change mail cannot call it without the right to manage accounts.
   - Request: `{ "accountId": "acc-1", "messageIds": ["msg-1"] }` or `{ "accountId": "acc-1", "trashFolderId": "folder-trash" }`, not both. The folder must be the account's Trash. Unknown fields are refused.

@@ -663,31 +663,36 @@ func (o *mailboxActionOperations) moveOneCrossAccountToGmail(ctx context.Context
 		if err != nil {
 			return err
 		}
-		labels := []string{}
-		if addLabel != "" {
-			labels = append(labels, addLabel)
-		}
-		if !msg.IsRead {
-			labels = append(labels, "UNREAD")
-		}
-		if msg.IsStarred {
-			labels = append(labels, "STARRED")
-		}
-		id, err := destClient.Insert(ctx, raw, labels)
-		if err != nil {
-			return fmt.Errorf("insert destination copy: %w", err)
-		}
-		confirmed, err := destClient.Metadata(ctx, []string{id})
-		if err != nil {
-			return fmt.Errorf("confirm destination copy: %w", err)
-		}
-		if len(confirmed) != 1 || (addLabel != "" && !slices.Contains(confirmed[0].LabelIDs, addLabel)) || (msg.MessageID != "" && confirmed[0].RFCMessageID != msg.MessageID) {
-			return fmt.Errorf("destination copy not confirmed; source preserved")
-		}
-		return nil
+		return insertGmailCopy(ctx, destClient, msg, raw, addLabel)
 	}, func() error {
 		return o.trashSourceAfterCrossAccountCopy(ctx, msg, source, trash, sourceInTrash)
 	})
+}
+
+// insertGmailCopy puts a copy in Gmail and checks that it is there.
+func insertGmailCopy(ctx context.Context, client *gmail.Client, msg *message.Message, raw []byte, label string) error {
+	labels := []string{}
+	if label != "" {
+		labels = append(labels, label)
+	}
+	if !msg.IsRead {
+		labels = append(labels, "UNREAD")
+	}
+	if msg.IsStarred {
+		labels = append(labels, "STARRED")
+	}
+	id, err := client.Insert(ctx, raw, labels)
+	if err != nil {
+		return fmt.Errorf("insert destination copy: %w", err)
+	}
+	confirmed, err := client.Metadata(ctx, []string{id})
+	if err != nil {
+		return fmt.Errorf("confirm destination copy: %w", err)
+	}
+	if len(confirmed) != 1 || (label != "" && !slices.Contains(confirmed[0].LabelIDs, label)) || (msg.MessageID != "" && confirmed[0].RFCMessageID != msg.MessageID) {
+		return fmt.Errorf("destination copy not confirmed; source preserved")
+	}
+	return nil
 }
 
 // rawMessageForCrossAccountCopy fetches the full RFC822 source through the

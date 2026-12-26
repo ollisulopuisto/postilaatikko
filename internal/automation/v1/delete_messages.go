@@ -3,7 +3,6 @@ package v1
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"net/http"
 	"strings"
 )
@@ -47,13 +46,8 @@ func MountDeleteMessagesRoute(mux RouteMux, ops DeleteMessagesOperations, requir
 			return
 		}
 		finished, err := ops.DeleteForGood(r.Context(), req)
-		var refused *Fault
-		if errors.As(err, &refused) {
-			writeHeaderError(w, r, http.StatusBadRequest, refused.Code, refused.Message, false)
-			return
-		}
 		if err != nil {
-			writeHeaderError(w, r, http.StatusBadGateway, CodeInternal, err.Error(), false)
+			writeWorkError(w, r, err)
 			return
 		}
 		writeAPIResponse(w, r, http.StatusOK, DeleteMessagesResult{Finished: finished})

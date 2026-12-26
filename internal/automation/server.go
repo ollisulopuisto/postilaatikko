@@ -401,7 +401,7 @@ func (s *Server) wrapMiddleware(next http.Handler) http.Handler {
 // the API are reads with a body (list, count, search, contacts lookups).
 var foregroundPOSTs = map[string]bool{
 	"/v1/actions": true, "/v1/actions/resolve": true, "/v1/action-events/ack": true,
-	"/v1/messages/delete": true, "/v1/drafts": true, "/v1/replies": true, "/v1/send": true,
+	"/v1/messages/delete": true, "/v1/messages/copy": true, "/v1/drafts": true, "/v1/replies": true, "/v1/send": true,
 	"/v1/accounts": true, "/v1/accounts/shared-mailboxes": true,
 	"/v1/folders/subscription": true, "/v1/folders/subscriptions": true, "/v1/folders/visibility": true, "/v1/folders/notification": true,
 }

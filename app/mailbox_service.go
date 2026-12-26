@@ -488,20 +488,6 @@ func (a *App) undoService(ctx context.Context, write bool) (*mailboxServiceConne
 	return service, true, fmt.Errorf("mailbox service unavailable: %s", message)
 }
 
-func (a *App) rejectUnsupportedServiceMutation(ctx context.Context, message string) (bool, error) {
-	if a.mailboxService == nil {
-		return false, nil
-	}
-	_, handled, err := a.undoService(ctx, true)
-	if !handled {
-		return false, nil
-	}
-	if err != nil {
-		return true, err
-	}
-	return true, errors.New(message)
-}
-
 func (c *mailboxServiceConnector) getCapabilities(ctx context.Context, client *automationclient.Client) (*v1.Capabilities, error) {
 	if c.capabilitiesFunc != nil {
 		return c.capabilitiesFunc(ctx)
@@ -628,6 +614,14 @@ func (c *mailboxServiceConnector) deleteForGood(ctx context.Context, req v1.Dele
 		return err
 	}
 	return client.WithTimeout(mailboxMutationTimeout).DeleteForGood(ctx, req)
+}
+
+func (c *mailboxServiceConnector) copyMessages(ctx context.Context, req v1.CopyMessagesRequest) error {
+	client, err := c.getClient()
+	if err != nil {
+		return err
+	}
+	return client.WithTimeout(mailboxMutationTimeout).CopyMessages(ctx, req)
 }
 
 func (c *mailboxServiceConnector) setFolderSubscription(ctx context.Context, accountID, folderID string, subscribed bool) error {
