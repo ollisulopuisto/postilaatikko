@@ -255,12 +255,11 @@ func (a *App) syncFolder(accountID, folderID string, restart bool) error {
 	return nil
 }
 
-// ForceSyncFolder clears cached body content and attachment metadata for a
-// folder, then re-syncs headers. Bodies are fetched again only as messages are
-// opened.
+// ForceSyncFolder drops the downloaded texts and attachment lists of a folder,
+// then syncs it. The texts are downloaded again as messages are opened.
 func (a *App) ForceSyncFolder(accountID, folderID string) error {
-	if err := a.requireLocalMail(); err != nil {
-		return err
+	if a.remoteServiceMode {
+		return a.askHelperToSync(func(ctx context.Context) error { return a.mailboxService.refetchFolder(ctx, accountID, folderID) })
 	}
 	f, err := a.folderStore.Get(folderID)
 	if err != nil {
@@ -275,36 +274,9 @@ func (a *App) ForceSyncFolder(accountID, folderID string) error {
 	if err := a.ensureSyncOwnership(); err != nil {
 		return err
 	}
-	log := logging.WithComponent("app")
-	log.Info().Str("accountID", accountID).Str("folderID", folderID).Msg("Starting force re-sync of folder")
-
-	err = func() error {
-		unlock, err := a.syncEngine.LockVisibleFolder(a.ctx, accountID, folderID)
-		if err != nil {
-			return err
-		}
-		defer unlock()
-		// Step 1: Clear body content for all messages in the folder
-		bodiesCleared, err := a.messageStore.ClearBodiesForFolder(folderID)
-		if err != nil {
-			return fmt.Errorf("failed to clear bodies: %w", err)
-		}
-		log.Info().Int64("bodiesCleared", bodiesCleared).Msg("Cleared message bodies")
-
-		// Step 2: Delete attachments for all messages in the folder
-		attachmentsDeleted, err := a.attachmentStore.DeleteAttachmentsForFolder(folderID)
-		if err != nil {
-			return fmt.Errorf("failed to delete attachments: %w", err)
-		}
-		log.Info().Int64("attachmentsDeleted", attachmentsDeleted).Msg("Deleted attachments")
-
-		return nil
-	}()
-	if err != nil {
+	if err := a.syncEngine.ForgetTexts(a.ctx, accountID, folderID); err != nil {
 		return err
 	}
-
-	// Step 3: Refresh headers. Opening a message will fetch its body again.
 	return a.SyncFolder(accountID, folderID)
 }
 

@@ -660,6 +660,18 @@ func (r *SyncRuntime) SyncMail(ctx context.Context, accountID string) (bool, err
 	return waitForSync(ctx, mailSyncWait, func(ctx context.Context) error { return r.scheduler.SyncNow(ctx, accountID) })
 }
 
+// RefetchFolder forgets the downloaded texts of a folder's mail and syncs.
+func (r *SyncRuntime) RefetchFolder(ctx context.Context, accountID, folderID string) (bool, error) {
+	if r == nil || r.syncEngine == nil {
+		return false, errors.New("always-on runtime is not open")
+	}
+	if err := r.syncEngine.ForgetTexts(ctx, accountID, folderID); err != nil {
+		return false, err
+	}
+	r.publishChange(v1.EventMailboxChanged, accountID, folderID)
+	return r.SyncMail(ctx, accountID)
+}
+
 // waitForSync tells if the sync ended in time. Only the limit makes a late one
 // no error; the client going away or a timeout of the sync's own is one.
 func waitForSync(ctx context.Context, limit time.Duration, sync func(context.Context) error) (bool, error) {

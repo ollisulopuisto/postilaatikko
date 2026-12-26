@@ -366,3 +366,34 @@ func TestCopyingThroughTheHelper(t *testing.T) {
 		t.Errorf("without the right to change mail: %v, asked %v", err, asked)
 	}
 }
+
+func TestDownloadingAFolderAgainThroughTheHelper(t *testing.T) {
+	asked, fault := []string{}, ""
+	a, _ := remoteMailbox(t, func(w http.ResponseWriter, r *http.Request) {
+		var req v1.FolderRefetchRequest
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			t.Error(err)
+		}
+		asked = append(asked, r.URL.Path+" "+req.AccountID+"/"+req.FolderID)
+		if fault != "" {
+			w.WriteHeader(http.StatusBadGateway)
+			_, _ = w.Write([]byte(`{"error":{"code":"internal","message":"` + fault + `"}}`))
+			return
+		}
+		_, _ = w.Write([]byte(`{"data":{"mailSynced":true}}`))
+	})
+	status := MailboxServiceStatus{Connected: true, WriteAuthorized: true}
+	a.mailboxService.statusFunc = func(context.Context) MailboxServiceStatus { return status }
+	want := []string{"/v1/folders/refetch acc/news"}
+	if err := a.ForceSyncFolder("acc", "news"); err != nil || !slices.Equal(asked, want) {
+		t.Errorf("downloaded again with %v, asked %v", err, asked)
+	}
+	asked, fault = asked[:0], "sign in again"
+	if err := a.ForceSyncFolder("acc", "news"); err == nil || !strings.Contains(err.Error(), fault) || !slices.Equal(asked, want) {
+		t.Errorf("a failed download: %v, asked %v", err, asked)
+	}
+	asked, status.WriteAuthorized = asked[:0], false
+	if err := a.ForceSyncFolder("acc", "news"); !errors.Is(err, errDesktopMailboxWriteAuthorizationRequired) || len(asked) != 0 {
+		t.Errorf("without the right to change mail: %v, asked %v", err, asked)
+	}
+}

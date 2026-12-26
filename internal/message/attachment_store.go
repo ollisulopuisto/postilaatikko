@@ -232,29 +232,6 @@ func (s *AttachmentStore) CreateBatch(attachments []*Attachment) error {
 	return nil
 }
 
-// DeleteAttachmentsForFolder deletes all attachment records for messages in a folder.
-// This is used during force re-sync to clear stale attachment data before re-extracting.
-func (s *AttachmentStore) DeleteAttachmentsForFolder(folderID string) (int64, error) {
-	log := logging.WithComponent("attachment_store")
-
-	// Delete attachments where message_id belongs to the folder
-	query := `
-		DELETE FROM attachments
-		WHERE message_id IN (
-			SELECT id FROM messages WHERE folder_id = ?
-        ) AND NOT EXISTS (SELECT 1 FROM attachment_repairs r WHERE r.message_id=attachments.message_id
-		)
-	`
-	result, err := s.db.Exec(query, folderID)
-	if err != nil {
-		return 0, fmt.Errorf("failed to delete attachments for folder: %w", err)
-	}
-
-	affected, _ := result.RowsAffected()
-	log.Info().Str("folderID", folderID).Int64("deleted", affected).Msg("Deleted attachments for folder")
-	return affected, nil
-}
-
 // boolToInt converts bool to int for SQLite storage
 func boolToInt(b bool) int {
 	if b {

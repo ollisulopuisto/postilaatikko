@@ -46,3 +46,13 @@ func (e *Engine) LockVisibleFolder(ctx context.Context, accountID, folderID stri
 	}
 	return unlock, nil
 }
+
+// ForgetTexts drops what was downloaded of a folder's mail; see the store's.
+func (e *Engine) ForgetTexts(ctx context.Context, accountID, folderID string) error {
+	unlock, err := e.LockVisibleFolder(ctx, accountID, folderID)
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	return e.messageStore.ForgetTexts(folderID)
+}

@@ -171,21 +171,24 @@ func (s *Store) GetPGPRawBody(messageID string) ([]byte, error) {
 	return rawBody, nil
 }
 
-// ClearBodiesForFolder clears body content for all messages in a folder.
-// This resets body_html, body_text, snippet to NULL and body_fetched to 0,
-// allowing the messages to be re-fetched and re-parsed during the next body sync.
-func (s *Store) ClearBodiesForFolder(folderID string) (int64, error) {
-	query := `
-		UPDATE messages
-		SET body_html = NULL, body_text = NULL, snippet = NULL, body_fetched = 0
-		WHERE folder_id = ?
-	`
-	result, err := s.db.Exec(query, folderID)
+// ForgetTexts drops the downloaded texts and attachment lists of a folder's
+// mail, so that they are downloaded again when the mail is opened. The preview
+// in the list stays: in Gmail it does not come with the text. Mail that was
+// moved here a moment ago (uid < 0) keeps its text, because the server cannot
+// be asked for it yet.
+func (s *Store) ForgetTexts(folderID string) error {
+	const mail = `((folder_id = ?1 AND uid > 0) OR id IN (SELECT message_id FROM gmail_message_refs WHERE folder_id = ?1))`
+	tx, err := s.db.Begin()
 	if err != nil {
-		return 0, fmt.Errorf("failed to clear bodies for folder: %w", err)
+		return fmt.Errorf("forget texts: %w", err)
 	}
-
-	affected, _ := result.RowsAffected()
-	s.log.Info().Str("folderID", folderID).Int64("affected", affected).Msg("Cleared bodies for folder")
-	return affected, nil
+	defer func() { _ = tx.Rollback() }()
+	if _, err := tx.Exec(`DELETE FROM attachments WHERE message_id IN (SELECT id FROM messages WHERE `+mail+`)
+		AND NOT EXISTS (SELECT 1 FROM attachment_repairs r WHERE r.message_id = attachments.message_id)`, folderID); err != nil {
+		return fmt.Errorf("forget attachments: %w", err)
+	}
+	if _, err := tx.Exec(`UPDATE messages SET body_html = NULL, body_text = NULL, body_fetched = 0 WHERE body_fetched = 1 AND `+mail, folderID); err != nil {
+		return fmt.Errorf("forget texts: %w", err)
+	}
+	return tx.Commit()
 }
