@@ -24,11 +24,13 @@ test('message list header action buttons have accessible names (aria-label)', ()
 
   // #448 header: the view bar is a labelled group of pressed-state buttons,
   // the grouping link and the icon menus have names.
-  assert.ok(content.includes('role="group" aria-label={withShortcut($_(\'listHeader.show\'), \'list.triageCycle\')}'), 'view bar is a labelled group')
-  assert.ok(content.includes('aria-pressed={segment.active}'), 'segments expose their pressed state')
-  assert.ok(content.includes("aria-label={`${$_('listHeader.grouping')}: ${inboxDisplayLabel}`}"), 'grouping link has a name with its state')
-  assert.ok(content.includes("aria-label={$_('listHeader.moreFilters')}"), 'filter menu has a name')
-  assert.ok(content.includes("aria-label={$_('listHeader.help')}"), 'help card has a name')
+  const viewBar = fs.readFileSync(path.resolve(__dirname, '../src/lib/components/list/ListViewBar.svelte'), 'utf-8')
+  assert.ok(content.includes('<ListViewBar '), 'the list shows the bar')
+  assert.ok(viewBar.includes('role="group" aria-label={withShortcut($_(\'listHeader.show\'), \'list.triageCycle\')}'), 'view bar is a labelled group')
+  assert.ok(viewBar.includes('aria-pressed={segment.active}'), 'segments expose their pressed state')
+  assert.ok(viewBar.includes("aria-label={`${$_('listHeader.grouping')}: ${inboxDisplayLabel}`}"), 'grouping link has a name with its state')
+  assert.ok(viewBar.includes("aria-label={$_('listHeader.moreFilters')}"), 'filter menu has a name')
+  assert.ok(viewBar.includes("aria-label={$_('listHeader.help')}"), 'help card has a name')
 
   // toggleSortOrder button has aria-label
   assert.ok(

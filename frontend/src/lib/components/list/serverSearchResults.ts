@@ -62,14 +62,21 @@ export class ServerSearchRequestState {
   private generation = 0
   private query = ''
   private invalidatedIdentities = new Set<string>()
+  private leftMeanwhile = new Set<string>()
 
   begin(query: string): number {
     if (query !== this.query) {
       this.query = query
       this.invalidatedIdentities.clear()
     }
+    this.leftMeanwhile.clear()
     this.generation += 1
     return this.generation
+  }
+
+  /** Messages that left the mailbox while a request is under way: its answer can still hold them. */
+  messagesLeft(messageIds: Iterable<string>) {
+    for (const id of messageIds) this.leftMeanwhile.add(id)
   }
 
   invalidate(identities: Iterable<string>) {
@@ -91,7 +98,9 @@ export class ServerSearchRequestState {
   }
 
   filter<T extends ServerSearchResult>(results: readonly T[]): { results: T[]; suppressed: number } {
-    const filtered = results.filter(result => !this.invalidatedIdentities.has(serverSearchResultIdentity(result)))
+    const filtered = results.filter(result =>
+      !this.invalidatedIdentities.has(serverSearchResultIdentity(result)) &&
+      !result.messageIds?.some(id => this.leftMeanwhile.has(id)))
     return { results: filtered, suppressed: results.length - filtered.length }
   }
 }

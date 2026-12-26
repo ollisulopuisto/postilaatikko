@@ -40,6 +40,7 @@ function integrationHarness(overrides = {}) {
     isVirtualFolderView: true, loadGeneration: 7, isSearchMode: false,
     listError: null, offset: 50, virtualCursor: 'old-cursor',
     conversations: [{ id: 'keep-me' }], PAGE_SIZE: 50,
+    providers: { issues: 'from before' },
     ...overrides,
   }
   const dependencies = {
@@ -90,7 +91,7 @@ test('Svelte refresh entry point reports real cache failure without clearing row
   const h = integrationHarness()
   h.scope.SyncVirtualFolder = async () => { throw new Error('disk unavailable') }
   await h.run()
-  assert.equal(h.scope.virtualIssues, 'Error: disk unavailable')
+  assert.equal(h.scope.providers.issues, 'Error: disk unavailable')
   assert.equal(h.scope.virtualCursor, 'old-cursor')
   assert.deepEqual(h.scope.conversations, [{ id: 'keep-me' }])
   assert.deepEqual(h.calls, [])
@@ -104,7 +105,7 @@ test('Svelte refresh entry point keeps cancellation and superseded-view errors q
       throw new Error(mode === 'cancel' ? 'context canceled' : 'disk unavailable')
     }
     await h.run()
-    assert.equal(h.scope.virtualIssues, '')
+    assert.equal(h.scope.providers.issues, '')
     assert.equal(h.scope.offset, 50)
     assert.deepEqual(h.calls, [])
   }
