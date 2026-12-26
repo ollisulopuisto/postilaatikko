@@ -42,6 +42,8 @@ func (s bodyServer) handle(conn net.Conn) {
 			_, _ = fmt.Fprintf(conn, "* CAPABILITY IMAP4rev1\r\n%s OK done\r\n", tag)
 		case strings.Contains(upper, " SELECT "):
 			_, _ = fmt.Fprintf(conn, "* FLAGS (\\Seen)\r\n* 1 EXISTS\r\n* OK [UIDVALIDITY 1] valid\r\n* OK [UIDNEXT 1000] next\r\n%s OK [READ-WRITE] done\r\n", tag)
+		case strings.Contains(upper, " UID SEARCH "):
+			_, _ = fmt.Fprintf(conn, "* SEARCH 8\r\n%s OK done\r\n", tag)
 		case strings.Contains(upper, " UID FETCH "):
 			_, _ = fmt.Fprint(conn, s.answer(tag, words[3]))
 			if s.hangUp {
@@ -192,4 +194,34 @@ func TestATooLargeOriginalIsRefusedNotCut(t *testing.T) {
 	if err == nil {
 		t.Fatalf("got %d of %d bytes and no error", len(raw), len(text))
 	}
+}
+
+// A result of a search on the server is downloaded and saved when it is opened.
+func TestABrokenSearchResultIsNotSaved(t *testing.T) {
+	head := func(uid string) string {
+		return fmt.Sprintf("* 1 FETCH (UID %s FLAGS () RFC822.SIZE %d ENVELOPE (\"17-Oct-2026 12:00:00 +0000\" \"Plan\" ((\"Bob\" NIL \"bob\" \"example.com\")) NIL NIL ((\"Me\" NIL \"me\" \"example.com\")) NIL NIL NIL \"<found@example.com>\") BODY[] {%d}\r\n", uid, len(wholeMail), len(wholeMail))
+	}
+	for name, server := range map[string]bodyServer{
+		"before the text":           {hangUp: true, answer: func(_, uid string) string { return head(uid) }},
+		"in the middle of the text": {hangUp: true, answer: func(_, uid string) string { return head(uid) + wholeMail[:len(wholeMail)-30] }},
+	} {
+		t.Run(name, func(t *testing.T) {
+			engine, messages := bodyEngine(t, server)
+			if _, err := engine.FetchServerMessage(context.Background(), "account", "inbox", 8); err == nil {
+				t.Error("the broken download was reported as complete")
+			}
+			if m, err := messages.GetByUID("inbox", 8); err != nil || m != nil {
+				t.Errorf("saved %+v, error %v", m, err)
+			}
+		})
+	}
+	t.Run("a whole one is saved", func(t *testing.T) {
+		engine, _ := bodyEngine(t, bodyServer{answer: func(tag, uid string) string {
+			return head(uid) + wholeMail + ")\r\n" + tag + " OK done\r\n"
+		}})
+		m, err := engine.FetchServerMessage(context.Background(), "account", "inbox", 8)
+		if err != nil || !strings.Contains(m.BodyText, "Last line of the plan.") {
+			t.Fatalf("mail %+v, error %v", m, err)
+		}
+	})
 }
