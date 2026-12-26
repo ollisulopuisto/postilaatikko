@@ -782,16 +782,6 @@ func (c *Client) GetSnoozedCount(ctx context.Context) (int, error) {
 	return resp.Data, nil
 }
 
-// SnoozeConversation adds or updates a helper-owned Snooze deadline.
-func (c *Client) SnoozeConversation(ctx context.Context, ref triage.Ref, wakeAt string) error {
-	key, err := newTriageMutationKey()
-	if err != nil {
-		return err
-	}
-	_, err = c.SnoozeConversationWithKey(ctx, ref, wakeAt, key)
-	return err
-}
-
 // SnoozeConversationWithKey updates a helper-owned deadline with a durable receipt key.
 func (c *Client) SnoozeConversationWithKey(ctx context.Context, ref triage.Ref, wakeAt, idempotencyKey string) (*v1.TriageMutationResponse, error) {
 	bytes, err := c.doRequest(ctx, http.MethodPost, "/v1/triage/snoozes/mutations", v1.SnoozeMutationRequest{Operation: "snooze", Ref: ref, WakeAt: wakeAt}, idempotencyKey)
@@ -803,19 +793,6 @@ func (c *Client) SnoozeConversationWithKey(ctx context.Context, ref triage.Ref, 
 		return nil, err
 	}
 	return &resp.Data, nil
-}
-
-// UnsnoozeConversation removes one helper-owned Snooze.
-func (c *Client) UnsnoozeConversation(ctx context.Context, ref triage.Ref) (bool, error) {
-	key, err := newTriageMutationKey()
-	if err != nil {
-		return false, err
-	}
-	response, err := c.UnsnoozeConversationWithKey(ctx, ref, key)
-	if err != nil {
-		return false, err
-	}
-	return response.Changed, nil
 }
 
 // UnsnoozeConversationWithKey removes a Snooze using a caller-stable receipt key.
@@ -1375,11 +1352,6 @@ func (c *Client) DiscoverContactAddressbooks(ctx context.Context, req v1.Contact
 		return nil, err
 	}
 	return resp.Data, nil
-}
-
-// TestContactConnection tests a CardDAV connection (contacts.manage).
-func (c *Client) TestContactConnection(ctx context.Context, req v1.ContactsDiscoverRequest) error {
-	return c.contactsPost(ctx, "/v1/contacts/sources/test", req, "", nil)
 }
 
 // MutateContactSource creates, updates or deletes a contact source

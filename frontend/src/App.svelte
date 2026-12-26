@@ -973,30 +973,6 @@
       const count = Math.max(1, Number(event?.count) || 1)
       addToast({ type: 'info', message: $_(count === 1 ? 'snooze.returned' : 'snooze.returnedMany', { values: { count } }) })
     })
-    EventsOn('undo:history-open', () => {
-      setActiveExtension('mail')
-      showUndoHistory = true
-    })
-    EventsOn('undo:requested', () => {
-      if (!document.hasFocus()) return
-      const active = document.activeElement
-      if (showComposer && active instanceof HTMLElement && active.closest('[data-composer-root]')) {
-        window.dispatchEvent(new Event('postilaatikko:composer-undo'))
-        return
-      }
-      // Native Edit > Undo must stay in the active field even when its text
-      // history is empty. Never fall through to unrelated mail history.
-      if (isInputElement(active)) {
-        document.execCommand('undo')
-        return
-      }
-      void handleGlobalUndo()
-    })
-    EventsOn('whatsnew:requested', () => {
-      whatsNewHistory = true
-      showWhatsNewDialog = true
-    })
-
     // Listen for notification click events from backend
     EventsOn('pending-send:queued', (ps: PendingSendItem) => {
       if (!pendingSends.some(p => p.id === ps.id)) pendingSends = [...pendingSends, ps]

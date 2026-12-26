@@ -18,6 +18,7 @@
 - Pressing Send on a draft that is already being sent, may already have gone, or is scheduled says so in your language.
 - Without the background service: when a mail was sent but its copy could not be saved in Sent, the app says so and keeps the draft. Before, the draft was deleted and nothing was said.
 - Every mail now goes out through the main window, after the time to undo. An older way to send, which nothing used, is removed, and separate mail windows can no longer ask for it.
+- 34 internal functions that nothing used can no longer be called from the app's window, among them older ways to move, snooze and mark mail as spam.
 
 ## Postilaatikko 2026.12.26.1
 

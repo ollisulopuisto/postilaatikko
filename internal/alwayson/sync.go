@@ -758,22 +758,6 @@ func (r *SyncRuntime) SetReadLater(accountID, conversationID string, inQueue boo
 	return r.triage.SetReadLater(triage.Ref{AccountID: accountID, ConversationID: conversationID}, inQueue)
 }
 
-// SnoozeConversation stores a helper-owned wake deadline.
-func (r *SyncRuntime) SnoozeConversation(accountID, conversationID string, wakeAt time.Time) error {
-	if r == nil || r.triage == nil {
-		return errors.New("always-on runtime is not open")
-	}
-	return r.triage.Snooze(triage.Ref{AccountID: accountID, ConversationID: conversationID}, wakeAt)
-}
-
-// UnsnoozeConversation removes one helper-owned Snooze.
-func (r *SyncRuntime) UnsnoozeConversation(accountID, conversationID string) (bool, error) {
-	if r == nil || r.triage == nil {
-		return false, errors.New("always-on runtime is not open")
-	}
-	return r.triage.Unsnooze(accountID, conversationID)
-}
-
 // GetSnoozedConversations lists active helper-owned Snoozes.
 func (r *SyncRuntime) GetSnoozedConversations() ([]triage.Ref, error) {
 	if r == nil || r.triage == nil {

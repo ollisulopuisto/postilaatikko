@@ -149,26 +149,6 @@ func (a *App) archiveWithUndoUsingService(messageIDs []string, operationID strin
 	return a.removeFromInboxWithService(messageIDs, operationID, useService)
 }
 
-// RemoveFromInbox removes the Inbox label from messages. Gmail represents
-// this as moving the message to its All Mail label, rather than requiring an
-// Archive folder to be configured.
-func (a *App) RemoveFromInbox(messageIDs []string) error {
-	if a.mailboxService != nil {
-		response, handled, err := a.mutateResolvedAction(a.actionContext(), messageIDs, v1.ActionArchive, "")
-		if handled {
-			if err == nil && response != nil {
-				a.publishRemoteMove(messageIDs, "")
-			}
-			return err
-		}
-	}
-	_, _, _, err := a.runMoveMutation(messageIDs, "remove-from-inbox", func() (bool, string, error) {
-		operationID, removeErr := a.removeFromInboxWithUndo(messageIDs, "")
-		return false, operationID, removeErr
-	})
-	return err
-}
-
 // RemoveFromInboxWithUndo removes Inbox and atomically returns its undo operation.
 func (a *App) RemoveFromInboxWithUndo(messageIDs []string) (UndoableActionResult, error) {
 	if a.mailboxService != nil {
@@ -232,24 +212,6 @@ func (a *App) removeFromInboxWithService(messageIDs []string, operationID string
 	}
 
 	return a.moveToFolderWithService(messageIDs, destination.ID, true, operationID, useService)
-}
-
-// MoveToInbox restores messages to the Inbox of their respective accounts.
-func (a *App) MoveToInbox(messageIDs []string) error {
-	if a.mailboxService != nil {
-		response, handled, err := a.mutateResolvedAction(a.actionContext(), messageIDs, v1.ActionMoveToInbox, "")
-		if handled {
-			if err == nil && response != nil {
-				a.publishRemoteMove(messageIDs, "")
-			}
-			return err
-		}
-	}
-	_, _, _, err := a.runMoveMutation(messageIDs, "move-to-inbox", func() (bool, string, error) {
-		operationID, inboxErr := a.moveToInboxWithUndo(messageIDs, "")
-		return false, operationID, inboxErr
-	})
-	return err
 }
 
 // MoveToInboxWithUndo moves messages to Inbox and atomically returns its undo operation.
