@@ -173,8 +173,8 @@ Update window (owner report 2026-12-23): the feed linked to the GitHub release p
 ### Smaller macOS download (2026-12-25)
 
 - Done: the DMG is compressed with LZMA instead of zlib (31.1 MB to 24.5 MB, measured with 2026.12.24.3 on Apple silicon). It needs macOS 10.15 to open, below what the app's Go runtime needs.
-- Done (#695), not released yet: the app contains the helper, and `postilaatikko-helper` in the bundle is a small launcher that starts the app program in that role. Measured on Apple silicon with the same frontend and Sparkle: DMG 25.1 MB to 17.1 MB, app bundle 77.6 MB to 49.0 MB. Linux and Windows keep the helper as a program of its own.
-  - Not tried yet: a login item started by launchd from a Developer ID signed app, both a new one and one from an earlier version. The tests cover what the login item names and how the helper answers, not launchd itself. Try it with a signed test build before the release.
+- Done (#695), released in 2026.12.26.1: the app contains the helper, and `postilaatikko-helper` in the bundle is a small launcher that starts the app program in that role. Measured on Apple silicon with the same frontend and Sparkle: DMG 25.1 MB to 17.1 MB, app bundle 77.6 MB to 49.0 MB. Linux and Windows keep the helper as a program of its own.
+  - Tried 2026-12-26 on Apple silicon with Developer ID signed apps: launchd starts the helper inside the new app, also when the app is replaced under a login item of 2026.12.24.3, and after a new login. The helper got as far as reading its key; it had none, so a helper that goes on running, and Settings > Install, are not tried yet.
   - The Mac-only tests (`go test . ./internal/helpercmd`) run on no CI machine yet.
 
 ### Compose as a bubble (2026-11-09)
@@ -271,7 +271,7 @@ Done in 2026.12.24.2, not yet watched with real mail on the owner's server: (1) 
 
 Done on 2026-12-25 (#690, #693): receipts and unsubscribe mails go to one plain address, quoted mail and printouts load no outside pictures, names are shown without hidden characters, one calendar event can only cause a limited amount of work, and releases are built with Go 1.26.12. A sender's name that contains another address shows the real address first (#698), and a saved draft asks before it loads the quoted mail's pictures. Tested with invented mail and events only.
 
-Done on 2026-12-25: each window sets a rule at start that only the app's own scripts run there. Checked in Chromium and in Apple's web view with the built pages; not tried in the real app, nor in WebKitGTK or WebView2.
+Done on 2026-12-25: each window sets a rule at start that only the app's own scripts run there. Checked in Chromium and in Apple's web view with the built pages, and on 2026-12-26 in the real Mac app without an account: the page and Settings open, and a script added to the page does not run. Not tried in WebKitGTK or WebView2.
 
 ### Release-baseline checkpoint
 
