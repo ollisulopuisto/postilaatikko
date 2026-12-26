@@ -59,6 +59,10 @@ func TestActionTargetRouteNamesTheMessages(t *testing.T) {
 		{`{"kind":"folder","folder":{"accountId":"a","folderId":"news"},"messages":[{"accountId":"a","messageId":"m"}]}`, 400, "cannot include other references"},
 		{`{"kind":"thread","thread":{"accountId":"a","threadId":"t"}}`, 200, refs("t1", "t2")},
 		{`{"kind":"message","messages":[{"accountId":"a","messageId":"gone"}]}`, 400, "no longer exist"},
+		{`{"kind":"message_ids","messageIds":["m1","m2"]}`, 200, refs("m1", "m2")},
+		{`{"kind":"message_ids","messageIds":["m1","gone"]}`, 404, "no longer available"},
+		{`{"kind":"message_ids"}`, 400, "needs them and nothing else"},
+		{`{"kind":"message_ids","messageIds":["m1"],"thread":{"accountId":"a","threadId":"t"}}`, 400, "needs them and nothing else"},
 	} {
 		lookup, mux, w := &targetLookup{}, http.NewServeMux(), httptest.NewRecorder()
 		MountActionTargetRoute(mux, lookup, func(http.ResponseWriter, *http.Request, Capability) bool { return true })
@@ -70,9 +74,13 @@ func TestActionTargetRouteNamesTheMessages(t *testing.T) {
 			t.Errorf("%s: looked up %+v", c.target, lookup.asked)
 		}
 	}
-	// An action names its messages: a folder in it could mean other ones by then.
-	folder := operations.Target{Kind: operations.TargetFolder, Folder: &operations.FolderRef{AccountID: "a", FolderID: "news"}}
-	if ids, err := operations.Resolve(folder, &targetLookup{}); err == nil {
-		t.Errorf("an action took a whole folder: %v", ids)
+	// An action names its messages and their accounts.
+	for _, target := range []operations.Target{
+		{Kind: operations.TargetFolder, Folder: &operations.FolderRef{AccountID: "a", FolderID: "news"}},
+		{Kind: operations.TargetMessageIDs, MessageIDs: []string{"m1"}},
+	} {
+		if ids, err := operations.Resolve(target, &targetLookup{}); err == nil {
+			t.Errorf("an action took a target that is only for looking up: %v", ids)
+		}
 	}
 }

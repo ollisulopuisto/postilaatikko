@@ -3686,6 +3686,7 @@ export namespace operations {
 	    messages?: MessageRef[];
 	    thread?: ThreadRef;
 	    folder?: FolderRef;
+	    messageIds?: string[];
 	
 	    static createFrom(source: any = {}) {
 	        return new Target(source);
@@ -3697,6 +3698,7 @@ export namespace operations {
 	        this.messages = this.convertValues(source["messages"], MessageRef);
 	        this.thread = this.convertValues(source["thread"], ThreadRef);
 	        this.folder = this.convertValues(source["folder"], FolderRef);
+	        this.messageIds = source["messageIds"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {

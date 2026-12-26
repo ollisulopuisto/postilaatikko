@@ -21,6 +21,9 @@ const (
 	// can only be looked up (ResolveFolder): an action needs the messages named,
 	// so that it changes what was there when the user asked.
 	TargetFolder TargetKind = "folder"
+	// TargetMessageIDs names messages without their accounts. It too can only be
+	// looked up: the answer has the account of each.
+	TargetMessageIDs TargetKind = "message_ids"
 )
 
 // MessageRef identifies one local copy of a message. AccountID is required:
@@ -51,6 +54,8 @@ type Target struct {
 	Messages []MessageRef `json:"messages,omitempty"`
 	Thread   *ThreadRef   `json:"thread,omitempty"`
 	Folder   *FolderRef   `json:"folder,omitempty"`
+	// MessageIDs is only for TargetMessageIDs.
+	MessageIDs []string `json:"messageIds,omitempty"`
 }
 
 type MessageLookup interface {
