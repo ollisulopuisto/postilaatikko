@@ -294,21 +294,9 @@ func (e *Engine) syncGmailMessages(ctx context.Context, c *gmail.Client, f *fold
 	if err != nil {
 		return err
 	}
-	newMessageHandler := e.newMessageHandler
-	if newMessageHandler != nil {
-		for index, item := range items {
-			if _, existed := prior[item.ID]; existed || index >= len(saved) {
-				continue
-			}
-			msg := saved[index]
-			go func(msg *message.Message) {
-				defer func() {
-					if recovered := recover(); recovered != nil {
-						e.log.Error().Interface("panic", recovered).Str("folder", f.ID).Msg("New Gmail message handler panicked")
-					}
-				}()
-				newMessageHandler(f.AccountID, f.ID, msg)
-			}(msg)
+	for index, item := range items {
+		if _, existed := prior[item.ID]; !existed && index < len(saved) {
+			e.announceNew(saved[index])
 		}
 	}
 	if label != "" {
@@ -344,6 +332,7 @@ func (e *Engine) fetchGmailBody(ctx context.Context, c *gmail.Client, m *message
 }
 
 // CacheGmailResults makes API-only search hits actionable without an IMAP UID.
+// It returns one message for each item, up to the first that cannot be stored.
 func (e *Engine) CacheGmailResults(ctx context.Context, accountID string, items []gmail.Message, preferredFolders []string) ([]*message.Message, error) {
 	folders, err := e.folderStore.List(accountID)
 	if err != nil {
@@ -414,17 +403,16 @@ func (e *Engine) CacheGmailResults(ctx context.Context, accountID string, items 
 		}
 		saved, err := e.cacheGmailMetadata(accountID, target.ID, []gmail.Message{item})
 		if err != nil {
-			return nil, err
+			return out, err
 		}
-		out = append(out, saved...)
 		for _, f := range folders {
 			if f.ID != target.ID && labels[f.ID] != "" && slices.Contains(item.LabelIDs, labels[f.ID]) {
 				if _, err = e.cacheGmailMetadata(accountID, f.ID, []gmail.Message{item}); err != nil {
-					return nil, err
+					return append(out, saved...), err
 				}
 			}
 		}
-
+		out = append(out, saved...)
 	}
 	return out, nil
 }
@@ -487,8 +475,12 @@ func (e *Engine) SyncGmailAccount(ctx context.Context, accountID string) ([]stri
 		return nil, err
 	}
 	ids := []string{}
+	added := []string{}
 	deleted := []string{}
 	for _, h := range changes.History {
+		for _, m := range h.Added {
+			added = append(added, m.Message.ID)
+		}
 		for _, m := range h.Messages {
 			if !slices.Contains(ids, m.ID) {
 				ids = append(ids, m.ID)
@@ -505,7 +497,7 @@ func (e *Engine) SyncGmailAccount(ctx context.Context, accountID string) ([]stri
 		if err != nil {
 			return nil, err
 		}
-		if _, err = e.CacheGmailResults(ctx, accountID, headers, nil); err != nil {
+		if err = e.cacheGmailChanges(ctx, accountID, headers, added); err != nil {
 			return nil, err
 		}
 		if err = e.reconcileGmailMemberships(accountID, headers); err != nil {
@@ -572,6 +564,38 @@ func (e *Engine) SyncGmailAccount(ctx context.Context, accountID string) ([]stri
 	}
 
 	return touched, nil
+}
+
+// cacheGmailChanges stores changed messages and announces those that are new
+// here: named in added, and not stored by an earlier sync. A sync that fails
+// later runs again, but then finds them stored, so they are announced at once.
+func (e *Engine) cacheGmailChanges(ctx context.Context, accountID string, items []gmail.Message, added []string) error {
+	known, err := e.messageStore.KnownGmailMessages(accountID, added)
+	if err != nil {
+		return err
+	}
+	inbox, err := e.folderStore.GetByType(accountID, folder.TypeInbox)
+	if err != nil {
+		return err
+	}
+	var preferred []string
+	if inbox != nil {
+		preferred = []string{inbox.ID} // a rule for the inbox applies whatever other labels the mail has
+	}
+	saved, cacheErr := e.CacheGmailResults(ctx, accountID, items, preferred)
+	for i, m := range saved {
+		if item := items[i]; slices.Contains(added, item.ID) && !known[item.ID] && gmailIncoming(item.LabelIDs) {
+			e.announceNew(m)
+		}
+	}
+	return cacheErr
+}
+
+// gmailIncoming tells received mail from sent mail, drafts, spam and trash.
+func gmailIncoming(labelIDs []string) bool {
+	return slices.Contains(labelIDs, "INBOX") || !slices.ContainsFunc(labelIDs, func(label string) bool {
+		return slices.Contains([]string{"SENT", "DRAFT", "SPAM", "TRASH"}, label)
+	})
 }
 
 // SetGmailClientFactory injects transport policy before starting the engine.
