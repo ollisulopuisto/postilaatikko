@@ -8,6 +8,7 @@
 - When the mail is on another computer, a mail you delete from a conversation goes from the open conversation too. It stayed there until now.
 - In Gmail, mail in the trash or spam no longer shows in the lists of its other labels, as in Gmail itself. Taken out again, it is back in all of them.
 - Every sync of a Gmail account is some seconds shorter in a large mailbox, and Done or Delete no longer waits for that part.
+- The unread number beside a saved view counts mail that is in one of its Gmail folders and also somewhere else, such as the inbox.
 - Programs that read a folder's mail through the service get all mail of a Gmail label too.
 - In Gmail, a folder's list has all of its mail again when a background service keeps each mail only once. A mail with several labels was in the list of one of them only. Filtered lists, search and the numbers were right.
 - When the mail is on another computer, the numbers beside the folders follow what you do: reading, moving and archiving mail, Undo, and new mail. They stayed as they were when the window opened. The service on the other computer needs this version too.

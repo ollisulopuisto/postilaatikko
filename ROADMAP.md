@@ -302,6 +302,8 @@ The whole-chain test runs against a Gmail account in memory too (`app/whole_chai
 
 The whole-chain test also has conversations of several mails, with an answer in Sent (`app/whole_chain_conversation_test.go`): Done, Undo, a late answer, Delete, one mail of it, a move and an answer from another program, on both servers. It found that the service's reader kept trashed mail in an open conversation, which the app's own reader leaves out. Spam is left out too now, by the service only.
 
+Every way the app reads a label folder is tested with mail that is also in the inbox (`app/whole_chain_label_reads_test.go`): order, filters, search, counts and saved views. It found that the unread number beside a saved view missed such mail. Open: the number beside a view with a search counts the unread mail of its folders and not of the search, because only Gmail can answer a search with its own operators. It could count what Gmail last gave for the view, which misses newer mail, or the view could have no number.
+
 Unused functions, 26 December: 23 more that no window called are gone, with what only they used. `boundFunctionsUsed.test.mjs` now fails when a function is offered to the windows and none calls it, and when the composer's own window asks the main one for something it does not offer. Kept without a caller: `AttachmentStore.RestoreRepair`, the only way to put back what an attachment repair replaced. Go's own `deadcode` lists about 35 more; most are used only by tests, on other systems, or come with the copied recurrence library.
 
 For the owner to decide:

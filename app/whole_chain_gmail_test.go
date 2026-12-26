@@ -153,11 +153,18 @@ func (g *memoryGmail) listed(q url.Values) []*gmailMail {
 		for _, label := range q["labelIds"] {
 			wanted = wanted && m.has(label)
 		}
-		for _, word := range strings.Fields(q.Get("q")) {
+		// Parentheses around words that must all match change nothing.
+		for _, word := range strings.Fields(strings.NewReplacer("(", " ", ")", " ").Replace(q.Get("q"))) {
 			switch key, value, _ := strings.Cut(word, ":"); key {
 			case "in": // anywhere, above
 			case "-in":
 				wanted = wanted && !m.has(strings.ToUpper(value))
+			case "label":
+				wanted = wanted && slices.ContainsFunc(m.labels, func(l string) bool {
+					return strings.EqualFold(l, value) || strings.EqualFold(gmailUserLabels[l], value)
+				})
+			case "is":
+				wanted = wanted && m.has(strings.ToUpper(value))
 			case "after":
 				seconds, err := strconv.ParseInt(value, 10, 64)
 				wanted = wanted && err == nil && m.received.Unix() > seconds
