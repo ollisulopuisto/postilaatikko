@@ -45,15 +45,17 @@ test('detached compose, full reply and inline reply each release their own list'
 
 test('Later context-menu change and its toast undo reconcile without auto-next', async () => {
   const body = functionBody(files['lib/components/common/MessageContextMenu.svelte'], 'toggleLater')
-  const completions = [], toasts = []
+  const completions = [], notices = []
   const scope = { queueTargets: [{ accountId: 'one', conversationId: 'a' }], laterActionsEnabled: true, laterBusy: false,
     readLaterQueue: { load: async () => {}, has: () => true, setWithUndo: async () => ({ changed: true, operationId: 'undo' }) },
-    undoLaterChange: async () => {}, onActionComplete: value => completions.push(value), $_: x => x,
-    toasts: { success: (_, actions) => toasts.push(actions), error: error => { throw new Error(error) } },
+    onActionComplete: value => completions.push(value), $_: x => x,
+    undoable: (message, operation, { after }) => notices.push({ message, operation, after }),
+    toasts: { error: error => { throw new Error(error) } },
   }
   await new Function('scope', `with(scope) { return async function(kind) { ${js(body)} } }`)(scope)('readLater')
   assert.deepEqual(completions, [false])
-  toasts[0][0].onClick(); await new Promise(resolve => setImmediate(resolve))
+  assert.deepEqual([notices.length, notices[0].message, notices[0].operation], [1, 'readLater.removed', 'undo'])
+  notices[0].after()
   assert.deepEqual(completions, [false, false])
 })
 
@@ -66,29 +68,33 @@ test('primary Later action and bulk Later undo release membership without advanc
     const scope = { selectedConversationAccountId: 'one', selectedAccountId: 'one', selectedThreadId: 'a',
       selectedQueueReady: true, laterQueueMutationInFlight: false, selectedQueueRefs: [{ accountId: 'one', conversationId: 'a' }],
       readLaterQueue: { load: async () => {}, has: () => true, setWithUndo: async () => ({ changed: true, operationId: 'undo' }) },
-      undoLaterChange: async () => {}, messageListRef: { handleActionComplete: complete }, handleActionComplete: complete,
-      $_: x => x, addToast: value => notices.push(value.actions),
-      toasts: { success: (_, actions) => notices.push(actions), error: error => { throw new Error(error) } },
+      messageListRef: { handleActionComplete: complete }, handleActionComplete: complete,
+      $_: x => x, addToast: value => { throw new Error(value.message) },
+      undoable: (message, operation, { after }) => notices.push({ message, operation, after }),
+      toasts: { error: error => { throw new Error(error) } },
     }
     await new Function('scope', `with(scope) { return async function(kind) { ${js(body)} } }`)(scope)('readLater')
     assert.deepEqual(completions, [false])
-    notices[0][0].onClick(); await new Promise(resolve => setImmediate(resolve))
+    assert.deepEqual([notices.length, notices[0].message, notices[0].operation], [1, 'readLater.removed', 'undo'])
+    notices[0].after()
     assert.deepEqual(completions, [false, false])
   }
 })
 
-test('Snooze undo completes all operations before reconciling restored membership', async () => {
+test('Snooze offers one undo for all it did, and reconciles restored membership after it', async () => {
   const body = functionBody(files['lib/components/common/SnoozeDialog.svelte'], 'snoozeUntil')
   const events = [], notices = []
   const scope = { busy: false, open: true, targets: [{ accountId: 'one', conversationId: 'a' }, { accountId: 'one', conversationId: 'b' }],
-    SnoozeConversationWithUndo: async (_, id) => ({ changed: true, operationId: id }), UndoOperation: async id => events.push(id),
+    SnoozeConversationWithUndo: async (_, id) => ({ changed: true, operationId: id }),
     onDone: autoNext => events.push(autoNext), describe: () => 'later', $_: x => x,
-    toasts: { success: (_, actions) => notices.push(actions), error: error => { throw new Error(error) } },
+    undoable: (_, operations, { after }) => notices.push({ operations, after }),
+    toasts: { error: error => { throw new Error(error) } },
   }
   await new Function('scope', `with(scope) { return async function(wakeAt) { ${js(body)} } }`)(scope)(new Date('2026-12-01T12:00:00Z'))
   assert.deepEqual(events, [true])
-  notices[0][0].onClick(); await new Promise(resolve => setImmediate(resolve))
-  assert.deepEqual(events, [true, 'a', 'b', false])
+  assert.deepEqual(notices.map(notice => notice.operations), [['a', 'b']])
+  notices[0].after()
+  assert.deepEqual(events, [true, false])
 })
 
 

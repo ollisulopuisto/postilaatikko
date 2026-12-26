@@ -10,6 +10,8 @@
 - Attachments of a reopened draft show their real size. It was a third too large.
 - A search result that could not be fetched from the mail server gives a message instead of nothing.
 - A mail server's warning about a search goes away when the search is closed.
+- Undo works the same way everywhere. After snoozing, Later or "back to inbox" it says when it is done, and the mail comes back to the list at once. Pressing Undo twice, or in the notification and in the undo history at once, no longer gives a false "Undo failed".
+- A separate mail window tells when mail is marked as spam, with an Undo button, and offers Undo only when there is something to undo.
 
 ## Postilaatikko 2026.12.26.1
 

@@ -4,10 +4,11 @@
   import { Button } from '$lib/components/ui/button'
   import { _, locale } from '$lib/i18n'
   import { toasts } from '$lib/stores/toast'
+  import { undoable } from '$lib/components/list/undoToast'
   import { dialogGuardOpen, dialogGuardClose } from '$lib/stores/dialogGuard'
   import { snoozePresets, parseCustomSnooze, toDatetimeLocal } from '$lib/snooze/presets'
   import type { SnoozeTarget } from '$lib/stores/snoozeDialog.svelte'
-  import { SnoozeConversationWithUndo, UndoOperation } from '../../../../wailsjs/go/app/App'
+  import { SnoozeConversationWithUndo } from '../../../../wailsjs/go/app/App'
 
   let { open = $bindable(false), targets, onDone }: {
     open: boolean
@@ -64,10 +65,7 @@
     if (failures > 0) toasts.error($_('snooze.failed'))
     if (changed > 0) {
       const message = $_(changed === 1 ? 'snooze.doneUntil' : 'snooze.doneUntilMany', { values: { when: describe(wakeAt), count: changed } })
-      toasts.success(message, operationIds.length > 0 ? [{
-        label: $_('common.undo'),
-        onClick: () => { void Promise.all(operationIds.map(id => UndoOperation(id))).then(() => onDone?.(false)).catch(() => toasts.error($_('toast.undoFailed'))) },
-      }] : undefined)
+      undoable(message, operationIds, { after: () => onDone?.(false) })
     }
     if (changed > 0 || failures === 0) {
       open = false

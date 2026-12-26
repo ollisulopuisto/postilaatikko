@@ -1,18 +1,14 @@
 // Presentation compatibility layer: no data migration, old clients keep working.
 import { readLaterQueue } from './readLater.svelte'
 import { replyLaterQueue } from './replyLater.svelte'
-import { UndoOperation, ChangeLaterWithUndo } from '../../../wailsjs/go/app/App'
+import { ChangeLaterWithUndo } from '../../../wailsjs/go/app/App'
 
 export type LaterRef = { accountId: string; conversationId: string; indexed?: boolean }
-export type LaterChange = { changed: boolean; operationId: string; operationIds: string[] }
+/** One operation takes the change back, both older marks included. */
+export type LaterChange = { changed: boolean; operationId: string }
 type Ref = LaterRef
 const key = (ref: Ref) => JSON.stringify([ref.accountId, ref.conversationId])
 let busy = $state<Set<string>>(new Set())
-
-export async function undoLaterChange(result: Pick<LaterChange, 'operationIds'>) {
-  // Each conversation is one backend-owned operation, including both legacy flags.
-  for (const id of [...result.operationIds].reverse()) await UndoOperation(id)
-}
 
 async function load(force = false) {
   await Promise.all([readLaterQueue.load(force), replyLaterQueue.load(force)])
@@ -23,8 +19,7 @@ async function setWithUndo(accountId: string, conversationId: string, inQueue: b
   if (busy.has(id)) return null
   busy = new Set([...busy, id])
   try {
-    const result = await ChangeLaterWithUndo(accountId, conversationId, inQueue)
-    return { ...result, operationIds: result.changed && result.operationId ? [result.operationId] : [] }
+    return await ChangeLaterWithUndo(accountId, conversationId, inQueue)
   } finally {
     busy = new Set([...busy].filter(item => item !== id))
     await load(true).catch(() => {})

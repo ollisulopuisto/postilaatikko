@@ -6,7 +6,7 @@
   import { GetReaderIdentityEmails, GetIdentities, GetConversation, GetReadReceiptResponsePolicy, SendReadReceipt, IgnoreReadReceipt, ProcessSMIMEMessage, ProcessPGPMessage, FetchMessageBodyForAccount, PrintHTML, GetInlineAttachmentsForAccount, GetMessageAttachments } from '../../../../wailsjs/go/app/App'
   import { archiveAndMarkReadWithUndo, archiveWithUndo, moveWithUndo } from '$lib/actions/actingFolder'
   // @ts-ignore - wailsjs bindings
-  import { MoveToInboxWithUndo, GetAccounts, CopyToFolder, MarkAsRead, MarkAsUnread, Star, Unstar, TrashWithUndo, MarkAsSpamWithUndo, MarkAsNotSpamWithUndo, DeletePermanently, ResolveMailActionTarget, UndoOperation } from '../../../../wailsjs/go/app/App'
+  import { MoveToInboxWithUndo, GetAccounts, CopyToFolder, MarkAsRead, MarkAsUnread, Star, Unstar, TrashWithUndo, MarkAsSpamWithUndo, MarkAsNotSpamWithUndo, DeletePermanently, ResolveMailActionTarget } from '../../../../wailsjs/go/app/App'
   // @ts-ignore - wailsjs path
   import { EventsOn } from '../../../../wailsjs/runtime/runtime'
   // @ts-ignore - wailsjs path
@@ -58,7 +58,8 @@
   import { contactPhotos } from '$lib/stores/contactPhotos.svelte'
   import { PendingReadOnLeave } from './pendingReadOnLeave'
   import { preserveThreadMessageScope } from './threadScope'
-  import { publishUndoOperationCompleted, publishUndoOperationCreated, rememberUnreadForUndo, setUnreadRestorer } from '../list/undoMutationEvents'
+  import { publishUndoOperationCreated, rememberUnreadForUndo, setUnreadRestorer } from '../list/undoMutationEvents'
+  import { BatchedUndo, undoable } from '../list/undoToast'
   import { runMessageMutation, runArchiveMutation } from '../list/mutationInFlight'
   import { messageAnimations } from '$lib/stores/messageAnimations.svelte'
   import { getThreadSnapshot, loadThread, setThreadSnapshot } from './threadSnapshotCache'
@@ -277,8 +278,7 @@
           try {
             const result = await moveWithUndo(messageIds, destFolderId)
             if (result.coalesced) return
-            publishUndoOperationCreated(result.operationId, messageIds, 'move-to-folder')
-            showUndoableSuccess($_('toast.movedTo', { values: { folder: _folderName } }), result.operationId)
+            undoable($_('toast.movedTo', { values: { folder: _folderName } }), result.operationId, { messageIds, action: 'move-to-folder', after: () => onActionComplete?.() })
             onActionComplete?.(true)
           } finally {
             movingThreadId = null
@@ -1122,173 +1122,9 @@
   }
 
   // Archive/Done actions fired in a short burst share one visual toast.
-  // Each backend move remains an independent undo command; this only groups
-  // their presentation so rapid triage doesn't flood the screen with cards.
-  const ARCHIVE_TOAST_BATCH_MS = 1800
-
-  const archiveUndoOperations = new Map<string, string[]>()
-  const undoInFlight = new Set<string>()
-  const archiveToastCleanupTimers =
-    new Map<string, ReturnType<typeof setTimeout>>()
-
-  let activeArchiveToastId: string | null = null
-  let activeArchiveToastAt = 0
-
-  function scheduleArchiveToastCleanup(toastId: string) {
-    const existing = archiveToastCleanupTimers.get(toastId)
-    if (existing) clearTimeout(existing)
-
-    archiveToastCleanupTimers.set(
-      toastId,
-      setTimeout(() => {
-        archiveUndoOperations.delete(toastId)
-        archiveToastCleanupTimers.delete(toastId)
-
-        if (activeArchiveToastId === toastId) {
-          activeArchiveToastId = null
-          activeArchiveToastAt = 0
-        }
-      }, 10000)
-    )
-  }
-
-  function clearArchiveToastTracking(toastId: string) {
-    archiveUndoOperations.delete(toastId)
-
-    const timer = archiveToastCleanupTimers.get(toastId)
-    if (timer) {
-      clearTimeout(timer)
-      archiveToastCleanupTimers.delete(toastId)
-    }
-
-    if (activeArchiveToastId === toastId) {
-      activeArchiveToastId = null
-      activeArchiveToastAt = 0
-    }
-  }
-
-  function showArchiveUndoToast(operationID: string) {
-    if (!operationID) {
-      toasts.success($_('toast.conversationArchived'))
-      return
-    }
-    const now = Date.now()
-    const baseMessage = $_('toast.conversationArchived')
-
-    if (
-      activeArchiveToastId &&
-      archiveUndoOperations.has(activeArchiveToastId) &&
-      now - activeArchiveToastAt <= ARCHIVE_TOAST_BATCH_MS
-    ) {
-      const toastId = activeArchiveToastId
-      const operations = archiveUndoOperations.get(toastId) ?? []
-      operations.push(operationID)
-      const count = operations.length
-
-      archiveUndoOperations.set(toastId, operations)
-      activeArchiveToastAt = now
-
-      toasts.replace(
-        toastId,
-        {
-          message: `${baseMessage} (${count})`,
-          type: 'success',
-          actions: [
-            {
-              label: $_('common.undo'),
-              onClick: () => handleArchiveBatchUndo(toastId)
-            }
-          ],
-          duration: 8000
-        })
-
-      scheduleArchiveToastCleanup(toastId)
-      return
-    }
-
-    let toastId = ''
-
-    toastId = toasts.success(baseMessage, [
-      {
-        label: $_('common.undo'),
-        onClick: () => handleArchiveBatchUndo(toastId)
-      }
-    ])
-
-    archiveUndoOperations.set(toastId, [operationID])
-    activeArchiveToastId = toastId
-    activeArchiveToastAt = now
-    scheduleArchiveToastCleanup(toastId)
-  }
-
-  async function handleArchiveBatchUndo(toastId: string) {
-    const operations = archiveUndoOperations.get(toastId) ?? []
-
-    // This burst is closed as soon as Undo is clicked. Any subsequent Done
-    // starts a fresh toast instead of joining an Undo already in progress.
-    clearArchiveToastTracking(toastId)
-
-    // Reuse the card that the user clicked and remove its button while the
-    // backend waits for pending IMAP reconciliation.
-    toasts.replace(
-      toastId,
-      {
-        message: $_('toast.undoing'),
-        actions: [],
-        duration: 20000
-      })
-
-    if (operations.length === 0 || undoInFlight.has(toastId)) return
-    undoInFlight.add(toastId)
-    let description = ''
-    let completed = 0
-
-    try {
-      for (const operationID of [...operations].reverse()) {
-        description = await UndoOperation(operationID)
-        publishUndoOperationCompleted(operationID)
-        completed++
-      }
-
-      const displayDescription =
-        operations.length > 1
-          ? `${operations.length} × ${description}`
-          : description
-
-      // Important: update the existing Conversation archived notification.
-      // Do NOT create another toast for the Undo result.
-      toasts.replace(
-        toastId,
-        {
-          message: $_('toast.undone', {
-            values: { description: displayDescription }
-          }),
-          type: 'success',
-          actions: [],
-          duration: 4000
-        })
-
-      onActionComplete?.()
-    } catch (err) {
-      console.error('Archive batch undo failed:', err)
-
-      // The same card also becomes the error notification.
-      toasts.replace(
-        toastId,
-        {
-          message: completed > 0 ? `${$_('toast.undoFailed')} (${completed}/${operations.length})` : $_('toast.undoFailed'),
-          type: 'error',
-          actions: [],
-          duration: 5000
-        })
-
-      if (completed > 0) {
-        onActionComplete?.()
-      }
-    } finally {
-      undoInFlight.delete(toastId)
-    }
-  }
+  // Each archive stays an undo of its own; only their notification is shared,
+  // so that rapid triage doesn't fill the screen.
+  const archives = new BatchedUndo(() => $_('toast.conversationArchived'), () => onActionComplete?.())
 
   // Action button handlers
   function handleReply() {
@@ -1339,25 +1175,6 @@
     onReply?.(target.mode, target.messageId, target.imagesLoaded)
   }
 
-  function showUndoableSuccess(message: string, operationID: string) {
-    if (!operationID) {
-      toasts.success(message)
-      return
-    }
-    let toastId = ''
-
-    toastId = toasts.success(message, [
-      {
-        label: $_('common.undo'),
-        onClick: () => {
-          void handleUndo(toastId, operationID)
-        }
-      }
-    ])
-
-    return toastId
-  }
-
   async function handleMoveToInbox() {
     if (!conversation?.messages) return
     let messageIds = conversation.messages.map(m => m.id)
@@ -1370,8 +1187,7 @@
           pendingReadOnLeave.cancel(messageIds)
           const result = await MoveToInboxWithUndo(messageIds)
           if (result.coalesced) return
-          publishUndoOperationCreated(result.operationId, messageIds, 'move-to-inbox')
-          showUndoableSuccess($_('toast.movedTo', { values: { folder: $_('sidebar.inbox') } }), result.operationId)
+          undoable($_('toast.movedTo', { values: { folder: $_('sidebar.inbox') } }), result.operationId, { messageIds, action: 'move-to-inbox', after: () => onActionComplete?.() })
           onActionComplete?.(true)
         } finally {
           movingThreadId = null
@@ -1397,7 +1213,7 @@
           const result = await archiveWithUndo(messageIds)
           if (result.coalesced) return
           publishUndoOperationCreated(result.operationId, messageIds, 'archive')
-          showArchiveUndoToast(result.operationId)
+          archives.add(result.operationId)
           onActionComplete?.(true)
         } finally {
           movingThreadId = null
@@ -1424,8 +1240,7 @@
         // These are the inbox's messages, whichever folder is open.
         const result = await archiveWithUndo(messageIds, '')
         if (result.coalesced) return
-        publishUndoOperationCreated(result.operationId, messageIds, 'archive')
-        showUndoableSuccess($_('viewer.archivedFromSender', { values: { count: messageIds.length } }), result.operationId)
+        undoable($_('viewer.archivedFromSender', { values: { count: messageIds.length } }), result.operationId, { messageIds, action: 'archive', after: () => onActionComplete?.() })
         if (open) onActionComplete?.(true)
       })
     } catch (err) {
@@ -1455,7 +1270,7 @@
             rememberUnreadForUndo(result.operationId, unreadIds)
           }
           publishUndoOperationCreated(result.operationId, messageIds, 'archive')
-          showArchiveUndoToast(result.operationId)
+          archives.add(result.operationId)
           if (result.readFailed) toasts.error($_('toast.failedToUpdateReadStatus'))
           onActionComplete?.(true)
         } finally {
@@ -1488,9 +1303,8 @@
             pendingReadOnLeave.cancel(messageIds)
             const result = await TrashWithUndo(messageIds)
             if (result.coalesced) return
-            publishUndoOperationCreated(result.operationId, messageIds, 'trash')
             const toastMsg = result.movedToTrash ? $_('toast.movedToTrash') : $_('toast.deletedFromFolder')
-            showUndoableSuccess(toastMsg, result.operationId)
+            undoable(toastMsg, result.operationId, { messageIds, action: 'trash', after: () => onActionComplete?.() })
             onActionComplete?.(true)
           } finally {
             movingThreadId = null
@@ -1563,9 +1377,8 @@
             pendingReadOnLeave.cancel([messageID])
             const result = await TrashWithUndo([messageID])
             if (result.coalesced) return
-            publishUndoOperationCreated(result.operationId, [messageID], 'trash')
             const toastMsg = result.movedToTrash ? $_('toast.movedToTrash') : $_('toast.deletedFromFolder')
-            showUndoableSuccess(toastMsg, result.operationId)
+            undoable(toastMsg, result.operationId, { messageIds: [messageID], action: 'trash', after: () => onActionComplete?.() })
             focusedMessageId = null
             // Will auto-reload via messages:deleted event
           } finally {
@@ -1594,17 +1407,15 @@
             // If we're in spam folder, mark as NOT spam
             const result = await MarkAsNotSpamWithUndo(messageIds)
             if (result.coalesced) return
-            publishUndoOperationCreated(result.operationId, messageIds, 'mark-as-not-spam')
-            showUndoableSuccess($_('toast.markedAsNotSpam'), result.operationId)
+            undoable($_('toast.markedAsNotSpam'), result.operationId, { messageIds, action: 'mark-as-not-spam', after: () => onActionComplete?.() })
             onActionComplete?.(true)
             return
           }
           // Otherwise, mark as spam
           const result = await MarkAsSpamWithUndo(messageIds)
           if (result.coalesced) return
-          publishUndoOperationCreated(result.operationId, messageIds, 'mark-as-spam')
           const toastMsg = result.movedToSpam ? $_('toast.markedAsSpam') : $_('toast.deletedFromFolder')
-          showUndoableSuccess(toastMsg, result.operationId)
+          undoable(toastMsg, result.operationId, { messageIds, action: 'mark-as-spam', after: () => onActionComplete?.() })
           onActionComplete?.(true)
         } finally {
           movingThreadId = null
@@ -1671,38 +1482,6 @@
     } catch (err) {
       console.error('Read status toggle failed:', err)
       toasts.error($_('toast.failedToUpdateReadStatus'))
-    }
-  }
-
-  async function handleUndo(toastId: string, operationID: string) {
-    if (undoInFlight.has(operationID)) return
-    undoInFlight.add(operationID)
-    toasts.replace(toastId, { message: $_('toast.undoing'), actions: [], duration: 20000 })
-    try {
-      const description = await UndoOperation(operationID)
-      publishUndoOperationCompleted(operationID)
-      const message = $_('toast.undone', { values: { description } })
-
-      // Undo triggered from a toast should transform that same toast instead
-      // of adding another card to the notification stack.
-      {
-        toasts.replace(toastId, {
-          message,
-          type: 'success'
-        })
-      }
-      onActionComplete?.()
-    } catch (err) {
-      console.error('Undo failed:', err)
-
-      {
-        toasts.replace(toastId, {
-          message: $_('toast.undoFailed'),
-          type: 'error'
-        })
-      }
-    } finally {
-      undoInFlight.delete(operationID)
     }
   }
 

@@ -16,7 +16,7 @@
   import type { CommandId } from '$lib/keyboard/registry'
   import './lib/iconify-offline'
   import { clearCache as clearInlineAttachmentCache } from './lib/stores/inlineAttachmentCache'
-  import { laterQueue as readLaterQueue, undoLaterChange } from './lib/stores/later.svelte'
+  import { laterQueue as readLaterQueue } from './lib/stores/later.svelte'
   import { snoozeDialog } from './lib/stores/snoozeDialog.svelte'
   import SnoozeDialog from './lib/components/common/SnoozeDialog.svelte'
 
@@ -120,11 +120,12 @@
   import { resolveListTarget } from '$lib/actions/target'
   import type { ActionTarget, ListTarget, MessageActionExecutor, RunOptions } from '$lib/actions/types'
   import { initLayout, getLayoutMode, getResponsiveView, showViewer, hideViewer, showSidebar, hideSidebar, isResponsive } from '$lib/stores/layout.svelte'
-  import { publishUndoOperationCompleted, publishUndoOperationCreated, rememberUnreadForUndo, setUnreadRestorer } from '$lib/components/list/undoMutationEvents'
+  import { undoable } from '$lib/components/list/undoToast'
+  import { publishUndoOperationCompleted, rememberUnreadForUndo, setUnreadRestorer } from '$lib/components/list/undoMutationEvents'
   import { runMessageMutation, runArchiveMutation } from '$lib/components/list/mutationInFlight'
   import { messageAnimations } from '$lib/stores/messageAnimations.svelte'
   // @ts-ignore - wailsjs path
-  import { PrepareComposerReply, GetPendingMailto, GetDraftForEdit, DeleteDraft, ClearDraftHistory, SendMessageWithDraftGuard, DispatchRemotePendingSend, CancelPendingSend, CompletePendingSend, DismissFilterSuggestion, MarkFilterSuggestionCreated, ListPendingSends, MarkAsRead, MarkAsUnread, Star, Unstar, MarkAsSpamWithUndo, MarkAsNotSpamWithUndo, ResolveMailActionTarget, GetMessage, UndoOperation, UndoLatestWithResult, SyncMailboxActionEvents, GetTermsAccepted, SetTermsAccepted, RefreshWindowConstraints, AcceptCertificate, GetStartHiddenActive, CloseWindow, QuitApp, RequestQuitApp, CancelQuitAppRequest, OpenComposerWindow, OpenReaderWindow, GetSystemTheme, NotifyStartupComplete, GetOAuthBuildStatus, GetOAuthWarningDisabled, SetOAuthWarningDisabled, GetLastSeenVersion, SetLastSeenVersion, GetAppInfo, GetWindowDecorationStatus } from '../wailsjs/go/app/App.js'
+  import { PrepareComposerReply, GetPendingMailto, GetDraftForEdit, DeleteDraft, ClearDraftHistory, SendMessageWithDraftGuard, DispatchRemotePendingSend, CancelPendingSend, CompletePendingSend, DismissFilterSuggestion, MarkFilterSuggestionCreated, ListPendingSends, MarkAsRead, MarkAsUnread, Star, Unstar, MarkAsSpamWithUndo, MarkAsNotSpamWithUndo, ResolveMailActionTarget, GetMessage, UndoLatestWithResult, SyncMailboxActionEvents, GetTermsAccepted, SetTermsAccepted, RefreshWindowConstraints, AcceptCertificate, GetStartHiddenActive, CloseWindow, QuitApp, RequestQuitApp, CancelQuitAppRequest, OpenComposerWindow, OpenReaderWindow, GetSystemTheme, NotifyStartupComplete, GetOAuthBuildStatus, GetOAuthWarningDisabled, SetOAuthWarningDisabled, GetLastSeenVersion, SetLastSeenVersion, GetAppInfo, GetWindowDecorationStatus } from '../wailsjs/go/app/App.js'
   import { actingFolderFor, actingFolderId, archiveAndMarkReadWithUndo, archiveWithUndo } from './lib/actions/actingFolder'
   import { sendErrorMessage } from './lib/sendErrorMessage'
   // @ts-ignore - wailsjs path
@@ -497,7 +498,6 @@
   let lastFlagUndo = $state<{ messageIds: string[], restoreRead: boolean } | null>(null)
   let globalUndoInFlight = false
   let mailboxEventPollTimer: ReturnType<typeof setInterval> | null = null
-  const targetedUndoInFlight = new Set<string>()
 
   // Composer state
   let showComposer = $state(false)
@@ -2503,43 +2503,6 @@
     }
   }
 
-  // Bulk action handlers
-  function showTargetedUndoToast(message: string, operationID: string, messageIds: string[], action: string, undoable = true) {
-    const canUndo = undoable && typeof operationID === 'string' && operationID.length > 0
-    if (canUndo) publishUndoOperationCreated(operationID, messageIds, action)
-    let toastId = ''
-    const actions = canUndo
-      ? [{ label: $_('common.undo'), onClick: () => { void handleTargetedUndo(toastId, operationID) } }]
-      : []
-    toastId = toasts.success(message, actions)
-  }
-
-  async function handleTargetedUndo(toastId: string, operationID: string) {
-    if (!operationID || targetedUndoInFlight.has(operationID)) return
-    targetedUndoInFlight.add(operationID)
-    toasts.replace(toastId, { message: $_('toast.undoing'), actions: [], duration: 20_000 })
-    try {
-      const description = await UndoOperation(operationID)
-      publishUndoOperationCompleted(operationID)
-      toasts.replace(toastId, {
-        message: $_('toast.undone', { values: { description } }),
-        type: 'success',
-        actions: [],
-        duration: 4000,
-      })
-    } catch (err) {
-      console.error('Undo failed:', err)
-      toasts.replace(toastId, {
-        message: $_('toast.undoFailed'),
-        type: 'error',
-        actions: [],
-        duration: 6000,
-      })
-    } finally {
-      targetedUndoInFlight.delete(operationID)
-    }
-  }
-
   // --- Shared list-action layer (P-029) -------------------------------------
   // One resolver and one executor for every surface that acts on "the selected
   // messages": the key handlers above and the command panel. Checked messages
@@ -2611,7 +2574,7 @@
       await runArchiveMutation(messageIds, async () => {
         const result = await archiveWithUndo(messageIds)
         if (result.coalesced) return
-        showTargetedUndoToast($_('toast.archived'), result.operationId, messageIds, 'archive')
+        undoable($_('toast.archived'), result.operationId, { messageIds, action: 'archive' })
         const affected = messageListRef?.threadIdsForMessages(messageIds)
         messageListRef?.clearChecked()
         messageListRef?.handleActionComplete(true, affected)
@@ -2643,7 +2606,7 @@
         if (!result.atomic) {
           rememberUnreadForUndo(result.operationId, unreadIds)
         }
-        showTargetedUndoToast($_('toast.archived'), result.operationId, messageIds, 'archive')
+        undoable($_('toast.archived'), result.operationId, { messageIds, action: 'archive' })
         if (result.readFailed) addToast({ type: 'error', message: $_('toast.failedToUpdateReadStatus') })
         const affected = messageListRef?.threadIdsForMessages(messageIds)
         messageListRef?.clearChecked()
@@ -2673,7 +2636,7 @@
       await readLaterQueue.load()
       const inQueue = !readLaterQueue.has(accountId, conversationId)
       const result = await readLaterQueue.setWithUndo(accountId, conversationId, inQueue)
-      if (result?.changed) addToast({ type: 'success', message: $_(inQueue ? 'readLater.added' : 'readLater.removed'), actions: result.operationId ? [{ label: $_('common.undo'), onClick: () => { void undoLaterChange(result).then(() => messageListRef?.handleActionComplete(false)).catch(() => addToast({ type: 'error', message: $_('toast.undoFailed') })) } }] : undefined })
+      if (result?.changed) undoable($_(inQueue ? 'readLater.added' : 'readLater.removed'), result.operationId, { after: () => messageListRef?.handleActionComplete(false) })
       messageListRef?.handleActionComplete(false)
     } catch (err) { addToast({ type: 'error', message: `${$_('readLater.failed')}: ${String(err)}` }) }
   }
@@ -2688,13 +2651,13 @@
           // If we're in spam folder, mark as NOT spam
           const result = await MarkAsNotSpamWithUndo(messageIds)
           if (result.coalesced) return
-          showTargetedUndoToast($_('toast.markedAsNotSpam'), result.operationId, messageIds, 'mark-as-not-spam')
+          undoable($_('toast.markedAsNotSpam'), result.operationId, { messageIds, action: 'mark-as-not-spam' })
         } else {
           // Otherwise, mark as spam
           const result = await MarkAsSpamWithUndo(messageIds)
           if (result.coalesced) return
           const toastMsg = result.movedToSpam ? $_('toast.markedAsSpam') : $_('toast.deletedFromFolder')
-          showTargetedUndoToast(toastMsg, result.operationId, messageIds, 'mark-as-spam', result.movedToSpam)
+          undoable(toastMsg, result.movedToSpam ? result.operationId : '', { messageIds, action: 'mark-as-spam' })
         }
 
         const affected = messageListRef?.threadIdsForMessages(messageIds)
@@ -2784,7 +2747,7 @@
   }
 
   // Cmd-Z/Ctrl-Z and Edit > Undo share the global LIFO path; history rows and
-  // action toasts use operation-scoped UndoOperation instead.
+  // the notifications take back the action they tell about.
   async function handleGlobalUndo() {
     if (globalUndoInFlight) return
     globalUndoInFlight = true
