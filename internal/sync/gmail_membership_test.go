@@ -138,3 +138,64 @@ func TestGmailFolderSyncDoesNotFileTrashedMailUnderAllMail(t *testing.T) {
 		t.Fatalf("read mark after repair = %v %v", read, err)
 	}
 }
+
+// Gmail hides mail in the trash or spam from every other label, though the mail
+// keeps the labels and has them again when it is taken out.
+func TestGmailMailInTheTrashIsOnlyThere(t *testing.T) {
+	b := newGmailBox(t, true)
+	filed := func(when, id string, want ...string) {
+		t.Helper()
+		rows, err := b.db.Query(`SELECT folder_id FROM gmail_message_refs WHERE provider_id=? AND folder_id<>'all' ORDER BY folder_id`, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer rows.Close()
+		var got []string
+		for rows.Next() {
+			var f string
+			if err := rows.Scan(&f); err != nil {
+				t.Fatal(err)
+			}
+			got = append(got, f)
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("%s: %s is in %v, want %v", when, id, got, want)
+		}
+	}
+	b.labels["mail"], b.labels["junk"], b.labels["old"] = []string{"INBOX", "Label_1"}, []string{"Label_1", "SPAM"}, []string{"Label_1", "TRASH"}
+	b.sync()
+	filed("at first", "mail", "inbox", "news")
+	filed("at first", "junk", "spam")
+
+	b.labels["mail"], b.changed = []string{"Label_1", "TRASH"}, []string{"mail"}
+	b.sync()
+	filed("deleted", "mail", "trash")
+	b.labels["mail"] = []string{"INBOX", "Label_1"}
+	b.sync()
+	filed("taken out", "mail", "inbox", "news")
+
+	// What an earlier version left in both is put right without a change in Gmail.
+	b.changed = nil
+	if _, err := b.db.Exec(`INSERT OR IGNORE INTO gmail_message_refs(account_id,folder_id,provider_id,message_id) SELECT account_id,'news',provider_id,message_id FROM gmail_message_refs WHERE provider_id='old' AND folder_id='trash'`); err != nil {
+		t.Fatal(err)
+	}
+	filed("before the repair", "old", "news", "trash")
+	b.sync()
+	filed("repaired", "old", "trash")
+}
+
+// A mail that is gone from Gmail has no labels to file it by.
+func TestTrashRepairDropsMailThatIsGone(t *testing.T) {
+	b := newGmailBox(t, true)
+	b.labels["gone"] = []string{"TRASH"}
+	b.sync()
+	if _, err := b.db.Exec(`INSERT INTO gmail_message_refs(account_id,folder_id,provider_id,message_id) SELECT account_id,'news',provider_id,message_id FROM gmail_message_refs WHERE provider_id='gone'`); err != nil {
+		t.Fatal(err)
+	}
+	b.labels["gone"] = nil
+	b.sync()
+	var left int
+	if err := b.db.QueryRow(`SELECT COUNT(*) FROM gmail_message_refs WHERE provider_id='gone'`).Scan(&left); err != nil || left != 0 {
+		t.Errorf("%d places left (%v)", left, err)
+	}
+}

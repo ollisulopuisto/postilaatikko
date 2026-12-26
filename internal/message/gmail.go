@@ -156,15 +156,18 @@ func (s *Store) GmailMessageByCacheKey(accountID, folderID string, key uint32) (
 	return s.Get(id)
 }
 
-// GmailTrashConflicts lists Gmail ids filed both in Trash or Spam and in All
-// Mail or Archive. Gmail keeps those apart, so one of the two is stale.
-func (s *Store) GmailTrashConflicts(accountID string, limit int) ([]string, error) {
-	rows, err := s.db.Query(`SELECT DISTINCT r.provider_id FROM folders f
- JOIN gmail_message_refs r ON r.account_id=f.account_id AND r.folder_id=f.id
+// CROSS JOIN keeps this order: SQLite would walk all mail of the account.
+const gmailTrashConflictsSQL = `SELECT DISTINCT r.provider_id FROM folders f
+ CROSS JOIN gmail_message_refs r ON r.account_id=f.account_id AND r.folder_id=f.id
  WHERE f.account_id=? AND f.folder_type IN ('trash','spam') AND EXISTS (
   SELECT 1 FROM gmail_message_refs o JOIN folders k ON k.id=o.folder_id
-  WHERE o.account_id=r.account_id AND o.provider_id=r.provider_id AND k.folder_type IN ('all','archive'))
- LIMIT ?`, accountID, limit)
+  WHERE o.account_id=r.account_id AND o.provider_id=r.provider_id AND k.folder_type NOT IN ('trash','spam'))
+ LIMIT ?`
+
+// GmailTrashConflicts lists Gmail ids filed both in Trash or Spam and in
+// another folder. Gmail keeps those apart, so one of the two is stale.
+func (s *Store) GmailTrashConflicts(accountID string, limit int) ([]string, error) {
+	rows, err := s.db.Query(gmailTrashConflictsSQL, accountID, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -257,7 +260,10 @@ func rehomeGmailRow(tx *sql.Tx, accountID, id string, preferType bool) error {
 // MoveGmailMessages keeps the action's local IDs while reconciling any cached
 // destination copies of the same provider message. No server UID is involved.
 // After the collapse the move takes one label (source) off the message and
-// puts another on; the message's other labels stay.
+// puts another on; the message's other labels stay. In the trash or spam a
+// message is nowhere else; when it leaves, the next sync gives its labels back.
+// Before the collapse the other copies stay until the next sync, because the
+// same action may move them too.
 func (s *Store) MoveGmailMessages(ids []string, source, destination string) error {
 	collapsed := s.gmailCopiesCollapsed()
 	tx, err := s.db.Begin()
@@ -275,7 +281,8 @@ func (s *Store) MoveGmailMessages(ids []string, source, destination string) erro
 			return err
 		}
 		var destinationAccount string
-		if err = tx.QueryRow(`SELECT account_id FROM folders WHERE id=?`, destination).Scan(&destinationAccount); err != nil {
+		var toBin bool
+		if err = tx.QueryRow(`SELECT account_id, folder_type IN ('trash','spam') FROM folders WHERE id=?`, destination).Scan(&destinationAccount, &toBin); err != nil {
 			return err
 		}
 		if destinationAccount != accountID {
@@ -294,6 +301,11 @@ func (s *Store) MoveGmailMessages(ids []string, source, destination string) erro
 			}
 			if _, err = tx.Exec(`UPDATE messages SET folder_id=?,uid=? WHERE id=? AND account_id=? AND folder_id=?`, destination, key, id, accountID, source); err != nil {
 				return err
+			}
+			if toBin {
+				if _, err = tx.Exec(`DELETE FROM gmail_message_refs WHERE account_id=? AND provider_id=? AND folder_id<>?`, accountID, provider, destination); err != nil {
+					return err
+				}
 			}
 			if err = rehomeGmailRow(tx, accountID, id, false); err != nil {
 				return err

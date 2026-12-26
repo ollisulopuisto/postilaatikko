@@ -14,6 +14,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -27,6 +28,7 @@ import (
 	"github.com/ollisulopuisto/postilaatikko/internal/automation"
 	v1 "github.com/ollisulopuisto/postilaatikko/internal/automation/v1"
 	"github.com/ollisulopuisto/postilaatikko/internal/database"
+	"github.com/ollisulopuisto/postilaatikko/internal/gmail"
 	appimap "github.com/ollisulopuisto/postilaatikko/internal/imap"
 	"github.com/ollisulopuisto/postilaatikko/internal/mailfilter"
 	"github.com/ollisulopuisto/postilaatikko/internal/message"
@@ -38,27 +40,47 @@ import (
 
 // wholeChain is the app with its mail on another computer, and nothing in
 // between is simulated: the app's own client asks the real service over HTTP,
-// which keeps its own database and talks IMAP with a mail server in memory.
+// which keeps its own database and talks with a mail server in memory.
 type wholeChain struct {
 	*App
+	mailServer
 	t    *testing.T
-	user *imapmemserver.User
 	sent chan scheduledsend.Delivery // what the service would give to an SMTP server
-	imap string                      // the mail server's address
 }
 
-func startWholeChain(t *testing.T, mail map[string][]string) *wholeChain {
-	t.Helper()
-	gokeyring.MockInit()
+// mailServer is an account on a server, as another mail program sees it. The
+// mailboxes are INBOX, Archive, Sent, Drafts, Trash, Junk and Work.
+type mailServer interface {
+	append(box, raw string)
+	holds(box string) []string // subjects, with * for unread and ! for starred
+	path(box string) string    // of the mailbox's folder in the app
 
-	// The mail server.
+	// What the person does in another mail program. An empty to deletes for good.
+	reads(box, subject string)
+	moves(box, subject, to string)
+}
+
+type imapAccount struct {
+	t       *testing.T
+	user    *imapmemserver.User
+	address string
+}
+
+func (s imapAccount) path(box string) string { return box }
+
+func (s imapAccount) append(box, raw string) {
+	s.t.Helper()
+	if _, err := s.user.Append(box, strings.NewReader(raw), &imap.AppendOptions{Time: time.Now()}); err != nil {
+		s.t.Fatal(err)
+	}
+}
+
+func newIMAPAccount(t *testing.T) imapAccount {
+	t.Helper()
 	user := imapmemserver.NewUser("user", "pass")
 	for _, box := range []string{"INBOX", "Archive", "Sent", "Drafts", "Trash", "Junk", "Work"} {
 		if err := user.Create(box, nil); err != nil {
 			t.Fatal(err)
-		}
-		for _, subject := range mail[box] {
-			appendMail(t, user.Append, box, subject)
 		}
 	}
 	memory := imapmemserver.New()
@@ -72,8 +94,31 @@ func startWholeChain(t *testing.T, mail map[string][]string) *wholeChain {
 	}
 	go func() { _ = imapServer.Serve(listener) }()
 	t.Cleanup(func() { _ = imapServer.Close() })
-	host, portText, _ := net.SplitHostPort(listener.Addr().String())
-	port, _ := strconv.Atoi(portText)
+	return imapAccount{t, user, listener.Addr().String()}
+}
+
+var fakeKeyring sync.Once
+
+// startWholeChain starts everything with one account, on "IMAP" or "Gmail".
+func startWholeChain(t *testing.T, kind string, mail map[string][]string) *wholeChain {
+	t.Helper()
+	fakeKeyring.Do(gokeyring.MockInit)
+	c := &wholeChain{t: t, sent: make(chan scheduledsend.Delivery, 5)}
+	host, port, auth := "imap.gmail.com", 993, "oauth2"
+	if kind == "Gmail" {
+		c.mailServer = newMemoryGmail(t)
+	} else {
+		server := newIMAPAccount(t)
+		c.mailServer, auth = server, "password"
+		var text string
+		host, text, _ = net.SplitHostPort(server.address)
+		port, _ = strconv.Atoi(text)
+	}
+	for box, subjects := range mail {
+		for _, subject := range subjects {
+			c.arrives(box, subject)
+		}
+	}
 
 	// The service on the other computer, with one account.
 	dir := t.TempDir()
@@ -84,10 +129,14 @@ func startWholeChain(t *testing.T, mail map[string][]string) *wholeChain {
 	if err := db.Migrate(); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.Exec(`INSERT INTO accounts(id,name,email,imap_host,imap_port,imap_security,smtp_host,username) VALUES('acc','Me','me@example.test',?,?,'none','smtp.example.test','user')`, host, port); err != nil {
+	if _, err := db.Exec(`INSERT INTO accounts(id,name,email,imap_host,imap_port,imap_security,smtp_host,username,auth_type) VALUES('acc','Me','me@example.test',?,?,'none','smtp.example.test','user',?)`, host, port, auth); err != nil {
 		t.Fatal(err)
 	}
 	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+	// One row for each Gmail mail, whatever its labels, as asked for by hand.
+	if err := os.WriteFile(filepath.Join(dir, alwayson.OnerowCollapseRequest), nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	service, err := alwayson.OpenSyncRuntime(dir, func(context.Context, string) (*appimap.ClientConfig, error) {
@@ -98,10 +147,17 @@ func startWholeChain(t *testing.T, mail map[string][]string) *wholeChain {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = service.Close() })
-	sent := make(chan scheduledsend.Delivery, 5)
+	if err := service.SetGmailTokenSource(func(context.Context, string, bool) (string, error) {
+		if kind != "Gmail" {
+			return "", gmail.ErrNotCapable
+		}
+		return t.Name(), nil
+	}); err != nil {
+		t.Fatal(err)
+	}
 	if err := service.SetImmediateSendHandler(func(_ context.Context, mail scheduledsend.Delivery) error {
 		mail.RFC822 = bytes.Clone(mail.RFC822) // the service wipes its own
-		sent <- mail
+		c.sent <- mail
 		return nil
 	}, func(string, string) error { return nil }); err != nil {
 		t.Fatal(err)
@@ -141,7 +197,8 @@ func startWholeChain(t *testing.T, mail map[string][]string) *wholeChain {
 	a.mailboxService = &mailboxServiceConnector{endpoint: api.URL(), credential: &desktopMailboxCredential{Token: grant.Token},
 		client: newMailboxAPIClientAtWithTimeout(api.URL(), grant.Token, mailboxRemoteAPIRequestTimeout)}
 	a.runtimeEventEmitter = func(string, ...any) {}
-	return &wholeChain{App: a, t: t, user: user, sent: sent, imap: listener.Addr().String()}
+	c.App = a
+	return c
 }
 
 func everyCapability(t *testing.T) []v1.Capability {
@@ -157,19 +214,11 @@ func everyCapability(t *testing.T) []v1.Capability {
 	return all
 }
 
-func appendMail(t *testing.T, add func(string, imap.LiteralReader, *imap.AppendOptions) (*imap.AppendData, error), box, subject string) {
-	t.Helper()
-	text := "From: Mirja <mirja@example.test>\r\nTo: me@example.test\r\nMessage-ID: <" + strings.ReplaceAll(subject, " ", "-") + "@example.test>\r\nDate: " +
-		time.Now().Add(-time.Hour).Format(time.RFC1123Z) + "\r\nSubject: " + subject + "\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nThe text of " + subject + "\r\n"
-	if _, err := add(box, strings.NewReader(text), &imap.AppendOptions{Time: time.Now()}); err != nil {
-		t.Fatal(err)
-	}
-}
-
 // arrives puts new mail on the server, as a sender does.
 func (c *wholeChain) arrives(box, subject string) {
 	c.t.Helper()
-	appendMail(c.t, c.user.Append, box, subject)
+	c.append(box, "From: Mirja <mirja@example.test>\r\nTo: me@example.test\r\nMessage-ID: <"+strings.ReplaceAll(subject, " ", "-")+"@example.test>\r\nDate: "+
+		time.Now().Add(-time.Hour).Format(time.RFC1123Z)+"\r\nSubject: "+subject+"\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nThe text of "+subject+"\r\n")
 }
 
 // inInbox opens the one mail of a conversation in the inbox.
@@ -180,21 +229,64 @@ func (c *wholeChain) inInbox(subject string) *message.Message {
 	return mail
 }
 
-// onServer is what another mail program sees in a folder: subjects, with * for
-// unread and ! for starred.
-func (c *wholeChain) onServer(box string) []string {
-	c.t.Helper()
-	client, err := imapclient.DialInsecure(c.imap, nil)
+func (s imapAccount) connect() *imapclient.Client {
+	s.t.Helper()
+	client, err := imapclient.DialInsecure(s.address, nil)
 	if err != nil {
-		c.t.Fatal(err)
+		s.t.Fatal(err)
 	}
-	defer client.Close()
+	s.t.Cleanup(func() { _ = client.Close() })
 	if err := client.Login("user", "pass").Wait(); err != nil {
-		c.t.Fatal(err)
+		s.t.Fatal(err)
 	}
+	return client
+}
+
+// with gives the mail with a subject to a command of another mail program.
+func (s imapAccount) with(box, subject string, command func(*imapclient.Client, imap.UIDSet) error) {
+	s.t.Helper()
+	client := s.connect()
+	defer client.Close()
+	if _, err := client.Select(box, nil).Wait(); err != nil {
+		s.t.Fatal(err)
+	}
+	found, err := client.UIDSearch(&imap.SearchCriteria{Header: []imap.SearchCriteriaHeaderField{{Key: "Subject", Value: subject}}}, nil).Wait()
+	if err != nil || len(found.AllUIDs()) != 1 {
+		s.t.Fatalf("%q in %s: %v %v", subject, box, found, err)
+	}
+	if err := command(client, imap.UIDSetNum(found.AllUIDs()...)); err != nil {
+		s.t.Fatal(err)
+	}
+}
+
+func (s imapAccount) reads(box, subject string) {
+	s.t.Helper()
+	s.with(box, subject, func(client *imapclient.Client, mail imap.UIDSet) error {
+		return client.Store(mail, &imap.StoreFlags{Op: imap.StoreFlagsAdd, Flags: []imap.Flag{imap.FlagSeen}}, nil).Close()
+	})
+}
+
+func (s imapAccount) moves(box, subject, to string) {
+	s.t.Helper()
+	s.with(box, subject, func(client *imapclient.Client, mail imap.UIDSet) error {
+		if to != "" {
+			_, err := client.Move(mail, to).Wait()
+			return err
+		}
+		if err := client.Store(mail, &imap.StoreFlags{Op: imap.StoreFlagsAdd, Flags: []imap.Flag{imap.FlagDeleted}}, nil).Close(); err != nil {
+			return err
+		}
+		return client.UIDExpunge(mail).Close()
+	})
+}
+
+func (s imapAccount) holds(box string) []string {
+	s.t.Helper()
+	client := s.connect()
+	defer client.Close()
 	selected, err := client.Select(box, &imap.SelectOptions{ReadOnly: true}).Wait()
 	if err != nil {
-		c.t.Fatal(err)
+		s.t.Fatal(err)
 	}
 	found := []string{}
 	if selected.NumMessages == 0 {
@@ -202,7 +294,7 @@ func (c *wholeChain) onServer(box string) []string {
 	}
 	messages, err := client.Fetch(imap.SeqSet{{Start: 1, Stop: 0}}, &imap.FetchOptions{Envelope: true, Flags: true}).Collect()
 	if err != nil {
-		c.t.Fatal(err)
+		s.t.Fatal(err)
 	}
 	for _, m := range messages {
 		subject := m.Envelope.Subject
@@ -218,9 +310,10 @@ func (c *wholeChain) onServer(box string) []string {
 	return found
 }
 
-// folder is a folder's id, by its path on the server.
-func (c *wholeChain) folder(path string) string {
+// folder is the app's folder for a mailbox.
+func (c *wholeChain) folder(box string) string {
 	c.t.Helper()
+	path := c.path(box)
 	folders, err := c.GetFolders("acc")
 	if err != nil {
 		c.t.Fatal(err)
@@ -243,7 +336,7 @@ func (c *wholeChain) conversations(path string) []*message.Conversation {
 	return list
 }
 
-// inList is what the app's list shows for a folder, marked as onServer.
+// inList is what the app's list shows for a folder, marked as in holds.
 func (c *wholeChain) inList(path string) []string {
 	c.t.Helper()
 	found := []string{}
@@ -278,7 +371,11 @@ func (c *wholeChain) both(step, path string, want ...string) {
 	c.t.Helper()
 	var list, server []string
 	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(30 * time.Millisecond) {
-		if list, server = c.inList(path), c.onServer(path); slices.Equal(list, want) && slices.Equal(server, want) {
+		list, server = c.inList(path), c.holds(path)
+		if c.path(path) == "[Gmail]/All Mail" { // Gmail has no archive: such mail is only there, among all the rest
+			list = slices.DeleteFunc(list, func(subject string) bool { return !slices.Contains(server, subject) })
+		}
+		if slices.Equal(list, want) && slices.Equal(server, want) {
 			return
 		}
 	}
@@ -293,7 +390,16 @@ func (c *wholeChain) do(step string, err error) {
 }
 
 func TestMailOnAnotherComputerFromEndToEnd(t *testing.T) {
-	c := startWholeChain(t, map[string][]string{"INBOX": {"one", "two", "three"}, "Trash": {"old"}, "Work": {"plan"}})
+	for _, kind := range []string{"IMAP", "Gmail"} {
+		t.Run(kind, func(t *testing.T) {
+			t.Parallel()
+			fromEndToEnd(t, kind)
+		})
+	}
+}
+
+func fromEndToEnd(t *testing.T, kind string) {
+	c := startWholeChain(t, kind, map[string][]string{"INBOX": {"one", "two", "three"}, "Trash": {"old"}, "Work": {"plan"}})
 	c.do("folders", c.SyncFolders("acc"))
 	for _, path := range []string{"INBOX", "Trash", "Work", "Archive"} {
 		c.do("sync "+path, c.SyncFolder("acc", c.folder(path)))
@@ -318,6 +424,67 @@ func TestMailOnAnotherComputerFromEndToEnd(t *testing.T) {
 	c.do("undo", err)
 	c.both("Undo of Done", "INBOX", "one", "three*", "two*!")
 	c.both("Undo of Done", "Archive")
+}
+
+// A Gmail mail can be in several folders at once: each label is one.
+func TestLabelsOnAnotherComputer(t *testing.T) {
+	for name, scenario := range map[string]func(*wholeChain, *memoryGmail){
+		"Done keeps the label": func(c *wholeChain, g *memoryGmail) {
+			_, err := c.ArchiveAndMarkReadFromFolderWithUndo(c.ids("INBOX", "one"), c.folder("INBOX"))
+			c.do("done", err)
+			c.both("done", "INBOX", "three*", "two*")
+			c.both("done", "Work", "one", "plan*")
+		},
+		"Delete takes it from every label, and Undo gives them back": func(c *wholeChain, g *memoryGmail) {
+			deleted, err := c.TrashWithUndo(c.ids("INBOX", "one"))
+			c.do("delete", err)
+			c.both("delete", "INBOX", "three*", "two*")
+			c.both("delete", "Work", "plan*")
+			c.both("delete", "Trash", "old*", "one*")
+			_, err = c.UndoOperation(deleted.OperationID)
+			c.do("undo", err)
+			c.both("undo", "INBOX", "one*", "three*", "two*")
+			c.both("undo", "Work", "one*", "plan*")
+			c.both("undo", "Trash", "old*")
+		},
+		"spam takes it from every label": func(c *wholeChain, g *memoryGmail) {
+			_, err := c.MarkAsSpamWithUndo(c.ids("Work", "one"))
+			c.do("spam", err)
+			c.both("spam", "INBOX", "three*", "two*")
+			c.both("spam", "Work", "plan*")
+			c.both("spam", "Junk", "one*")
+		},
+		"read in one folder is read in the other": func(c *wholeChain, g *memoryGmail) {
+			c.do("read", c.MarkAsRead(c.ids("Work", "one")))
+			c.both("read", "INBOX", "one", "three*", "two*")
+			c.both("read", "Work", "one", "plan*")
+		},
+		"deleted on Gmail's page": func(c *wholeChain, g *memoryGmail) {
+			g.label("one", "TRASH", "INBOX")
+			c.do("refresh", c.SyncFolder("acc", c.folder("INBOX")))
+			c.both("deleted there", "INBOX", "three*", "two*")
+			c.both("deleted there", "Work", "plan*")
+			c.both("deleted there", "Trash", "old*", "one*")
+		},
+		"a label taken off on Gmail's page": func(c *wholeChain, g *memoryGmail) {
+			g.label("one", "", "Label_1")
+			c.do("refresh", c.SyncFolder("acc", c.folder("INBOX")))
+			c.both("label off", "INBOX", "one*", "three*", "two*")
+			c.both("label off", "Work", "plan*")
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			c := startWholeChain(t, "Gmail", map[string][]string{"INBOX": {"one", "two", "three"}, "Trash": {"old"}, "Work": {"plan"}})
+			g := c.mailServer.(*memoryGmail)
+			g.label("one", "Label_1", "")
+			c.do("folders", c.SyncFolders("acc"))
+			c.do("sync", c.SyncFolder("acc", c.folder("INBOX")))
+			c.both("the first sync", "INBOX", "one*", "three*", "two*")
+			c.both("the first sync", "Work", "one*", "plan*")
+			scenario(c, g)
+		})
+	}
 }
 
 // Each is what one command does to the mail on the server and to the list.
@@ -393,6 +560,20 @@ func TestEachCommandOnMailOnAnotherComputer(t *testing.T) {
 			c.arrives("Work", "budget")
 			c.do("sync", c.SyncAllComplete())
 			c.both("sync", "Work", "budget*", "plan*")
+		},
+		"another mail program": func(c *wholeChain) {
+			c.reads("INBOX", "one")
+			c.moves("INBOX", "two", "Work")
+			c.moves("INBOX", "three", "")
+			c.moves("Work", "plan", "Archive")
+			c.do("refresh", c.SyncFolder("acc", c.folder("INBOX")))
+			c.both("changes elsewhere", "INBOX", "one")
+			c.both("changes elsewhere", "Work", "two*")
+			c.both("changes elsewhere", "Archive", "plan*")
+			c.moves("INBOX", "one", "Trash")
+			c.do("refresh", c.SyncFolder("acc", c.folder("INBOX")))
+			c.both("deleted elsewhere", "INBOX")
+			c.both("deleted elsewhere", "Trash", "old*", "one")
 		},
 		"search": func(c *wholeChain) {
 			found, err := c.SearchConversations("acc", c.folder("INBOX"), "two", 0, 20, "")
@@ -529,9 +710,7 @@ func TestEachCommandOnMailOnAnotherComputer(t *testing.T) {
 		"an attachment": func(c *wholeChain) {
 			raw := "From: mirja@example.test\r\nTo: me@example.test\r\nMessage-ID: <file@x>\r\nSubject: file\r\nMIME-Version: 1.0\r\nContent-Type: multipart/mixed; boundary=b\r\n\r\n" +
 				"--b\r\nContent-Type: text/plain\r\n\r\nSee the file\r\n--b\r\nContent-Type: text/csv; name=a.csv\r\nContent-Disposition: attachment; filename=a.csv\r\n\r\n1;2\r\n--b--\r\n"
-			if _, err := c.user.Append("INBOX", strings.NewReader(raw), &imap.AppendOptions{Time: time.Now()}); err != nil {
-				c.t.Fatal(err)
-			}
+			c.append("INBOX", raw)
 			c.do("refresh", c.SyncFolder("acc", c.folder("INBOX")))
 			mail := c.inInbox("file")
 			files, err := c.GetMessageAttachments("acc", mail.ID)
@@ -586,15 +765,18 @@ func TestEachCommandOnMailOnAnotherComputer(t *testing.T) {
 			}
 		},
 	} {
-		t.Run(name, func(t *testing.T) {
-			c := startWholeChain(t, map[string][]string{"INBOX": {"one", "two", "three"}, "Trash": {"old"}, "Work": {"plan"}})
-			c.do("folders", c.SyncFolders("acc"))
-			for _, path := range []string{"INBOX", "Trash", "Work", "Archive", "Junk"} {
-				c.do("sync "+path, c.SyncFolder("acc", c.folder(path)))
-			}
-			c.both("the first sync", "INBOX", "one*", "three*", "two*")
-			c.both("the first sync", "Trash", "old*")
-			scenario(c)
-		})
+		for _, kind := range []string{"IMAP", "Gmail"} {
+			t.Run(kind+"/"+name, func(t *testing.T) {
+				t.Parallel()
+				c := startWholeChain(t, kind, map[string][]string{"INBOX": {"one", "two", "three"}, "Trash": {"old"}, "Work": {"plan"}})
+				c.do("folders", c.SyncFolders("acc"))
+				for _, path := range []string{"INBOX", "Trash", "Work", "Archive", "Junk"} {
+					c.do("sync "+path, c.SyncFolder("acc", c.folder(path)))
+				}
+				c.both("the first sync", "INBOX", "one*", "three*", "two*")
+				c.both("the first sync", "Trash", "old*")
+				scenario(c)
+			})
+		}
 	}
 }

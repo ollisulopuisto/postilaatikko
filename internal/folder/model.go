@@ -20,6 +20,9 @@ const (
 	TypeFolder  Type = "folder"
 )
 
+// IsBin reports whether mail in the folder is on its way out.
+func (t Type) IsBin() bool { return t == TypeTrash || t == TypeSpam }
+
 // Folder represents an email folder
 type Folder struct {
 	ID        string `json:"id"`
