@@ -680,6 +680,18 @@ func runSummarizer(ctx context.Context, runtime *alwayson.SyncRuntime) {
 // shows up in the log instead of being papered over by full rebuilds.
 func runSummaryDriftCheck(ctx context.Context, runtime *alwayson.SyncRuntime) {
 	log := logging.WithComponent("summaries")
+	select { // the app comes first after a restart
+	case <-ctx.Done():
+		return
+	case <-time.After(time.Minute):
+	}
+	if n, err := runtime.ClearLeftoverSummaries(ctx); err != nil {
+		if ctx.Err() == nil {
+			log.Warn().Err(err).Msg("Looking for list rows without mail failed; trying again after the next start")
+		}
+	} else if n > 0 {
+		log.Info().Int("rows", n).Msg("Took conversations whose mail is gone off the lists")
+	}
 	ticker := time.NewTicker(10 * time.Minute)
 	defer ticker.Stop()
 	for {

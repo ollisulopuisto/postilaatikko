@@ -49,6 +49,15 @@ func (r *SyncRuntime) RebuildDirtySummaries(ctx context.Context, max int) (int, 
 	return message.NewStore(r.db).RebuildDirtySummaries(ctx, max)
 }
 
+// ClearLeftoverSummaries takes conversations whose mail is gone off the lists,
+// once (message.Store.ClearLeftoverSummaries).
+func (r *SyncRuntime) ClearLeftoverSummaries(ctx context.Context) (int, error) {
+	if r == nil || r.db == nil {
+		return 0, errors.New("always-on runtime is not open")
+	}
+	return message.NewStore(r.db).ClearLeftoverSummaries(ctx)
+}
+
 // CheckSummaryDrift samples conversation summaries against their messages
 // (message.Store.CheckSummaryDrift).
 func (r *SyncRuntime) CheckSummaryDrift(ctx context.Context, sample, folderSample int) (message.SummaryDriftReport, error) {
