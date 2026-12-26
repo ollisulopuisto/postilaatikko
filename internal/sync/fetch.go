@@ -84,29 +84,12 @@ func (e *Engine) FetchMessageBody(ctx context.Context, accountID, messageID stri
 		Str("folder", f.Path).
 		Msg("Fetching message body on-demand")
 
-	// Get a connection from the pool
-	conn, err := e.pool.GetConnection(ctx, accountID)
+	result, err := e.downloadBody(ctx, accountID, f.Path, messageID, uid)
 	if err != nil {
-		return nil, fmt.Errorf("failed to get connection: %w", err)
+		return nil, err
 	}
-	defer e.pool.Release(conn)
-
-	// Select the mailbox
-	_, err = conn.Client().SelectMailbox(ctx, f.Path)
-	if err != nil {
-		return nil, fmt.Errorf("failed to select mailbox: %w", err)
-	}
-
-	// Use fetchMessageBodiesBatch for streaming fetch (avoids .Collect() blocking)
-	uidToMessageID := map[uint32]string{uid: messageID}
-	results, err := e.fetchMessageBodiesBatch(ctx, conn.Client().RawClient(), uidToMessageID)
-	if err != nil {
-		return nil, fmt.Errorf("fetch body failed: %w", err)
-	}
-
-	result, ok := results[uid]
-	if !ok || result == nil {
-		// Message no longer exists on server — clean up the ghost
+	if result == nil {
+		// The server gave a complete answer without the message: it is gone there.
 		e.log.Warn().Str("message_ref", logging.ShortHash(messageID)).Uint32("uid", uid).Msg("Message not found on server, deleting ghost")
 		if delErr := e.messageStore.Delete(messageID); delErr != nil {
 			e.log.Debug().Err(delErr).Str("message_ref", logging.ShortHash(messageID)).Msg("Failed to delete ghost message")
@@ -135,6 +118,41 @@ func (e *Engine) FetchMessageBody(ctx context.Context, accountID, messageID stri
 
 	// Return updated message
 	return e.messageStore.Get(messageID)
+}
+
+// downloadBody returns the whole message, or an error when the download broke
+// off. nil without an error means that the server no longer has the message.
+// A dropped connection is replaced once; the pool can hold one that died while
+// the computer slept.
+func (e *Engine) downloadBody(ctx context.Context, accountID, mailbox, messageID string, uid uint32) (*ProcessedBody, error) {
+	for attempt := 1; ; attempt++ {
+		conn, err := e.pool.GetConnection(ctx, accountID)
+		if err != nil {
+			return nil, fmt.Errorf("failed to get connection: %w", err)
+		}
+		var results map[uint32]*ProcessedBody
+		if _, err = conn.Client().SelectMailbox(ctx, mailbox); err != nil {
+			err = fmt.Errorf("failed to select mailbox: %w", err)
+		} else if results, err = e.fetchMessageBodiesBatch(ctx, conn.Client().RawClient(), map[uint32]string{uid: messageID}); err != nil {
+			err = fmt.Errorf("fetch body failed: %w", err)
+		}
+		if err == nil {
+			e.pool.Release(conn)
+			result := results[uid]
+			if result != nil && result.ReceivedBytes == 0 {
+				return nil, fmt.Errorf("the server sent an empty message")
+			}
+			return result, nil
+		}
+		if !imapPkg.IsConnectionError(err) {
+			e.pool.Release(conn)
+			return nil, err
+		}
+		e.pool.Discard(conn)
+		if attempt == 2 || ctx.Err() != nil {
+			return nil, err
+		}
+	}
 }
 
 // fetchMessageBodiesBatch fetches bodies for multiple messages in a single IMAP command
@@ -225,11 +243,9 @@ func (e *Engine) fetchMessageBodiesBatch(ctx context.Context, client *imapclient
 					var err error
 					rawBytes, err = io.ReadAll(lr)
 					if err != nil {
-						e.log.Warn().
-							Err(err).
-							Uint32("uid", uint32(fetchedUID)).
-							Msg("Failed to read body literal, continuing with partial data")
-						// Keep whatever we got (may be partial)
+						// A part must not be saved as the message.
+						fetchCmd.Close()
+						return results, fmt.Errorf("the message broke off after %d bytes: %w", len(rawBytes), err)
 					}
 					// Log if we hit the size limit
 					if int64(len(rawBytes)) == maxMessageSize {
@@ -266,10 +282,9 @@ func (e *Engine) fetchMessageBodiesBatch(ctx context.Context, client *imapclient
 		}
 
 		if len(rawBytes) == 0 {
-			e.log.Warn().Uint32("uid", uid).Str("message_ref", logging.ShortHash(messageID)).Msg("Empty message body — deleting ghost message")
-			if delErr := e.messageStore.Delete(messageID); delErr != nil {
-				e.log.Warn().Err(delErr).Str("message_ref", logging.ShortHash(messageID)).Msg("Failed to delete ghost message")
-			}
+			// The server knows the message, so it stays; the next opening tries again.
+			e.log.Warn().Uint32("uid", uid).Str("message_ref", logging.ShortHash(messageID)).Msg("Empty message body")
+			results[uid] = &ProcessedBody{MessageID: messageID, ReportedSize: reportedSize}
 			continue
 		}
 
@@ -314,9 +329,8 @@ func (e *Engine) fetchMessageBodiesBatch(ctx context.Context, client *imapclient
 		e.log.Warn().Err(err).
 			Int("fetched", len(results)).
 			Int("requested", len(uidToMessageID)).
-			Msg("Fetch close error, returning partial results")
-		// Return what we have, don't fail completely
-		// Partial content is better than no content
+			Msg("Fetch did not complete")
+		return results, fmt.Errorf("the download did not complete: %w", err)
 	}
 
 	e.log.Debug().
@@ -1012,6 +1026,9 @@ func (e *Engine) fetchRawMessage(ctx context.Context, accountID, folderID string
 
 	if len(rawBytes) == 0 {
 		return nil, fmt.Errorf("message body not found: UID %d", uid)
+	}
+	if len(rawBytes) > maxMessageSize {
+		return nil, fmt.Errorf("the message is larger than %d MB", maxMessageSize>>20)
 	}
 
 	return rawBytes, nil
