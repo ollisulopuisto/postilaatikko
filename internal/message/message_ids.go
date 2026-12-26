@@ -101,19 +101,6 @@ func (s *Store) GetUnclassifiedUIDs(folderID string, limit int) ([]uint32, error
 	return uids, rows.Err()
 }
 
-// GetHighestUID returns the highest UID in a folder
-func (s *Store) GetHighestUID(folderID string) (uint32, error) {
-	var uid sql.NullInt64
-	err := s.db.QueryRow("SELECT MAX(uid) FROM messages WHERE folder_id = ?", folderID).Scan(&uid)
-	if err != nil {
-		return 0, fmt.Errorf("failed to get highest UID: %w", err)
-	}
-	if uid.Valid {
-		return uint32(uid.Int64), nil
-	}
-	return 0, nil
-}
-
 // CountByFolder returns the total message count for a folder
 func (s *Store) CountByFolder(folderID string) (int, error) {
 	var count int
@@ -139,51 +126,6 @@ func (s *Store) GetMessageUIDAndFolder(messageID string) (uint32, string, error)
 		return 0, "", fmt.Errorf("failed to get message: %w", err)
 	}
 	return uint32(uidI64), folderID, nil
-}
-
-// UIDInfo holds UID and folder information for a message
-type UIDInfo struct {
-	UID      uint32
-	FolderID string
-}
-
-// GetMessageUIDsAndFolder returns UIDs and folder_ids for multiple messages in one query
-func (s *Store) GetMessageUIDsAndFolder(messageIDs []string) (map[string]UIDInfo, error) {
-	if len(messageIDs) == 0 {
-		return make(map[string]UIDInfo), nil
-	}
-
-	// Build placeholders for IN clause
-	placeholders := make([]string, len(messageIDs))
-	args := make([]interface{}, len(messageIDs))
-	for i, id := range messageIDs {
-		placeholders[i] = "?"
-		args[i] = id
-	}
-
-	query := fmt.Sprintf(
-		"SELECT id, uid, folder_id FROM messages WHERE id IN (%s)",
-		strings.Join(placeholders, ", "),
-	)
-
-	rows, err := s.db.Query(query, args...)
-	if err != nil {
-		return nil, fmt.Errorf("failed to query message UIDs: %w", err)
-	}
-	defer rows.Close()
-
-	result := make(map[string]UIDInfo)
-	for rows.Next() {
-		var id string
-		var uidI64 int64
-		var folderID string
-		if err := rows.Scan(&id, &uidI64, &folderID); err != nil {
-			return nil, fmt.Errorf("failed to scan message UID: %w", err)
-		}
-		result[id] = UIDInfo{UID: uint32(uidI64), FolderID: folderID}
-	}
-
-	return result, nil
 }
 
 // GetIDsByMessageIDs finds local DB message IDs by RFC822 Message-ID header and folder.

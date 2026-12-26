@@ -72,7 +72,7 @@ type ContactsSourceAddressbook = carddav.Addressbook
 // discovery, before it is enabled.
 type ContactsDiscoveredAddressbook = carddav.AddressbookInfo
 
-// ContactsStats mirrors the desktop GetContactSourceStats map keys.
+// ContactsStats counts the contact sources and their contacts.
 type ContactsStats struct {
 	TotalSources      int `json:"total_sources"`
 	TotalContacts     int `json:"total_contacts"`

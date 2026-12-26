@@ -130,39 +130,6 @@ func (s *Store) GetOAuthTokensForClientConfig(accountID, clientConfigID string) 
 	return tokens, nil
 }
 
-// DeleteOAuthTokensForClientConfig removes the (account_id, client_config_id)
-// token row and its keyring entries. Does not touch other rows for the same
-// account (e.g., deleting Calendar tokens leaves Mail tokens intact).
-func (s *Store) DeleteOAuthTokensForClientConfig(accountID, clientConfigID string) error {
-	mailOAuthMu.Lock()
-	defer mailOAuthMu.Unlock()
-	if s.keyringEnabled {
-		s.deleteKeyringEntry(accountID + ":" + clientConfigID + ":access_token")
-		s.deleteKeyringEntry(accountID + ":" + clientConfigID + ":refresh_token")
-	}
-
-	_, err := s.db.Exec(
-		"DELETE FROM oauth_tokens WHERE account_id = ? AND client_config_id = ?",
-		accountID, clientConfigID,
-	)
-	if err != nil {
-		return fmt.Errorf("failed to delete OAuth metadata: %w", err)
-	}
-
-	s.log.Debug().
-		Str("account_id", accountID).
-		Str("client_config_id", clientConfigID).
-		Msg("OAuth tokens deleted (client-config-aware)")
-	return nil
-}
-
-// UpdateOAuthAccessTokenForClientConfig updates the access token and expiry
-// for a specific (account, client_config) pair after a token refresh.
-func (s *Store) UpdateOAuthAccessTokenForClientConfig(accountID, clientConfigID, accessToken string, expiresAt time.Time) error {
-	mailOAuthMu.Lock()
-	defer mailOAuthMu.Unlock()
-	return s.updateOAuthAccessTokenForClientConfig(accountID, clientConfigID, accessToken, expiresAt)
-}
 func (s *Store) updateOAuthAccessTokenForClientConfig(accountID, clientConfigID, accessToken string, expiresAt time.Time) error {
 	if err := s.setOAuthAccessTokenForClientConfig(accountID, clientConfigID, accessToken); err != nil {
 		return fmt.Errorf("failed to store access token: %w", err)
@@ -204,17 +171,6 @@ func (s *Store) UpdateOAuthTokensForClientConfig(accountID, clientConfigID, acce
 		}
 	}
 	return nil
-}
-
-// HasOAuthTokensForClientConfig returns true if the (account, client_config)
-// pair has a token row.
-func (s *Store) HasOAuthTokensForClientConfig(accountID, clientConfigID string) bool {
-	var count int
-	err := s.db.QueryRow(
-		"SELECT COUNT(*) FROM oauth_tokens WHERE account_id = ? AND client_config_id = ?",
-		accountID, clientConfigID,
-	).Scan(&count)
-	return err == nil && count > 0
 }
 
 // isMailClientConfig reports whether clientConfigID is a core mail slot. Mail

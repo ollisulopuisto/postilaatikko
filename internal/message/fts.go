@@ -312,18 +312,6 @@ func (f *FTSIndexer) IsAnyIndexing() bool {
 	return len(f.indexing) > 0
 }
 
-// GetIndexingFolders returns the list of folders currently being indexed
-func (f *FTSIndexer) GetIndexingFolders() []string {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-
-	folders := make([]string, 0, len(f.indexing))
-	for folderID := range f.indexing {
-		folders = append(folders, folderID)
-	}
-	return folders
-}
-
 // updateIndexStatus updates the indexing status in the database
 func (f *FTSIndexer) updateIndexStatus(ctx context.Context, folderID string, indexed, total int, complete bool) error {
 	_, err := f.db.ExecContext(ctx, `
@@ -336,25 +324,4 @@ func (f *FTSIndexer) updateIndexStatus(ctx context.Context, folderID string, ind
 			last_indexed_at = excluded.last_indexed_at
 	`, folderID, indexed, total, complete)
 	return err
-}
-
-// RebuildAllIndexes forces a complete rebuild of all FTS indexes
-func (f *FTSIndexer) RebuildAllIndexes(ctx context.Context) error {
-	logging.Info().Msg("Rebuilding all FTS indexes")
-
-	// Clear all index statuses
-	_, err := f.db.ExecContext(ctx, `DELETE FROM fts_index_status`)
-	if err != nil {
-		return fmt.Errorf("failed to clear all index statuses: %w", err)
-	}
-
-	// Clear the FTS table using the special 'delete-all' command
-	_, err = f.db.ExecContext(ctx, `INSERT INTO messages_fts(messages_fts) VALUES('delete-all')`)
-	if err != nil {
-		// Table might not exist yet or be empty, ignore
-		logging.Warn().Err(err).Msg("Failed to clear FTS table (may be expected if table is new)")
-	}
-
-	// Re-index all folders
-	return f.IndexAllFolders(ctx)
 }

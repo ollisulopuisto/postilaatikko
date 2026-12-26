@@ -60,13 +60,6 @@ func (d *AttachmentDownloader) ExtractAttachmentContent(raw []byte, targetFilena
 	return nil, fmt.Errorf("attachment not found: %s", targetFilename)
 }
 
-// InlineAttachmentResult holds content-id to data URL mapping
-type InlineAttachmentResult struct {
-	ContentID   string
-	ContentType string
-	Content     []byte
-}
-
 // ExtractInlineAttachments extracts all inline attachments from raw email bytes
 // Returns a map of content-id to base64 data URL
 func (d *AttachmentDownloader) ExtractInlineAttachments(raw []byte) (map[string]string, error) {

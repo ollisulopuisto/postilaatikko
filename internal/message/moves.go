@@ -343,13 +343,6 @@ func (s *Store) reconcileMovedMessageUIDs(destinationFolderID string, uidsByLoca
 	return results, nil
 }
 
-// SetMovedMessageUIDs preserves the prior API for callers that do not need
-// per-row reconciliation diagnostics.
-func (s *Store) SetMovedMessageUIDs(destinationFolderID string, uidsByLocalID map[string]uint32) error {
-	_, err := s.ReconcileMovedMessageUIDs(destinationFolderID, uidsByLocalID)
-	return err
-}
-
 // DeleteTempUIDs removes messages with temporary negative UIDs in a folder.
 // These are left over after MoveMessages assigns -rowid as a placeholder UID.
 func (s *Store) DeleteTempUIDs(folderID string) error {

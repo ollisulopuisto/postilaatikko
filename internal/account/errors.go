@@ -19,8 +19,4 @@ var (
 	// Identity errors
 	ErrIdentityNotFound            = errors.New("identity not found")
 	ErrCannotDeleteDefaultIdentity = errors.New("cannot delete the default identity")
-
-	// Connection errors
-	ErrConnectionFailed = errors.New("failed to connect to server")
-	ErrAuthFailed       = errors.New("authentication failed")
 )

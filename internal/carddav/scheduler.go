@@ -174,21 +174,3 @@ func (s *Scheduler) isSyncDue(source *Source) bool {
 
 	return elapsed >= interval
 }
-
-// TriggerSync manually triggers a sync for a specific source (non-blocking)
-func (s *Scheduler) TriggerSync(sourceID string) {
-	s.launch(func() {
-		if err := s.syncer.SyncSourceContext(s.ctx, sourceID); err != nil {
-			s.log.Error().Err(err).Str("sourceID", sourceID).Msg("Manual sync failed")
-		}
-	})
-}
-
-// TriggerSyncAll manually triggers a sync for all enabled sources (non-blocking)
-func (s *Scheduler) TriggerSyncAll() {
-	s.launch(func() {
-		if err := s.syncer.SyncAllSourcesContext(s.ctx); err != nil {
-			s.log.Error().Err(err).Msg("Manual sync all failed")
-		}
-	})
-}

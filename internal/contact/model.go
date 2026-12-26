@@ -17,31 +17,6 @@ type Contact struct {
 	CreatedAt   time.Time `json:"created_at"`
 }
 
-// LocalContact is a thin shape historically used in a couple of places. Kept
-// for back-compat. Use Record for new multi-field needs.
-type LocalContact struct {
-	Email       string    `json:"email"`
-	DisplayName string    `json:"display_name"`
-	SendCount   int       `json:"send_count"`
-	LastUsed    time.Time `json:"last_used"`
-	CreatedAt   time.Time `json:"created_at"`
-}
-
-// ContactSource describes a contact source (mostly used by older code paths).
-type ContactSource struct {
-	ID      string `json:"id"`
-	Type    string `json:"type"` // "aerion", "google", "vcard"
-	Name    string `json:"name"`
-	Enabled bool   `json:"enabled"`
-	Path    string `json:"path,omitempty"`
-}
-
-// SearchResult represents a contact search result with ranking info.
-type SearchResult struct {
-	Contact
-	Score float64 `json:"score"`
-}
-
 // Record is the rich, multi-field contact_records row + its sub-table data.
 // Returned by GetRecord/ListRecords, consumed by the Contacts extension.
 type Record struct {

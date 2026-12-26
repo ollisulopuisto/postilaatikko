@@ -35,14 +35,6 @@ const (
 	headerBatchSize = 50 // Messages per batch for header fetch
 )
 
-// Body fetch batch limits (hybrid byte + count based, like Geary)
-const (
-	bodyBatchMaxBytes    = 512 * 1024 // 512KB max per batch (memory safety)
-	bodyBatchMaxMessages = 50         // Never more than 50 messages per batch
-	bodyBatchMinMessages = 1          // At least 1 message per batch (for oversized emails)
-	bodyBatchQueryLimit  = 200        // Query more candidates to allow byte-based batching
-)
-
 // Size limits for reading to prevent memory exhaustion
 const (
 	maxPartSize          = 10 * 1024 * 1024 // 10MB max for a single MIME part
@@ -68,7 +60,6 @@ type ParsedBody struct {
 
 // Retry limits for error recovery
 const (
-	maxMessageRetries    = 3 // Max retries per message before giving up
 	maxConnectionRetries = 3 // Max connection recovery attempts before aborting
 )
 

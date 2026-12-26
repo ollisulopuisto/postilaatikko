@@ -45,37 +45,6 @@ func (s *Store) SaveKey(key *Key, publicKeyArmored string) error {
 	return err
 }
 
-// GetKey retrieves a key by ID
-func (s *Store) GetKey(id string) (*Key, string, error) {
-	key := &Key{}
-	var publicKeyArmored string
-	var createdAtKey, expiresAtKey sql.NullTime
-
-	err := s.db.QueryRow(`
-		SELECT id, account_id, email, key_id, fingerprint, user_id,
-			algorithm, key_size, created_at_key, expires_at_key, public_key_armored,
-			is_default, created_at
-		FROM pgp_keys WHERE id = ?`, id,
-	).Scan(
-		&key.ID, &key.AccountID, &key.Email, &key.KeyID, &key.Fingerprint, &key.UserID,
-		&key.Algorithm, &key.KeySize, &createdAtKey, &expiresAtKey,
-		&publicKeyArmored, &key.IsDefault, &key.CreatedAt,
-	)
-	if err != nil {
-		return nil, "", err
-	}
-
-	if createdAtKey.Valid {
-		key.CreatedAtKey = &createdAtKey.Time
-	}
-	if expiresAtKey.Valid {
-		key.ExpiresAtKey = &expiresAtKey.Time
-		key.IsExpired = time.Now().After(expiresAtKey.Time)
-	}
-
-	return key, publicKeyArmored, nil
-}
-
 // ListKeys returns all PGP keys for an account
 func (s *Store) ListKeys(accountID string) ([]*Key, error) {
 	rows, err := s.db.Query(`
@@ -256,22 +225,6 @@ func (s *Store) CacheSenderKey(email, armoredPublicKey, source string) error {
 		armoredPublicKey, source, now, now,
 	)
 	return err
-}
-
-// GetSenderKeys returns cached public keys for an email address
-func (s *Store) GetSenderKeys(email string) ([]*SenderKey, error) {
-	rows, err := s.db.Query(`
-		SELECT id, email, key_id, fingerprint, user_id, algorithm, key_size,
-			created_at_key, expires_at_key, source, collected_at, last_seen_at
-		FROM pgp_sender_keys WHERE email = ?
-		ORDER BY last_seen_at DESC`, email,
-	)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	return s.scanSenderKeys(rows)
 }
 
 // ListAllSenderKeys returns all cached sender keys

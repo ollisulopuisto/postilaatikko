@@ -19,7 +19,7 @@ func snoozedCountQuery(filter string) string {
 	 WHERE julianday(sz.wake_at)>julianday('now') GROUP BY sz.account_id,sz.conversation_id` + snoozedViewHavingClause(filter) + `)`
 }
 
-// CountConversationsUnifiedInbox returns the total count of conversations across all inbox folders
+// CountConversationsByFolderIDs returns the number of conversations across the given folders.
 func (s *Store) CountConversationsByFolderIDs(folderIDs []string, filter string) (int, error) {
 	return s.countConversationsByFolderIDs(folderIDs, filter, false)
 }
@@ -103,78 +103,6 @@ func (s *Store) countConversationsByFolderIDs(folderIDs []string, filter string,
 	if err != nil {
 		return 0, fmt.Errorf("failed to count unified inbox conversations: %w", err)
 	}
-	return count, nil
-}
-
-func (s *Store) CountConversationsUnifiedInbox(filter string) (int, error) {
-	ids, err := s.enabledFolderIDsByType("inbox")
-	if err != nil {
-		return 0, err
-	}
-	return s.CountConversationsByFolderIDs(ids, filter)
-}
-
-func (s *Store) enabledFolderIDsByType(folderType string) ([]string, error) {
-	rows, err := s.db.Query(`SELECT f.id FROM folders f JOIN accounts a ON a.id = f.account_id WHERE a.enabled = 1 AND f.folder_type = ?`, folderType)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	ids := []string{}
-	for rows.Next() {
-		var id string
-		if err := rows.Scan(&id); err != nil {
-			return nil, err
-		}
-		ids = append(ids, id)
-	}
-	return ids, rows.Err()
-}
-
-// GetUnifiedInboxUnreadCount returns the total unread message count across all inbox folders
-// Uses the cached folder.unread_count values to stay consistent with sidebar folder counts
-func (s *Store) GetUnifiedInboxUnreadCount() (int, error) {
-	// First, log individual inbox folders for debugging
-	debugQuery := `
-		SELECT f.id, f.name, f.folder_type, f.unread_count, a.name as account_name, a.enabled
-		FROM folders f
-		INNER JOIN accounts a ON f.account_id = a.id
-		WHERE f.folder_type = 'inbox'
-	`
-	rows, err := s.db.Query(debugQuery)
-	if err == nil {
-		defer rows.Close()
-		for rows.Next() {
-			var folderID, folderName, folderType, accountName string
-			var unreadCount int
-			var enabled bool
-			if err := rows.Scan(&folderID, &folderName, &folderType, &unreadCount, &accountName, &enabled); err == nil {
-				s.log.Debug().
-					Str("folderID", folderID).
-					Str("folderName", folderName).
-					Str("folderType", folderType).
-					Int("unreadCount", unreadCount).
-					Str("accountName", accountName).
-					Bool("enabled", enabled).
-					Msg("Inbox folder for unified count")
-			}
-		}
-	}
-
-	query := `
-		SELECT COALESCE(SUM(f.unread_count), 0)
-		FROM folders f
-		INNER JOIN accounts a ON f.account_id = a.id AND a.enabled = 1
-		WHERE f.folder_type = 'inbox'
-	`
-
-	var count int
-	err = s.db.QueryRow(query).Scan(&count)
-	if err != nil {
-		return 0, fmt.Errorf("failed to count unified inbox unread: %w", err)
-	}
-
-	s.log.Debug().Int("unreadCount", count).Msg("GetUnifiedInboxUnreadCount (sum of folder counts)")
 	return count, nil
 }
 

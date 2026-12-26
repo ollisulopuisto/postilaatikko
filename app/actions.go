@@ -98,8 +98,8 @@ func (a *App) isGmailAccount(accountID string) bool {
 // Cross-account dispatch helpers
 //
 // Bulk actions invoked from Unified Inbox may carry a selection that spans
-// multiple accounts. The public entry points (Trash, Archive, MarkAsSpam,
-// MarkAsNotSpam, MoveToFolder, CopyToFolder) detect this up front via
+// multiple accounts. The entry points (trash, archive, spam, not spam, move
+// and copy) detect this up front via
 // messageStore.SpansMultipleAccounts and route here. Each helper partitions
 // the IDs by AccountID, then loops by re-invoking the public function with
 // each partition's single-account slice. The recursive call takes the

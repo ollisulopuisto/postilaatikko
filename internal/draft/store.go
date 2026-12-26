@@ -358,15 +358,6 @@ func (s *Store) UpdateSyncStatus(id string, status SyncStatus, imapUID uint32, f
 	return nil
 }
 
-// DeleteByAccount deletes all drafts for an account
-func (s *Store) DeleteByAccount(accountID string) error {
-	_, err := s.db.Exec("DELETE FROM drafts WHERE account_id = ?", accountID)
-	if err != nil {
-		return fmt.Errorf("failed to delete drafts: %w", err)
-	}
-	return nil
-}
-
 // scanDrafts scans multiple drafts from rows
 func (s *Store) scanDrafts(rows *sql.Rows) ([]*Draft, error) {
 	var drafts []*Draft

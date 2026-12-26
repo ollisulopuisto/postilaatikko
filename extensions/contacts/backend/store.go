@@ -95,28 +95,6 @@ func NewStore(dataDir string) (*Store, error) {
 	return &Store{Store: s}, nil
 }
 
-// GetETag returns the stored OAuth ETag for a record, or empty string when
-// no row exists (first write after sync, or a record without a tracked
-// version stamp). Never returns sql.ErrNoRows — empty string is the
-// "no etag known" signal.
-func (s *Store) GetETag(recordID string) (string, error) {
-	if recordID == "" {
-		return "", nil
-	}
-	var etag string
-	err := s.DB().QueryRow(
-		`SELECT etag FROM oauth_record_state WHERE record_id = ?`,
-		recordID,
-	).Scan(&etag)
-	if errors.Is(err, sql.ErrNoRows) {
-		return "", nil
-	}
-	if err != nil {
-		return "", fmt.Errorf("get oauth etag: %w", err)
-	}
-	return etag, nil
-}
-
 // SetETag stores or updates the OAuth ETag for a record. Empty etag clears
 // the row (same effect as DeleteETag) — useful after a write that returns
 // no fresh version stamp.

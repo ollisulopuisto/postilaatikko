@@ -548,57 +548,11 @@ func (s *Syncer) SyncAllSources() error {
 	return nil
 }
 
-// GetSourcesDueForSync returns sources that are due for sync based on their sync_interval
-func (s *Syncer) GetSourcesDueForSync() ([]*Source, error) {
-	sources, err := s.store.ListSources()
-	if err != nil {
-		return nil, err
-	}
-
-	var dueForSync []*Source
-	for _, source := range sources {
-		if !source.Enabled {
-			continue
-		}
-
-		// Skip manual-only sources (sync_interval = 0)
-		if source.SyncInterval <= 0 {
-			continue
-		}
-
-		// Check if sync is due
-		if source.LastSyncedAt == nil {
-			// Never synced - definitely due
-			dueForSync = append(dueForSync, source)
-			continue
-		}
-
-		// Check if interval has passed
-		// We use the source's sync_interval (in minutes)
-		intervalMinutes := source.SyncInterval
-		if intervalMinutes <= 0 {
-			intervalMinutes = 60 // Default to 60 minutes
-		}
-
-		// Calculate time since last sync
-		// Use Go's time.Since for simplicity
-		// Note: This is calculated in the scheduler, not here
-		dueForSync = append(dueForSync, source)
-	}
-
-	return dueForSync, nil
-}
-
 // SyncSourceContext gives a scheduled sync a per-call cancellation scope.
 func (s *Syncer) SyncSourceContext(ctx context.Context, sourceID string) error {
 	scoped := *s
 	scoped.ctx = ctx
 	return scoped.SyncSource(sourceID)
-}
-func (s *Syncer) SyncAllSourcesContext(ctx context.Context) error {
-	scoped := *s
-	scoped.ctx = ctx
-	return scoped.SyncAllSources()
 }
 func (s *Syncer) syncContext() context.Context {
 	if s.ctx != nil {

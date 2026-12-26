@@ -375,24 +375,9 @@ func (c *Client) Caps() imap.CapSet {
 	return c.caps
 }
 
-// HasCap checks if the server supports a capability
-func (c *Client) HasCap(cap imap.Cap) bool {
-	return c.caps.Has(cap)
-}
-
-// SupportsQResync returns true if the server supports QRESYNC
-func (c *Client) SupportsQResync() bool {
-	return c.caps.Has(imap.CapQResync)
-}
-
 // SupportsCondStore returns true if the server supports CONDSTORE
 func (c *Client) SupportsCondStore() bool {
 	return c.caps.Has(imap.CapCondStore)
-}
-
-// SupportsIdle returns true if the server supports IDLE
-func (c *Client) SupportsIdle() bool {
-	return c.caps.Has(imap.CapIdle)
 }
 
 // Mailbox represents an IMAP mailbox (folder)
