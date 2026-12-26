@@ -60,7 +60,7 @@ func TestActionTargetRouteNamesTheMessages(t *testing.T) {
 		{`{"kind":"thread","thread":{"accountId":"a","threadId":"t"}}`, 200, refs("t1", "t2")},
 		{`{"kind":"message","messages":[{"accountId":"a","messageId":"gone"}]}`, 400, "no longer exist"},
 		{`{"kind":"message_ids","messageIds":["m1","m2"]}`, 200, refs("m1", "m2")},
-		{`{"kind":"message_ids","messageIds":["m1","gone"]}`, 400, "no longer available"},
+		{`{"kind":"message_ids","messageIds":["m1","gone"]}`, 404, "no longer available"},
 		{`{"kind":"message_ids"}`, 400, "needs them and nothing else"},
 		{`{"kind":"message_ids","messageIds":["m1"],"thread":{"accountId":"a","threadId":"t"}}`, 400, "needs them and nothing else"},
 	} {

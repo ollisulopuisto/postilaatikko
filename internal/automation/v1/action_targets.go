@@ -33,6 +33,10 @@ func MountActionTargetRoute(mux RouteMux, lookup operations.MessageLookup, requi
 			return
 		}
 		messages, err := resolveActionTarget(request.Target, lookup)
+		if errors.Is(err, errTargetGone) && request.Target.Kind == operations.TargetMessageIDs {
+			writeHeaderError(w, r, http.StatusNotFound, CodeNotFound, err.Error(), false)
+			return
+		}
 		if err != nil {
 			writeHeaderError(w, r, http.StatusBadRequest, CodeInvalidRequest, fmt.Sprintf("Target resolution failed: %v", err), false)
 			return
@@ -48,6 +52,8 @@ func MountActionTargetRoute(mux RouteMux, lookup operations.MessageLookup, requi
 	})
 }
 
+var errTargetGone = errors.New("one or more target messages are no longer available")
+
 func resolveActionTarget(target operations.Target, lookup operations.MessageLookup) ([]operations.MessageRef, error) {
 	if folders, ok := lookup.(operations.FolderLookup); ok && target.Kind == operations.TargetFolder {
 		return operations.ResolveFolder(target, folders)
@@ -62,8 +68,11 @@ func resolveActionTarget(target operations.Target, lookup operations.MessageLook
 		return nil, errors.New("a target by message IDs needs them and nothing else")
 	}
 	messages, err := lookup.GetByIDs(ids)
-	if err != nil || len(messages) != len(ids) {
-		return nil, errors.New("one or more target messages are no longer available")
+	if err != nil {
+		return nil, err
+	}
+	if len(messages) != len(ids) {
+		return nil, errTargetGone
 	}
 	refs := make([]operations.MessageRef, 0, len(messages))
 	for _, msg := range messages {

@@ -206,3 +206,42 @@ func TestActionOnMessagesWithoutTheirAccounts(t *testing.T) {
 		}
 	}
 }
+
+// A window asks for one message by its id alone: to answer it, to make a rule
+// from it, or to see if a row it still shows is there. Nothing means gone.
+func TestOneMessageWithoutItsAccount(t *testing.T) {
+	trips := []string{}
+	refuse := map[string]int{}
+	a, _ := remoteMailbox(t, func(w http.ResponseWriter, r *http.Request) {
+		trips = append(trips, r.URL.RequestURI())
+		if status := refuse[r.URL.Path]; status != 0 {
+			w.WriteHeader(status)
+			_, _ = w.Write([]byte(`{"error":{"code":"not_found","message":"no"}}`))
+			return
+		}
+		if r.URL.Path == "/v1/actions/resolve" {
+			_, _ = w.Write([]byte(`{"data":{"messages":[{"accountId":"b","messageId":"m1"}]}}`))
+			return
+		}
+		_, _ = w.Write([]byte(`{"data":{"id":"m1","accountId":"b","threadId":"t1","fromEmail":"ada@example.org"}}`))
+	})
+	asks := []string{"/v1/actions/resolve", "/v1/messages/m1/header?accountId=b"}
+	if m, err := a.GetMessage("m1"); err != nil || m == nil || m.AccountID != "b" || m.ThreadID != "t1" || m.FromEmail != "ada@example.org" || !slices.Equal(trips, asks) {
+		t.Errorf("got %+v, %v after %v", m, err, trips)
+	}
+	for _, c := range []struct {
+		path   string
+		status int
+		fails  bool
+	}{
+		{"/v1/actions/resolve", 404, false},
+		{"/v1/messages/m1/header", 404, false},
+		{"/v1/actions/resolve", 400, true}, // a helper that does not know the question
+		{"/v1/messages/m1/header", 502, true},
+	} {
+		refuse = map[string]int{c.path: c.status}
+		if m, err := a.GetMessage("m1"); m != nil || (err != nil) != c.fails {
+			t.Errorf("%s answers %d: got %+v, %v", c.path, c.status, m, err)
+		}
+	}
+}

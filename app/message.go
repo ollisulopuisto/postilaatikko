@@ -6,19 +6,22 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
-	"github.com/ollisulopuisto/postilaatikko/internal/account"
-	"github.com/ollisulopuisto/postilaatikko/internal/alwayson"
+	"net/http"
 	"os"
 	"strconv"
 	"strings"
 	"unicode"
 
+	"github.com/ollisulopuisto/postilaatikko/internal/account"
+	"github.com/ollisulopuisto/postilaatikko/internal/alwayson"
+	automationclient "github.com/ollisulopuisto/postilaatikko/internal/automation/client"
 	v1 "github.com/ollisulopuisto/postilaatikko/internal/automation/v1"
 	"github.com/ollisulopuisto/postilaatikko/internal/email/textrepair"
 	"github.com/ollisulopuisto/postilaatikko/internal/folder"
 	"github.com/ollisulopuisto/postilaatikko/internal/gmail"
 	"github.com/ollisulopuisto/postilaatikko/internal/logging"
 	"github.com/ollisulopuisto/postilaatikko/internal/message"
+	"github.com/ollisulopuisto/postilaatikko/internal/operations"
 	"github.com/ollisulopuisto/postilaatikko/internal/pgp"
 	"github.com/ollisulopuisto/postilaatikko/internal/smime"
 	"github.com/ollisulopuisto/postilaatikko/internal/views"
@@ -29,12 +32,40 @@ import (
 // Message API - Exposed to frontend via Wails bindings
 // ============================================================================
 
-// GetMessage returns a full message by ID
+// GetMessage returns a message by ID, without its text when a helper has the
+// mail, and nil when there is no such message.
 func (a *App) GetMessage(id string) (*message.Message, error) {
-	if a.messageStore == nil {
-		return nil, errors.New("message lookup requires an account-qualified remote read")
+	if a.messageStore != nil {
+		return a.messageStore.Get(id)
 	}
-	return a.messageStore.Get(id)
+	if a.mailboxService == nil {
+		return nil, errors.New("the message is not available without the mailbox service")
+	}
+	found, err := a.messageFromHelper(id)
+	if fault := (*automationclient.APIError)(nil); errors.As(err, &fault) && fault.StatusCode == http.StatusNotFound {
+		return nil, nil // gone, as when the local store has no such message
+	}
+	return found, err
+}
+
+// messageFromHelper asks for a message without its text. The windows do not
+// always say its account, and then that is asked first.
+func (a *App) messageFromHelper(id string) (*message.Message, error) {
+	client, err := a.mailboxService.getClient()
+	if err != nil {
+		return nil, err
+	}
+	refs, err := a.mailboxService.actionRefs([]string{id})
+	if err != nil {
+		refs, err = client.ResolveActionTarget(a.accountContext(), operations.Target{Kind: operations.TargetMessageIDs, MessageIDs: []string{id}})
+	}
+	if err != nil {
+		return nil, err
+	}
+	if len(refs) != 1 {
+		return nil, errors.New("the helper did not tell the account of the message")
+	}
+	return client.GetMessage(a.accountContext(), refs[0].AccountID, id)
 }
 
 // GetMessageSource fetches the raw RFC822 source of a message.
