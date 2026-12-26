@@ -11,6 +11,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/emersion/go-ical"
 )
 
 func TestSerializeVEVENT_NonRecurring(t *testing.T) {
@@ -385,4 +387,27 @@ func TestSerializeVEVENT_DescriptionHTML(t *testing.T) {
 	if got := extractAltDescHTML(plainBlob); got != "" {
 		t.Errorf("extractAltDescHTML on plain blob = %q, want empty", got)
 	}
+}
+
+// extractAltDescHTML returns the master VEVENT's X-ALT-DESC HTML (unescaped),
+// or "" if absent/unparseable.
+func extractAltDescHTML(blob string) string {
+	ev := masterEvent(blob)
+	if ev == nil {
+		return ""
+	}
+	return propTextDecoded(ev, icsPropAltDesc)
+}
+
+// masterEvent decodes a single-event blob and returns the first VEVENT, or nil.
+func masterEvent(blob string) *ical.Event {
+	if strings.TrimSpace(blob) == "" {
+		return nil
+	}
+	cal, err := ical.NewDecoder(strings.NewReader(blob)).Decode()
+	if err != nil || len(cal.Events()) == 0 {
+		return nil
+	}
+	ev := cal.Events()[0]
+	return &ev
 }

@@ -59,7 +59,7 @@ test('attempted local delivery never retries when cleanup and reload both fail',
     SendMessageWithDraftGuard:async()=>{sends++;throw Error('uncertain delivery')},
     CompletePendingSend:async()=>{throw Error('cleanup failed')},
     ListPendingSends:async()=>{reloads++;throw Error('reload failed')},
-    pendingRemove:()=>{removes++},addToast:()=>{},Date,JSON,console}
+    pendingRemove:()=>{removes++},addToast:()=>{},$_:key=>key,sendErrorMessage:String,Date,JSON,console}
   runInNewContext(js,sandbox)
   const item={id:'one',accountId:'a',draftId:'d',payload:'{}',dispatchAt:'original'}
   assert.equal(await sandbox.pendingDispatch(item),false)
@@ -75,7 +75,7 @@ test('unknown dispatch mode is never retried after a failed reload', async () =>
   let removes=0,reloads=0,sends=0
   const sandbox={pendingSendDispatches:new Map(),DispatchRemotePendingSend:async()=>{throw Error('mode unknown')},
     SendMessageWithDraftGuard:async()=>{sends++},CompletePendingSend:async()=>{throw Error('cleanup failed')},
-    ListPendingSends:async()=>{reloads++;throw Error('reload failed')},pendingRemove:()=>{removes++},addToast:()=>{},Date,JSON,console}
+    ListPendingSends:async()=>{reloads++;throw Error('reload failed')},pendingRemove:()=>{removes++},addToast:()=>{},$_:key=>key,sendErrorMessage:String,Date,JSON,console}
   runInNewContext(js,sandbox)
   const item={id:'one',payload:'{}',dispatchAt:'original'}
   assert.equal(await sandbox.pendingDispatch(item),false)
@@ -91,7 +91,7 @@ test('verified pending claim failure keeps explicit controls without a countdown
   let removes=0
   const item={id:'one',payload:'{}',dispatchAt:'original'}
   const sandbox={pendingSendDispatches:new Map(),DispatchRemotePendingSend:async()=>{throw Error('claim failed')},
-    CompletePendingSend:async()=>{},ListPendingSends:async()=>[{id:'one'}],pendingRemove:()=>{removes++},addToast:()=>{},Date,JSON,console}
+    CompletePendingSend:async()=>{},ListPendingSends:async()=>[{id:'one'}],pendingRemove:()=>{removes++},addToast:()=>{},$_:key=>key,sendErrorMessage:String,Date,JSON,console}
   runInNewContext(js,sandbox)
   assert.equal(await sandbox.pendingDispatch(item),false)
   assert.equal(removes,0);assert.equal(item.manualRecovery,true);assert.equal(item.dispatching,false)

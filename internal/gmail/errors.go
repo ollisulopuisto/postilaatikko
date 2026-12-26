@@ -3,6 +3,7 @@ package gmail
 import (
 	"errors"
 	"fmt"
+	"net/http"
 )
 
 // Sentinel errors let callers pick a fallback without parsing API payloads.
@@ -48,3 +49,11 @@ func (e *APIError) Error() string {
 
 // Unwrap returns the classified sentinel, if any.
 func (e *APIError) Unwrap() error { return e.kind }
+
+// Refused reports that Gmail answered no: the write certainly did not happen.
+// It is false when the answer was lost, or when Gmail failed or ran out of time
+// while working on it.
+func Refused(err error) bool {
+	var api *APIError
+	return errors.As(err, &api) && api.Status >= 400 && api.Status < 500 && api.Status != http.StatusRequestTimeout
+}

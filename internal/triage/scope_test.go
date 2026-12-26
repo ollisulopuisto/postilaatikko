@@ -1,11 +1,12 @@
 package triage
 
 import (
+	"path/filepath"
+	"testing"
+
 	"github.com/ollisulopuisto/postilaatikko/internal/account"
 	"github.com/ollisulopuisto/postilaatikko/internal/database"
 	"github.com/ollisulopuisto/postilaatikko/internal/folder"
-	"path/filepath"
-	"testing"
 )
 
 func TestDefaultTriageScopeExcludesSystemMappingsHiddenAndDisabled(t *testing.T) {
@@ -25,7 +26,7 @@ func TestDefaultTriageScopeExcludesSystemMappingsHiddenAndDisabled(t *testing.T)
 			t.Fatal(err)
 		}
 	}
-	items, err := DefaultFolderScope(account.NewStore(db), folder.NewStore(db))
+	items, err := FolderScope(account.NewStore(db), folder.NewStore(db), ScopeOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}

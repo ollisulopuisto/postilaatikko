@@ -146,16 +146,6 @@ func NewReply(original Message, msgType string, payload interface{}) (Message, e
 	return msg, nil
 }
 
-// NewErrorReply creates an error reply to an existing message.
-func NewErrorReply(original Message, errMsg string) Message {
-	return Message{
-		ID:      uuid.New().String(),
-		Type:    TypeError,
-		ReplyTo: original.ID,
-		Error:   errMsg,
-	}
-}
-
 // ParsePayload unmarshals the message payload into the provided struct.
 func (m *Message) ParsePayload(v interface{}) error {
 	if m.Payload == nil {

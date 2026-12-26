@@ -1811,6 +1811,18 @@
     }
   },
   "pendingSend": {
+    "error": {
+      "refused": "Viesti ei lähtenyt: sähköpostipalvelu ei hyväksynyt sitä. Se on yhä luonnoksissa.",
+      "try_again": "Viesti ei lähtenyt tilapäisen ongelman takia. Se on yhä luonnoksissa, joten voit yrittää uudelleen.",
+      "uncertain": "Viestin lähtemisestä ei ole varmuutta. Sovellus tarkistaa asiaa ja kertoo, kun se selviää. Sitä ennen luonnosta ei voi lähettää uudelleen. Jos sinulla on kiire eikä viesti ole Lähetetyissä, kopioi teksti uuteen viestiin."
+    },
+    "warning": {
+      "sent_copy_failed": "Viesti lähti, mutta siitä ei saatu tallennettua kopiota Lähetettyihin. Luonnos säilytettiin, jotta teksti on tallessa. Älä lähetä sitä uudelleen.",
+      "sent_draft_cleanup_failed": "Viesti lähti, mutta sen luonnosta ei saatu poistettua. Voit poistaa luonnoksen.",
+      "confirmed_sent": "Aiempi viesti, jonka lähtemisestä ei ollut varmuutta, on lähetetty. Se on Lähetetyissä, joten voit poistaa sen luonnoksen.",
+      "not_in_sent": "Aiempi viesti, jonka lähtemisestä ei ollut varmuutta, ei lähtenyt. Se on yhä luonnoksissa, ja voit nyt lähettää sen uudelleen.",
+      "other": "Viesti lähti, mutta palvelin ilmoitti sen jälkeen ongelmasta. Tarkista, että viesti on Lähetetyissä."
+    },
     "quitFailed": "Lopettaminen epäonnistui. Sovellus jäi auki. Tarkista odottavat viestit ja yritä lopettaa uudelleen. Älä lähetä viestiä uudelleen, jos lähetyksen tila on epäselvä.",
     "recoveryRequired": "Lähetys keskeytyi. Valitse Lähetä nyt tai Kumoa.",
     "queued": "Viesti odottaa lähetystä",

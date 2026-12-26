@@ -8,11 +8,9 @@ import (
 
 	v1 "github.com/ollisulopuisto/postilaatikko/internal/automation/v1"
 	"github.com/ollisulopuisto/postilaatikko/internal/folder"
-	"github.com/ollisulopuisto/postilaatikko/internal/gmail"
 	"github.com/ollisulopuisto/postilaatikko/internal/mailservice"
 	"github.com/ollisulopuisto/postilaatikko/internal/message"
 	"github.com/ollisulopuisto/postilaatikko/internal/views"
-	"github.com/ollisulopuisto/postilaatikko/internal/virtualfolder"
 )
 
 type MailSearchRequest = mailservice.MailSearchRequest
@@ -21,10 +19,6 @@ type MailSearchPage = mailservice.MailSearchPage
 
 func gmailViewQuery(query string, folders []*folder.Folder, exclude bool) string {
 	return mailservice.GmailViewQuery(query, folders, exclude)
-}
-
-func matchesGmailThread(items []gmail.Message, vf *virtualfolder.VirtualFolder) bool {
-	return mailservice.MatchesGmailThread(items, vf)
 }
 
 func (a *App) currentMailService() *mailservice.Service {

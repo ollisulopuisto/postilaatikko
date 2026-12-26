@@ -2,15 +2,12 @@ package views
 
 import (
 	"bytes"
-	"encoding/base64"
 	"encoding/json"
-	"errors"
 	"os"
 	"path/filepath"
 	"reflect"
 	"sort"
 	"testing"
-	"time"
 )
 
 // decodeStrict decodes a fixture into v, rejecting fields v does not define,
@@ -84,7 +81,7 @@ func TestThreadFixturesAreConsistent(t *testing.T) {
 			if view.MessageCount != len(view.Messages) {
 				t.Errorf("MessageCount = %d, want %d", view.MessageCount, len(view.Messages))
 			}
-			if got := len(MatchedRefs(view.Messages)); view.MatchedCount != got {
+			if got := len(matchedRefs(view.Messages)); view.MatchedCount != got {
 				t.Errorf("MatchedCount = %d, want %d", view.MatchedCount, got)
 			}
 			if got := CompletenessOf(view.Messages); !reflect.DeepEqual(got, view.Completeness) {
@@ -118,7 +115,7 @@ func TestCopiesWithTheSameRFCMessageIDStayDistinct(t *testing.T) {
 	if len(keys) != len(view.Messages) {
 		t.Fatalf("message refs collide: %d unique keys for %d messages", len(keys), len(view.Messages))
 	}
-	matched := MatchedRefs(view.Messages)
+	matched := matchedRefs(view.Messages)
 	if len(matched) != 1 || matched[0] != view.Messages[0].Ref {
 		t.Fatalf("matched = %v, want only the Inbox copy %v", matched, view.Messages[0].Ref)
 	}
@@ -227,86 +224,6 @@ func TestScopeFixtures(t *testing.T) {
 	}
 }
 
-func TestScopeKey(t *testing.T) {
-	inboxes := Scope{Kind: ScopeAllInboxes}
-	explicit := Scope{Kind: ScopeSearch, Query: "from:alice", Within: &inboxes}
-	implicit := Scope{Kind: ScopeSearch, Query: "from:alice"}
-
-	if ScopeKey(explicit) != ScopeKey(implicit) {
-		t.Error("a search with no scope must equal a search within all inboxes")
-	}
-	distinct := []Scope{
-		inboxes,
-		{Kind: ScopeFolder, AccountID: "acc-a", FolderID: "fld"},
-		{Kind: ScopeFolder, AccountID: "acc-b", FolderID: "fld"},
-		{Kind: ScopeVirtualFolder, VirtualFolderID: "fld"},
-		implicit,
-		{Kind: ScopeSearch, Query: "from:bob"},
-		{Kind: ScopeSearch, Query: "from:alice", Within: &Scope{Kind: ScopeFolder, AccountID: "acc-a", FolderID: "fld"}},
-	}
-	seen := map[string]int{}
-	for i, s := range distinct {
-		key := ScopeKey(s)
-		if j, dup := seen[key]; dup {
-			t.Errorf("scopes %d and %d share the key %q", j, i, key)
-		}
-		seen[key] = i
-		if ScopeKey(s) != key {
-			t.Errorf("scope %d has an unstable key", i)
-		}
-	}
-}
-
-func TestCursor(t *testing.T) {
-	scope := Scope{Kind: ScopeFolder, AccountID: "acc-a", FolderID: "fld"}
-	other := Scope{Kind: ScopeFolder, AccountID: "acc-b", FolderID: "fld"}
-	pos := Position{
-		LatestDate: time.Date(2026, 10, 20, 9, 5, 0, 0, time.UTC),
-		Thread:     ThreadRef{AccountID: "acc-a", ThreadID: "thr-100"},
-	}
-
-	cursor, err := EncodeCursor(scope, pos)
-	if err != nil {
-		t.Fatalf("EncodeCursor: %v", err)
-	}
-
-	t.Run("round trip", func(t *testing.T) {
-		got, err := DecodeCursor(scope, cursor)
-		if err != nil {
-			t.Fatalf("DecodeCursor: %v", err)
-		}
-		if !got.LatestDate.Equal(pos.LatestDate) || got.Thread != pos.Thread {
-			t.Fatalf("got %+v, want %+v", got, pos)
-		}
-	})
-
-	t.Run("a cursor cannot be reused in another scope", func(t *testing.T) {
-		if _, err := DecodeCursor(other, cursor); !errors.Is(err, ErrCursorScope) {
-			t.Fatalf("err = %v, want ErrCursorScope", err)
-		}
-	})
-
-	t.Run("invalid input", func(t *testing.T) {
-		unsupported := base64.RawURLEncoding.EncodeToString([]byte(`{"v":2,"s":"x"}`))
-		for name, bad := range map[string]string{
-			"empty":       "",
-			"not base64":  "!!!",
-			"not json":    base64.RawURLEncoding.EncodeToString([]byte("hello")),
-			"new version": unsupported,
-		} {
-			if _, err := DecodeCursor(scope, bad); !errors.Is(err, ErrCursorInvalid) {
-				t.Errorf("%s: err = %v, want ErrCursorInvalid", name, err)
-			}
-		}
-	})
-
-	t.Run("an invalid scope cannot make a cursor", func(t *testing.T) {
-		if _, err := EncodeCursor(Scope{Kind: ScopeFolder}, pos); err == nil {
-			t.Fatal("expected an error for an invalid scope")
-		}
-	})
-}
-
 func TestRefKeysAreAccountQualified(t *testing.T) {
 	a := MessageRef{AccountID: "acc-a", MessageID: "m-1"}
 	b := MessageRef{AccountID: "acc-b", MessageID: "m-1"}
@@ -325,4 +242,15 @@ func TestRefKeysAreAccountQualified(t *testing.T) {
 	if left.Key() == right.Key() {
 		t.Error("message ref keys collide when ids contain the separator")
 	}
+}
+
+// matchedRefs returns the refs of the messages that are in the view's scope.
+func matchedRefs(messages []ThreadMessage) []MessageRef {
+	refs := []MessageRef{}
+	for _, m := range messages {
+		if m.Matched {
+			refs = append(refs, m.Ref)
+		}
+	}
+	return refs
 }

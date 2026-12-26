@@ -16,16 +16,13 @@
 package views
 
 import (
-	"crypto/sha256"
-	"encoding/base64"
-	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/ollisulopuisto/postilaatikko/internal/triage"
 	"net/url"
 	"strings"
 	"time"
+
+	"github.com/ollisulopuisto/postilaatikko/internal/triage"
 )
 
 // ScopeKind says which messages a view makes eligible.
@@ -99,7 +96,7 @@ func (s Scope) Validate() error {
 			return errors.New("folder scope takes only accountId and folderId")
 		}
 	case ScopeUnifiedFolder:
-		if _, preset := triage.ParseScopeType(s.FolderType); !preset && s.FolderType != "replyLater" && s.FolderType != "readLater" && s.FolderType != "drafts" && s.FolderType != "sent" && s.FolderType != "trash" && s.FolderType != "starred" && s.FolderType != "archive" && s.FolderType != "spam" {
+		if _, preset := triage.ParseScopeType(s.FolderType); !preset && s.FolderType != "replyLater" && s.FolderType != "readLater" && s.FolderType != "snoozed" && s.FolderType != "drafts" && s.FolderType != "sent" && s.FolderType != "trash" && s.FolderType != "starred" && s.FolderType != "archive" && s.FolderType != "spam" {
 			return errors.New("unified folder scope needs a supported folderType")
 		}
 		if s.AccountID != "" || s.FolderID != "" || s.VirtualFolderID != "" || s.Query != "" || s.Within != nil {
@@ -132,31 +129,6 @@ func (s Scope) Validate() error {
 		return fmt.Errorf("unknown scope kind %q", s.Kind)
 	}
 	return nil
-}
-
-// ScopeKey returns a stable identifier for a scope. Equal scopes give equal
-// keys, a search with no scope equals a search within all inboxes, and ids are
-// escaped so no two different scopes can share a key.
-func ScopeKey(s Scope) string {
-	switch s.Kind {
-	case ScopeFolder:
-		return "folder:" + url.PathEscape(s.AccountID) + "/" + url.PathEscape(s.FolderID)
-	case ScopeUnifiedFolder:
-		return "unified_folder:" + url.PathEscape(s.FolderType)
-	case ScopeAccount:
-		return "account:" + url.PathEscape(s.AccountID)
-	case ScopeVirtualFolder:
-		return "virtual_folder:" + url.PathEscape(s.VirtualFolderID)
-	case ScopeSearch:
-		within := Scope{Kind: ScopeAllInboxes}
-		if s.Within != nil {
-			within = *s.Within
-		}
-		sum := sha256.Sum256([]byte(s.Query + "\x00" + ScopeKey(within)))
-		return "search:" + hex.EncodeToString(sum[:8])
-	default:
-		return string(s.Kind)
-	}
 }
 
 // ViewSpec is what a client asks for: a scope and how to group it.
@@ -296,17 +268,6 @@ func CompletenessOf(messages []ThreadMessage) Completeness {
 	}
 }
 
-// MatchedRefs returns the refs of the messages that are in the view's scope.
-func MatchedRefs(messages []ThreadMessage) []MessageRef {
-	refs := []MessageRef{}
-	for _, m := range messages {
-		if m.Matched {
-			refs = append(refs, m.Ref)
-		}
-	}
-	return refs
-}
-
 // ThreadView is an opened thread: every known message in chronological order,
 // with the ones that match the view marked.
 type ThreadView struct {
@@ -378,45 +339,4 @@ type cursorPayload struct {
 	LatestDate time.Time `json:"d"`
 	AccountID  string    `json:"a"`
 	ThreadID   string    `json:"t"`
-}
-
-// EncodeCursor returns an opaque cursor bound to the scope it was issued for.
-// Clients treat it as a string and must not parse it.
-func EncodeCursor(scope Scope, pos Position) (string, error) {
-	if err := scope.Validate(); err != nil {
-		return "", fmt.Errorf("cursor scope: %w", err)
-	}
-	data, err := json.Marshal(cursorPayload{
-		Version:    cursorVersion,
-		Scope:      ScopeKey(scope),
-		LatestDate: pos.LatestDate.UTC(),
-		AccountID:  pos.Thread.AccountID,
-		ThreadID:   pos.Thread.ThreadID,
-	})
-	if err != nil {
-		return "", fmt.Errorf("encode cursor: %w", err)
-	}
-	return base64.RawURLEncoding.EncodeToString(data), nil
-}
-
-// DecodeCursor reads a cursor and checks that it was issued for the same scope.
-func DecodeCursor(scope Scope, cursor string) (Position, error) {
-	data, err := base64.RawURLEncoding.DecodeString(cursor)
-	if err != nil || len(data) == 0 {
-		return Position{}, ErrCursorInvalid
-	}
-	var payload cursorPayload
-	if err := json.Unmarshal(data, &payload); err != nil {
-		return Position{}, ErrCursorInvalid
-	}
-	if payload.Version != cursorVersion {
-		return Position{}, ErrCursorInvalid
-	}
-	if payload.Scope != ScopeKey(scope) {
-		return Position{}, ErrCursorScope
-	}
-	return Position{
-		LatestDate: payload.LatestDate,
-		Thread:     ThreadRef{AccountID: payload.AccountID, ThreadID: payload.ThreadID},
-	}, nil
 }

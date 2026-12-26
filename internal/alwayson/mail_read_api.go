@@ -345,6 +345,14 @@ func (o *mailboxReadOperations) messageInScope(msg *message.Message, scope views
 			reply, err := o.runtime.replyLater.Contains(replylater.Ref{AccountID: msg.AccountID, ConversationID: id})
 			return read || reply, err
 		}
+		if scope.FolderType == "snoozed" {
+			id := msg.ThreadID
+			if id == "" {
+				id = msg.ID
+			}
+			until, snoozed, err := o.runtime.triage.GetSnooze(msg.AccountID, id)
+			return snoozed && until.After(time.Now()), err
+		}
 		typeValue, err := parseUnifiedFolderType(scope.FolderType)
 		if err != nil {
 			return false, err

@@ -1,6 +1,7 @@
 package oauth2
 
 import (
+	"context"
 	"errors"
 	"io"
 	"net/http"
@@ -77,7 +78,7 @@ func TestOAuthErrorResponseLimitRejectsOversize(t *testing.T) {
 	m := NewManager()
 	m.httpClient = &http.Client{Transport: oauthResponseTransport{status: http.StatusBadRequest, body: body, contentLength: -1, chunked: true}}
 
-	_, err := m.exchangeCode(ProviderConfig{TokenURL: "https://example.test/token"}, "code", "verifier", "http://127.0.0.1/callback")
+	_, err := m.exchangeCodeContext(context.Background(), ProviderConfig{TokenURL: "https://example.test/token"}, "code", "verifier", "http://127.0.0.1/callback")
 	if !errors.Is(err, errOAuthResponseTooLarge) {
 		t.Fatalf("error = %v, want oversized OAuth response", err)
 	}
@@ -91,7 +92,7 @@ func TestUserinfoResponseLimitRejectsOversize(t *testing.T) {
 	m := NewManager()
 	m.httpClient = &http.Client{Transport: oauthResponseTransport{status: http.StatusOK, body: body, contentLength: -1, chunked: true}}
 
-	_, err := m.getUserEmail(ProviderConfig{UserinfoEndpoint: "https://example.test/userinfo"}, &TokenResponse{AccessToken: "access"})
+	_, err := m.getUserEmailContext(context.Background(), ProviderConfig{UserinfoEndpoint: "https://example.test/userinfo"}, &TokenResponse{AccessToken: "access"})
 	if !errors.Is(err, errOAuthResponseTooLarge) {
 		t.Fatalf("error = %v, want oversized OAuth response", err)
 	}
