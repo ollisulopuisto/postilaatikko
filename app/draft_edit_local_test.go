@@ -17,6 +17,7 @@ import (
 	"github.com/ollisulopuisto/postilaatikko/internal/folder"
 	"github.com/ollisulopuisto/postilaatikko/internal/gmail"
 	"github.com/ollisulopuisto/postilaatikko/internal/message"
+	"github.com/ollisulopuisto/postilaatikko/internal/smtp"
 )
 
 // "Muokkaa luonnosta" passes the id of the copy the thread shows. For a draft
@@ -116,4 +117,37 @@ func helperDraftServer(t *testing.T, ref, draftID string) *httptest.Server {
 		}
 		t.Errorf("unexpected %s %s", r.Method, r.URL.String())
 	}))
+}
+
+// Encryption that the writer turned off for one mail stays off when its draft
+// is opened again, whether the app or the helper keeps the draft.
+func TestReopenedDraftKeepsTheRulesTurnedOff(t *testing.T) {
+	db, err := database.Open(filepath.Join(t.TempDir(), "drafts.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	if err := db.Migrate(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`INSERT INTO accounts(id,name,email,imap_host,smtp_host,username) VALUES ('a','Olli','me@example.com','imap','smtp','a')`); err != nil {
+		t.Fatal(err)
+	}
+	ops := &draftOps{accountStore: account.NewStore(db), draftStore: draft.NewStore(db)}
+	check := func(step string, d *draft.Draft, sign, encrypt bool) {
+		t.Helper()
+		if got := ops.toComposeMessage(d); got.SignRuleOff != sign || got.EncryptRuleOff != encrypt {
+			t.Errorf("%s: signing off %v, encryption off %v; want %v, %v", step, got.SignRuleOff, got.EncryptRuleOff, sign, encrypt)
+		}
+	}
+	saved, err := ops.saveDraftToDB("a", nil, smtp.ComposeMessage{EncryptRuleOff: true}, &encryptResult{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	check("created", saved, false, true)
+	if saved, err = ops.saveDraftToDB("a", saved, smtp.ComposeMessage{SignRuleOff: true}, &encryptResult{}); err != nil {
+		t.Fatal(err)
+	}
+	check("updated", saved, true, false)
+	check("kept by the helper", draftFromHelperDocument(&v1.DraftDocument{ID: "d", AccountID: "a", Message: smtp.ComposeMessage{EncryptRuleOff: true}}), false, true)
 }

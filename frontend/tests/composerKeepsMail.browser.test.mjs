@@ -522,6 +522,15 @@ test('the composer keeps what is written, attached and marked', { skip: !browser
       assert.deepEqual([message.encrypt_message, message.encrypt_rule_off, message.sign_rule_off], [false, true, false])
     })
 
+    await check('a draft with that encryption turned off opens with it off, and is saved so', async open => {
+      const page = await open({ props: { initialMessage: { ...newTo(), encrypt_rule_off: true }, draftId: 'd1' }, backend: { answers: { ...certs, getSMIMEEncryptPolicy: 'always' } } })
+      assert.equal(await page.locator('[title="S/MIME encrypt this message"] [role="switch"]').getAttribute('aria-checked'), 'false')
+      await write(page, 'More')
+      await debounce(page)
+      const saved = (await of(page, 'saveDraft')).at(-1)[1]
+      assert.deepEqual([saved.encrypt_message, saved.encrypt_rule_off], [false, true])
+    })
+
     await check('PGP and S/MIME exclude each other, by switch and by key', async open => {
       const page = await open({ props: { initialMessage: newTo() }, backend: { answers: certs } })
       const flags = async () => { await debounce(page); const saves = await of(page, 'saveDraft'); const m = saves.at(-1)[1]; return [m.sign_message, m.encrypt_message, m.pgp_sign_message, m.pgp_encrypt_message] }

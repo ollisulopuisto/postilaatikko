@@ -52,6 +52,11 @@ type Draft struct {
 	PGPEncrypted     bool   `json:"pgpEncrypted,omitempty"`
 	PGPEncryptedBody []byte `json:"-"` // PGP armored blob, not sent to frontend
 
+	// The account signs or encrypts every mail, and the writer turned it off for
+	// this one.
+	SignRuleOff    bool `json:"signRuleOff,omitempty"`
+	EncryptRuleOff bool `json:"encryptRuleOff,omitempty"`
+
 	// Attachment data (JSON-serialized for non-encrypted drafts)
 	AttachmentsData []byte `json:"-"` // Not sent to frontend directly
 
