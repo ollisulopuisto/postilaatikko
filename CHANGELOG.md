@@ -26,6 +26,8 @@
 - About 80 more functions that nothing reached are removed from the code, among them an older download of mail text in the background. Nothing changes in use.
 - A mail stays in the list when the connection breaks while it is being opened, on accounts that use IMAP. It could vanish from the list, or be kept cut short, and a search result from the server could be saved without its text. The app now tries once more over a new connection, and otherwise the mail loads the next time you open it.
 - A mail larger than 50 MB is no longer copied or moved to another account cut short. The app refuses, and the original stays.
+- Gmail: mail that was deleted elsewhere while the app was off for more than about a week no longer stays in the lists.
+- Gmail: after many changes at once, more than about a hundred, the rest arrives within minutes instead of one part for each sync interval.
 
 ## Postilaatikko 2026.12.26.1
 

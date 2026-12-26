@@ -109,6 +109,24 @@ func (s *Store) GmailFolderMessages(accountID, folderID string) (map[string]stri
 	return result, rows.Err()
 }
 
+// GmailProviderIDs lists every Gmail message stored for the account.
+func (s *Store) GmailProviderIDs(accountID string) ([]string, error) {
+	rows, err := s.db.Query(`SELECT DISTINCT provider_id FROM gmail_message_refs WHERE account_id=?`, accountID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	ids := []string{}
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	return ids, rows.Err()
+}
+
 // KnownGmailMessages tells which of the provider ids are stored, in any folder.
 func (s *Store) KnownGmailMessages(accountID string, providerIDs []string) (map[string]bool, error) {
 	known := make(map[string]bool, len(providerIDs))
