@@ -483,6 +483,12 @@ func (c *Client) SyncMail(ctx context.Context, accountID string) error {
 	return err
 }
 
+// DeleteForGood has the helper delete mail for good, on the mail server too.
+func (c *Client) DeleteForGood(ctx context.Context, req v1.DeleteMessagesRequest) error {
+	_, err := c.doRequest(ctx, http.MethodPost, "/v1/messages/delete", req, "")
+	return err
+}
+
 // SetFolderSubscription updates one account-qualified provider folder subscription.
 func (c *Client) SetFolderSubscription(ctx context.Context, accountID, folderID string, subscribed bool) error {
 	subscribedValue := subscribed

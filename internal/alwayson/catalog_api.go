@@ -843,6 +843,7 @@ func (r *SyncRuntime) MailboxReadAPIHandler() (http.Handler, error) {
 		people:              readOperations,
 		attachmentRead:      readOperations,
 		actionTarget:        mailboxActions,
+		deleteMessages:      mailboxActions,
 		actions:             mailboxActions,
 		receipts:            actionReceipts,
 		undoStore:           actionReceipts,
@@ -919,6 +920,7 @@ type mailboxRouteDeps struct {
 	people              v1.PeopleOperations
 	attachmentRead      v1.AttachmentReadOperations
 	actionTarget        operations.MessageLookup
+	deleteMessages      v1.DeleteMessagesOperations
 	actions             v1.ActionOperations
 	receipts            v1.ActionReceiptStore
 	undoStore           v1.ActionUndoStore
@@ -968,6 +970,7 @@ func mountMailboxV1Routes(mux v1.RouteMux, d *mailboxRouteDeps) {
 	v1.MountAttachmentRoutes(mux, d.messageRead, d.attachmentRead, requireCap)
 	v1.MountActionTargetRoute(mux, d.actionTarget, requireCap)
 	v1.NewActionsHandlerWithReceiptStore(d.actions, d.receipts, d.keyDigest).MountRoutes(mux, requireCap)
+	v1.MountDeleteMessagesRoute(mux, d.deleteMessages, requireCap)
 	v1.MountActionUndoRoutes(mux, d.undoStore, d.undoOps, d.keyDigest, requireCap)
 	v1.MountActionEventRoutes(mux, d.eventStore, d.grantClientID, requireCap)
 	// The event stream mounts when the runtime has a broker; coalescing it

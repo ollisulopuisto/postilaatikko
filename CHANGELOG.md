@@ -9,8 +9,9 @@
 - When the mail is on another computer, you can sign in to an account again, or add a Google or Microsoft account, from the app. It never got as far as the browser.
 - When the mail is on another computer, syncing an account or all of them comes to an end, as does refreshing a saved view. The progress sign stayed on.
 - When the mail is on another computer, these work now: swiping a mail away, dragging mail to a folder, Delete on one mail of an open conversation, moving ticked mail to the inbox, and in a separate mail window archiving, deleting, stars, marking as read and answering. So do making a rule from a mail, and opening a mail that stays in the list after it no longer belongs there. They ended in an error. The service on the other computer needs this version too.
+- When the mail is on another computer, emptying the trash and deleting mail for good work, for one account or all of them. The service on the other computer needs this version too. When one account fails, the others are still emptied.
 - When the mail is on another computer, marking a whole folder as read or unread works. The service on the other computer needs this version too. In a Gmail account with a background service, it now also covers mail that is in the inbox as well as in the folder.
-- What the app cannot do yet when the mail is on another computer now gives a message instead of nothing: emptying the trash of all accounts, searching on the mail server, and read receipts.
+- What the app cannot do yet when the mail is on another computer now gives a message instead of nothing: searching on the mail server, and read receipts.
 - The earlier versions of a draft are deleted when it is sent or discarded, as meant. The deletion failed, so the text stayed on the computer.
 - Filter rules now run on new mail of a Gmail account when the regular sync finds it. They ran only if you opened or refreshed the folder first. Mail that was there before is left alone.
 - Contacts synced from Google, Microsoft or a CardDAV server stay when a full sync cannot be stored. The address book was emptied first, and stayed empty if writing failed.

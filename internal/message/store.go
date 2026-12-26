@@ -571,6 +571,9 @@ func (s *Store) DeleteBatch(ids []string) error {
 	return nil
 }
 
+// maxQueryIDs keeps a query under SQLite's limit of 32,766 values.
+const maxQueryIDs = 10000
+
 func (s *Store) GetByIDs(ids []string) ([]*Message, error) {
 	return s.byIDs(ids, "body_text, body_html")
 }
@@ -584,6 +587,14 @@ func (s *Store) GetHeadersByIDs(ids []string) ([]*Message, error) {
 func (s *Store) byIDs(ids []string, bodies string) ([]*Message, error) {
 	if len(ids) == 0 {
 		return nil, nil
+	}
+	if len(ids) > maxQueryIDs {
+		first, err := s.byIDs(ids[:maxQueryIDs], bodies)
+		if err != nil {
+			return nil, err
+		}
+		rest, err := s.byIDs(ids[maxQueryIDs:], bodies)
+		return append(first, rest...), err
 	}
 
 	placeholders := make([]string, len(ids))

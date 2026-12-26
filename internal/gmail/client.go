@@ -25,7 +25,7 @@ const (
 
 	maxAttempts         = 3
 	maxSearchResults    = 500
-	maxBatchModifyIDs   = 1000
+	MaxBatchIDs         = 1000
 	metadataConcurrency = 8
 	maxResponseBytes    = 4 << 20
 	baseBackoff         = 500 * time.Millisecond
@@ -230,8 +230,8 @@ func (c *Client) Modify(ctx context.Context, ids, addLabels, removeLabels []stri
 		body := map[string]any{"addLabelIds": addLabels, "removeLabelIds": removeLabels}
 		return c.do(ctx, http.MethodPost, "/messages/"+url.PathEscape(ids[0])+"/modify", nil, body, nil)
 	}
-	for start := 0; start < len(ids); start += maxBatchModifyIDs {
-		end := start + maxBatchModifyIDs
+	for start := 0; start < len(ids); start += MaxBatchIDs {
+		end := start + MaxBatchIDs
 		if end > len(ids) {
 			end = len(ids)
 		}
@@ -241,6 +241,12 @@ func (c *Client) Modify(ctx context.Context, ids, addLabels, removeLabels []stri
 		}
 	}
 	return nil
+}
+
+// DeleteForGood deletes messages past the Trash, at most MaxBatchIDs in one
+// call. Nothing can bring them back.
+func (c *Client) DeleteForGood(ctx context.Context, ids []string) error {
+	return c.do(ctx, http.MethodPost, "/messages/batchDelete", nil, map[string]any{"ids": ids}, nil)
 }
 
 // do performs a request with token refresh on 401 and bounded retries for rate

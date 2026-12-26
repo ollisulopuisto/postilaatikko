@@ -29,7 +29,11 @@ func remoteMailbox(t *testing.T, more ...http.HandlerFunc) (*App, func() []strin
 	var mu sync.Mutex
 	asked := []string{}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch r.URL.Path {
+		path := r.URL.Path
+		if id := r.URL.Query().Get("accountId"); path == "/v1/folders" && len(more) != 0 && id != "" && id != "acc" {
+			path = "" // a test with other accounts tells their folders itself
+		}
+		switch path {
 		case "/v1/folders":
 			_ = json.NewEncoder(w).Encode(v1.Response[[]v1.FolderSummary]{Data: []v1.FolderSummary{
 				{ID: "in", AccountID: "acc", Name: "Inbox", Type: "inbox"},

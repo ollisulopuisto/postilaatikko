@@ -3,9 +3,10 @@ package app
 import (
 	"errors"
 	"fmt"
-	"github.com/ollisulopuisto/postilaatikko/internal/gmail"
 
+	"github.com/ollisulopuisto/postilaatikko/internal/account"
 	"github.com/ollisulopuisto/postilaatikko/internal/folder"
+	"github.com/ollisulopuisto/postilaatikko/internal/gmail"
 	"github.com/ollisulopuisto/postilaatikko/internal/logging"
 )
 
@@ -163,13 +164,16 @@ func (a *App) GetSpecialFolder(accountID string, folderType folder.Type) (*folde
 	if err != nil {
 		return nil, err
 	}
+	return specialFolder(acc, folders, folderType), nil
+}
 
+func specialFolder(acc *account.Account, folders []*folder.Folder, folderType folder.Type) *folder.Folder {
 	// Check if account has a manual mapping
 	mappedPath := acc.GetFolderMapping(string(folderType))
 	if mappedPath != "" {
 		for _, f := range folders {
 			if f.Path == mappedPath {
-				return f, nil
+				return f
 			}
 		}
 		// Mapped folder not found, fall through to auto-detect
@@ -178,10 +182,10 @@ func (a *App) GetSpecialFolder(accountID string, folderType folder.Type) (*folde
 	// Fall back to auto-detected type
 	for _, f := range folders {
 		if f.Type == folderType {
-			return f, nil
+			return f
 		}
 	}
-	return nil, nil
+	return nil
 }
 
 // SubscribeFolder subscribes to an IMAP folder for automatic sync.
