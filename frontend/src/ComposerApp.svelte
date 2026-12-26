@@ -193,13 +193,6 @@
   }
 
   // Handle message sent
-  function handleMessageSent() {
-    // The Composer component shows its own toast
-    // Close the window after a brief delay
-    setTimeout(() => {
-      CloseWindow()
-    }, 500)
-  }
 </script>
 
 <div class="h-screen flex flex-col bg-background text-foreground">
@@ -300,7 +293,6 @@
         draftId={composeMode.draftId || null}
         messageId={composeMode.messageId || null}
         onClose={handleComposerClose}
-        onSent={handleMessageSent}
         api={createComposerWindowApi(composeMode.accountId)}
         isDetached={true}
         closeRequested={closeRequested}

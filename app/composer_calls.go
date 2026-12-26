@@ -13,7 +13,7 @@ import (
 // overtake others. Drafts, history and sends keep their order: an autosave
 // must not land after the send.
 func composerCallIsIndependent(operation string) bool {
-	return strings.HasPrefix(operation, "Get") && !strings.Contains(operation, "Draft") && operation != "GetComposerSendReceipt"
+	return strings.HasPrefix(operation, "Get") && !strings.Contains(operation, "Draft")
 }
 
 // dispatchComposerCall never holds up the window's read loop: one slow draft

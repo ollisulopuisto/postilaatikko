@@ -32,7 +32,6 @@ import (
 	"github.com/google/uuid"
 	wailsRuntime "github.com/wailsapp/wails/v2/pkg/runtime"
 
-	"github.com/ollisulopuisto/postilaatikko/internal/ipc"
 	"github.com/ollisulopuisto/postilaatikko/internal/pendingremote"
 	"github.com/ollisulopuisto/postilaatikko/internal/platform"
 )
@@ -229,26 +228,6 @@ func (a *App) ExpirePendingSends() error {
 	a.releaseAllPendingSendActivities()
 	_, err := a.db.Exec(`UPDATE pending_sends SET state = 'expired' WHERE state = 'pending'`)
 	return err
-}
-
-// handlePendingSendQueued relays a detached composer's queued send to the
-// main window so its countdown bar can track it. The row is already in the
-// shared database; the main window reads it via ListPendingSends.
-func (a *App) handlePendingSendQueued(p ipc.PendingSendQueuedPayload) {
-	row, err := a.db.Query(
-		`SELECT id, account_id, draft_id, payload, dispatch_at, state, created_at
-		 FROM pending_sends WHERE id = ? AND state = 'pending'`, p.ID)
-	if err != nil {
-		return
-	}
-	defer row.Close()
-	if row.Next() {
-		ps := &PendingSend{}
-		if err := row.Scan(&ps.ID, &ps.AccountID, &ps.DraftID, &ps.Payload, &ps.DispatchAt, &ps.State, &ps.CreatedAt); err != nil {
-			return
-		}
-		wailsRuntime.EventsEmit(a.ctx, "pending-send:queued", ps)
-	}
 }
 
 // QueuePendingSend is the detached composer's twin of App.QueuePendingSend:

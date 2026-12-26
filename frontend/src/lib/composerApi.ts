@@ -24,8 +24,7 @@ export interface ComposerApi {
   saveEmailTemplate: (template: settings.EmailTemplate) => Promise<settings.EmailTemplate>
   deleteEmailTemplate: (id: string) => Promise<void>
 
-  /** Send a composed email */
-  sendMessage: (accountId: string, message: smtp.ComposeMessage, draftId?: string) => Promise<void>
+  /** Send a saved draft after the time to undo; the main window does the sending. */
   queuePendingSend: (accountId: string, draftId: string, payload: string) => Promise<string>
   /** Branching draft-history bindings (identical signatures on App and ComposerApp) */
   draftHistoryCommit: (draftKey: string, parentId: string, label: string, payload: string) => Promise<string>
@@ -148,7 +147,6 @@ export const COMPOSER_API_KEY = 'composer-api'
  * Uses App bindings.
  */
 export function createMainWindowApi(): ComposerApi {
-  const pendingRemoteSends = new Map<string, { id: string; fingerprint: string }>()
   // Dynamic import to avoid bundling issues
   // These will be resolved at runtime based on which entry point is used
   return {
@@ -163,34 +161,6 @@ export function createMainWindowApi(): ComposerApi {
     deleteEmailTemplate: async (id) => {
       const { DeleteEmailTemplate } = await import('../../wailsjs/go/app/App.js')
       return DeleteEmailTemplate(id)
-    },
-    sendMessage: async (accountId: string, message: smtp.ComposeMessage, draftId?: string) => {
-      const { IsRemoteServiceMode, SendMessageWithRequestID } = await import('../../wailsjs/go/app/App.js')
-      if (await IsRemoteServiceMode()) {
-        const key = `${accountId}:${draftId || 'new'}`
-        const storageKey = `remote-send:${key}`
-        const fingerprint = JSON.stringify(message)
-        let attempt = pendingRemoteSends.get(key)
-        if (!attempt) {
-          const retainedId = localStorage.getItem(storageKey)
-          if (retainedId) attempt = { id: retainedId, fingerprint }
-        }
-        if (attempt && attempt.fingerprint !== fingerprint) {
-          throw new Error('The previous send outcome is unresolved; retry the unchanged message first')
-        }
-        if (!attempt) {
-          attempt = { id: crypto.randomUUID(), fingerprint }
-        }
-        pendingRemoteSends.set(key, attempt)
-        localStorage.setItem(storageKey, attempt.id)
-        await SendMessageWithRequestID(accountId, message, attempt.id)
-        pendingRemoteSends.delete(key)
-        localStorage.removeItem(storageKey)
-        return
-      }
-      if (draftId) return void await sendLaterBackend().SendMessageWithDraftGuard(accountId, message, draftId)
-      const { SendMessage } = await import('../../wailsjs/go/app/App.js')
-      return SendMessage(accountId, message)
     },
     queuePendingSend: async (accountId: string, draftId: string, payload: string) => {
       const { QueuePendingSend } = await import('../../wailsjs/go/app/App.js')
@@ -403,11 +373,6 @@ export function createComposerWindowApi(_accountId: string): ComposerApi {
     deleteEmailTemplate: async (id) => {
       const { DeleteEmailTemplate } = await import('../../wailsjs/go/app/ComposerApp.js')
       return DeleteEmailTemplate(id)
-    },
-    sendMessage: async (accountId: string, message: smtp.ComposeMessage, draftId?: string) => {
-      if (draftId) return void await sendLaterBackend(true).SendMessageWithDraftGuard(accountId, message, draftId)
-      const { SendMessage } = await import('../../wailsjs/go/app/ComposerApp.js')
-      return SendMessage(accountId, message)
     },
     queuePendingSend: async (accountId: string, draftId: string, payload: string) => {
       const { QueuePendingSend } = await import('../../wailsjs/go/app/ComposerApp.js')

@@ -14,11 +14,10 @@
     mode: 'reply' | 'reply-all'
     imagesLoaded?: boolean
     onClose: () => void
-    onSent: () => void
     onFallback: () => void
   }
 
-  let { accountId, messageId, mode, imagesLoaded = false, onClose, onSent, onFallback }: Props = $props()
+  let { accountId, messageId, mode, imagesLoaded = false, onClose, onFallback }: Props = $props()
   let initialMessage = $state<smtp.ComposeMessage | null>(null)
   let failed = $state(false)
 
@@ -46,7 +45,6 @@
       imagesLoaded={imagesLoaded}
       variant="compact"
       onClose={onClose}
-      onSent={onSent}
     />
   {:else if !failed}
     <div class="flex h-full items-center justify-center gap-2 rounded-xl border border-border bg-background text-sm text-muted-foreground" role="status">

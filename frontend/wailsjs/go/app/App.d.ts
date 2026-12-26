@@ -902,11 +902,7 @@ export function SearchUnifiedInbox(arg1:string,arg2:number,arg3:number,arg4:stri
 
 export function SearchVirtualFolder(arg1:string,arg2:string,arg3:number,arg4:number,arg5:string):Promise<Array<message.ConversationSearchResult>>;
 
-export function SendMessage(arg1:string,arg2:smtp.ComposeMessage):Promise<void>;
-
 export function SendMessageWithDraftGuard(arg1:string,arg2:smtp.ComposeMessage,arg3:string):Promise<boolean>;
-
-export function SendMessageWithRequestID(arg1:string,arg2:smtp.ComposeMessage,arg3:string):Promise<void>;
 
 export function SendPreparedComposerMessage(arg1:v1.SendRequest,arg2:string):Promise<v1.SendResponse>;
 

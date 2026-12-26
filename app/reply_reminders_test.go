@@ -32,7 +32,7 @@ func TestReplyRemindersNeedAServiceThatKeepsThem(t *testing.T) {
 }
 
 func TestSendWithoutServiceRefusesReminder(t *testing.T) {
-	if err := (&App{}).SendMessage("a", smtp.ComposeMessage{RemindAt: "2026-12-28T09:00:00Z"}); !errors.Is(err, errRemindersNeedService) {
+	if _, err := (&App{}).sendLocally("a", smtp.ComposeMessage{RemindAt: "2026-12-28T09:00:00Z"}); !errors.Is(err, errRemindersNeedService) {
 		t.Fatal(err)
 	}
 }
