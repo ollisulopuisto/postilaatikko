@@ -2,7 +2,6 @@
   // The Markdown composer (owner 2026-12-05): CodeMirror 6 with an
   // Obsidian-style live preview. mode 'live' renders Markdown and shows a
   // construct's markers only at the cursor; 'source' shows the plain Markdown.
-  // Same interface as PlainTextEditor, so the composer can use either.
   import { onDestroy, onMount } from 'svelte'
   import { Compartment, EditorState } from '@codemirror/state'
   import { EditorView, keymap, placeholder as placeholderExt } from '@codemirror/view'

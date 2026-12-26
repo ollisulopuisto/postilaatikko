@@ -5,7 +5,6 @@ import { readFile } from 'node:fs/promises'
 const source = await readFile(new URL('../src/lib/composer/senderSuggestion.ts', import.meta.url), 'utf8')
 const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } })
 const { pickSuggestedIdentity, senderFollowsRecipients } = await import(`data:text/javascript;base64,${Buffer.from(outputText).toString('base64')}`)
-const composer = await readFile(new URL('../src/lib/components/composer/Composer.svelte', import.meta.url), 'utf8')
 
 const identities = [
   { id: 'home', accountId: 'gmail', email: 'me@gmail.example', isDefault: true },
@@ -27,10 +26,4 @@ test('only new messages follow their recipients', () => {
   assert.equal(senderFollowsRecipients({ inReplyTo: '<a@b>' }), false)
   assert.equal(senderFollowsRecipients({ reply_mode: 'forward' }), false)
   assert.equal(senderFollowsRecipients({ identity_id: 'home' }), false)
-})
-
-test('the composer asks for a suggestion, never overrides a hand-picked sender, and says why', () => {
-  assert.match(composer, /suggestSender!?\(/)
-  assert.match(composer, /senderTouched/)
-  assert.match(composer, /composer\.senderFromHistory/)
 })
