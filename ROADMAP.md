@@ -263,6 +263,27 @@ Worth a look later: Petrel's in-memory test mail server.
 
 The macOS release of 2026.12.24.2 was never finished: in three tries GitHub had no free Apple silicon machine, so only the Intel app was built and the update is not offered. From 2026.12.24.3, releases and manual builds make both apps on `macos-26-intel`. A test build opened its window and quit normally on an Apple silicon Mac; what the window showed was not seen. The signing-password check moved to the same machines. Tests on `main` still use `macos-latest`, because they should run on the processor most Macs have.
 
+### Message list and composer in modules (2026-12-26)
+
+Done in 2026.12.26.1 (#710, #711, #712, #713): the list's rows, searches, grouping and selection, and the composer's mail, signature, senders, encryption, files and pictures are modules with their own tests. `MessageList.svelte` went from 4,338 lines to about 2,900, `Composer.svelte` from 3,290 to about 1,950. Tested with simulated mail only, not yet with a real mailbox.
+
+Left in the code:
+- Composer: saving, history and the dialogs are still in the component. `ConversationViewer.svelte` (about 2,970 lines) is not split.
+- Undo of a list action is written out in about nine places.
+- Texts without a translation: "No results found on server for…", "Server search is currently available for unified Inbox only", "Conta atual".
+
+Known faults, not fixed:
+- A signature that the writer removed comes back when the saved draft is opened again. The choice has to be saved with the draft.
+- In an HTML reply the signature does not follow a change of sender. In a Markdown reply without a signature, the text joins the "Anna wrote:" line.
+- An empty file is left out of the attachments without a message.
+- A server search result that cannot be fetched gives no error, and a warning from the mail server stays on after the search is closed.
+- With "Always encrypt by default", turning encryption off for one mail has no effect when it is sent.
+
+For the owner to decide:
+- Changing the sender sets signing and encryption by the new account's rules, and a choice made by hand is lost. Keep the choice when the new sender has a key, and say so when it has not?
+- A draft whose local history is newer than its saved text opens with the saved text; the newer one is only in Undo. Offer the newer one?
+- What should happen to mail from an account set to "Always encrypt by default" when its key has expired?
+
 ### Layers between hostile mail and the owner (2026-12-24)
 
 Done in 2026.12.24.2: attachments carry macOS's download mark; the mail frame runs only the app's own script and asks no server for anything while images are blocked; edge helpers are published only after green tests. The download mark is tested only on macOS, which CI does not run Go tests for on this package, and has not been tried in the app.
