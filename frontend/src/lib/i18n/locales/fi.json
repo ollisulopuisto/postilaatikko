@@ -1823,7 +1823,9 @@
     "error": {
       "refused": "Viesti ei lähtenyt: sähköpostipalvelu ei hyväksynyt sitä. Se on yhä luonnoksissa.",
       "try_again": "Viesti ei lähtenyt tilapäisen ongelman takia. Se on yhä luonnoksissa, joten voit yrittää uudelleen.",
-      "uncertain": "Viestin lähtemisestä ei ole varmuutta. Sovellus tarkistaa asiaa ja kertoo, kun se selviää. Sitä ennen luonnosta ei voi lähettää uudelleen. Jos sinulla on kiire eikä viesti ole Lähetetyissä, kopioi teksti uuteen viestiin."
+      "uncertain": "Viestin lähtemisestä ei ole varmuutta. Sovellus tarkistaa asiaa ja kertoo, kun se selviää. Sitä ennen luonnosta ei voi lähettää uudelleen. Jos sinulla on kiire eikä viesti ole Lähetetyissä, kopioi teksti uuteen viestiin.",
+      "queued": "Tämä viesti on jo lähdössä. Jos haluat vielä muuttaa sitä, valitse ensin lähetysilmoituksesta Kumoa.",
+      "scheduled": "Tämän viestin lähetys on jo ajastettu. Peru ajastus ensin."
     },
     "warning": {
       "sent_copy_failed": "Viesti lähti, mutta siitä ei saatu tallennettua kopiota Lähetettyihin. Luonnos säilytettiin, jotta teksti on tallessa. Älä lähetä sitä uudelleen.",

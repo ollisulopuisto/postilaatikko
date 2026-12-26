@@ -217,7 +217,7 @@ func guardScheduledDraft(ctx context.Context, data, accountID, draftID string) e
 		return err
 	}
 	defer store.Close()
-	return store.BeginImmediateSend(ctx, accountID, draftID)
+	return refusedSend(store.BeginImmediateSend(ctx, accountID, draftID))
 }
 
 // GetSendLaterSetup returns public device pairing and account helper settings.

@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 	v1 "github.com/ollisulopuisto/postilaatikko/internal/automation/v1"
 	"github.com/ollisulopuisto/postilaatikko/internal/pendingremote"
+	"github.com/ollisulopuisto/postilaatikko/internal/scheduledsend"
 	"github.com/ollisulopuisto/postilaatikko/internal/smtp"
 )
 
@@ -19,6 +20,20 @@ type remotePendingEnvelope struct {
 }
 
 const sendErrorUncertain = "pendingSend.error.uncertain"
+
+// refusedSend names the text for a draft that cannot be sent now, because it
+// waits, may have gone or is scheduled. Any other error keeps its own words.
+func refusedSend(err error) error {
+	switch {
+	case errors.Is(err, pendingremote.ErrDraftQueued):
+		return errors.New("pendingSend.error.queued")
+	case errors.Is(err, pendingremote.ErrDraftUncertain):
+		return errors.New(sendErrorUncertain)
+	case errors.Is(err, scheduledsend.ErrDraftScheduled):
+		return errors.New("pendingSend.error.scheduled")
+	}
+	return err
+}
 
 // sendErrorText names the text the main window shows when the mail certainly
 // did not go out. The draft is still there in every case.
@@ -94,7 +109,7 @@ func (a *App) queueRemotePendingSend(accountID, draftID, payload string) (string
 	now := time.Now().UTC()
 	id := uuid.NewString()
 	if err := store.Queue(pendingremote.Item{ID: id, AccountID: accountID, DraftID: draftID, Payload: payload, Prepared: encoded, DispatchAt: now.Add(PendingSendDelay), CreatedAt: now}); err != nil {
-		return "", err
+		return "", refusedSend(err)
 	}
 	a.holdPendingSendActivity(id)
 	a.emitRuntimeEvent("pending-send:queued", PendingSend{ID: id, AccountID: accountID, DraftID: draftID, Payload: payload, DispatchAt: now.Add(PendingSendDelay).Format(time.RFC3339Nano), CreatedAt: now.Format(time.RFC3339Nano), State: "pending"})
