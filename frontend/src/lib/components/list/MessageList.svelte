@@ -29,6 +29,7 @@
   import OnlineViewCount from './OnlineViewCount.svelte'
   import Icon from '@iconify/svelte'
   import ConversationRow from './ConversationRow.svelte'
+  import { wheelSwipes } from './wheelSwipe'
   import ListViewBar from './ListViewBar.svelte'
   import PersonHeader from './PersonHeader.svelte'
   import SearchScopeMenu from './SearchScopeMenu.svelte'
@@ -2633,7 +2634,7 @@
   <OpenRowMarker container={listContainerRef} />
 
   <!-- Conversation List -->
-  <div bind:this={listContainerRef} tabindex="-1" style="overflow-anchor: none" class="message-list-scroll flex-1 min-h-0 overflow-y-auto scrollbar-thin" onscroll={handleListScroll}>
+  <div bind:this={listContainerRef} use:wheelSwipes tabindex="-1" style="overflow-anchor: none" class="message-list-scroll flex-1 min-h-0 overflow-y-auto scrollbar-thin" onscroll={handleListScroll}>
     <div
       class={cn(
         'message-list-card',
