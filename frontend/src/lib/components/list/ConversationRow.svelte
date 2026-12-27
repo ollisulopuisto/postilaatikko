@@ -595,7 +595,8 @@
     <!-- Checkbox column. Setting OFF (default): hidden (width-clipped) until
          row hover on desktop, revealed while checked, toggled by swipe on
          narrow/touch. Setting ON: legacy always-reserved column with opacity
-         fade (invisible until hover on desktop, faint on narrow). -->
+         fade (invisible until hover on desktop, faint on narrow).
+         An empty box is faint, so the ticked ones stand out (owner 2026-12-27). -->
     <div
       class="quick-selection-checkbox relative z-20 flex-shrink-0 flex items-center justify-center self-center {getAlwaysShowMessageCheckbox()
         ? `${densityClasses.checkbox[density]} transition-opacity duration-200 ${checked || selectionActive ? 'opacity-100' : densityClasses.checkboxAlways}`
@@ -608,7 +609,7 @@
         aria-label={conversation.subject ? `${$_('messageList.checkConversation')}: ${conversation.subject}` : $_('messageList.checkConversation')}
         class="{densityClasses.checkboxInner[density]} rounded border {checked
           ? 'bg-primary border-primary'
-          : 'border-muted-foreground hover:border-primary'} flex items-center justify-center transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          : 'border-muted-foreground/40 group-hover:border-muted-foreground hover:border-primary focus-visible:border-muted-foreground contrast-more:border-muted-foreground'} flex items-center justify-center transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         onclick={handleCheckboxClick}
       >
         {#if checked}
