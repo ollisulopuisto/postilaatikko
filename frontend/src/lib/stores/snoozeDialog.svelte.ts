@@ -6,6 +6,16 @@ export interface SnoozeTarget {
   conversationId: string
 }
 
+/** Told when conversations were put to sleep. A list takes their rows out and
+ * returns the messages in them, so an undo can bring the rows back. */
+export type SnoozedListener = (snoozed: SnoozeTarget[]) => string[]
+const listeners = new Set<SnoozedListener>()
+export function onSnoozed(listener: SnoozedListener) {
+  listeners.add(listener)
+  return () => { listeners.delete(listener) }
+}
+export const announceSnoozed = (snoozed: SnoozeTarget[]) => [...new Set([...listeners].flatMap(listener => listener(snoozed)))]
+
 function createSnoozeDialog() {
   let targets = $state<SnoozeTarget[]>([])
   let open = $state(false)

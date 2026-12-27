@@ -1,4 +1,5 @@
 import { ChangeReadLaterWithUndo, GetReadLaterQueue } from '../../../wailsjs/go/app/App'
+import { conversationKey, rowMarks } from './rowMarks.svelte'
 import { EventsOn } from '../../../wailsjs/runtime/runtime'
 
 export interface ReadLaterRef { accountId: string; conversationId: string; indexed?: boolean }
@@ -39,6 +40,7 @@ async function setWithUndo(accountId: string, conversationId: string, inQueue: b
   try {
     const result = await ChangeReadLaterWithUndo(accountId, conversationId, inQueue)
     update(ref, inQueue)
+    if (result?.changed) rowMarks.show([conversationKey(accountId, conversationId)], inQueue ? 'later' : 'unlater')
     return result
   } finally { busy = new Set([...busy].filter(item => item !== id)) }
 }

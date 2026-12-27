@@ -37,6 +37,7 @@
   import { _ } from '$lib/i18n'
   import { dialogGuardOpen, dialogGuardClose } from '$lib/stores/dialogGuard'
   import { runMessageMutation } from '$lib/components/list/mutationInFlight'
+  import { rowMarks } from '$lib/stores/rowMarks.svelte'
   import { messageAnimations, type MessageAnimationKind } from '$lib/stores/messageAnimations.svelte'
   import ShortcutHint from '$lib/components/shortcuts/ShortcutHint.svelte'
   import { undoable } from '$lib/components/list/undoToast'
@@ -354,9 +355,11 @@
       await runMessageMutation(targetIds, async () => {
         if (isStarred) {
           await Unstar(targetIds)
+          rowMarks.show(targetIds, 'unstar')
           toasts.success($_('toast.starRemoved'))
         } else {
           await Star(targetIds)
+          rowMarks.show(targetIds, 'star')
           toasts.success($_('toast.starred'))
         }
         onActionComplete?.()

@@ -289,6 +289,7 @@
     "custom": "Valitse päivä ja kellonaika",
     "confirm": "Lykkää",
     "action": "Lykkää…",
+    "done": "Lykätty",
     "doneUntil": "Lykätty: {when}",
     "doneUntilMany": "{count} keskustelua lykätty: {when}",
     "returned": "Lykätty keskustelu palasi postilaatikkoon",

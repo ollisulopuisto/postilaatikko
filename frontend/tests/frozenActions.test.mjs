@@ -87,12 +87,14 @@ test('Snooze offers one undo for all it did, and reconciles restored membership 
   const scope = { busy: false, open: true, targets: [{ accountId: 'one', conversationId: 'a' }, { accountId: 'one', conversationId: 'b' }],
     SnoozeConversationWithUndo: async (_, id) => ({ changed: true, operationId: id }),
     onDone: autoNext => events.push(autoNext), describe: () => 'later', $_: x => x,
-    undoable: (_, operations, { after }) => notices.push({ operations, after }),
+    announceSnoozed: targets => targets.map(target => `mail of ${target.conversationId}`),
+    undoable: (_, operations, { messageIds, after }) => notices.push({ operations, messageIds, after }),
     toasts: { error: error => { throw new Error(error) } },
   }
   await new Function('scope', `with(scope) { return async function(wakeAt) { ${js(body)} } }`)(scope)(new Date('2026-12-01T12:00:00Z'))
   assert.deepEqual(events, [true])
   assert.deepEqual(notices.map(notice => notice.operations), [['a', 'b']])
+  assert.deepEqual(notices[0].messageIds, ['mail of a', 'mail of b'], 'an undo brings these rows back')
   notices[0].after()
   assert.deepEqual(events, [true, false])
 })

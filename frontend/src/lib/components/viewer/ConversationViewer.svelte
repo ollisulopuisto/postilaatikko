@@ -61,6 +61,7 @@
   import { publishUndoOperationCreated, rememberUnreadForUndo, setUnreadRestorer } from '../list/undoMutationEvents'
   import { BatchedUndo, undoable } from '../list/undoToast'
   import { runMessageMutation, runArchiveMutation } from '../list/mutationInFlight'
+  import { rowMarks } from '$lib/stores/rowMarks.svelte'
   import { messageAnimations } from '$lib/stores/messageAnimations.svelte'
   import { getThreadSnapshot, loadThread, setThreadSnapshot } from './threadSnapshotCache'
 
@@ -1433,10 +1434,12 @@
       await runMessageMutation(messageIds, async () => {
         if (wasAllStarred) {
           await Unstar(messageIds)
+          rowMarks.show(messageIds, 'unstar')
           toasts.success($_('toast.removedStar'))
         }
         if (!wasAllStarred) {
           await Star(messageIds)
+          rowMarks.show(messageIds, 'star')
           toasts.success($_('toast.starred'))
         }
         conversation = await GetConversation(threadId, folderId)

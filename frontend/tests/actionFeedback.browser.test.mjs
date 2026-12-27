@@ -22,6 +22,7 @@ test('mail acted on says on its own row what was done, however quick the answer'
         if(name==='GetFTSIndexStatus')return {isComplete:true,totalCount:1,indexedCount:1}
         if(name==='IsFTSIndexing')return false
         if(/Count/.test(name))return 1
+        if(name==='ChangeReadLaterWithUndo')return {changed:true,operationId:'later'}
         if(name==='ResolveMailActionTarget')return args[0].messages.map(m=>m.messageId)
         if(/Trash|Archive/.test(name)){
           await new Promise(done=>setTimeout(done,window.wait))
@@ -62,6 +63,13 @@ test('mail acted on says on its own row what was done, however quick the answer'
     })
     await page.waitForTimeout(90);await page.evaluate(()=>document.getAnimations().forEach(a=>a.pause()));await page.screenshot({path:join(captures,'several.png')});await page.evaluate(()=>document.getAnimations().forEach(a=>a.play()))
     check(await seen(),{3:'move: Moved',4:'move: Moved'});assert.equal(await rows.count(),2)
+    // Put to sleep: the row leaves. Marked for later: it says so and stays.
+    assert.deepEqual(await rows.evaluateAll(all=>all.map(row=>JSON.parse(row.dataset.mailRowKey)[1])),['sample0','sample5'])
+    await watch();await page.evaluate(async()=>{window.gone.add('sample-message5');const {announceSnoozed}=await import('/src/lib/stores/snoozeDialog.svelte.ts');window.asleep=announceSnoozed([{accountId:'a',conversationId:'sample5'}])})
+    check(await seen(),{5:'snooze: Snoozed'});assert.equal(await rows.count(),1)
+    assert.deepEqual(await page.evaluate(()=>window.asleep),['sample-message5'],'an undo knows the mail')
+    await watch();await page.evaluate(async()=>{const {readLaterQueue}=await import('/src/lib/stores/readLater.svelte.ts');await readLaterQueue.setWithUndo('a','sample0',true)})
+    check(await seen(),{0:'later: Added to Later'});assert.equal(await rows.count(),1);assert.equal(await page.locator('[data-row-stamp]').count(),0,'the strip is gone')
     // Not less without movement: the strip is not an animation.
     await page.emulateMedia({reducedMotion:'reduce'});await rows.nth(0).hover();await watch();await rows.nth(0).getByRole('button',{name:'Delete',exact:true}).click({force:true,timeout:4000})
     check(await seen(),{0:'trash: Moved to trash'})

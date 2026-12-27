@@ -2,7 +2,7 @@
 
 ## [Unreleased]
 
-- When you delete, archive or move mail, or mark it as spam, its row shows at once what was done: a coloured strip with an icon and a word, then the row folds away. With a fast answer from the server the row used to vanish without a sign.
+- Whatever you do to mail, its row shows at once what was done: a coloured strip with an icon and a word. Each action moves its own way: archived mail leaves to the right, moved mail to the left, deleted mail drops down, spam is shaken off and snoozed mail dims. Mail that stays, as when marked for later or with a star, gets the strip wiped off again. With a fast answer from the server the row used to vanish without a sign.
 
 - While you select mail, the selected messages have a clearly stronger colour and the others turn grey and dim. The message under the pointer is grey instead of blue, so it no longer looks selected.
 - On a Mac, "Check for Updates…" and "Settings…" (⌘,) are now in the Postilaatikko menu, right after "About Postilaatikko", as in other Mac apps. They were in the Help and Mailbox menus.

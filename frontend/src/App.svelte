@@ -123,6 +123,7 @@
   import { undoable } from '$lib/components/list/undoToast'
   import { publishUndoOperationCompleted, rememberUnreadForUndo, setUnreadRestorer } from '$lib/components/list/undoMutationEvents'
   import { runMessageMutation, runArchiveMutation } from '$lib/components/list/mutationInFlight'
+  import { rowMarks } from '$lib/stores/rowMarks.svelte'
   import { messageAnimations } from '$lib/stores/messageAnimations.svelte'
   // @ts-ignore - wailsjs path
   import { PrepareComposerReply, GetPendingMailto, GetDraftForEdit, DeleteDraft, ClearDraftHistory, SendMessageWithDraftGuard, DispatchRemotePendingSend, CancelPendingSend, CompletePendingSend, DismissFilterSuggestion, MarkFilterSuggestionCreated, ListPendingSends, MarkAsRead, MarkAsUnread, Star, Unstar, MarkAsSpamWithUndo, MarkAsNotSpamWithUndo, ResolveMailActionTarget, GetMessage, UndoLatestWithResult, SyncMailboxActionEvents, GetTermsAccepted, SetTermsAccepted, RefreshWindowConstraints, AcceptCertificate, GetStartHiddenActive, CloseWindow, QuitApp, RequestQuitApp, CancelQuitAppRequest, OpenComposerWindow, OpenReaderWindow, GetSystemTheme, NotifyStartupComplete, GetOAuthBuildStatus, GetOAuthWarningDisabled, SetOAuthWarningDisabled, GetLastSeenVersion, SetLastSeenVersion, GetAppInfo, GetWindowDecorationStatus } from '../wailsjs/go/app/App.js'
@@ -2702,9 +2703,11 @@
       await runMessageMutation(messageIds, async () => {
         if (shouldStar) {
           await Star(messageIds)
+          rowMarks.show(messageIds, 'star')
           addToast({ type: 'success', message: $_('toast.starred') })
         } else {
           await Unstar(messageIds)
+          rowMarks.show(messageIds, 'unstar')
           addToast({ type: 'success', message: $_('toast.starRemoved') })
         }
         messageListRef?.clearChecked()

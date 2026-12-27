@@ -1,4 +1,4 @@
-export type MessageAnimationKind = 'archive' | 'trash' | 'move' | 'spam'
+export type MessageAnimationKind = 'archive' | 'trash' | 'move' | 'spam' | 'snooze'
 
 // Animation duration in milliseconds before DOM removal
 export const MESSAGE_EXIT_ANIM_DURATION_MS = 320

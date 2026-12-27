@@ -46,7 +46,7 @@
   // @ts-ignore - wailsjs bindings
   import { GetMessage, GetPersonThreads, RefreshViewHeaders, MoveToInboxWithUndo, GetConversations, GetConversationCount, SyncFolder, ForceSyncFolder, CancelFolderSync, SetMessageListSortOrder, GetUnifiedFolderConversations, GetUnifiedFolderCount, SearchConversations, SearchUnifiedFolder, GetSearchCount, GetSearchCountUnifiedFolder, SyncUnifiedFolder, SyncVirtualFolder, EmptyUnifiedTrash, TrashWithUndo, DeletePermanently, EmptyTrash, GetVirtualFolderCachedView } from '../../../../wailsjs/go/app/App'
   import { toasts } from '$lib/stores/toast'
-  import { snoozeDialog } from '$lib/stores/snoozeDialog.svelte'
+  import { onSnoozed, snoozeDialog, type SnoozeTarget } from '$lib/stores/snoozeDialog.svelte'
   import { withShortcut, ariaKeyshortcuts } from '$lib/keyboard/format'
   import { nextTriageView, type TriageView } from '$lib/list/triageCycle'
   import { _ } from '$lib/i18n'
@@ -298,6 +298,17 @@
     else folderRows.settle(ids)
   }
 
+  // The Snoozed folder keeps them; everywhere else they are hidden until they wake.
+  function leaveSnoozed(snoozed: SnoozeTarget[]): string[] {
+    if (folderType === 'snoozed') return []
+    const asleep = (row: any) => snoozed.some(target => target.accountId === (row.accountId || accountId) && target.conversationId === (row._canonicalConversationId || row.threadId))
+    const messageIds = activeList.filter(asleep).flatMap(mailIds)
+    if (!messageIds.length) return []
+    messageAnimations.startRemoval(messageIds, 'snooze')
+    messageAnimations.settleRemoval(messageIds)
+    return messageIds
+  }
+
   // Archives announce themselves here too, also from places without the exit animation.
   function handleArchiveDisplay(event: CustomEvent<ArchiveDisplayDetail>) {
     handleRemoval(event.detail.phase, event.detail.ids, 0)
@@ -448,9 +459,11 @@
   // Listen for folder sync events from backend
   onMount(() => {
     window.addEventListener(ARCHIVE_DISPLAY_EVENT, handleArchiveDisplay as (e: Event) => void)
+    const stopSnoozedListener = onSnoozed(leaveSnoozed)
     const stopRemovalListener = messageAnimations.onRemoval((phase, ids) => handleRemoval(phase, ids))
     onDestroy(() => {
       stopRemovalListener()
+      stopSnoozedListener()
       window.removeEventListener(ARCHIVE_DISPLAY_EVENT, handleArchiveDisplay as (e: Event) => void)
     })
     void virtualFoldersStore.load()
