@@ -9,6 +9,9 @@ import { scale, type TransitionConfig } from 'svelte/transition'
 const time = (ms: number) => prefersReducedMotion.current ? 0 : ms
 
 const LEAP_SIZE = 2.8
+/** The mark is drawn this many times its size and shrunk to rest (MarkIcon). A
+ *  web view enlarges the picture it already has, so a small one would blur. */
+export const DRAWN = 3
 /** The part of `t` between two moments, as 0 to 1. */
 const part = (t: number, from: number, to: number) => Math.min(1, Math.max(0, (t - from) / (to - from)))
 
@@ -24,7 +27,7 @@ export function leap(t: number): { x: number; y: number; lift: number } {
 export function markLeap(_node: Element): TransitionConfig {
   return {
     duration: time(620),
-    css: t => { const { x, y, lift } = leap(t); return `transform: translateY(${-lift}px) scale(${x}, ${y}); z-index: 40; position: relative;` },
+    css: t => { const { x, y, lift } = leap(t); return `transform: translateY(${-lift}px) scale(${x / DRAWN}, ${y / DRAWN}); z-index: 40;` },
   }
 }
 
@@ -32,7 +35,7 @@ export function markGone(_node: Element): TransitionConfig {
   return {
     duration: time(260),
     // Told backwards: `u` runs from 0 to 1 as the mark goes.
-    css: (_t, u) => `transform: scale(${u < 0.35 ? 1 + 0.4 * cubicOut(u / 0.35) : 1.4 * (1 - cubicIn(part(u, 0.35, 1)))});`,
+    css: (_t, u) => `transform: scale(${(u < 0.35 ? 1 + 0.4 * cubicOut(u / 0.35) : 1.4 * (1 - cubicIn(part(u, 0.35, 1)))) / DRAWN});`,
   }
 }
 
