@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## Postilaatikko 2026.12.27.1
+
 - While you select mail, the empty checkboxes are fainter, so the selected mail stands out. A box is clear again when you point at its row or reach it with the keyboard, and always when the system asks for more contrast.
 - The list no longer shows HTML code as the preview of a newsletter that has code in its plain-text part. Mail that already shows code keeps it until its content is fetched again.
 
