@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## Postilaatikko 2026.12.27.4
+
 - Selecting mail no longer moves the list. The checkbox appears where the row's buttons were, so the text stays where it is and the rows keep their height.
 - The star can be set in the list. The row you point at shows an outline of the star and the bookmark; the icon you point at grows and fills, and a click marks the mail at once.
 - The buttons for done, read and delete on a row answer the pointer clearly, each in its own colour.
