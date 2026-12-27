@@ -5,6 +5,8 @@
 - An account or an identity needs a real mail address. The settings form already checked accounts; the helper, the command line and identities took anything.
 - On a Mac without the helper, undoing a send lets the system rest the app again. It used to stay awake until it quit, which cost battery.
 - Mail opened while it is still being downloaded in the background shows its attachments. They could be missing until the mail was opened again.
+- On Windows and Linux, Ctrl+R, Ctrl+Shift+R and Ctrl+L reply, reply to all and forward in a mail window of its own too. On a Mac the same keys now also work there while the list has the focus.
+- A screen reader hears when a mail list is loading and when it is empty.
 - A password that is deleted while the app is copying it from the keychain item of an earlier version can no longer come back.
 
 ## Postilaatikko 2026.12.27.5
