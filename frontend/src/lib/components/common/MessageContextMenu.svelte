@@ -14,8 +14,6 @@
     GetAccounts,
     MarkAsRead,
     MarkAsUnread,
-    Star,
-    Unstar,
     MoveToInboxWithUndo,
     TrashWithUndo,
     MarkAsSpamWithUndo,
@@ -37,7 +35,7 @@
   import { _ } from '$lib/i18n'
   import { dialogGuardOpen, dialogGuardClose } from '$lib/stores/dialogGuard'
   import { runMessageMutation } from '$lib/components/list/mutationInFlight'
-  import { rowMarks } from '$lib/stores/rowMarks.svelte'
+  import { stars } from '$lib/stores/stars.svelte'
   import { messageAnimations, type MessageAnimationKind } from '$lib/stores/messageAnimations.svelte'
   import ShortcutHint from '$lib/components/shortcuts/ShortcutHint.svelte'
   import { undoable } from '$lib/components/list/undoToast'
@@ -353,12 +351,10 @@
       const targetIds = await resolveActionMessages()
       await runMessageMutation(targetIds, async () => {
         if (isStarred) {
-          await Unstar(targetIds)
-          rowMarks.show(targetIds, 'unstar')
+          await stars.set(targetIds, false)
           toasts.success($_('toast.starRemoved'))
         } else {
-          await Star(targetIds)
-          rowMarks.show(targetIds, 'star')
+          await stars.set(targetIds, true)
           toasts.success($_('toast.starred'))
         }
         onActionComplete?.()

@@ -1,4 +1,4 @@
-export type MessageAnimationKind = 'archive' | 'trash' | 'move' | 'spam' | 'snooze' | 'destroy'
+export type MessageAnimationKind = 'archive' | 'trash' | 'move' | 'spam' | 'snooze' | 'destroy' | 'unlater' | 'unstar'
 
 // The time a leaving row takes, in milliseconds: read, wiped off, gap closed.
 // Nothing waits for it: the list moves on when the action starts.

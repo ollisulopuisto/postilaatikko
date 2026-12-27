@@ -6,26 +6,39 @@ owner means it for Selkeä once it has proved itself here. The times, easings an
 motions are in [`frontend/src/motion.css`](../frontend/src/motion.css), which
 knows nothing about mail.
 
-## Two questions
+## Three questions
 
-**Which family does the act belong to?** Hue, icon and motion say it together.
+**1. How much changed?** The feedback is as big as the change.
+
+| What happened | Who says it | In mail |
+|---|---|---|
+| The thing leaves | the whole row: a strip | archive, delete, move, spam, snooze |
+| It stays, and was given a mark | the mark itself: it leaps up large, hangs, falls to its own size and lands with a squash. It then stays | Later, star |
+| It stays, and lost its mark | the mark swells a little and is gone | off Later, star removed |
+| It stays, and a small thing changed, as happens all the time | the mark pops in or shrinks away, small | the unread dot |
+| It stays, and nothing about it changed | nothing on it; a notification | copy |
+
+**2. Which family does it belong to?** For things that leave. Hue, icon and motion
+say it together. No
+two families share a hue, and none follows the accent, which the user picks.
 
 | Family | Hue | Motion | In mail |
 |---|---|---|---|
-| Put away | green | to the right | archive |
-| Marked | blue, amber | to the right, and the thing stays | Later, star |
-| Unmarked | grey | to the left, and the thing stays | off Later, star removed |
-| Sorted | blue | to the left | move |
-| Time | violet | a curtain opens | snooze |
-| Rejected | amber | a curtain closes | spam |
-| Thrown away | red | a funnel | delete, delete for good |
+| Done with | green | behind | archive |
+| Sorted | teal | behind | move |
+| Thrown away | red | behind, with a slanted edge | delete, delete for good |
+| Refused | amber | a curtain closes | spam |
+| Time | violet | ahead | snooze |
+| Unmarked | grey | behind | the same acts in a list of marked mail, which the mail then leaves |
 
-**Can it be undone?** That alone decides how severe it looks: the strength of the
-colour and the time it stands.
+A mark has the colour of its own icon: the star is yellow, the bookmark follows
+the accent.
+
+**3. Can it be undone?** That alone decides how severe it looks: the strength of
+the colour and the time it stands.
 
 | Level | When | Strip | To read |
 |---|---|---|---|
-| Mark | the thing stays, only a mark changed | pale, 24 % of the hue | 0.54 s |
 | Act | the thing leaves and can be brought back | 38 % of the hue | 0.54 s |
 | Final | it cannot be undone | all hue, darkened, white words | 0.90 s |
 
@@ -33,24 +46,29 @@ Most acts can be undone, so nothing about them should frighten. Final is kept
 for what really is final, and so it is noticed. It comes after a confirmation,
 never instead of one.
 
-The words say it all once more, so nothing depends on seeing colour or motion.
+The words say it all once more, on the strip or in the notification, so nothing
+depends on seeing colour or motion.
 
-## Five motions
+## Four motions
 
-| Motion | Meaning | In mail |
-|---|---|---|
-| `leave-away`: wiped to the right | put away, or marked | archive, Later, star |
-| `leave-elsewhere`: wiped to the left | goes elsewhere, or a mark is taken off | move, off Later, star removed |
-| `leave-shut`: a curtain closes | shut out | spam |
-| `leave-drain`: the curtain closes with slanted edges, a funnel | thrown away | delete, delete for good |
-| `leave-open`: a curtain opens | comes back by itself | snooze |
+Sideways is time, as text is read: ahead is to the right, behind is to the left.
+
+| Motion | Meaning |
+|---|---|
+| `leave-behind`: draws in to the left | past: done with, gone from here |
+| `leave-thrown`: the same with a slanted edge | past, and thrown away |
+| `leave-ahead`: wiped to the right | future: comes back |
+| `leave-shut`: a curtain closes | refused, neither past nor future |
 
 A new action takes the motion of its meaning. A new motion needs a new meaning.
+Where text is read from right to left, the axis would turn with it; no app of
+ours does that yet.
 
 ## Rules
 
-1. **At once.** The strip is there the moment the user acts, before any answer.
-2. **Words stand still** while they are read, and they never move. Only the strip's
+1. **At once.** The strip or the mark is there the moment the user acts, before
+   any answer. If the answer is no, it is taken back.
+2. **Words stand still** while they are read, and never move. Only the strip's
    edge does.
 3. **Sideways.** A row is some eight times as wide as it is high. An edge going
    up or down crosses all the words at once; sideways the eye can follow it.
@@ -62,7 +80,10 @@ A new action takes the motion of its meaning. A new motion needs a new meaning.
    sign is cut to strips. A few pixels, over before the wipe.
 7. **Nobody waits.** The next item is active when the action starts. A quick
    second key press takes the next item while the first still says its piece.
-8. **Less motion.** With `prefers-reduced-motion` the strip shows for the same
+8. **Large for a moment, then its own size.** A small mark far from the eye is
+   missed. It draws the eye by leaping to nearly three times its size, inside
+   its own row, and falls back.
+9. **Less motion.** With `prefers-reduced-motion` the strip shows for the same
    time and is then gone.
 
 ## Times
@@ -75,12 +96,17 @@ A new action takes the motion of its meaning. A new motion needs a new meaning.
 | `--motion-close` | 200 ms | the gap, from 80 ms before the wipe ends |
 | `--motion-settle` | 280 ms | the icon, within the reading time |
 
-In all 0.94 s for a thing that leaves, 1.30 s if for good, and 0.82 s for one
-that stays. The app takes the row away at `MESSAGE_EXIT_ANIM_DURATION_MS` or
-`FINAL_EXIT_ANIM_DURATION_MS` and the strip at
-`ROW_MARK_MS`; a test keeps them equal to the tokens.
+In all 0.94 s for a thing that leaves, 1.30 s if for good. A mark
+leaps for 0.62 s and goes in 0.26 s; the unread dot takes 0.32 s and 0.20 s
+(`src/lib/markMotion.ts`). The app
+takes the row away at `MESSAGE_EXIT_ANIM_DURATION_MS` or
+`FINAL_EXIT_ANIM_DURATION_MS`; a test keeps them equal to the tokens.
 
 ## Tried and left out
 
 - Rows that slide, fall or shake: the words move while they are read.
 - Wipes up and down: too short a way to follow.
+- A strip over a thing that stays: it looks as if it left. A tag over a third of
+  it: neither reads well nor looks good.
+- An opening curtain for what comes back, and a funnel for what is thrown away:
+  the time axis says both with less to learn.

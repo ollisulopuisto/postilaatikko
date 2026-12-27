@@ -8,7 +8,7 @@ function makeQueue(read=[],reply=[],failure=false){
   const code=ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS}}).outputText
   const store=refs=>({refs,ready:true,load:async()=>{},has:(a,c)=>refs.some(x=>x.accountId===a&&x.conversationId===c),isBusy:()=>false})
   const change=async(a,c,on)=>{calls.push([a,c,on]);if(failure)throw Error('offline');return {changed:true,operationId:'one-op'}}
-  const exports={};new Function('exports','readLaterQueue','replyLaterQueue','$state','ChangeLaterWithUndo',code)(exports,store(read),store(reply),x=>x,change)
+  const exports={};new Function('exports','readLaterQueue','replyLaterQueue','$state','ChangeLaterWithUndo','tellLaterMark',code)(exports,store(read),store(reply),x=>x,change,(_a,_c,_on,act)=>act())
   return{...exports,calls}
 }
 const ref=(a,c)=>({accountId:a,conversationId:c})

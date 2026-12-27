@@ -2,6 +2,7 @@
   import { getFocusedPane } from '$lib/stores/keyboard.svelte'
   import { swipeableRow, type SwipeKind } from './wheelSwipe'
   import Icon from '@iconify/svelte'
+  import { markGone, markIn, markLeap, markOut } from '$lib/markMotion'
   import { formatRelativeDate } from '$lib/utils/date'
   import { decodeHtmlEntities } from '$lib/utils/decodeHtmlEntities'
   import { snippetText } from '$lib/utils/snippetText'
@@ -28,7 +29,7 @@
   import { shownSender } from '$lib/utils/senderName'
   import { isRowOpenTarget } from '../viewer/bubbleLayout'
   import { runMessageMutation } from './mutationInFlight'
-  import { conversationKey, rowMarks, type RowMarkKind } from '$lib/stores/rowMarks.svelte'
+  import { stars } from '$lib/stores/stars.svelte'
   import { messageAnimations, type MessageAnimationKind } from '$lib/stores/messageAnimations.svelte'
 
   interface Props {
@@ -335,22 +336,20 @@
     conversation.messageIds || conversation.messages?.map((m) => m.id) || []
   )
   const activeAnimationKind = $derived(messageAnimations.hasAnimating(ownMessageIds))
-  const markKind = $derived(activeAnimationKind ? undefined : rowMarks.of([...ownMessageIds, conversationKey(conversation.accountId || accountId, backendConversationId)]))
-  const stampKind = $derived(activeAnimationKind ?? markKind)
-  const STAMP_ICON: Record<MessageAnimationKind | RowMarkKind, string> = {
+  const STAMP_ICON: Record<MessageAnimationKind, string> = {
     archive: 'lucide:archive', trash: 'lucide:trash-2', destroy: 'lucide:trash-2', move: 'lucide:folder-input', spam: 'lucide:octagon-alert', snooze: 'lucide:clock',
-    later: 'lucide:bookmark', unlater: 'lucide:bookmark', star: 'lucide:star', unstar: 'lucide:star-off',
+    unlater: 'lucide:bookmark', unstar: 'lucide:star-off',
   }
-  const STAMP_LABEL: Record<Exclude<MessageAnimationKind, 'spam'> | RowMarkKind, string> = {
+  const STAMP_LABEL: Record<Exclude<MessageAnimationKind, 'spam'>, string> = {
     archive: 'toast.archived', trash: 'toast.movedToTrash', destroy: 'toast.permanentlyDeleted', move: 'toast.moved', snooze: 'snooze.done',
-    later: 'readLater.added', unlater: 'readLater.removed', star: 'toast.starred', unstar: 'toast.starRemoved',
+    unlater: 'readLater.removed', unstar: 'toast.starRemoved',
   }
   // The gap closes from the row's own height, whatever the density.
   function foldFrom(stamp: HTMLElement) {
     const row = stamp.closest<HTMLElement>('[data-conversation-row]')
     row?.style.setProperty('--row-height', `${row.offsetHeight}px`)
   }
-  function stampLabel(kind: MessageAnimationKind | RowMarkKind): string {
+  function stampLabel(kind: MessageAnimationKind): string {
     if (kind === 'spam') return folderType === 'spam' ? 'toast.markedAsNotSpam' : 'toast.markedAsSpam'
     return STAMP_LABEL[kind]
   }
@@ -365,7 +364,7 @@
   }
 
   // Determine star/read state from this conversation
-  const ownIsStarred = $derived(conversation.isStarred ?? false)
+  const ownIsStarred = $derived(stars.asked(ownMessageIds) ?? conversation.isStarred ?? false)
   const backendIsRead = $derived((conversation.unreadCount || 0) === 0)
   let readOverride: boolean | null = $state(null)
   const ownIsRead = $derived(readOverride ?? backendIsRead)
@@ -570,15 +569,15 @@
       </div>
     {/if}
 
-    {#if stampKind}
+    {#if activeAnimationKind}
       <!-- What was done, on the row itself, before it folds away (owner
            2026-12-27). The notification says the same to a screen reader. -->
-      <div data-row-stamp={stampKind} use:foldFrom class="row-stamp row-stamp-{stampKind}" class:row-stamp-stays={!!markKind} aria-hidden="true">
+      <div data-row-stamp={activeAnimationKind} use:foldFrom class="row-stamp row-stamp-{activeAnimationKind}" aria-hidden="true">
         <span class="row-stamp-icon flex-shrink-0">
-          <Icon icon={STAMP_ICON[stampKind]} class="h-5 w-5" />
-          {#if stampKind === 'spam'}<Icon icon={STAMP_ICON.spam} class="h-5 w-5" />{/if}
+          <Icon icon={STAMP_ICON[activeAnimationKind]} class="h-5 w-5" />
+          {#if activeAnimationKind === 'spam'}<Icon icon={STAMP_ICON.spam} class="h-5 w-5" />{/if}
         </span>
-        <span class="truncate">{$_(stampLabel(stampKind))}</span>
+        <span class="truncate">{$_(stampLabel(activeAnimationKind))}</span>
       </div>
     {/if}
 
@@ -655,12 +654,17 @@
          4px container padding + 10px button centre = 18px from the row. -->
     <!-- Not while selecting: beside the checkboxes a dot looks like another
          mark of selection, and the bold text still tells unread mail. -->
-    {#if !getAlwaysShowMessageCheckbox() && !selectionActive && hasUnread}
+    {#if !getAlwaysShowMessageCheckbox() && !selectionActive}
+      <!-- A block of its own: it moves when the mail is read, not when selecting starts. -->
+      {#if hasUnread}
       <span
         data-unread-dot
-        class="absolute left-[13px] top-1/2 z-10 w-2.5 h-2.5 -translate-y-1/2 rounded-full bg-primary transition-opacity duration-150 {selected ? 'opacity-0' : ''}"
+        in:markIn
+        out:markOut
+        class="absolute left-[13px] top-[calc(50%-5px)] z-10 w-2.5 h-2.5 rounded-full bg-primary transition-opacity duration-150 {selected ? 'opacity-0' : ''}"
         title={$_('shortcuts.action.markRead')}
       ></span>
+      {/if}
     {/if}
 
     <!-- Sender avatar: colored circle, or the contact's photo when enabled
@@ -736,7 +740,7 @@
             </span>
           {/if}
           {#if ownIsStarred}
-            <span role="img" title={$_('viewer.starred')} aria-label={$_('viewer.starred')}>
+            <span role="img" class="inline-flex" in:markLeap out:markGone title={$_('viewer.starred')} aria-label={$_('viewer.starred')}>
               <Icon icon="lucide:star" class="{densityClasses.icon[density]} icon-filled text-yellow-500" />
             </span>
           {/if}
@@ -922,31 +926,31 @@
 
   /* What was done to the row, in the app's motion language (src/motion.css,
      docs/motion.md): a strip that is there at once and stands still to be
-     read, then a wipe that says where the mail went. Mail that stays is then
-     there again (ROW_MARK_MS). Mail that leaves is wiped off with its strip,
+     read, then a wipe that says where the mail went. Mail that leaves is wiped off with its strip,
      and the gap closes (MESSAGE_EXIT_ANIM_DURATION_MS). */
   :global(.row-anim-archive),
   :global(.row-anim-trash),
   :global(.row-anim-destroy),
   :global(.row-anim-move),
+  :global(.row-anim-unlater),
+  :global(.row-anim-unstar),
   :global(.row-anim-spam),
   :global(.row-anim-snooze) {
-    --leave: leave-away;
+    --leave: leave-behind;
     animation:
       var(--leave) var(--motion-leave) var(--ease-leave) var(--motion-read) both,
       row-fold var(--motion-close) var(--ease-close) calc(var(--motion-read) + var(--motion-leave) - 80ms) forwards;
     pointer-events: none;
   }
 
-  :global(.row-anim-move) { --leave: leave-elsewhere; }
   :global(.row-anim-trash),
-  :global(.row-anim-destroy) { --leave: leave-drain; }
+  :global(.row-anim-destroy) { --leave: leave-thrown; }
   :global(.row-anim-destroy) { --motion-read: var(--motion-read-final); }
   :global(.row-anim-spam) { --leave: leave-shut; }
-  :global(.row-anim-snooze) { --leave: leave-open; }
+  :global(.row-anim-snooze) { --leave: leave-ahead; }
 
   .row-stamp {
-    --stamp: var(--accent);
+    --stamp: var(--family-away);
     position: absolute;
     inset: 0;
     z-index: 30;
@@ -955,29 +959,23 @@
     gap: 0.75rem;
     padding: 0 1.25rem;
     border-left: 4px solid var(--stamp);
-    background: color-mix(in srgb, var(--stamp) var(--strength, var(--strength-act)), var(--background));
+    background: color-mix(in srgb, var(--stamp) var(--strength-act), var(--background));
     color: var(--foreground);
     font-weight: 600;
     pointer-events: none;
   }
 
-  .row-stamp-archive { --stamp: var(--ok); }
+  .row-stamp-unlater,
+  .row-stamp-unstar { --stamp: var(--family-unmark); }
+  .row-stamp-move { --stamp: var(--family-sort); }
   .row-stamp-trash,
-  .row-stamp-destroy { --stamp: var(--danger); }
+  .row-stamp-destroy { --stamp: var(--family-gone); }
   .row-stamp-destroy {
     background: color-mix(in srgb, var(--stamp) var(--strength-final), black);
     color: white;
   }
-  .row-stamp-spam,
-  .row-stamp-star { --stamp: var(--warn); }
-  .row-stamp-snooze { --stamp: var(--control-pan); }
-  .row-stamp-unlater,
-  .row-stamp-unstar {
-    --stamp: var(--muted-foreground);
-    --leave: leave-elsewhere;
-  }
-  .row-stamp-stays { --strength: var(--strength-mark); animation: var(--leave, leave-away) var(--motion-leave) var(--ease-leave) var(--motion-read) forwards; }
-
+  .row-stamp-spam { --stamp: var(--family-reject); }
+  .row-stamp-snooze { --stamp: var(--family-time); }
   .row-stamp-icon {
     display: inline-flex;
     animation: var(--motion-settle) var(--ease-settle) both;
@@ -1001,10 +999,6 @@
     inset: 0;
   }
   .row-stamp-snooze .row-stamp-icon { animation-name: icon-turn; }
-  .row-stamp-later .row-stamp-icon { animation-name: icon-drop; }
-  .row-stamp-unlater .row-stamp-icon { animation-name: icon-lift; animation-duration: 540ms; }
-  .row-stamp-star .row-stamp-icon { animation-name: icon-spin; }
-  .row-stamp-unstar .row-stamp-icon { animation-name: icon-pop; }
 
   @keyframes -global-row-fold {
     from { max-height: var(--row-height, 90px); }
@@ -1027,12 +1021,8 @@
     100% { transform: none; }
   }
 
-  @keyframes icon-pop { from { transform: scale(0.3); } }
-  @keyframes icon-drop { from { transform: translateY(-22px); } }
   @keyframes icon-from-right { from { transform: translateX(26px); } }
   @keyframes icon-turn { from { transform: rotate(-180deg); } }
-  @keyframes icon-spin { from { transform: scale(0.3) rotate(-144deg); } }
-  @keyframes icon-lift { 50% { transform: none; } to { transform: translateY(-10px); opacity: 0; } }
 
   /* Without movement the strip shows for the same time and is then gone. */
   @media (prefers-reduced-motion: reduce) {
@@ -1040,9 +1030,10 @@
     :global(.row-anim-trash),
     :global(.row-anim-destroy),
     :global(.row-anim-move),
+    :global(.row-anim-unlater),
+    :global(.row-anim-unstar),
     :global(.row-anim-spam),
     :global(.row-anim-snooze),
-    .row-stamp-stays,
     .row-stamp .row-stamp-icon,
     .row-stamp .row-stamp-icon :global(svg),
     .row-stamp .row-stamp-icon :global(svg rect) {

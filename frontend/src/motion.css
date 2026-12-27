@@ -14,7 +14,6 @@
 
   /* Strength: how much of the family's hue is in the strip. What cannot be
      undone is all hue, darkened so that white words are read on it. */
-  --strength-mark: 24%; /* the thing stays, only a mark changed */
   --strength-act: 38%; /* the thing leaves, and can be brought back */
   --strength-final: 66%; /* of the hue, the rest black */
 
@@ -23,41 +22,42 @@
   --ease-settle: cubic-bezier(0.34, 1.56, 0.64, 1); /* a little overshoot */
 }
 
-/* Put away, or marked: to the right. */
-@keyframes leave-away {
+/* One hue for each family. An app may name its own; two families never share
+   one, and none follows the accent, which the user picks. */
+:root {
+  --family-away: var(--ok); /* green */
+  --family-sort: color-mix(in srgb, var(--label-5) 45%, var(--label-4)); /* teal */
+  --family-time: var(--control-pan); /* violet */
+  --family-reject: var(--warn); /* amber */
+  --family-unmark: var(--muted-foreground); /* grey */
+  --family-gone: var(--danger); /* red */
+}
+
+/* Sideways is time, as text is read: ahead is to the right, behind is to the
+   left. */
+
+/* Ahead: comes back. */
+@keyframes leave-ahead {
   from { clip-path: inset(0); }
   to { clip-path: inset(0 0 0 100%); }
 }
 
-/* Goes elsewhere, or a mark is taken off: to the left. */
-@keyframes leave-elsewhere {
+/* Behind: done with, or gone from here. The strip draws in
+   towards the left, so its words are the last to go. */
+@keyframes leave-behind {
   from { clip-path: inset(0); }
   to { clip-path: inset(0 100% 0 0); }
 }
 
-/* Shut out: a curtain closes. */
+/* Behind, and thrown away: the edge is slanted, and keeps its slant until its
+   last corner is gone. */
+@keyframes leave-thrown {
+  from { clip-path: polygon(0 0, calc(100% + 56px) 0, 100% 100%, 0 100%); }
+  to { clip-path: polygon(-56px 0, 0 0, -56px 100%, -56px 100%); }
+}
+
+/* Refused, neither ahead nor behind: a curtain closes. */
 @keyframes leave-shut {
   from { clip-path: inset(0); }
   to { clip-path: inset(0 50%); }
-}
-
-/* Thrown away: the curtain closes with slanted edges. They keep their slant,
-   so a funnel is seen until its point has drained. */
-@keyframes leave-drain {
-  from {
-    clip-path: polygon(-48px 0, calc(100% + 48px) 0, 100% 100%, 0 100%);
-    animation-timing-function: cubic-bezier(0.6, 0, 0.6, 0.9);
-  }
-  80% {
-    clip-path: polygon(calc(50% - 48px) 0, calc(50% + 48px) 0, 50% 100%, 50% 100%);
-    animation-timing-function: ease-out;
-  }
-  to { clip-path: polygon(50% 100%, 50% 100%, 50% 100%, 50% 100%); }
-}
-
-/* Comes back by itself: a curtain opens. Down the left edge of the gap, up its
-   right edge. */
-@keyframes leave-open {
-  from { clip-path: polygon(0 0, 50% 0, 50% 100%, 50% 100%, 50% 0, 100% 0, 100% 100%, 0 100%); }
-  to { clip-path: polygon(0 0, 0 0, 0 100%, 100% 100%, 100% 0, 100% 0, 100% 100%, 0 100%); }
 }

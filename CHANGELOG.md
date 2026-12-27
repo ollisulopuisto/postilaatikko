@@ -2,7 +2,11 @@
 
 ## [Unreleased]
 
-- Whatever you do to mail, its row shows at once what was done: a coloured strip with an icon and a word. The words stand still for half a second and are then wiped off: to the right when mail is put away, to the left when it is moved, down a funnel when it is deleted, like a closing curtain for spam, and like an opening one when it is snoozed and will come back. The icons hint at it too. The stronger the colour, the more final: a mark is pale, and mail deleted for good, which used to vanish without any sign on the row, gets a solid strip that stands longer. Mail that stays, as when marked for later or with a star, is then there again. The next mail is active at once, without waiting for the row to leave, so quick key presses in a row each take the next mail. With a fast answer from the server the row used to vanish without a sign.
+- Whatever you do to mail, its row says at once what was done. Mail that leaves the list gets a coloured strip with an icon and words that stand still to be read. The strip then draws in to the left when the mail is done with (archived, moved, deleted) and to the right when it comes back (snoozed); spam shuts like a curtain. With a fast answer from the server the row used to vanish without a sign.
+- A star or a bookmark for later leaps up large on the row, falls to its own size and stays there until you take it off. It is there as soon as you click, without waiting for the server, and is taken back if the server says no. The unread dot pops in and shrinks away.
+- In the Later list, mail whose bookmark you take off says so and leaves the list, instead of vanishing after a while.
+- Mail deleted for good gets a solid red strip that stands longer. It used to leave without any sign on the row.
+- The next mail is active at once, without waiting for the row to leave, so quick key presses in a row each take the next mail.
 
 ## Postilaatikko 2026.12.27.2
 

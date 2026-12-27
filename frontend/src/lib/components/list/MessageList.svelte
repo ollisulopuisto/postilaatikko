@@ -66,7 +66,7 @@
   import { getLayoutMode, hideViewer } from '$lib/stores/layout.svelte'
   import { isDialogGuardActive, onDialogGuardChange } from '$lib/stores/dialogGuard'
   import { captureAutoSelectNext, findAutoSelectNext, openConversationAffected, threadIdsForMessageIds } from './autoSelectNext'
-  import { applyReadDelta } from './readCounts'
+  import { applyReadDelta, applyStars } from './readCounts'
   import { serverSearchResultIdentity } from './serverSearchResults'
   import { LocalSearch, type SearchPage } from './localSearch.svelte'
   import { ServerSearch } from './serverSearch.svelte'
@@ -74,6 +74,8 @@
   import { UNDO_OPERATION_COMPLETED_EVENT, UNDO_OPERATION_CREATED_EVENT, type UndoOperationCreatedDetail } from './undoMutationEvents'
   import { runMessageMutation } from './mutationInFlight'
   import { openCommandPalette } from '$lib/stores/commandPalette.svelte'
+  import { onLaterMark } from '$lib/stores/laterMarks'
+  import { stars, type MarkPhase } from '$lib/stores/stars.svelte'
   import { messageAnimations, MESSAGE_EXIT_ANIM_DURATION_MS, type RemovalPhase } from '$lib/stores/messageAnimations.svelte'
 
   interface Props {
@@ -298,6 +300,30 @@
     else folderRows.settle(ids)
   }
 
+  // In a list of marked mail, taking the mark off takes the mail off the list.
+  function unlist(phase: MarkPhase, messageIds: string[], kind: 'unlater' | 'unstar') {
+    if (!messageIds.length) return
+    if (phase === 'asked') messageAnimations.startRemoval(messageIds, kind)
+    else if (messageAnimations.hasAnimating(messageIds) !== kind) return
+    else if (phase === 'refused') messageAnimations.finishRemoval(messageIds)
+    else messageAnimations.settleRemoval(messageIds)
+  }
+
+  function starAsked(phase: MarkPhase, messageIds: readonly string[], isStarred: boolean) {
+    if (phase === 'done') markStarred(messageIds, isStarred)
+    if (!isStarred && !isSearchMode && filterMode === 'starred') unlist(phase, [...messageIds], 'unstar')
+  }
+
+  function laterAsked(phase: MarkPhase, owner: string, conversationId: string, inQueue: boolean) {
+    if (inQueue || isSearchMode || !viewDependsOnLater(openView())) return
+    unlist(phase, activeList.filter(row => (row.accountId || accountId) === owner && row.threadId === conversationId).flatMap(mailIds), 'unlater')
+  }
+
+  function markStarred(messageIds: readonly string[], isStarred: boolean) {
+    folderRows.markStarred(messageIds, isStarred)
+    for (const search of [local, server]) applyStars(search.rows, messageIds, isStarred)
+  }
+
   // The Snoozed folder keeps them; everywhere else they are hidden until they wake.
   function leaveSnoozed(snoozed: SnoozeTarget[]): string[] {
     if (folderType === 'snoozed') return []
@@ -322,22 +348,24 @@
   function beginRemoval(ids: string[], delay: number) {
     // Rows still on their way out from the action before are no places to go to.
     const selection = captureAutoSelectNext(stayingRows(), selectedThreadId, checkedThreadIds)
-    folderRows.remove(ids, delay, searchView(), activeList, removal => dropRemovedRows(removal, selection))
+    // Mail that only lost its mark is still where it was: the reader keeps it.
+    const kind = messageAnimations.hasAnimating(ids), readerStays = kind === 'unlater' || kind === 'unstar'
+    folderRows.remove(ids, delay, searchView(), activeList, removal => dropRemovedRows(removal, selection, readerStays))
     // At once, so that the next key acts on the next mail while the row leaves.
-    if (delay) for (const removal of folderRows.removalsOf(ids)) if (isRemovalVisible(removal)) moveOn(removal, selection)
+    if (delay) for (const removal of folderRows.removalsOf(ids)) if (isRemovalVisible(removal)) moveOn(removal, selection, readerStays)
   }
 
   const stayingRows = () => activeList.filter(row => !folderRows.isLeaving(row))
   const isRemovalVisible = (removal: Removal) => isSearchMode ? removal.search === searchView() : folderRows.isOpen(removal)
 
   /** The active row and the reader go on from the rows of this removal. */
-  function moveOn(removal: Removal, selection: ReturnType<typeof captureAutoSelectNext>) {
+  function moveOn(removal: Removal, selection: ReturnType<typeof captureAutoSelectNext>, readerStays = false) {
     const gone = (row: message.Conversation) => isSearchMode ? folderRows.takesOutResult(removal, row) : folderRows.takesOut(removal, row)
     const openRow = activeList.find(row => isOpenRow(row))
     const activeGone = activeList.some(row => gone(row) && focusedRowIdentity === focusedRowKey(row, accountId || '', folderId || ''))
     if ([...checkedThreadIds].some(id => removal.threads.has(id))) checkedThreadIds = new Set([...checkedThreadIds].filter(id => !removal.threads.has(id)))
     const staying = stayingRows().filter(row => !gone(row))
-    if (!openRow || !gone(openRow)) {
+    if (readerStays || !openRow || !gone(openRow)) {
       if (activeGone) activateAutoSelectedConversation(selection, staying)
       return
     }
@@ -349,9 +377,9 @@
     if (next) selectAutoSelectedConversation(next, activeIndexOf(next as message.Conversation), isNarrow)
   }
 
-  function dropRemovedRows(removal: Removal, selection: ReturnType<typeof captureAutoSelectNext>) {
+  function dropRemovedRows(removal: Removal, selection: ReturnType<typeof captureAutoSelectNext>, readerStays: boolean) {
     const visible = isRemovalVisible(removal)
-    if (visible) moveOn(removal, selection)
+    if (visible) moveOn(removal, selection, readerStays)
     folderRows.takeOut(removal)
     if (visible && isSearchMode) {
       removeSearchResults(removal.ids)
@@ -470,10 +498,14 @@
   onMount(() => {
     window.addEventListener(ARCHIVE_DISPLAY_EVENT, handleArchiveDisplay as (e: Event) => void)
     const stopSnoozedListener = onSnoozed(leaveSnoozed)
+    const stopStarListener = stars.onChange(starAsked)
+    const stopLaterListener = onLaterMark(laterAsked)
     const stopRemovalListener = messageAnimations.onRemoval((phase, ids) => handleRemoval(phase, ids))
     onDestroy(() => {
       stopRemovalListener()
       stopSnoozedListener()
+      stopStarListener()
+      stopLaterListener()
       window.removeEventListener(ARCHIVE_DISPLAY_EVENT, handleArchiveDisplay as (e: Event) => void)
     })
     void virtualFoldersStore.load()
@@ -541,8 +573,9 @@
     events.on('snooze:refresh', () => scheduleReload())
     events.on('snooze:expired', () => scheduleReload())
 
-    // Listen for message read-state changes. Star changes ride their own
-    // `messages:starredChanged` event and don't affect unread counts here.
+    events.on('messages:starredChanged', (data: { messageIds: string[], isStarred: boolean }) => markStarred(data.messageIds, data.isStarred))
+
+    // Listen for message read-state changes.
     events.on('messages:readChanged', (data: { messageIds: string[], isRead: boolean }) => {
       // Update the rows in place instead of reading the folder again. Search
       // rows are separate cached arrays with their own unread counts. Keep them in

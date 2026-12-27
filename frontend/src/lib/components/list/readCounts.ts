@@ -19,3 +19,13 @@ export function applyReadDelta(
   }
   return changed
 }
+
+/** Sets the star of the rows these messages are in. A row keeps its star while
+ * any of its other messages can still have one: the next load tells. */
+export function applyStars(rows: { messageIds?: string[]; isStarred?: boolean }[], messageIds: readonly string[], isStarred: boolean) {
+  const ids = new Set(messageIds)
+  for (const row of rows) {
+    const own = row.messageIds ?? []
+    if (own.length && (isStarred ? own.some(id => ids.has(id)) : own.every(id => ids.has(id))) && row.isStarred !== isStarred) row.isStarred = isStarred
+  }
+}

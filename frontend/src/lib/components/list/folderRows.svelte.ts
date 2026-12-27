@@ -9,7 +9,7 @@
 // that after a removal.
 import { message } from '../../../../wailsjs/go/models'
 import { appendFrozenRows, dropFrozenRows, freezeOrder, frozenRows, restoreFrozenRows, updateFrozenOrder, type FrozenOrder, type FrozenRules } from './frozenOrder'
-import { applyReadDelta } from './readCounts'
+import { applyReadDelta, applyStars } from './readCounts'
 import { mailRowKey } from './scrollAnchor'
 
 type Row = message.Conversation
@@ -146,6 +146,12 @@ export class FolderRows {
       this.#order = updateFrozenOrder(this.#order, this.#order.latest, this.key, this.#rules)
     }
     return true
+  }
+
+  /** Sets or takes the star of the rows of these messages. */
+  markStarred(messageIds: readonly string[], isStarred: boolean) {
+    applyStars(this.rows, messageIds, isStarred)
+    if (this.#order) applyStars(this.#order.latest, messageIds, isStarred)
   }
 
   // --- answers of the backend ---

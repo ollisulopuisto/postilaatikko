@@ -24,7 +24,8 @@ test('mail acted on says on its own row what was done, however quick the answer'
         if(name==='GetFTSIndexStatus')return {isComplete:true,totalCount:1,indexedCount:1}
         if(name==='IsFTSIndexing')return false
         if(/Count/.test(name))return 1
-        if(name==='ChangeReadLaterWithUndo')return {changed:true,operationId:'later'}
+        if(/^(Un)?[Ss]tar$|^ChangeLaterWithUndo$/.test(name)){await new Promise(done=>setTimeout(done,window.wait));if(window.refuse)throw new Error('no');if(name==='ChangeLaterWithUndo')window.later=args[2]?[{accountId:'a',conversationId:'sample0'}]:[];return {changed:true,operationId:'later'}}
+        if(name==='GetReadLaterQueue')return window.later??[]
         if(name==='ResolveMailActionTarget')return args[0].messages.map(m=>m.messageId)
         if(name==='DeletePermanently'){await new Promise(done=>setTimeout(done,window.wait));for(const id of args[0])window.gone.add(id);for(const fn of window.events['messages:deleted']??[])fn(args[0]);return}
         if(/Trash|Archive/.test(name)){
@@ -71,8 +72,34 @@ test('mail acted on says on its own row what was done, however quick the answer'
     await watch();await page.evaluate(async()=>{window.gone.add('sample-message5');const {announceSnoozed}=await import('/src/lib/stores/snoozeDialog.svelte.ts');window.asleep=announceSnoozed([{accountId:'a',conversationId:'sample5'}])})
     check(await seen(),{5:'snooze: Snoozed'});assert.equal(await rows.count(),1)
     assert.deepEqual(await page.evaluate(()=>window.asleep),['sample-message5'],'an undo knows the mail')
-    await watch();await page.evaluate(async()=>{const {readLaterQueue}=await import('/src/lib/stores/readLater.svelte.ts');await readLaterQueue.setWithUndo('a','sample0',true)})
-    check(await seen(),{0:'later: Added to Later'});assert.equal(await rows.count(),1);assert.equal(await page.locator('[data-row-stamp]').count(),0,'the strip is gone')
+    // A mark on mail that stays is its own feedback: there at once, while the server still thinks.
+    const mark=async(name,act,sign)=>{
+      const there=()=>rows.first().locator(sign).count()
+      assert.equal(await there(),0,name)
+      await page.evaluate(()=>{window.wait=500});await page.evaluate(act,true);await page.waitForTimeout(60)
+      assert.equal(await there(),1,`${name}: at once`);assert.equal(await page.locator('[data-row-stamp]').count(),0,'without covering the mail')
+      await page.waitForTimeout(900);assert.equal(await there(),1,`${name}: stays`)
+      await page.evaluate(act,false);await page.waitForTimeout(350);assert.equal(await there(),0,`${name}: gone before the answer`)
+      await page.waitForTimeout(600);assert.equal(await there(),0,name)
+      await page.evaluate(()=>{window.refuse=true});await page.evaluate(act,true);await page.waitForTimeout(60);assert.equal(await there(),1)
+      await page.waitForTimeout(900);assert.equal(await there(),0,`${name}: taken back when the server says no`)
+      await page.evaluate(()=>{window.refuse=false;window.wait=10})
+    }
+    // In the list of everything, as in the Later list the mail itself would leave.
+    await page.getByRole('button',{name:'All',exact:true}).first().click();await page.waitForTimeout(400)
+    await mark('star',on=>{void import('/src/lib/stores/stars.svelte.ts').then(m=>m.stars.set(['sample-message0'],on)).catch(()=>{})},'[role=img][aria-label="Starred"]')
+    await mark('later',on=>{void import('/src/lib/stores/later.svelte.ts').then(m=>m.laterQueue.setWithUndo('a','sample0',on)).catch(()=>{})},'[data-later-mark]')
+    // The mark leaps up large before it takes its place, and stays there.
+    const sizes=await page.evaluate(async()=>{
+      const {stars}=await import('/src/lib/stores/stars.svelte.ts');void stars.set(['sample-message0'],true);const seen=[],from=performance.now()
+      while(performance.now()-from<900){await new Promise(requestAnimationFrame);const mark=document.querySelector('[role=img][aria-label="Starred"]');if(mark)seen.push(mark.getBoundingClientRect().width)}
+      return {largest:Math.max(...seen),end:seen.at(-1)}
+    })
+    assert.ok(sizes.largest>2.5*sizes.end&&sizes.end>8,JSON.stringify(sizes))
+    // Taken off in the Later list, the mail leaves that list and says why.
+    await page.evaluate(()=>{window.later=[{accountId:'a',conversationId:'sample0'}]});await page.getByRole('button',{name:/^(Later|Needs me)/}).first().click();await page.waitForTimeout(400)
+    await watch();await page.evaluate(async()=>{window.gone.add('sample-message0');const {laterQueue}=await import('/src/lib/stores/later.svelte.ts');await laterQueue.setWithUndo('a','sample0',false)})
+    check(await seen(),{0:'unlater: Removed from Later'});assert.equal(await rows.count(),0)
     // What cannot be undone says so more strongly and for longer, once it is confirmed.
     await page.evaluate(()=>window.gone.clear());await page.getByRole('button',{name:'Projects fixture'}).click();await rows.nth(5).waitFor()
     await page.evaluate(()=>window.list.requestDelete(['sample-message2'],true));const dialog=page.getByRole('alertdialog').or(page.getByRole('dialog'));await dialog.waitFor()
