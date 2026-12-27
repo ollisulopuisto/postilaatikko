@@ -1,0 +1,70 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {createServer} from 'vite'
+import {fileURLToPath} from 'node:url'
+import {mkdirSync,realpathSync} from 'node:fs'
+import {join} from 'node:path'
+const browserModule=process.env.POSTI_PLAYWRIGHT_PATH
+const captures=process.env.POSTI_FEEDBACK_SCREENSHOT_DIR || '/tmp/posti-feedback-captures'
+test('mail acted on says on its own row what was done, however quick the answer',{skip:!browserModule,timeout:60000},async()=>{
+  const root=fileURLToPath(new URL('..',import.meta.url));mkdirSync(captures,{recursive:true})
+  const server=await createServer({root,cacheDir:join(root,'node_modules/.vite-test',String(process.pid),'actionFeedback'),plugins:[{name:'needs-me-mount',resolveId(id){if(id==='/needs-me-mount.js')return id},load(id){if(id==='/needs-me-mount.js')return `export {mount} from 'svelte'`}}],server:{host:'127.0.0.1',port:5342,strictPort:true,fs:{allow:[root,realpathSync(join(root,'node_modules'))]}},logLevel:'error'})
+  await server.listen();const {chromium}=await import(browserModule);const browser=await chromium.launch({executablePath:process.env.POSTI_CHROMIUM_BUNDLED?undefined:'/usr/bin/google-chrome-stable',headless:true,args:['--no-sandbox']})
+  try{
+    const page=await browser.newPage({viewport:{width:640,height:900}});const errors=[];page.on('pageerror',e=>errors.push(e.message))
+    await page.route('**/needs-me-fixture',r=>r.fulfill({contentType:'text/html',body:'<html class="dark" data-theme="dark"><body style="margin:0"><div id="fixture"></div></body></html>'}));await page.goto('http://127.0.0.1:5342/needs-me-fixture')
+    await page.evaluate(async()=>{
+      await import('/src/app.css');await import('/src/sidebar-polish.css');await import('/src/lib/iconify-offline.ts');window.calls=[];window.gone=new Set();window.wait=10
+      window.events={};window.runtime=new Proxy({EventsOnMultiple:(name,fn)=>{(window.events[name]??=[]).push(fn);return()=>{}}},{get:(t,k)=>t[k]||(()=>Promise.resolve())})
+      window.go={app:{App:new Proxy({},{get:(_,name)=>async(...args)=>{
+        window.calls.push({name,args})
+        if(name==='GetConversations')return [0,1,2,3,4,5].filter(i=>!window.gone.has('sample-message'+i)).map(i=>({threadId:'sample'+i,accountId:'a',folderId:args[1],subject:'Synthetic row '+i,snippet:'Mail fixture',messageCount:1,unreadCount:0,participants:[{name:'Example sender',email:'sender@example.test'}],latestDate:'2026-11-20T12:00:00Z',messageIds:['sample-message'+i]}))
+        if(name==='GetFTSIndexStatus')return {isComplete:true,totalCount:1,indexedCount:1}
+        if(name==='IsFTSIndexing')return false
+        if(/Count/.test(name))return 1
+        if(name==='ResolveMailActionTarget')return args[0].messages.map(m=>m.messageId)
+        if(/Trash|Archive/.test(name)){
+          await new Promise(done=>setTimeout(done,window.wait))
+          const ids=args.flat(2).filter(id=>/^sample-message\d$/.test(id));for(const id of ids)window.gone.add(id)
+          for(const fn of window.events['messages:moved']??[])fn({messageIds:ids})
+          return {operationId:'op-'+ids.join('-'),movedToTrash:true,atomic:true}
+        }
+        return []
+      }})}}
+      await(await import('/src/lib/i18n/index.ts')).initI18n('en')
+      const {mount}=await import('/needs-me-mount.js');const C=(await import('/tests/fixtures/NeedsMeWorkspace.svelte')).default
+      mount(C,{target:document.querySelector('#fixture')})
+    })
+    const rows=page.locator('[data-conversation-row]');await rows.first().waitFor();assert.equal(await rows.count(),6)
+    // Counts the time a strip was on the screen, and what it said.
+    const watch=()=>page.evaluate(()=>{const from=performance.now();window.seen={};const look=()=>{
+      for(const el of document.querySelectorAll('[data-row-stamp]')){
+        const row=el.closest('[data-conversation-row]'),box=el.getBoundingClientRect()
+        if(box.height<40||Number(getComputedStyle(row).opacity)<.9)continue
+        const key=row.querySelector('[role=checkbox]').ariaLabel.at(-1),at=performance.now();const s=window.seen[key]??={from:at,said:el.innerText.trim(),kind:el.dataset.rowStamp};s.ms=Math.round(at-s.from)
+      }
+      if(performance.now()-from<900)requestAnimationFrame(look);else window.watched=true};window.watched=false;look()})
+    const seen=async()=>{await page.waitForFunction(()=>window.watched);return page.evaluate(()=>window.seen)}
+    const check=(got,want)=>{
+      assert.deepEqual(Object.fromEntries(Object.entries(got).map(([key,s])=>[key,`${s.kind}: ${s.said}`])),want)
+      for(const [key,s] of Object.entries(got))assert.ok(s.ms>=130,`row ${key} was marked for only ${s.ms} ms`)
+    }
+    await rows.nth(1).hover();await watch();await rows.nth(1).getByRole('button',{name:'Delete',exact:true}).click({force:true,timeout:4000})
+    check(await seen(),{1:'trash: Moved to trash'});assert.equal(await rows.count(),5,'and the row is gone')
+    await rows.nth(1).hover();await watch();await rows.nth(1).getByRole('button',{name:'Done',exact:true}).last().click({force:true,timeout:4000})
+    check(await seen(),{2:'archive: Archived'});assert.equal(await rows.count(),4)
+    // Several at once, as the buttons over a selection do it.
+    await page.mouse.move(630,890);await watch()
+    await page.evaluate(async()=>{
+      const {messageAnimations}=await import('/src/lib/stores/messageAnimations.svelte.ts'),ids=['sample-message3','sample-message4']
+      messageAnimations.startRemoval(ids,'move');await new Promise(done=>setTimeout(done,10));for(const id of ids)window.gone.add(id)
+      for(const fn of window.events['messages:moved']??[])fn({messageIds:ids});messageAnimations.settleRemoval(ids)
+    })
+    await page.waitForTimeout(90);await page.evaluate(()=>document.getAnimations().forEach(a=>a.pause()));await page.screenshot({path:join(captures,'several.png')});await page.evaluate(()=>document.getAnimations().forEach(a=>a.play()))
+    check(await seen(),{3:'move: Moved',4:'move: Moved'});assert.equal(await rows.count(),2)
+    // Not less without movement: the strip is not an animation.
+    await page.emulateMedia({reducedMotion:'reduce'});await rows.nth(0).hover();await watch();await rows.nth(0).getByRole('button',{name:'Delete',exact:true}).click({force:true,timeout:4000})
+    check(await seen(),{0:'trash: Moved to trash'})
+    assert.deepEqual(errors,[])
+  }finally{await browser.close();await server.close()}
+})

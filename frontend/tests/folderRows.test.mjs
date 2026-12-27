@@ -101,10 +101,21 @@ test('rows wait for the exit animation unless the action was quicker', t => {
   const { list, remove, shown } = open([1, 2, 3])
   remove(['m1'], { delay: 200 }); remove(['m2'], { delay: 200 })
   assert.deepEqual(shown(), [1, 2, 3])
-  list.finishAnimation(['m1'])
-  assert.deepEqual(shown(), [2, 3])
+  assert.deepEqual(list.notLeaving(['m1', 'm3']), ['m3'])
   t.mock.timers.tick(200)
+  assert.deepEqual(list.notLeaving(['m1', 'm3']), ['m1', 'm3'])
   assert.deepEqual([shown(), list.total], [[3], 1])
+})
+
+test('an answer during the exit animation is checked when the row is gone', t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const { list, remove, reloads } = open([1, 2])
+  remove(['m1'], { delay: 200 })
+  const before = reloads()
+  list.settle(['m1'])
+  assert.equal(reloads(), before)
+  t.mock.timers.tick(200)
+  assert.equal(reloads(), before + 1)
 })
 
 test('a second action on the same mail, or on part of a conversation, removes nothing more', () => {

@@ -229,16 +229,18 @@ export class FolderRows {
     const removal: OpenRemoval = {
       ids, view: this.#viewId(), rows: this.#withPlaces(keys), keys, threads: new Set([...rows, ...found].map(row => row.threadId)),
       search: found.length ? search : '', started: Date.now(), settled: false, reconciled: false, operation: '', timer: null,
-      drop: () => { removal.timer = null; gone(removal) },
+      drop: () => { removal.timer = null; gone(removal); if (removal.settled) this.#reload() },
     }
     this.#removals = [...this.#removals, removal]
     if (delay) removal.timer = setTimeout(removal.drop, delay)
     else removal.drop()
   }
 
-  /** The action was quicker than the exit animation: what follows needs the rows gone. */
-  finishAnimation(messageIds: readonly string[]) {
-    for (const removal of this.#removalsOf(messageIds)) if (removal.timer) { clearTimeout(removal.timer); removal.drop() }
+  /** The messages whose rows are not on their way out. The others leave when
+   * their exit animation ends, however quick the answer: it says what was done. */
+  notLeaving(messageIds: readonly string[]): string[] {
+    const leaving = this.#removalsOf(messageIds).filter(removal => removal.timer)
+    return messageIds.filter(id => !leaving.some(removal => removal.ids.has(id)))
   }
 
   /** Takes the rows of a removal off the folder's list. */
@@ -273,7 +275,8 @@ export class FolderRows {
     for (const removal of this.#removalsOf(messageIds)) {
       if (removal.settled) continue
       removal.settled = true
-      this.#reload()
+      // A load now could not count for a row that is still on its way out.
+      if (!removal.timer) this.#reload()
       if (this.#view().isVirtual) setTimeout(() => { if (this.#removals.includes(removal)) this.#reload() }, Math.max(0, removal.started + REMOVAL_EXPIRY_MS - Date.now()))
     }
   }

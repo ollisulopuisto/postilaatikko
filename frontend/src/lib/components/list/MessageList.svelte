@@ -543,12 +543,10 @@
     // deleting its local message makes that row invalid immediately; waiting
     // for another IMAP SEARCH leaves a stale, clickable result behind.
     events.on('messages:moved', (data: { messageIds: string[] }) => {
-      folderRows.finishAnimation(data.messageIds)
-      removeSearchResults(data.messageIds)
+      removeSearchResults(folderRows.notLeaving(data.messageIds))
     })
     events.on('messages:deleted', (messageIds: string[]) => {
-      folderRows.finishAnimation(messageIds)
-      removeSearchResults(messageIds)
+      removeSearchResults(folderRows.notLeaving(messageIds))
     })
 
     window.addEventListener(UNDO_OPERATION_CREATED_EVENT, handleUndoOperationCreated as (e: Event) => void)
@@ -2195,7 +2193,6 @@
   }
 
   function handleUndoOperationCreated(event: CustomEvent<UndoOperationCreatedDetail>) {
-    folderRows.finishAnimation(event.detail.messageIds)
     for (const removal of folderRows.removalsOf(event.detail.messageIds)) removal.operation = event.detail.operationId
     for (const search of [local, server]) search.undoableAs(event.detail.operationId, event.detail.messageIds)
   }

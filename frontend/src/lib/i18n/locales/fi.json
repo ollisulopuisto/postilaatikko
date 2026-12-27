@@ -720,6 +720,7 @@
     "undoFailed": "Kumoaminen epäonnistui.",
     "failedToPrepare": "Kohteen {mode} valmistelu epäonnistui. Avataan tyhjä viestinkirjoitusikkuna.",
     "noAccountConfigured": "Sähköpostitiliä ei ole määritetty. Lisää ensin tili.",
+    "moved": "Siirretty",
     "movedTo": "Siirretty kansioon {folder}",
     "copyingTo": "Kopioidaan kansioon {folder}...",
     "attachmentSaved": "Tallennettu ”{filename}”",

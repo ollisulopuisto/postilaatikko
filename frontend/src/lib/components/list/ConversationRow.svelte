@@ -28,7 +28,7 @@
   import { shownSender } from '$lib/utils/senderName'
   import { isRowOpenTarget } from '../viewer/bubbleLayout'
   import { runMessageMutation } from './mutationInFlight'
-  import { messageAnimations } from '$lib/stores/messageAnimations.svelte'
+  import { messageAnimations, type MessageAnimationKind } from '$lib/stores/messageAnimations.svelte'
 
   interface Props {
     conversation: message.Conversation
@@ -334,6 +334,13 @@
     conversation.messageIds || conversation.messages?.map((m) => m.id) || []
   )
   const activeAnimationKind = $derived(messageAnimations.hasAnimating(ownMessageIds))
+  const STAMP_ICON: Record<MessageAnimationKind, string> = { archive: 'lucide:check', trash: 'lucide:trash-2', move: 'lucide:folder-input', spam: 'lucide:octagon-alert' }
+  function stampLabel(kind: MessageAnimationKind): string {
+    if (kind === 'archive') return 'toast.archived'
+    if (kind === 'trash') return folderType === 'trash' ? 'toast.permanentlyDeleted' : 'toast.movedToTrash'
+    if (kind === 'spam') return folderType === 'spam' ? 'toast.markedAsNotSpam' : 'toast.markedAsSpam'
+    return 'toast.moved'
+  }
 
   async function resolveOwnMessageTarget(): Promise<string[]> {
     const owningAccountId = conversation.accountId || accountId
@@ -547,6 +554,15 @@
         <div class="swipe-select-indicator flex items-center justify-center rounded-full bg-destructive text-destructive-foreground w-6 h-6 shadow-md">
           <Icon icon="lucide:trash-2" class="w-4 h-4" />
         </div>
+      </div>
+    {/if}
+
+    {#if activeAnimationKind}
+      <!-- What was done, on the row itself, before it folds away (owner
+           2026-12-27). The notification says the same to a screen reader. -->
+      <div data-row-stamp={activeAnimationKind} class="row-stamp row-stamp-{activeAnimationKind}" aria-hidden="true">
+        <Icon icon={STAMP_ICON[activeAnimationKind]} class="h-5 w-5 flex-shrink-0" />
+        <span class="truncate">{$_(stampLabel(activeAnimationKind))}</span>
       </div>
     {/if}
 
@@ -888,41 +904,43 @@
     }
   }
 
-  /* Operation exit animations and immediate feedback */
-  :global(.row-anim-archive) {
-    animation: row-exit-archive 220ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
-    pointer-events: none;
-  }
-
-  :global(.row-anim-trash) {
-    animation: row-exit-trash 220ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
-    pointer-events: none;
-  }
-
-  :global(.row-anim-move) {
-    animation: row-exit-move 220ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
-    pointer-events: none;
-  }
-
+  /* What was done to the row: a coloured strip over it at once, held long
+     enough to see, and then the row folds away. The times add up to
+     MESSAGE_EXIT_ANIM_DURATION_MS. */
+  :global(.row-anim-archive),
+  :global(.row-anim-trash),
+  :global(.row-anim-move),
   :global(.row-anim-spam) {
-    animation: row-exit-spam 220ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+    animation: row-exit 320ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
     pointer-events: none;
   }
 
-  @keyframes -global-row-exit-archive {
-    0% {
+  .row-stamp {
+    --stamp: var(--accent);
+    position: absolute;
+    inset: 0;
+    z-index: 30;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0 1.25rem;
+    border-left: 4px solid var(--stamp);
+    background: color-mix(in srgb, var(--stamp) 38%, var(--background));
+    color: var(--foreground);
+    font-weight: 600;
+  }
+
+  .row-stamp-archive { --stamp: var(--ok); }
+  .row-stamp-trash { --stamp: var(--danger); }
+  .row-stamp-spam { --stamp: var(--warn); }
+
+  @keyframes -global-row-exit {
+    0%, 65% {
       opacity: 1;
-      transform: translateX(0) scale(1);
-      max-height: 120px;
-    }
-    40% {
-      opacity: 0.5;
-      transform: translateX(18px) scale(0.98);
-      background-color: color-mix(in srgb, var(--muted) 70%, transparent);
+      max-height: 90px;
     }
     100% {
       opacity: 0;
-      transform: translateX(45px) scale(0.92);
       max-height: 0;
       padding-top: 0;
       padding-bottom: 0;
@@ -930,76 +948,13 @@
     }
   }
 
-  @keyframes -global-row-exit-trash {
-    0% {
-      opacity: 1;
-      transform: translateX(0) scale(1);
-      max-height: 120px;
-    }
-    30% {
-      opacity: 0.6;
-      transform: translateX(-15px) scale(0.98);
-      background-color: color-mix(in srgb, var(--destructive) 15%, transparent);
-    }
-    100% {
-      opacity: 0;
-      transform: translateX(-45px) scale(0.92);
-      max-height: 0;
-      padding-top: 0;
-      padding-bottom: 0;
-      border-bottom-width: 0;
-    }
-  }
-
-  @keyframes -global-row-exit-move {
-    0% {
-      opacity: 1;
-      transform: scale(1) translateX(0);
-      max-height: 120px;
-    }
-    40% {
-      opacity: 0.5;
-      transform: scale(0.96) translateX(-12px);
-      background-color: color-mix(in srgb, var(--muted) 50%, transparent);
-    }
-    100% {
-      opacity: 0;
-      transform: scale(0.88) translateX(-24px);
-      max-height: 0;
-      padding-top: 0;
-      padding-bottom: 0;
-      border-bottom-width: 0;
-    }
-  }
-
-  @keyframes -global-row-exit-spam {
-    0% {
-      opacity: 1;
-      transform: translateY(0) scale(1);
-      max-height: 120px;
-    }
-    40% {
-      opacity: 0.5;
-      transform: translateY(10px) scale(0.98);
-      background-color: color-mix(in srgb, var(--muted) 60%, transparent);
-    }
-    100% {
-      opacity: 0;
-      transform: translateY(24px) scale(0.92);
-      max-height: 0;
-      padding-top: 0;
-      padding-bottom: 0;
-      border-bottom-width: 0;
-    }
-  }
-
+  /* Without movement the strip stays until the row is gone. */
   @media (prefers-reduced-motion: reduce) {
     :global(.row-anim-archive),
     :global(.row-anim-trash),
     :global(.row-anim-move),
     :global(.row-anim-spam) {
       animation: none !important;
-      opacity: 0.3 !important;
     }
   }
 </style>

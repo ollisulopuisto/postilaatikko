@@ -1,7 +1,7 @@
 export type MessageAnimationKind = 'archive' | 'trash' | 'move' | 'spam'
 
 // Animation duration in milliseconds before DOM removal
-export const MESSAGE_EXIT_ANIM_DURATION_MS = 220
+export const MESSAGE_EXIT_ANIM_DURATION_MS = 320
 
 /** `settled` ends every removal; `failed` follows it when the action did not go through. */
 export type RemovalPhase = 'start' | 'settled' | 'failed'

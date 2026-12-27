@@ -720,6 +720,7 @@
     "undoFailed": "Undo failed.",
     "failedToPrepare": "Failed to prepare {mode}. Opening blank composer.",
     "noAccountConfigured": "No email account configured. Please add an account first.",
+    "moved": "Moved",
     "movedTo": "Moved to {folder}",
     "copyingTo": "Copying to {folder}...",
     "attachmentSaved": "Saved \"{filename}\"",

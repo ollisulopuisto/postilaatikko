@@ -19,7 +19,7 @@ async function loadAnimationsStore() {
 
 test('messageAnimations store tracks single message removal and finishes properly', async () => {
   const { messageAnimations, MESSAGE_EXIT_ANIM_DURATION_MS } = await loadAnimationsStore()
-  assert.equal(MESSAGE_EXIT_ANIM_DURATION_MS, 220)
+  assert.equal(MESSAGE_EXIT_ANIM_DURATION_MS, 320)
   messageAnimations.clear()
 
   assert.equal(messageAnimations.isAnimating('msg-1'), undefined)
@@ -83,7 +83,7 @@ test('reader-only operation settles without a mounted list and leaves other oper
   messageAnimations.startRemoval(['reader'], 'move')
   messageAnimations.startRemoval(['other'], 'archive')
   messageAnimations.settleRemoval(['reader'])
-  await new Promise(resolve => setTimeout(resolve, 250))
+  await new Promise(resolve => setTimeout(resolve, 370))
   assert.equal(messageAnimations.isAnimating('reader'), undefined)
   assert.equal(messageAnimations.isAnimating('other'), 'archive')
 })
@@ -93,7 +93,7 @@ test('slow replacement data holds removed rows hidden until reload finishes', as
   messageAnimations.startRemoval(['old-row'], 'trash')
   const release = messageAnimations.holdActive()
   messageAnimations.settleRemoval(['old-row'])
-  await new Promise(resolve => setTimeout(resolve, 280))
+  await new Promise(resolve => setTimeout(resolve, 370))
   assert.equal(messageAnimations.isAnimating('old-row'), 'trash')
   release()
   assert.equal(messageAnimations.isAnimating('old-row'), undefined)
@@ -104,7 +104,7 @@ test('settlement from an older operation cannot clear a newer animation for the 
   messageAnimations.startRemoval(['shared'], 'move')
   messageAnimations.settleRemoval(['shared'])
   messageAnimations.startRemoval(['shared'], 'spam')
-  await new Promise(resolve => setTimeout(resolve, 250))
+  await new Promise(resolve => setTimeout(resolve, 370))
   assert.equal(messageAnimations.isAnimating('shared'), 'spam')
 })
 
@@ -174,7 +174,7 @@ test('archive-and-read animates and mutates only resolved matched targets', asyn
     ['mutate', ['matched']],
     ['archiveRead', ['matched']],
   ])
-  await new Promise(resolve => setTimeout(resolve, 250))
+  await new Promise(resolve => setTimeout(resolve, 370))
   assert.equal(messageAnimations.isAnyAnimating(), false)
   assert.equal(messageAnimations.isAnimating('unmatched'), undefined)
 })
