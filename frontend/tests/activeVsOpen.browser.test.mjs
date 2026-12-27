@@ -95,7 +95,7 @@ test('hover and arrows move the active row without opening; E archives the activ
 
     // E acts on the active row; the open message stays open.
     await page.keyboard.press('e')
-    await page.waitForTimeout(900)
+    await page.waitForTimeout(1200)
     assert.deepEqual(await page.evaluate(() => window.__archived), ['msg-three'])
     // Owner 2026-12-17: the active row returns to the open message; only when
     // that is gone does the next row down become active.
@@ -131,7 +131,7 @@ test('hover and arrows move the active row without opening; E archives the activ
     await page.waitForTimeout(150)
     assert.equal(await state(), 'one two four*', 'reader closed; four active')
     await page.keyboard.press('e')
-    await page.waitForTimeout(900)
+    await page.waitForTimeout(1200)
     assert.deepEqual(await page.evaluate(() => window.__archived), ['msg-three', 'msg-four'])
     assert.equal(await state(), 'one two*', 'the active row returns to the last open message')
 

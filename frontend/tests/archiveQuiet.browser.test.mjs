@@ -34,7 +34,7 @@ test('an archived row leaves at once, nothing else moves and no new mail is clai
         window.__make = make; window.__fail = false; window.__pills = []
         const synced = () => window.__emit('folder:synced', { accountId: 'demo', folderId: 'inbox' })
         const archive = async ids => {
-          await wait(900) // the owner's helper: 0.6 s typically, up to 2 s
+          await wait(1500) // the owner's helper: 0.6 s typically, up to 2 s
           if (window.__fail) throw new Error('helper is away')
           const operationId = `op-${ids[0]}`; window.__undo = window.__rows
           window.__rows = window.__rows.filter(row => !ids.includes(row.messageIds[0]))
@@ -82,7 +82,7 @@ test('an archived row leaves at once, nothing else moves and no new mail is clai
 
       await page.keyboard.press('e')
       // Well before the helper's answer.
-      await page.waitForTimeout(700)
+      await page.waitForTimeout(1050)
       assert.deepEqual(await order(), before.filter(id => id !== '3'), 'only the archived row left')
       await pane.getByText('Teksti t4.').waitFor({ timeout: 150 })
       // The next one can be archived without waiting for the first.
@@ -115,8 +115,9 @@ test('an archived row leaves at once, nothing else moves and no new mail is clai
       const intact = await order()
       await row(8).hover()
       await page.keyboard.press('e')
-      await page.waitForTimeout(700)
-      assert.ok(!(await order()).includes('8'))
+      // It leaves before the answer comes.
+      await row(8).waitFor({ state: 'detached', timeout: 1350 })
+      await page.waitForTimeout(300)
       await page.waitForTimeout(1200)
       // Going back to the open mail at the end of the list can load older mail.
       assert.deepEqual((await order()).filter(id => intact.includes(id)), intact)
@@ -141,7 +142,7 @@ async function searchResults(page, { rows, row, order, pane }) {
   await page.waitForTimeout(600)
   await page.evaluate(() => { window.__asked = 0; window.__pills = []; for (const node of document.querySelectorAll('[data-mail-row-key]')) node.__same = true })
   await page.keyboard.press('e')
-  await page.waitForTimeout(700)
+  await page.waitForTimeout(1050)
   const left = found.filter(id => id !== '12')
   assert.deepEqual(await order(), left, 'the result left at once')
   assert.equal(await rows.evaluateAll(nodes => nodes.filter(node => node.__same).length), left.length, 'the others are not drawn anew')
@@ -151,15 +152,16 @@ async function searchResults(page, { rows, row, order, pane }) {
   assert.equal(await page.evaluate(() => window.__asked), 0, 'nothing was searched again')
   await page.evaluate(() => { window.__fail = true })
   await page.keyboard.press('e')
-  await page.waitForTimeout(700)
-  assert.ok(!(await order()).includes('13'))
+  // It leaves before the answer comes.
+  await row(13).waitFor({ state: 'detached', timeout: 1350 })
+  await page.waitForTimeout(300)
   await page.waitForTimeout(1200)
   assert.deepEqual(await order(), left, 'a failure puts the result back in its place')
   await page.evaluate(() => { window.__fail = false })
   // Undo does too.
   await row(15).hover()
   await page.keyboard.press('e')
-  await page.waitForTimeout(1300)
+  await page.waitForTimeout(1900) // past the answer, so that Undo is this mail's
   assert.ok(!(await order()).includes('15'))
   await undo(page).click()
   await page.waitForTimeout(600)
@@ -167,7 +169,7 @@ async function searchResults(page, { rows, row, order, pane }) {
   // The menu of a row works the same way.
   await row(20).click({ button: 'right' })
   await page.getByRole('menuitem', { name: /^Arkistoi(?! ja)/ }).first().click()
-  await page.waitForTimeout(700)
+  await page.waitForTimeout(1050)
   assert.deepEqual(await order(), left.filter(id => id !== '20'), 'archived from the menu, it left at once')
   await page.waitForTimeout(1200)
   // Back to the folder: it lost the row too, and says nothing about it.

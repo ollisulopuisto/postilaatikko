@@ -1,0 +1,56 @@
+/* The motion language: what happened to a thing, told on the thing itself.
+   Nothing here knows about mail, so any app can take this file as it is.
+   The rules are in docs/motion.md.
+
+   Colour says how grave it is, the icon says what was done, and the motion
+   says where the thing went. */
+:root {
+  /* Times. The first three run one after another. */
+  --motion-read: 540ms; /* the words stand still */
+  --motion-leave: 280ms; /* the strip is wiped off */
+  --motion-close: 200ms; /* the gap closes, from 80ms before the wipe ends */
+  --motion-settle: 280ms; /* the icon finds its place, while the words are read */
+
+  --ease-leave: cubic-bezier(0.65, 0, 0.35, 1); /* slow-fast-slow */
+  --ease-close: cubic-bezier(0.45, 0, 0.2, 1);
+  --ease-settle: cubic-bezier(0.34, 1.56, 0.64, 1); /* a little overshoot */
+}
+
+/* Put away, or marked: to the right. */
+@keyframes leave-away {
+  from { clip-path: inset(0); }
+  to { clip-path: inset(0 0 0 100%); }
+}
+
+/* Goes elsewhere, or a mark is taken off: to the left. */
+@keyframes leave-elsewhere {
+  from { clip-path: inset(0); }
+  to { clip-path: inset(0 100% 0 0); }
+}
+
+/* Shut out: a curtain closes. */
+@keyframes leave-shut {
+  from { clip-path: inset(0); }
+  to { clip-path: inset(0 50%); }
+}
+
+/* Thrown away: the curtain closes with slanted edges. They keep their slant,
+   so a funnel is seen until its point has drained. */
+@keyframes leave-drain {
+  from {
+    clip-path: polygon(-48px 0, calc(100% + 48px) 0, 100% 100%, 0 100%);
+    animation-timing-function: cubic-bezier(0.6, 0, 0.6, 0.9);
+  }
+  80% {
+    clip-path: polygon(calc(50% - 48px) 0, calc(50% + 48px) 0, 50% 100%, 50% 100%);
+    animation-timing-function: ease-out;
+  }
+  to { clip-path: polygon(50% 100%, 50% 100%, 50% 100%, 50% 100%); }
+}
+
+/* Comes back by itself: a curtain opens. Down the left edge of the gap, up its
+   right edge. */
+@keyframes leave-open {
+  from { clip-path: polygon(0 0, 50% 0, 50% 100%, 50% 100%, 50% 0, 100% 0, 100% 100%, 0 100%); }
+  to { clip-path: polygon(0 0, 0 0, 0 100%, 100% 100%, 100% 0, 100% 0, 100% 100%, 0 100%); }
+}

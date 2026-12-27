@@ -128,7 +128,7 @@ test('reading-pane toolbar: nine soft buttons on one row and the rest in the men
     const left = await rows.count()
     await row('three').hover(); await page.mouse.move(200, 500); await row('three').hover()
     await row('three').locator('[data-quick-actions] button').first().click()
-    await page.waitForTimeout(600)
+    await page.waitForTimeout(1200)
     assert.equal(await rows.count(), left - 1)
     assert.deepEqual(await page.evaluate(() => window.__archived), ['msg-three'])
     assert.equal(errors.length, 0, errors.join('\n'))

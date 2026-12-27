@@ -1,8 +1,8 @@
 export type MessageAnimationKind = 'archive' | 'trash' | 'move' | 'spam' | 'snooze'
 
-// The time a leaving row takes, in milliseconds: read, leave, close the gap.
+// The time a leaving row takes, in milliseconds: read, wiped off, gap closed.
 // Nothing waits for it: the list moves on when the action starts.
-export const MESSAGE_EXIT_ANIM_DURATION_MS = 560
+export const MESSAGE_EXIT_ANIM_DURATION_MS = 940
 
 /** `settled` ends every removal; `failed` follows it when the action did not go through. */
 export type RemovalPhase = 'start' | 'settled' | 'failed'

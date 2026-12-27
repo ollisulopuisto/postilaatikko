@@ -338,7 +338,7 @@
   const markKind = $derived(activeAnimationKind ? undefined : rowMarks.of([...ownMessageIds, conversationKey(conversation.accountId || accountId, backendConversationId)]))
   const stampKind = $derived(activeAnimationKind ?? markKind)
   const STAMP_ICON: Record<MessageAnimationKind | RowMarkKind, string> = {
-    archive: 'lucide:check', trash: 'lucide:trash-2', move: 'lucide:folder-input', spam: 'lucide:octagon-alert', snooze: 'lucide:clock',
+    archive: 'lucide:archive', trash: 'lucide:trash-2', move: 'lucide:folder-input', spam: 'lucide:octagon-alert', snooze: 'lucide:clock',
     later: 'lucide:bookmark', unlater: 'lucide:bookmark', star: 'lucide:star', unstar: 'lucide:star-off',
   }
   const STAMP_LABEL: Record<Exclude<MessageAnimationKind, 'trash' | 'spam'> | RowMarkKind, string> = {
@@ -575,7 +575,10 @@
       <!-- What was done, on the row itself, before it folds away (owner
            2026-12-27). The notification says the same to a screen reader. -->
       <div data-row-stamp={stampKind} use:foldFrom class="row-stamp row-stamp-{stampKind}" class:row-stamp-stays={!!markKind} aria-hidden="true">
-        <span class="row-stamp-icon flex-shrink-0"><Icon icon={STAMP_ICON[stampKind]} class="h-5 w-5" /></span>
+        <span class="row-stamp-icon flex-shrink-0">
+          <Icon icon={STAMP_ICON[stampKind]} class="h-5 w-5" />
+          {#if stampKind === 'spam'}<Icon icon={STAMP_ICON.spam} class="h-5 w-5" />{/if}
+        </span>
         <span class="truncate">{$_(stampLabel(stampKind))}</span>
       </div>
     {/if}
@@ -918,33 +921,27 @@
     }
   }
 
-  /* What was done to the row, in three phases with an easing each:
-     1. The strip is there at once and its icon settles with a little overshoot.
-     2. It holds still, long enough to read.
-     3. The row picks up speed and goes the way the action means: archived to
-        the right, moved to the left where the folders are, both after a small
-        pull back; deleted falls; spam is shaken off; snoozed dozes off. The
-        gap starts to close before the row is quite gone, slow-fast-slow.
-     In all MESSAGE_EXIT_ANIM_DURATION_MS. Mail that stays gets the strip
-     wiped off (ROW_MARK_MS). */
+  /* What was done to the row, in the app's motion language (src/motion.css,
+     docs/motion.md): a strip that is there at once and stands still to be
+     read, then a wipe that says where the mail went. Mail that stays is then
+     there again (ROW_MARK_MS). Mail that leaves is wiped off with its strip,
+     and the gap closes (MESSAGE_EXIT_ANIM_DURATION_MS). */
   :global(.row-anim-archive),
   :global(.row-anim-trash),
   :global(.row-anim-move),
   :global(.row-anim-spam),
   :global(.row-anim-snooze) {
-    --leave: row-leave-right;
-    --leave-ease: cubic-bezier(0.6, -0.18, 0.9, 0.5);
+    --leave: leave-away;
     animation:
-      var(--leave) 210ms var(--leave-ease) 280ms forwards,
-      row-fold 200ms cubic-bezier(0.45, 0, 0.2, 1) 360ms forwards;
-    z-index: 5;
+      var(--leave) var(--motion-leave) var(--ease-leave) var(--motion-read) both,
+      row-fold var(--motion-close) var(--ease-close) calc(var(--motion-read) + var(--motion-leave) - 80ms) forwards;
     pointer-events: none;
   }
 
-  :global(.row-anim-move) { --leave: row-leave-left; }
-  :global(.row-anim-trash) { --leave: row-leave-down; --leave-ease: cubic-bezier(0.55, 0, 1, 0.5); }
-  :global(.row-anim-spam) { --leave: row-leave-shrink; --leave-ease: cubic-bezier(0.55, 0, 1, 0.5); }
-  :global(.row-anim-snooze) { --leave: row-leave-dim; --leave-ease: ease-in-out; }
+  :global(.row-anim-move) { --leave: leave-elsewhere; }
+  :global(.row-anim-trash) { --leave: leave-drain; }
+  :global(.row-anim-spam) { --leave: leave-shut; }
+  :global(.row-anim-snooze) { --leave: leave-open; }
 
   .row-stamp {
     --stamp: var(--accent);
@@ -968,30 +965,38 @@
   .row-stamp-star { --stamp: var(--warn); }
   .row-stamp-snooze { --stamp: var(--control-pan); }
   .row-stamp-unlater,
-  .row-stamp-unstar { --stamp: var(--muted-foreground); }
-  .row-stamp-stays { animation: stamp-wipe 280ms cubic-bezier(0.65, 0, 0.35, 1) 540ms forwards; }
-  /* A shake that dies out, as a thing with weight would. */
-  .row-stamp-spam { animation: stamp-shake 300ms linear; }
+  .row-stamp-unstar {
+    --stamp: var(--muted-foreground);
+    --leave: leave-elsewhere;
+  }
+  .row-stamp-stays { animation: var(--leave, leave-away) var(--motion-leave) var(--ease-leave) var(--motion-read) forwards; }
 
   .row-stamp-icon {
     display: inline-flex;
-    animation: 280ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+    animation: var(--motion-settle) var(--ease-settle) both;
   }
-  .row-stamp-archive .row-stamp-icon { animation-name: icon-pop; }
-  .row-stamp-trash .row-stamp-icon { animation-name: icon-drop; }
+  .row-stamp-archive .row-stamp-icon { animation: none; }
+  .row-stamp-archive .row-stamp-icon :global(svg rect) { animation: icon-lid 380ms cubic-bezier(0.34, 1.4, 0.64, 1) both; }
+  .row-stamp-trash .row-stamp-icon { animation: icon-crumple 420ms ease-out both; }
   .row-stamp-move .row-stamp-icon { animation-name: icon-from-right; }
-  .row-stamp-spam .row-stamp-icon { animation-name: icon-pop; }
+  .row-stamp-spam .row-stamp-icon { position: relative; animation: none; }
+  .row-stamp-spam .row-stamp-icon :global(svg) {
+    --cut: repeating-linear-gradient(90deg, #000 0 2.5px, transparent 2.5px 5px);
+    -webkit-mask-image: var(--cut);
+    mask-image: var(--cut);
+    animation: icon-shred 260ms cubic-bezier(0.45, 0, 0.2, 1) 160ms both;
+  }
+  .row-stamp-spam .row-stamp-icon :global(svg + svg) {
+    --cut: repeating-linear-gradient(90deg, transparent 0 2.5px, #000 2.5px 5px);
+    --slip: 3px;
+    position: absolute;
+    inset: 0;
+  }
   .row-stamp-snooze .row-stamp-icon { animation-name: icon-turn; }
   .row-stamp-later .row-stamp-icon { animation-name: icon-drop; }
   .row-stamp-unlater .row-stamp-icon { animation-name: icon-lift; animation-duration: 540ms; }
   .row-stamp-star .row-stamp-icon { animation-name: icon-spin; }
   .row-stamp-unstar .row-stamp-icon { animation-name: icon-pop; }
-
-  @keyframes -global-row-leave-right { to { opacity: 0; transform: translateX(45%); } }
-  @keyframes -global-row-leave-left { to { opacity: 0; transform: translateX(-45%); } }
-  @keyframes -global-row-leave-down { to { opacity: 0; transform: translateY(48px) rotate(1.5deg); } }
-  @keyframes -global-row-leave-shrink { to { opacity: 0; transform: scale(0.88); } }
-  @keyframes -global-row-leave-dim { to { opacity: 0; } }
 
   @keyframes -global-row-fold {
     from { max-height: var(--row-height, 90px); }
@@ -1004,17 +1009,14 @@
     }
   }
 
-  @keyframes stamp-shake {
-    0%, 100% { transform: none; }
-    15% { transform: translateX(-8px); }
-    35% { transform: translateX(6px); }
-    55% { transform: translateX(-4px); }
-    75% { transform: translateX(2px); }
-  }
-
-  @keyframes stamp-wipe {
-    from { clip-path: inset(0); }
-    to { clip-path: inset(0 0 0 100%); }
+  @keyframes icon-lid { from { transform: translateY(-6px); } }
+  @keyframes icon-shred { to { transform: translateY(var(--slip, -3px)); } }
+  @keyframes icon-crumple {
+    0% { transform: scale(1.2); }
+    30% { transform: scale(0.84, 1.04) rotate(-7deg); }
+    55% { transform: scale(1.06, 0.84) rotate(5deg); }
+    78% { transform: scale(0.95, 1.02) rotate(-2deg); }
+    100% { transform: none; }
   }
 
   @keyframes icon-pop { from { transform: scale(0.3); } }
@@ -1032,8 +1034,9 @@
     :global(.row-anim-spam),
     :global(.row-anim-snooze),
     .row-stamp-stays,
-    .row-stamp-spam,
-    .row-stamp .row-stamp-icon {
+    .row-stamp .row-stamp-icon,
+    .row-stamp .row-stamp-icon :global(svg),
+    .row-stamp .row-stamp-icon :global(svg rect) {
       animation: none !important;
     }
   }
