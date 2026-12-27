@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- On a Mac, "Check for Updates…" and "Settings…" (⌘,) are now in the Postilaatikko menu, right after "About Postilaatikko", as in other Mac apps. They were in the Help and Mailbox menus.
+
 ## Postilaatikko 2026.12.27.1
 
 - While you select mail, the empty checkboxes are fainter, so the selected mail stands out. A box is clear again when you point at its row or reach it with the keyboard, and always when the system asks for more contrast.

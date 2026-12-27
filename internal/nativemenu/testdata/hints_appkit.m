@@ -115,6 +115,7 @@ int main(void) {
         // Wails writes the app and Window menus in English. They are renamed by
         // action, with target, shortcut and other items left alone.
         NSMenu *appMenu = [[[NSMenu alloc] initWithTitle:@"Postilaatikko"] autorelease];
+        appMenu.autoenablesItems = NO; // As in Wails.
         NSMenuItem *appTop = [root addItemWithTitle:@"Postilaatikko" action:nil keyEquivalent:@""];
         appTop.submenu = appMenu;
         NSMenuItem *quit = [appMenu addItemWithTitle:@"Quit Postilaatikko" action:NSSelectorFromString(@"Quit") keyEquivalent:@"q"];
@@ -158,6 +159,49 @@ int main(void) {
             assert(!about.hidden && own.hidden);
         }
         assert(quit.target == target && [quit.title isEqualToString:@"Lopeta Postilaatikko"]);
+        // Check for Updates and Settings are in the app menu after About, not in the
+        // menus where the catalog has them (owner 2026-12-27).
+        [appMenu insertItem:[NSMenuItem separatorItem] atIndex:1];
+        NSMenuItem *update = [help addItemWithTitle:@"Tarkista päivitykset…" action:@selector(invoke:) keyEquivalent:@""];
+        update.target = target; update.enabled = NO;
+        NSMenu *mailbox = [[[NSMenu alloc] initWithTitle:@"Postilaatikko"] autorelease];
+        mailbox.autoenablesItems = NO;
+        NSMenuItem *mailboxTop = [root addItemWithTitle:@"Postilaatikko" action:nil keyEquivalent:@""];
+        mailboxTop.submenu = mailbox;
+        [mailbox addItemWithTitle:@"Tyhjennä roskakori…" action:@selector(invoke:) keyEquivalent:@""];
+        [mailbox addItem:[NSMenuItem separatorItem]];
+        NSMenuItem *settings = [mailbox addItemWithTitle:@"Avaa asetukset…" action:@selector(invoke:) keyEquivalent:@""];
+        settings.target = target;
+        NSArray *moved = @[
+            @{@"id":@"app.checkForUpdates",@"title":@"Tarkista päivitykset…"},
+            @{@"id":@"app.preferences",@"title":@"Avaa asetukset…",@"name":@"Asetukset…",@"key":@",",@"modifiers":@(NSEventModifierFlagCommand)}];
+        for (int pass = 0; pass < 2; pass++) { // Two passes can meet the same menus.
+            decorateMenus(root, @{@"hints":@[],@"appMenu":moved,@"system":aboutNames});
+            NSArray *titles = [appMenu.itemArray valueForKey:@"title"];
+            NSArray *want = @[@"Tietoja Postilaatikosta",@"Tarkista päivitykset…",@"",@"Asetukset…",@"",@"Lopeta Postilaatikko"];
+            if (![titles isEqualToArray:want]) { NSLog(@"app menu: %@", titles); return 1; }
+            assert([help indexOfItem:update] == -1 && [mailbox indexOfItem:settings] == -1);
+            assert(mailbox.numberOfItems == 1); // No separator left hanging.
+            assert(!update.enabled && settings.enabled && settings.target == target);
+            // ⌘, is shown, but the page still owns the key.
+            assert([settings.keyEquivalent isEqualToString:@","]);
+            NSInteger before = target.calls;
+            assert(![root performKeyEquivalent:keyEvent(@",",NSEventModifierFlagCommand)]);
+            assert(![appMenu performKeyEquivalent:keyEvent(@",",NSEventModifierFlagCommand)]);
+            assert(target.calls == before && [settings.keyEquivalent isEqualToString:@","]);
+        }
+        [appMenu performActionForItemAtIndex:3];
+        assert(target.calls == 4); target.calls = 3;
+        // A window whose app menu has no About item gets both on top.
+        NSMenu *plain = [[[NSMenu alloc] initWithTitle:@"Postilaatikko"] autorelease];
+        [plain addItemWithTitle:@"Quit" action:NSSelectorFromString(@"Quit") keyEquivalent:@"q"];
+        appTop.submenu = plain;
+        [appMenu removeItem:update]; [appMenu removeItem:settings];
+        update.identifier = nil; settings.identifier = nil; settings.title = @"Avaa asetukset…";
+        [help addItem:update]; [mailbox addItem:settings];
+        decorateMenus(root, @{@"hints":@[],@"appMenu":moved});
+        assert([[plain.itemArray valueForKey:@"title"] isEqualToArray:(@[@"Tarkista päivitykset…",@"",@"Asetukset…",@"",@"Quit"])]);
+        [root removeItem:mailboxTop];
         [root removeItem:helpTop];
         [root removeItem:windowTop]; [root removeItem:appTop];
         // Disabled native actions remain disabled.

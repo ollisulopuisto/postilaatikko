@@ -18,12 +18,14 @@ function identity(value: object) { let id = identities.get(value); if (!id) { id
 let invalidate = () => {}
 
 /** The app and Window menus, which Wails writes in English: AppKit action
- * (or the Window menu itself) to locale key. */
+ * (or the Window menu itself) to locale key. Settings is in the app menu on a
+ * Mac, where it is called just that. */
 const SYSTEM_MENU: Record<string, string> = {
   About: 'menu.system_about',
   'hide:': 'menu.system_hide',
   'hideOtherApplications:': 'menu.system_hideOthers',
   'unhideAllApplications:': 'menu.system_showAll',
+  'app.preferences': 'settings.title',
   Quit: 'menu.system_quit',
   window: 'menu.system_window',
   'performMiniaturize:': 'menu.system_minimize',

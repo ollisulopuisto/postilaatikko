@@ -1,6 +1,7 @@
 package nativemenu
 
 import (
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -85,5 +86,21 @@ func TestApplyLabelsKeepsNamesForTheSystemMenus(t *testing.T) {
 	}
 	if _, ok := got["performZoom:"]; ok {
 		t.Fatal("an empty name must leave the English one")
+	}
+}
+
+// Owner 2026-12-27: on a Mac the app menu holds Check for Updates and Settings.
+func TestAppMenuItemsAreSentWithTheirNamesAndKeys(t *testing.T) {
+	c := New()
+	c.ApplyLabels(Labels{
+		Actions: map[string]string{"app.checkForUpdates": "Tarkista päivitykset…", "app.preferences": "Avaa asetukset"},
+		System:  map[string]string{"app.preferences": "Asetukset"},
+	})
+	want := []appMenuItem{
+		{ID: "app.checkForUpdates", Title: "Tarkista päivitykset…"},
+		{ID: "app.preferences", Title: "Avaa asetukset…", Name: "Asetukset…", Key: ",", Modifiers: hintCommand},
+	}
+	if got := c.decoration().AppMenu; !reflect.DeepEqual(got, want) {
+		t.Fatalf("app menu: %+v, want %+v", got, want)
 	}
 }
