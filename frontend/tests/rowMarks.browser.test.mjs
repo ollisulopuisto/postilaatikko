@@ -53,6 +53,9 @@ test('star and bookmark are buttons on the row: offered, answering the pointer, 
       await page.evaluate(()=>{window.wait=500});await button.click();await page.waitForTimeout(60);assert.equal(await rows.first().locator(`[data-mark=${name}]`).count(),1,`${name}: marked at once`)
       assert.equal(await button.getAttribute('aria-pressed'),'true');if(remove)assert.equal(await button.getAttribute('aria-label'),remove)
       await page.waitForTimeout(900);await page.mouse.move(630,890);assert.equal(await rows.first().locator(`[data-mark=${name}]`).count(),1,`${name}: stays`)
+      // A web view enlarges the picture it already has, so it has to be drawn large.
+      const mark=await rows.first().locator(`[data-mark=${name}]`).evaluate(el=>({drawn:el.querySelector('svg').clientWidth,seen:el.querySelector('svg').getBoundingClientRect().width,offer:el.closest('.mark').querySelector('.mark-offer svg').getBoundingClientRect().width}))
+      assert.ok(mark.drawn>=16*2.8,`${name}: drawn as large as it leaps ${JSON.stringify(mark)}`);assert.ok(Math.abs(mark.seen-mark.offer)<0.1,`${name}: rests at the size of its outline ${JSON.stringify(mark)}`)
       await button.click();await page.waitForTimeout(900);assert.equal(await rows.first().locator(`[data-mark=${name}]`).count(),0,`${name}: a second press takes it off`)
     }
     // The buttons on the left take the colour of what they do.

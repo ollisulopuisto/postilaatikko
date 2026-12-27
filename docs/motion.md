@@ -96,7 +96,8 @@ ours does that yet.
    second key press takes the next item while the first still says its piece.
 8. **Large for a moment, then its own size.** A small mark far from the eye is
    missed. It draws the eye by leaping to nearly three times its size, inside
-   its own row, and falls back.
+   its own row, and falls back. Draw it at its largest and shrink it to rest:
+   a web view stretches the picture it already has, and a small one blurs.
 9. **Less motion.** With `prefers-reduced-motion` the strip shows for the same
    time and is then gone.
 

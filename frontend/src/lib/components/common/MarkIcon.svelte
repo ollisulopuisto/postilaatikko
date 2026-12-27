@@ -5,20 +5,26 @@
   // takes its colour; pressed, the mark leaps up. The button around it needs the
   // class `mark-button`, and `mark-button-row` in a row.
   import Icon from '@iconify/svelte'
-  import { markGone, markLeap } from '$lib/markMotion'
+  import { DRAWN, markGone, markLeap } from '$lib/markMotion'
 
   let { icon, on, size = 'size-4', color = 'var(--primary)', name }: { icon: string; on: boolean; size?: string; color?: string; name: string } = $props()
 </script>
 
-<span class="mark relative inline-flex" class:mark-on={on} style:--mark={color}>
+<span class="mark relative inline-flex" class:mark-on={on} style:--mark={color} style:--drawn={DRAWN}>
   <span class="mark-offer inline-flex"><Icon {icon} class={size} /></span>
-  <span class="absolute inset-0 inline-flex">{#if on}<span in:markLeap out:markGone class="mark-set inline-flex" data-mark={name}><Icon {icon} class="icon-filled {size}" /></span>{/if}</span>
+  {#if on}<span in:markLeap out:markGone class="mark-set" data-mark={name}><Icon {icon} class="icon-filled size-full" /></span>{/if}
 </span>
 
 <style>
   .mark { transition: transform 140ms var(--ease-settle); }
   .mark-offer { transition: opacity 120ms, color 120ms; }
-  .mark-set { color: var(--mark); }
+  /* Drawn large and shrunk, so that the leap is sharp. */
+  .mark-set {
+    position: absolute;
+    inset: calc((1 - var(--drawn)) * 50%);
+    transform: scale(calc(1 / var(--drawn)));
+    color: var(--mark);
+  }
 
   :global(.mark-button-row) .mark-offer { opacity: 0; }
   :global([data-conversation-row][data-active="true"] .mark-button-row) .mark-offer,

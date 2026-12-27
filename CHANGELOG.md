@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- The star and the bookmark are sharp while they leap. They were drawn small and stretched, which made them blurry at their largest.
+
 ## Postilaatikko 2026.12.27.4
 
 - Selecting mail no longer moves the list. The checkbox appears where the row's buttons were, so the text stays where it is and the rows keep their height.
