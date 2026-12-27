@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## Postilaatikko 2026.12.27.3
+
 - Whatever you do to mail, its row says at once what was done. Mail that leaves the list gets a coloured strip with an icon and words that stand still to be read. The strip then draws in to the left when the mail is done with (archived, moved, deleted) and to the right when it comes back (snoozed); spam shuts like a curtain. With a fast answer from the server the row used to vanish without a sign.
 - A star or a bookmark for later leaps up large on the row, falls to its own size and stays there until you take it off. It is there as soon as you click, without waiting for the server, and is taken back if the server says no. The unread dot pops in and shrinks away.
 - In the Later list, mail whose bookmark you take off says so and leaves the list, instead of vanishing after a while.

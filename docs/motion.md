@@ -1,8 +1,9 @@
 # Motion: saying what happened
 
 When something is done to a thing in a list, the thing itself says so, where the
-eyes already are. This is written to be used in any app, not only for mail; the
-owner means it for Selkeä once it has proved itself here. The times, easings and
+eyes already are. These are the rules of Selkeä, the design system of the owner's
+apps (its section Feedback, 2026-12-27), as this app follows them: change both
+together. The times, easings and
 motions are in [`frontend/src/motion.css`](../frontend/src/motion.css), which
 knows nothing about mail.
 
