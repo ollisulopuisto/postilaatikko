@@ -85,6 +85,8 @@ static void decorateMenu(NSMenu *menu, NSArray *definitions) {
     objc_setAssociatedObject(menu, &shortcutHintsKey, hints, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 
+static NSString *const aboutIdentifier = @"app.about";
+
 // A Mac app has About in the app menu, where Wails puts an item with a dialog of
 // its own. It takes over the catalog's About item, which has the same name in the
 // Help menu and is hidden there. Until the page answers, Wails' dialog opens.
@@ -101,6 +103,7 @@ static void useOwnAbout(NSMenu *root, NSString *name) {
     own.hidden = YES;
     if (!about || !own.enabled) return;
     about.title = name;
+    about.identifier = aboutIdentifier;
     about.target = own.target;
     about.action = own.action;
 }
@@ -122,6 +125,79 @@ static void nameSystemMenus(NSMenu *root, NSDictionary *names) {
     }
 }
 
+// Takes an item out of the menu Wails put it in, along with a separator that
+// would be left at an end or beside another one.
+static NSMenuItem *takeItem(NSMenu *root, NSMenu *except, NSString *title) {
+    for (NSMenuItem *top in root.itemArray) {
+        NSMenu *menu = top.submenu;
+        NSInteger index = menu && menu != except ? [menu indexOfItemWithTitle:title] : -1;
+        if (index < 0) continue;
+        NSMenuItem *item = [[[menu itemAtIndex:index] retain] autorelease];
+        [menu removeItemAtIndex:index];
+        BOOL first = index == 0, last = index == menu.numberOfItems;
+        if ((first || [menu itemAtIndex:index - 1].separatorItem) && (last || [menu itemAtIndex:index].separatorItem)) {
+            if (!last) [menu removeItemAtIndex:index];
+            else if (!first) [menu removeItemAtIndex:index - 1];
+        }
+        return item;
+    }
+    return nil;
+}
+
+// A Mac has Check for Updates and Settings in the app menu, after About; the
+// catalog, which other systems show as it is, has them elsewhere. The items are
+// moved, not copied, so Wails' own state and handlers stay on them. Returns the
+// app menu, and in hints what decorateMenu needs for the moved items.
+static NSMenu *fillAppMenu(NSMenu *root, NSArray *definitions, NSMutableArray *hints) {
+    NSMenu *app = nil;
+    for (NSMenuItem *top in root.itemArray) {
+        for (NSMenuItem *item in top.submenu.itemArray) {
+            if (item.action == NSSelectorFromString(@"Quit")) app = top.submenu;
+        }
+    }
+    if (!app || ![definitions isKindOfClass:[NSArray class]]) return nil;
+    NSMenuItem *top = app.itemArray.firstObject;
+    BOOL hasAbout = top.action == NSSelectorFromString(@"About") || [top.identifier isEqualToString:aboutIdentifier];
+    NSInteger next = hasAbout ? 1 : 0;
+    for (NSDictionary *definition in definitions) {
+        NSMenuItem *item = nil;
+        for (NSMenuItem *candidate in app.itemArray) {
+            if ([candidate.identifier isEqualToString:definition[@"id"]]) item = candidate;
+        }
+        if (item) {
+            next = [app indexOfItem:item] + 1;
+        } else {
+            item = takeItem(root, app, definition[@"title"]);
+            if (!item) continue;
+            item.identifier = definition[@"id"];
+            [app insertItem:item atIndex:next++];
+        }
+        // Each of them ends a group.
+        if (next < app.numberOfItems && ![app itemAtIndex:next].separatorItem) {
+            [app insertItem:[NSMenuItem separatorItem] atIndex:next];
+        }
+        next++;
+        item.title = definition[@"name"] ?: definition[@"title"];
+        NSMutableDictionary *hint = [[definition mutableCopy] autorelease];
+        hint[@"title"] = item.title;
+        [hints addObject:hint];
+    }
+    return app;
+}
+
+static void decorateMenus(NSMenu *root, NSDictionary *decoration) {
+    NSMutableArray *appHints = [NSMutableArray array];
+    NSMenu *app = fillAppMenu(root, decoration[@"appMenu"], appHints);
+    decorateMenu(root, decoration[@"hints"]);
+    if (app) {
+        decorateMenu(app, appHints);
+        // A lookup from the root must leave these keys to the page as well.
+        NSMutableArray *all = objc_getAssociatedObject(root, &shortcutHintsKey);
+        [all addObjectsFromArray:objc_getAssociatedObject(app, &shortcutHintsKey)];
+    }
+    nameSystemMenus(root, decoration[@"system"]);
+}
+
 // Wails queues whole-menu replacement on the main queue. Follow it on that same
 // queue and capture the current tree, including contextual Event/Contact menus.
 void postilaatikkoDecorateMenu(const char *json) {
@@ -129,13 +205,10 @@ void postilaatikkoDecorateMenu(const char *json) {
     NSData *data = [[NSString stringWithUTF8String:json] dataUsingEncoding:NSUTF8StringEncoding];
     NSDictionary *decoration = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
     if (![decoration isKindOfClass:[NSDictionary class]]) return;
-    NSArray *definitions = decoration[@"hints"];
-    NSDictionary *names = decoration[@"system"];
-    if (![definitions isKindOfClass:[NSArray class]]) return;
+    if (![decoration[@"hints"] isKindOfClass:[NSArray class]]) return;
     dispatch_async(dispatch_get_main_queue(), ^{
         @autoreleasepool {
-            decorateMenu(NSApp.mainMenu, definitions);
-            nameSystemMenus(NSApp.mainMenu, names);
+            decorateMenus(NSApp.mainMenu, decoration);
         }
     });
     }

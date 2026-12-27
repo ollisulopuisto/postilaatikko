@@ -70,11 +70,38 @@ func shortcutHint(shortcut string) (string, uint) {
 type decoration struct {
 	Hints  []menuHint        `json:"hints"`
 	System map[string]string `json:"system,omitempty"`
+	// AppMenu lists, in order, the actions a Mac has in the app menu after About.
+	AppMenu []appMenuItem `json:"appMenu"`
+}
+
+// appMenuItem is a catalog action that AppKit moves to the app menu. Title
+// finds it where Wails built it; Name, if any, is what the app menu calls it.
+type appMenuItem struct {
+	ID        string `json:"id"`
+	Title     string `json:"title"`
+	Name      string `json:"name,omitempty"`
+	Key       string `json:"key,omitempty"`
+	Modifiers uint   `json:"modifiers,omitempty"`
+}
+
+func (c *Controller) appMenuItems() []appMenuItem {
+	var result []appMenuItem
+	for _, id := range []string{"app.checkForUpdates", "app.preferences"} {
+		for _, item := range c.items[id] {
+			moved := appMenuItem{ID: id, Title: item.Label, Name: c.system[id]}
+			if moved.Name != "" && c.meta[item].ellipsis {
+				moved.Name += "…"
+			}
+			moved.Key, moved.Modifiers = shortcutHint(c.hints[item])
+			result = append(result, moved)
+		}
+	}
+	return result
 }
 
 // decoration needs c.mu held when the controller is shared.
 func (c *Controller) decoration() decoration {
-	return decoration{Hints: c.hintTree(c.menu.Items), System: c.system}
+	return decoration{Hints: c.hintTree(c.menu.Items), System: c.system, AppMenu: c.appMenuItems()}
 }
 
 func (c *Controller) hintTree(items []*menu.MenuItem) []menuHint {

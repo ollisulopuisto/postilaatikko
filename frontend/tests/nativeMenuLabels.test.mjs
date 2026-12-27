@@ -48,8 +48,8 @@ test('no menu is named like the app', async () => {
 test('the menus Wails writes in English have names in Finnish and English', async () => {
   const src = await read('../src/lib/nativeMenu.ts')
   const block = src.match(/SYSTEM_MENU[^=]*= \{([^}]*)\}/)?.[1] ?? ''
-  const keys = new Map([...block.matchAll(/'?([\w:]+?)'?: '(menu\.system_\w+)'/g)].map(m => [m[1], m[2]]))
-  assert.deepEqual([...keys.keys()].sort(), ['About', 'Quit', 'enterFullScreenMode:', 'hide:', 'hideOtherApplications:', 'performMiniaturize:', 'performZoom:', 'unhideAllApplications:', 'window'].sort())
+  const keys = new Map([...block.matchAll(/'?([\w:.]+?)'?: '([\w.]+)'/g)].map(m => [m[1], m[2]]))
+  assert.deepEqual([...keys.keys()].sort(), ['About', 'Quit', 'app.preferences', 'enterFullScreenMode:', 'hide:', 'hideOtherApplications:', 'performMiniaturize:', 'performZoom:', 'unhideAllApplications:', 'window'].sort())
   for (const loc of ['fi', 'en']) {
     const t = JSON.parse(await read(`../src/lib/i18n/locales/${loc}.json`))
     for (const key of keys.values()) assert.equal(typeof get(t, key), 'string', `${loc}: ${key}`)

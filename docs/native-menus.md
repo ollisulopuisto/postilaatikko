@@ -18,7 +18,7 @@ The main window, detached composer, detached reader and mail windows all install
 - Format: existing editor toolbar actions, identity, Cc/Bcc, quick replies, receipt and signing/encryption toggles. In the compact composer, Formatting Toolbar opens the toolbar before its controls become available.
 - Go: message/folder/account/pane navigation, view cycling, check-selection commands, context menus and reader scrolling.
 - Window: standard native Window menu.
-- Help: shortcuts, command palette, What's New, Check for Updates and About. On macOS About is in the application menu instead: the item Wails puts there opens the app's own About dialog, and the Help menu's copy is hidden.
+- Help: shortcuts, command palette, What's New, Check for Updates and About. On macOS About is in the application menu instead: the item Wails puts there opens the app's own About dialog, and the Help menu's copy is hidden. Check for Updates… and Settings… (⌘,) are also moved to the application menu there, right after About, as Apple's guidelines and Selkeä say; other systems have them in Help and Mailbox.
 
 Settings and source-management entries open their existing dialogs; they do not create a second set of settings controls. Link-specific operations remain on the exact link's existing context menu, since a message selection alone is not an unambiguous link target. Ordinary text entry and dialog-specific form choices remain in their controls.
 
