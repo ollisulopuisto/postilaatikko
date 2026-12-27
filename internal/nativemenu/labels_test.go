@@ -98,7 +98,7 @@ func TestAppMenuItemsAreSentWithTheirNamesAndKeys(t *testing.T) {
 	})
 	want := []appMenuItem{
 		{ID: "app.checkForUpdates", Title: "Tarkista päivitykset…"},
-		{ID: "app.preferences", Title: "Avaa asetukset…", Name: "Asetukset…", Key: ",", Modifiers: hintCommand},
+		{ID: "app.preferences", Title: menuLabel("Avaa asetukset…", "⌘,", false), Name: "Asetukset…", Key: ",", Modifiers: hintCommand},
 	}
 	if got := c.decoration().AppMenu; !reflect.DeepEqual(got, want) {
 		t.Fatalf("app menu: %+v, want %+v", got, want)
