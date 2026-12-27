@@ -17,6 +17,7 @@
   import { getFocusedPane, setFocusedPane, isInputElement } from './lib/stores/keyboard.svelte'
   import { isDialogGuardActive } from './lib/stores/dialogGuard'
   import { KEY, PANE_KEY } from './lib/keyboard/shortcuts'
+  import { resolveShortcut } from './lib/keyboard/dispatch'
   import { createMailWindowState, navigateMailWindow, selectMailWindowConversation, type MailScope } from './lib/windows/mailWindow'
   import { toasts } from './lib/stores/toast'
   import { laterQueue as readLaterQueue } from './lib/stores/later.svelte'
@@ -290,6 +291,18 @@
     }
     if (isInputElement(event.target)) return
     if ((event.metaKey || event.ctrlKey) && event.shiftKey && event.key.toLowerCase() === 'n') { event.preventDefault(); if (embedded) onNewTab?.(); else void newWindow(); return }
+    // A Mac answers these from its menu when the message has the focus; elsewhere
+    // the window itself has to.
+    if ((event.ctrlKey || event.metaKey) && windowState.thread) {
+      const chord = resolveShortcut(event, 'viewer', ['mail.reply', 'mail.replyAll', 'mail.forward'])?.id
+      if (chord) {
+        event.preventDefault()
+        if (chord === 'mail.reply') viewer?.reply()
+        else if (chord === 'mail.replyAll') viewer?.replyAll()
+        else viewer?.forward()
+        return
+      }
+    }
     if (event.ctrlKey || event.metaKey || event.altKey) return
     if (event.key === 'Escape') { closeReader(); return }
     if (event.key === '/') { event.preventDefault(); list?.toggleSearchFocus(); return }

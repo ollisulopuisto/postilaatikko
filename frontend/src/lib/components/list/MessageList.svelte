@@ -1327,6 +1327,14 @@
   const visibleErrorKind = $derived(isSearchMode ? found.error ?? 'other' : listErrorKind)
   // Grouping applies in every folder and view (#448); search has its own layout.
   const canUseInboxDisplay = $derived(!isSearchMode)
+  // What a screen reader is told. A search has a status of its own, and mail in
+  // the list speaks for itself.
+  const listStatus = $derived.by(() => {
+    if (isSearchMode || visibleError || conversations.length || unavailableReplyLaterRefs.length) return ''
+    if (loading) return $_('common.loading')
+    if (!isUnifiedView && !isVirtualFolderView && (!accountId || !folderId)) return ''
+    return $_(filterMode ? 'messageList.noFilteredMessages' : 'messageList.noMessages')
+  })
 
   // The list shared by rendering, keyboard navigation and action follow-up.
   // Inbox cards deliberately omit collapsed and "Show all" rows, so using the
@@ -2664,6 +2672,10 @@
 
 
   <OpenRowMarker container={listContainerRef} />
+
+  <!-- Always here: a screen reader reads out a change in it, not its arrival.
+       A search has a status of its own. -->
+  <span role="status" class="sr-only" data-list-status>{listStatus}</span>
 
   <!-- Conversation List -->
   <div bind:this={listContainerRef} use:wheelSwipes tabindex="-1" style="overflow-anchor: none" class="message-list-scroll flex-1 min-h-0 overflow-y-auto scrollbar-thin" onscroll={handleListScroll}>
