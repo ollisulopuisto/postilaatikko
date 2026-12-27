@@ -87,6 +87,16 @@ func (e *Engine) FetchMessageBody(ctx context.Context, accountID, messageID stri
 		return nil, fmt.Errorf("message not found on server")
 	}
 
+	// The files go first: once its text is saved the mail counts as downloaded,
+	// and whoever opens it reads its files.
+	if result.HasAttachments && e.attachmentStore != nil {
+		for _, att := range result.Attachments {
+			if err := e.attachmentStore.Create(att); err != nil {
+				e.log.Debug().Err(err).Str("filename", att.Filename).Msg("Failed to save attachment metadata")
+			}
+		}
+	}
+
 	// Update message in store
 	if err := e.messageStore.UpdateBodiesBatch([]message.BodyUpdate{{MessageID: messageID, BodyHTML: result.BodyHTML, BodyText: result.BodyText, Snippet: result.Snippet, HasAttachments: result.HasAttachments, InboxCategory: result.InboxCategory, SMIMERawBody: result.SMIMERawBody, SMIMEEncrypted: result.SMIMEEncrypted, PGPRawBody: result.PGPRawBody, PGPEncrypted: result.PGPEncrypted, Reaction: result.Reaction}}); err != nil {
 		return nil, fmt.Errorf("failed to update message body: %w", err)
@@ -94,15 +104,6 @@ func (e *Engine) FetchMessageBody(ctx context.Context, accountID, messageID stri
 	if result.InboxCategory != "" {
 		if err := e.messageStore.UpdateInboxCategory(messageID, result.InboxCategory); err != nil {
 			e.log.Debug().Err(err).Str("message_ref", logging.ShortHash(messageID)).Msg("Failed to update inbox category from body")
-		}
-	}
-
-	// Store attachments if present
-	if result.HasAttachments && e.attachmentStore != nil {
-		for _, att := range result.Attachments {
-			if err := e.attachmentStore.Create(att); err != nil {
-				e.log.Debug().Err(err).Str("filename", att.Filename).Msg("Failed to save attachment metadata")
-			}
 		}
 	}
 

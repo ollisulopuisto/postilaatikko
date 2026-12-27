@@ -497,6 +497,8 @@ func accountMutationError(err error, fallbackCode ErrorCode, fallbackMessage str
 		var fault *Fault
 		errors.As(err, &fault)
 		return http.StatusBadRequest, fault.Code, fault.Message
+	case errors.Is(err, account.ErrEmailInvalid):
+		return http.StatusBadRequest, CodeInvalidRequest, "The email address is not valid"
 	case errors.Is(err, account.ErrNameRequired), errors.Is(err, account.ErrDisplayNameRequired),
 		errors.Is(err, account.ErrEmailRequired), errors.Is(err, account.ErrIMAPHostRequired),
 		errors.Is(err, account.ErrSMTPHostRequired), errors.Is(err, account.ErrUsernameRequired):

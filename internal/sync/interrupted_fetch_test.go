@@ -22,9 +22,11 @@ import (
 const wholeMail = "From: bob@example.com\r\nTo: me@example.com\r\nSubject: Plan\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nFirst line of the plan.\r\nLast line of the plan.\r\n"
 
 // bodyServer answers UID FETCH with answer; hangUp ends the connection after it.
+// rule is SQL for the engine's database, such as a trigger that refuses a write.
 type bodyServer struct {
 	answer func(tag, uid string) string
 	hangUp bool
+	rule   string
 }
 
 func (s bodyServer) handle(conn net.Conn) {
@@ -85,6 +87,11 @@ func bodyEngine(t *testing.T, s bodyServer) (*Engine, *message.Store) {
 		"INSERT INTO folders (id,account_id,name,path,folder_type) VALUES ('inbox','account','Inbox','INBOX','inbox')",
 	} {
 		if _, err := db.Exec(query); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if s.rule != "" {
+		if _, err := db.Exec(s.rule); err != nil {
 			t.Fatal(err)
 		}
 	}
