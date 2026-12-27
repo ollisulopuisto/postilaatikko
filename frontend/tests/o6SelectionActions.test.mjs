@@ -12,7 +12,7 @@ test('all row render paths receive the checked-set state even while message IDs 
 test('O6 unmounts row action buttons during selection rather than hiding tabbable controls',()=>{
   assert.match(row,/selectionActive\?: boolean/)
   assert.match(row,/\{#if !selectionActive\}\s*<!-- Quick actions/)
-  assert.match(row,/class="quick-row-action[\s\S]*?\{\/if\}\s*<!-- Checkbox column/)
+  assert.match(row,/class="quick-row-action[\s\S]*?\{\/if\}\s*<!-- The checkbox takes the place/)
 })
 
 test('selection object geometry excludes unchecked gaps and handles changing row heights', async()=>{

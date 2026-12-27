@@ -71,8 +71,28 @@ test('actual MessageList wires O6 checked state and object geometry',{skip:!brow
       mount(C,{target:document.querySelector('#fixture')})
     })
     const rows=page.locator('[data-conversation-row]');await rows.first().waitFor();assert.equal(await rows.count(),3)
+    // Selecting moves nothing: the box takes the place of the quick actions.
+    await rows.nth(0).click();await page.locator('[data-conversation-row][data-open="true"]').waitFor()
+    const places=()=>page.evaluate(()=>[...document.querySelectorAll('[data-conversation-row]')].map(row=>{
+      const at=el=>{const r=el.getBoundingClientRect();return [r.left,r.top,r.right].map(Math.round).join(' ')}
+      return [...row.querySelectorAll('.truncate, .truncate + span')].map(at).concat(at(row.querySelector('.items-baseline').parentElement.previousElementSibling))
+    }))
+    await page.mouse.move(630,890);await page.waitForTimeout(400);const before=await places()
+    await page.screenshot({path:join(captures,'o6-before-selecting.png')})
     await rows.nth(0).getByRole('checkbox').focus();await page.keyboard.press('Space')
     await page.getByRole('toolbar',{name:'Actions for selected messages'}).waitFor()
+    await page.mouse.move(630,890);await page.waitForTimeout(400);const during=await places()
+    assert.deepEqual(during[0],before[0],'the text and picture of the ticked mail stay where they were')
+    assert.deepEqual(during.map(row=>row.map(place=>place.split(' ').filter((_,i)=>i!==1).join())),before.map(row=>row.map(place=>place.split(' ').filter((_,i)=>i!==1).join())),'no mail moves sideways')
+    const box=await rows.nth(0).getByRole('checkbox').boundingBox(),picture=Number(before[0].at(-1).split(' ')[0])
+    assert.ok(box.x+box.width<=picture,`the box is beside the picture, not on it: ${box.x+box.width} > ${picture}`)
+    await page.screenshot({path:join(captures,'o6-while-selecting.png')})
+    const beside=await page.evaluate(()=>[document.querySelector('[data-open-marker]').getBoundingClientRect().bottom,document.querySelector('.selection-object-bar').getBoundingClientRect().top])
+    assert.ok(beside[0]<=beside[1]+4,`the arrow ends where the action bar begins: ${beside}`)
+    // The open mail's arrow is one shape with its row, whichever row is pointed at.
+    const arrow=()=>page.evaluate(()=>({row:getComputedStyle(document.querySelector('[data-open="true"]')).backgroundColor,fade:getComputedStyle(document.querySelector('[data-open="true"]')).backgroundImage,arrow:[...document.querySelectorAll('[data-open-marker] path')].map(el=>el.getAttribute('fill'))}))
+    await rows.nth(1).hover();await page.waitForTimeout(400);const seen=await arrow()
+    assert.ok(seen.arrow.includes(seen.row)&&seen.fade==='none',`the arrow has the ticked row's colour: ${JSON.stringify(seen)}`)
     assert.equal(await page.locator('.quick-row-action').count(),0)
     await rows.nth(2).getByRole('checkbox').focus();await page.keyboard.press('Space')
     await page.waitForFunction(()=>document.querySelectorAll('.selection-run').length===2)

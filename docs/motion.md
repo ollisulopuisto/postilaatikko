@@ -50,6 +50,19 @@ never instead of one.
 The words say it all once more, on the strip or in the notification, so nothing
 depends on seeing colour or motion.
 
+## Before the act: the offer
+
+A mark that can be given is a button on the thing itself. Not yet in Selkeä.
+
+1. The active row shows the outline of each mark, grey.
+2. The icon pointed at grows by a third and fills lightly with its own colour.
+3. Pressed, it gives in a little, and the mark leaps up.
+
+The buttons for acts that make the thing leave grow the same way and take the
+hue of their family. A mark that is set shows without pointing. Nothing on the
+row moves for any of this, nor when selecting starts: the checkbox takes the
+place of the buttons.
+
 ## Four motions
 
 Sideways is time, as text is read: ahead is to the right, behind is to the left.

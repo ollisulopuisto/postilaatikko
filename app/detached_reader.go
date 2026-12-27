@@ -331,7 +331,6 @@ func (a *App) readerMethods() map[string]any {
 		"GetAccounts":                          a.GetAccounts,
 		"GetAlwaysLoadImages":                  a.GetAlwaysLoadImages,
 		"GetStripTrackingParams":               a.GetStripTrackingParams,
-		"GetAlwaysShowMessageCheckbox":         a.GetAlwaysShowMessageCheckbox,
 		"GetAttachments":                       a.GetAttachments,
 		"GetAutostart":                         a.GetAutostart,
 		"GetComposerFormat":                    a.GetComposerFormat,

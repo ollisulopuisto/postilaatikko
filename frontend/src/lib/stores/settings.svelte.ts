@@ -2,7 +2,7 @@
 // Provides reactive state for application settings
 
 // @ts-ignore - wailsjs path
-import { GetMessageListDensity, GetMessageListSortOrder, GetThemeMode, GetShowTitleBar, GetRunBackground, GetStartHidden, GetAutostart, GetLanguage, GetComposerMode, GetMailtoMode, GetComposerFormat, GetNativeTitleBar, GetAlwaysLoadImages, GetStripTrackingParams, GetDarkMailContent, GetDarkComposerBody, GetAccentBarUnread, GetShowMessageListCircles, GetShowMessageListProfilePics, GetAlwaysShowMessageCheckbox, GetShowViewerCircles, GetSpellcheckEnabled, GetSpellcheckLanguages, GetSpellcheckCustomWords, GetMarkAsReadDelay } from '../../../wailsjs/go/app/App'
+import { GetMessageListDensity, GetMessageListSortOrder, GetThemeMode, GetShowTitleBar, GetRunBackground, GetStartHidden, GetAutostart, GetLanguage, GetComposerMode, GetMailtoMode, GetComposerFormat, GetNativeTitleBar, GetAlwaysLoadImages, GetStripTrackingParams, GetDarkMailContent, GetDarkComposerBody, GetAccentBarUnread, GetShowMessageListCircles, GetShowMessageListProfilePics, GetShowViewerCircles, GetSpellcheckEnabled, GetSpellcheckLanguages, GetSpellcheckCustomWords, GetMarkAsReadDelay } from '../../../wailsjs/go/app/App'
 import { effectiveComposerFormat } from '$lib/composer/htmlToMarkdown'
 import { setLocale as setI18nLocale } from '$lib/i18n'
 import { loadDateFnsLocale, getDateFnsLocale } from '$lib/i18n/dateFnsLocale'
@@ -46,7 +46,6 @@ let darkComposerBody = $state<boolean>(false)
 let accentBarUnread = $state<boolean>(false)
 let showMessageListCircles = $state<boolean>(true)
 let showMessageListProfilePics = $state<boolean>(false)
-let alwaysShowMessageCheckbox = $state<boolean>(false)
 let showViewerCircles = $state<boolean>(true)
 let markAsReadDelay = $state<number>(0)
 
@@ -140,10 +139,6 @@ export function getShowMessageListCircles(): boolean {
 
 export function getShowMessageListProfilePics(): boolean {
   return showMessageListProfilePics
-}
-
-export function getAlwaysShowMessageCheckbox(): boolean {
-  return alwaysShowMessageCheckbox
 }
 
 export function getShowViewerCircles(): boolean {
@@ -247,10 +242,6 @@ export function setShowMessageListProfilePics(v: boolean) {
   showMessageListProfilePics = v
 }
 
-export function setAlwaysShowMessageCheckbox(v: boolean) {
-  alwaysShowMessageCheckbox = v
-}
-
 export function setShowViewerCircles(v: boolean) {
   showViewerCircles = v
 }
@@ -262,7 +253,7 @@ export function updateMarkAsReadDelayStore(v: number) {
 // Load settings from backend (call on app startup)
 export async function loadSettings(): Promise<ThemeMode> {
   try {
-    const [density, sortOrder, theme, titleBar, runBg, startHid, autoSt, lang, compMode, mailMode, compFormat, nativeTB, alwaysImages, stripTracking, darkMail, darkComposer, accentBar, listCircles, listProfilePics, alwaysCheckbox, viewerCircles, scEnabled, scLangs, scWords, readDelay] = await Promise.all([
+    const [density, sortOrder, theme, titleBar, runBg, startHid, autoSt, lang, compMode, mailMode, compFormat, nativeTB, alwaysImages, stripTracking, darkMail, darkComposer, accentBar, listCircles, listProfilePics, viewerCircles, scEnabled, scLangs, scWords, readDelay] = await Promise.all([
       GetMessageListDensity(),
       GetMessageListSortOrder(),
       GetThemeMode(),
@@ -282,7 +273,6 @@ export async function loadSettings(): Promise<ThemeMode> {
       GetAccentBarUnread(),
       GetShowMessageListCircles(),
       GetShowMessageListProfilePics(),
-      GetAlwaysShowMessageCheckbox(),
       GetShowViewerCircles(),
       GetSpellcheckEnabled(),
       GetSpellcheckLanguages(),
@@ -307,7 +297,6 @@ export async function loadSettings(): Promise<ThemeMode> {
     accentBarUnread = accentBar ?? false
     showMessageListCircles = listCircles ?? true
     showMessageListProfilePics = listProfilePics ?? false
-    alwaysShowMessageCheckbox = alwaysCheckbox ?? false
     showViewerCircles = viewerCircles ?? true
     spellcheckEnabled = scEnabled ?? true
     spellcheckLanguages = scLangs ?? []

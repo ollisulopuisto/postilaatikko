@@ -87,12 +87,12 @@ test('mail acted on says on its own row what was done, however quick the answer'
     }
     // In the list of everything, as in the Later list the mail itself would leave.
     await page.getByRole('button',{name:'All',exact:true}).first().click();await page.waitForTimeout(400)
-    await mark('star',on=>{void import('/src/lib/stores/stars.svelte.ts').then(m=>m.stars.set(['sample-message0'],on)).catch(()=>{})},'[role=img][aria-label="Starred"]')
-    await mark('later',on=>{void import('/src/lib/stores/later.svelte.ts').then(m=>m.laterQueue.setWithUndo('a','sample0',on)).catch(()=>{})},'[data-later-mark]')
+    await mark('star',on=>{void import('/src/lib/stores/stars.svelte.ts').then(m=>m.stars.set(['sample-message0'],on)).catch(()=>{})},'[data-mark=star]')
+    await mark('later',on=>{void import('/src/lib/stores/later.svelte.ts').then(m=>m.laterQueue.setWithUndo('a','sample0',on)).catch(()=>{})},'[data-mark=later]')
     // The mark leaps up large before it takes its place, and stays there.
     const sizes=await page.evaluate(async()=>{
       const {stars}=await import('/src/lib/stores/stars.svelte.ts');void stars.set(['sample-message0'],true);const seen=[],from=performance.now()
-      while(performance.now()-from<900){await new Promise(requestAnimationFrame);const mark=document.querySelector('[role=img][aria-label="Starred"]');if(mark)seen.push(mark.getBoundingClientRect().width)}
+      while(performance.now()-from<900){await new Promise(requestAnimationFrame);const mark=document.querySelector('[data-mark=star]');if(mark)seen.push(mark.getBoundingClientRect().width)}
       return {largest:Math.max(...seen),end:seen.at(-1)}
     })
     assert.ok(sizes.largest>2.5*sizes.end&&sizes.end>8,JSON.stringify(sizes))

@@ -25,7 +25,7 @@ export const SETTINGS: Record<PaneID, Record<string, string[]>> = {
     theme: ['settingsGeneral.theme'],
     dark: ['settingsPanes.darkMode', 'settingsPanes.darkMail', 'settingsPanes.darkComposer'],
     list: ['settingsPanes.list', 'settingsGeneral.messageListDensity'],
-    listDetails: ['settingsPanes.list', 'settingsPanes.photos', 'settingsPanes.circles', 'settingsPanes.unreadBar', 'settingsPanes.checkboxes'],
+    listDetails: ['settingsPanes.list', 'settingsPanes.photos', 'settingsPanes.circles', 'settingsPanes.unreadBar'],
     conversation: ['settingsPanes.conversation', 'settingsPanes.circles'],
     sidebar: ['settingsPanes.sidebar', 'settingsGeneral.sidebarSize', 'settingsPanes.arrangeSidebar'],
     titleBar: ['settingsGeneral.titleBar'],

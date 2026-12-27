@@ -4,6 +4,7 @@
  let mode = $state<'' | 'unread' | 'readLater'>('readLater')
  let folder = $state('inbox-a')
  let list = $state<MessageList>()
+ let reader = $state<{ threadId: string; folderId: string; accountId: string } | null>(null)
  $effect(() => { Object.assign(window, { list }) })
 </script>
 <div class="flex h-screen flex-col bg-background text-foreground" style="max-width:640px">
@@ -16,5 +17,5 @@
   <button class="rounded border p-2" onclick={()=>folder='inbox-a'}>Inbox fixture</button>
   <button class="rounded border p-2" onclick={()=>folder='projects-a'}>Projects fixture</button>
  </div>
- <div class="min-h-0 flex-1"><MessageList bind:this={list} accountId="a" folderId={folder} folderName={folder==='inbox-a'?'Inbox':'Projects'} folderType="folder" triageFilter={mode}/></div>
+ <div class="min-h-0 flex-1"><MessageList bind:this={list} accountId="a" folderId={folder} folderName={folder==='inbox-a'?'Inbox':'Projects'} folderType="folder" triageFilter={mode} readerSelection={reader} onConversationSelect={(threadId, folderId, accountId) => reader = { threadId, folderId, accountId }}/></div>
 </div>
