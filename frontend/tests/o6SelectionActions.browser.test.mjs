@@ -56,7 +56,7 @@ test('actual MessageList wires O6 checked state and object geometry',{skip:!brow
     const page=await browser.newPage({viewport:{width:640,height:900}});const errors=[];page.on('pageerror',e=>errors.push(e.message))
     await page.route('**/needs-me-fixture',r=>r.fulfill({contentType:'text/html',body:'<html class="dark" data-theme="dark"><body style="margin:0"><div id="fixture"></div></body></html>'}));await page.goto('http://127.0.0.1:5288/needs-me-fixture')
     await page.evaluate(async()=>{
-      await import('/src/app.css');await import('/src/lib/iconify-offline.ts');window.calls=[]
+      await import('/src/app.css');await import('/src/sidebar-polish.css');await import('/src/lib/iconify-offline.ts');window.calls=[]
       window.runtime=new Proxy({EventsOnMultiple:()=>()=>{}},{get:(t,k)=>t[k]||(()=>Promise.resolve())})
       window.go={app:{App:new Proxy({},{get:(_,name)=>async(...args)=>{
         window.calls.push({name,args})
@@ -91,11 +91,28 @@ test('actual MessageList wires O6 checked state and object geometry',{skip:!brow
     await rows.nth(0).getByRole('checkbox').focus();await page.keyboard.press('Tab')
     await rows.nth(1).getByRole('checkbox').focus();await outline(1,'clear')
     await rows.nth(2).getByRole('checkbox').focus();await outline(1,'faint')
-    await page.emulateMedia({contrast:'more'});await outline(1,'clear');await page.emulateMedia({contrast:null})
+    // The ticked rows have the strongest colour. The row pointed at is only grey,
+    // so it cannot pass for a ticked one, and the other rows are a little dim.
+    const looks=()=>page.evaluate(()=>[...document.querySelectorAll('[data-conversation-row]')].map(row=>{
+      const probe=document.createElement('canvas').getContext('2d',{willReadFrequently:true})
+      probe.fillStyle=getComputedStyle(row).backgroundColor;probe.fillRect(0,0,1,1)
+      const [r,g,b,a]=probe.getImageData(0,0,1,1).data,text=row.querySelector('.truncate');let dim=1
+      for(let el=text;el&&el!==row.parentElement;el=el.parentElement)dim*=Number(getComputedStyle(el).opacity)
+      return {colour:Math.round((Math.max(r,g,b)-Math.min(r,g,b))*a/255),fill:a>0,dim:Math.round(dim*100)}
+    }))
+    const settle=()=>page.waitForTimeout(400)
+    await rows.nth(1).hover();await settle();let look=await looks()
+    assert.ok(look[0].colour>40&&look[2].colour>40,`the ticked rows are clearly coloured: ${JSON.stringify(look)}`)
+    assert.ok(look[1].fill&&look[1].colour<8,`the row pointed at is grey: ${JSON.stringify(look)}`)
+    assert.deepEqual(look.map(row=>row.dim),[100,100,100])
+    await rows.nth(0).hover();await page.mouse.move(630,890);await settle();look=await looks()
+    assert.deepEqual(look.map(row=>row.dim),[100,85,100],'a row that is not ticked is a little dim')
+    await page.emulateMedia({contrast:'more'});await settle();assert.equal((await looks())[1].dim,100);await outline(1,'clear');await page.emulateMedia({contrast:null})
     await page.waitForFunction(()=>[...document.querySelectorAll('.quick-selection-checkbox')].every(el=>el.getBoundingClientRect().width>=23.5))
     await page.screenshot({path:join(captures,'o6-real-message-list.png'),fullPage:true})
     await page.getByRole('toolbar').getByRole('button',{name:'Close',exact:true}).click()
     assert.equal(await page.locator('.quick-row-action').count(),9)
+    await settle();assert.deepEqual((await looks()).map(row=>row.dim),[100,100,100],'nothing is dim without a selection')
     assert.deepEqual(errors,[])
   }finally{await browser.close();await server.close()}
 })
