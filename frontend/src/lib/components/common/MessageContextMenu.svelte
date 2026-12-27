@@ -309,18 +309,17 @@
   }
 
   async function handleConfirmPermanentDelete() {
+    showDeleteConfirm = false
     try {
       const targetIds = await resolveActionMessages()
-      await runMessageMutation(targetIds, async () => {
+      await runRemoval(targetIds, 'destroy', async () => {
         await DeletePermanently(targetIds)
         toasts.success($_('toast.permanentlyDeleted'))
-        showDeleteConfirm = false
         onActionComplete?.(true, undefined, messageIds)
       })
     } catch (err) {
       console.error('Permanent delete failed:', err)
       toasts.error($_('toast.failedToDelete'))
-      showDeleteConfirm = false
     }
   }
 

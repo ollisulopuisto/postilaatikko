@@ -292,7 +292,7 @@
 
   const searchView = () => isSearchMode ? `${searchSource}:${searchQuery}` : ''
 
-  function handleRemoval(phase: RemovalPhase, ids: string[], delay = MESSAGE_EXIT_ANIM_DURATION_MS) {
+  function handleRemoval(phase: RemovalPhase, ids: string[], delay = messageAnimations.exitDuration(ids)) {
     if (phase === 'start') beginRemoval(ids, delay)
     else if (phase === 'failed') folderRows.removalsOf(ids).forEach(cancelRemoval)
     else folderRows.settle(ids)
@@ -2241,6 +2241,8 @@
 
   async function handleConfirmPermanentDelete() {
     const messageIds = [...pendingDeleteIds]
+    showDeleteConfirm = false
+    messageAnimations.startRemoval(messageIds, 'destroy')
     try {
       const execution = await runMessageMutation(messageIds, async () => {
         await DeletePermanently(messageIds)
@@ -2250,10 +2252,12 @@
       })
       if (!execution.started) return
     } catch (err) {
+      messageAnimations.finishRemoval(messageIds)
       console.error('Permanent delete failed:', err)
       toasts.error($_('toast.failedToDelete'))
+    } finally {
+      messageAnimations.settleRemoval(messageIds)
     }
-    showDeleteConfirm = false
     pendingDeleteIds = []
   }
 

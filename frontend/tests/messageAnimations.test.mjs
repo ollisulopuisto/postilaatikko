@@ -12,7 +12,7 @@ async function loadAnimationsStore() {
   const factory = new Function(
     '$state',
     outputText +
-      '\nreturn { messageAnimations: new MessageAnimationsStore(), MESSAGE_EXIT_ANIM_DURATION_MS }'
+      '\nreturn { messageAnimations: new MessageAnimationsStore(), MESSAGE_EXIT_ANIM_DURATION_MS, FINAL_EXIT_ANIM_DURATION_MS }'
   )
   return factory(x => x)
 }
@@ -199,8 +199,9 @@ test('the app takes rows and strips away when their motion ends', async () => {
   const read = path => readFile(new URL(`../src/${path}`, import.meta.url), 'utf8')
   const css = await read('motion.css'), marks = await read('lib/stores/rowMarks.svelte.ts')
   const token = name => Number(css.match(new RegExp(`--motion-${name}: (\\d+)ms;`))[1])
-  const { MESSAGE_EXIT_ANIM_DURATION_MS } = await loadAnimationsStore()
+  const { MESSAGE_EXIT_ANIM_DURATION_MS, FINAL_EXIT_ANIM_DURATION_MS } = await loadAnimationsStore()
   assert.equal(token('read') + token('leave'), 820)
   assert.equal(Number(marks.match(/ROW_MARK_MS = (\d+)/)[1]), token('read') + token('leave'))
   assert.equal(MESSAGE_EXIT_ANIM_DURATION_MS, token('read') + token('leave') - 80 + token('close'))
+  assert.equal(FINAL_EXIT_ANIM_DURATION_MS, token('read-final') + token('leave') - 80 + token('close'))
 })

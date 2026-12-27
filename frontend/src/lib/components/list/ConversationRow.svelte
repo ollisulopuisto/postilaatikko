@@ -338,11 +338,11 @@
   const markKind = $derived(activeAnimationKind ? undefined : rowMarks.of([...ownMessageIds, conversationKey(conversation.accountId || accountId, backendConversationId)]))
   const stampKind = $derived(activeAnimationKind ?? markKind)
   const STAMP_ICON: Record<MessageAnimationKind | RowMarkKind, string> = {
-    archive: 'lucide:archive', trash: 'lucide:trash-2', move: 'lucide:folder-input', spam: 'lucide:octagon-alert', snooze: 'lucide:clock',
+    archive: 'lucide:archive', trash: 'lucide:trash-2', destroy: 'lucide:trash-2', move: 'lucide:folder-input', spam: 'lucide:octagon-alert', snooze: 'lucide:clock',
     later: 'lucide:bookmark', unlater: 'lucide:bookmark', star: 'lucide:star', unstar: 'lucide:star-off',
   }
-  const STAMP_LABEL: Record<Exclude<MessageAnimationKind, 'trash' | 'spam'> | RowMarkKind, string> = {
-    archive: 'toast.archived', move: 'toast.moved', snooze: 'snooze.done',
+  const STAMP_LABEL: Record<Exclude<MessageAnimationKind, 'spam'> | RowMarkKind, string> = {
+    archive: 'toast.archived', trash: 'toast.movedToTrash', destroy: 'toast.permanentlyDeleted', move: 'toast.moved', snooze: 'snooze.done',
     later: 'readLater.added', unlater: 'readLater.removed', star: 'toast.starred', unstar: 'toast.starRemoved',
   }
   // The gap closes from the row's own height, whatever the density.
@@ -351,7 +351,6 @@
     row?.style.setProperty('--row-height', `${row.offsetHeight}px`)
   }
   function stampLabel(kind: MessageAnimationKind | RowMarkKind): string {
-    if (kind === 'trash') return folderType === 'trash' ? 'toast.permanentlyDeleted' : 'toast.movedToTrash'
     if (kind === 'spam') return folderType === 'spam' ? 'toast.markedAsNotSpam' : 'toast.markedAsSpam'
     return STAMP_LABEL[kind]
   }
@@ -928,6 +927,7 @@
      and the gap closes (MESSAGE_EXIT_ANIM_DURATION_MS). */
   :global(.row-anim-archive),
   :global(.row-anim-trash),
+  :global(.row-anim-destroy),
   :global(.row-anim-move),
   :global(.row-anim-spam),
   :global(.row-anim-snooze) {
@@ -939,7 +939,9 @@
   }
 
   :global(.row-anim-move) { --leave: leave-elsewhere; }
-  :global(.row-anim-trash) { --leave: leave-drain; }
+  :global(.row-anim-trash),
+  :global(.row-anim-destroy) { --leave: leave-drain; }
+  :global(.row-anim-destroy) { --motion-read: var(--motion-read-final); }
   :global(.row-anim-spam) { --leave: leave-shut; }
   :global(.row-anim-snooze) { --leave: leave-open; }
 
@@ -953,14 +955,19 @@
     gap: 0.75rem;
     padding: 0 1.25rem;
     border-left: 4px solid var(--stamp);
-    background: color-mix(in srgb, var(--stamp) 38%, var(--background));
+    background: color-mix(in srgb, var(--stamp) var(--strength, var(--strength-act)), var(--background));
     color: var(--foreground);
     font-weight: 600;
     pointer-events: none;
   }
 
   .row-stamp-archive { --stamp: var(--ok); }
-  .row-stamp-trash { --stamp: var(--danger); }
+  .row-stamp-trash,
+  .row-stamp-destroy { --stamp: var(--danger); }
+  .row-stamp-destroy {
+    background: color-mix(in srgb, var(--stamp) var(--strength-final), black);
+    color: white;
+  }
   .row-stamp-spam,
   .row-stamp-star { --stamp: var(--warn); }
   .row-stamp-snooze { --stamp: var(--control-pan); }
@@ -969,7 +976,7 @@
     --stamp: var(--muted-foreground);
     --leave: leave-elsewhere;
   }
-  .row-stamp-stays { animation: var(--leave, leave-away) var(--motion-leave) var(--ease-leave) var(--motion-read) forwards; }
+  .row-stamp-stays { --strength: var(--strength-mark); animation: var(--leave, leave-away) var(--motion-leave) var(--ease-leave) var(--motion-read) forwards; }
 
   .row-stamp-icon {
     display: inline-flex;
@@ -977,7 +984,8 @@
   }
   .row-stamp-archive .row-stamp-icon { animation: none; }
   .row-stamp-archive .row-stamp-icon :global(svg rect) { animation: icon-lid 380ms cubic-bezier(0.34, 1.4, 0.64, 1) both; }
-  .row-stamp-trash .row-stamp-icon { animation: icon-crumple 420ms ease-out both; }
+  .row-stamp-trash .row-stamp-icon,
+  .row-stamp-destroy .row-stamp-icon { animation: icon-crumple 420ms ease-out both; }
   .row-stamp-move .row-stamp-icon { animation-name: icon-from-right; }
   .row-stamp-spam .row-stamp-icon { position: relative; animation: none; }
   .row-stamp-spam .row-stamp-icon :global(svg) {
@@ -1030,6 +1038,7 @@
   @media (prefers-reduced-motion: reduce) {
     :global(.row-anim-archive),
     :global(.row-anim-trash),
+    :global(.row-anim-destroy),
     :global(.row-anim-move),
     :global(.row-anim-spam),
     :global(.row-anim-snooze),

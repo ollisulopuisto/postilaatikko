@@ -2,14 +2,21 @@
    Nothing here knows about mail, so any app can take this file as it is.
    The rules are in docs/motion.md.
 
-   Colour says how grave it is, the icon says what was done, and the motion
-   says where the thing went. */
+   Hue, icon and motion say which family the act belongs to. The strength of
+   the colour, and the time it stands, say whether it can be taken back. */
 :root {
   /* Times. The first three run one after another. */
   --motion-read: 540ms; /* the words stand still */
   --motion-leave: 280ms; /* the strip is wiped off */
   --motion-close: 200ms; /* the gap closes, from 80ms before the wipe ends */
+  --motion-read-final: 900ms; /* the same, for what cannot be undone */
   --motion-settle: 280ms; /* the icon finds its place, while the words are read */
+
+  /* Strength: how much of the family's hue is in the strip. What cannot be
+     undone is all hue, darkened so that white words are read on it. */
+  --strength-mark: 24%; /* the thing stays, only a mark changed */
+  --strength-act: 38%; /* the thing leaves, and can be brought back */
+  --strength-final: 66%; /* of the hue, the rest black */
 
   --ease-leave: cubic-bezier(0.65, 0, 0.35, 1); /* slow-fast-slow */
   --ease-close: cubic-bezier(0.45, 0, 0.2, 1);

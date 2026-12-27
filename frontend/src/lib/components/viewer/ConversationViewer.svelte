@@ -1315,15 +1315,16 @@
   async function handleConfirmPermanentDelete() {
     if (!conversation?.messages) return
     let messageIds = conversation.messages.map(m => m.id)
+    showDeleteConfirm = false
 
     try {
       messageIds = await resolveDisplayedMessageTarget(messageIds)
+      messageAnimations.startRemoval(messageIds, 'destroy')
       await runMessageMutation(messageIds, async () => {
         movingThreadId = threadId
         try {
           await DeletePermanently(messageIds)
           toasts.success($_('toast.permanentlyDeleted'))
-          showDeleteConfirm = false
           onActionComplete?.(true)
         } finally {
           movingThreadId = null
@@ -1331,9 +1332,9 @@
         }
       })
     } catch (err) {
+      messageAnimations.finishRemoval(messageIds)
       console.error('Permanent delete failed:', err)
       toasts.error($_('toast.failedToDelete'))
-      showDeleteConfirm = false
     }
   }
 

@@ -6,6 +6,8 @@ import {mkdirSync,realpathSync} from 'node:fs'
 import {join} from 'node:path'
 const browserModule=process.env.POSTI_PLAYWRIGHT_PATH
 const captures=process.env.POSTI_FEEDBACK_SCREENSHOT_DIR || '/tmp/posti-feedback-captures'
+const luminance=css=>{const n=css.match(/[\d.]+/g).slice(0,3).map(Number),c=(css.startsWith('color(')?n:n.map(v=>v/255)).map(v=>v<=0.04045?v/12.92:((v+0.055)/1.055)**2.4);return .2126*c[0]+.7152*c[1]+.0722*c[2]}
+const contrast=(a,b)=>{const [hi,lo]=[luminance(a),luminance(b)].sort((x,y)=>y-x);return (hi+.05)/(lo+.05)}
 test('mail acted on says on its own row what was done, however quick the answer',{skip:!browserModule,timeout:60000},async()=>{
   const root=fileURLToPath(new URL('..',import.meta.url));mkdirSync(captures,{recursive:true})
   const server=await createServer({root,cacheDir:join(root,'node_modules/.vite-test',String(process.pid),'actionFeedback'),plugins:[{name:'needs-me-mount',resolveId(id){if(id==='/needs-me-mount.js')return id},load(id){if(id==='/needs-me-mount.js')return `export {mount} from 'svelte'`}}],server:{host:'127.0.0.1',port:5342,strictPort:true,fs:{allow:[root,realpathSync(join(root,'node_modules'))]}},logLevel:'error'})
@@ -24,6 +26,7 @@ test('mail acted on says on its own row what was done, however quick the answer'
         if(/Count/.test(name))return 1
         if(name==='ChangeReadLaterWithUndo')return {changed:true,operationId:'later'}
         if(name==='ResolveMailActionTarget')return args[0].messages.map(m=>m.messageId)
+        if(name==='DeletePermanently'){await new Promise(done=>setTimeout(done,window.wait));for(const id of args[0])window.gone.add(id);for(const fn of window.events['messages:deleted']??[])fn(args[0]);return}
         if(/Trash|Archive/.test(name)){
           await new Promise(done=>setTimeout(done,window.wait))
           const ids=args.flat(2).filter(id=>/^sample-message\d$/.test(id));for(const id of ids)window.gone.add(id)
@@ -44,7 +47,7 @@ test('mail acted on says on its own row what was done, however quick the answer'
         if(box.height<40||Number(getComputedStyle(row).opacity)<.9)continue
         const key=row.querySelector('[role=checkbox]').ariaLabel.at(-1),at=performance.now();const s=window.seen[key]??={from:at,said:el.innerText.trim(),kind:el.dataset.rowStamp};s.ms=Math.round(at-s.from)
       }
-      if(performance.now()-from<1500)requestAnimationFrame(look);else window.watched=true};window.watched=false;look()})
+      if(performance.now()-from<1800)requestAnimationFrame(look);else window.watched=true};window.watched=false;look()})
     const seen=async()=>{await page.waitForFunction(()=>window.watched);return page.evaluate(()=>window.seen)}
     const check=(got,want)=>{
       assert.deepEqual(Object.fromEntries(Object.entries(got).map(([key,s])=>[key,`${s.kind}: ${s.said}`])),want)
@@ -70,6 +73,14 @@ test('mail acted on says on its own row what was done, however quick the answer'
     assert.deepEqual(await page.evaluate(()=>window.asleep),['sample-message5'],'an undo knows the mail')
     await watch();await page.evaluate(async()=>{const {readLaterQueue}=await import('/src/lib/stores/readLater.svelte.ts');await readLaterQueue.setWithUndo('a','sample0',true)})
     check(await seen(),{0:'later: Added to Later'});assert.equal(await rows.count(),1);assert.equal(await page.locator('[data-row-stamp]').count(),0,'the strip is gone')
+    // What cannot be undone says so more strongly and for longer, once it is confirmed.
+    await page.evaluate(()=>window.gone.clear());await page.getByRole('button',{name:'Projects fixture'}).click();await rows.nth(5).waitFor()
+    await page.evaluate(()=>window.list.requestDelete(['sample-message2'],true));const dialog=page.getByRole('alertdialog').or(page.getByRole('dialog'));await dialog.waitFor()
+    assert.equal(await page.locator('[data-row-stamp]').count(),0,'nothing is said before it is confirmed')
+    await watch();await dialog.getByRole('button',{name:/delete/i}).click()
+    await page.waitForTimeout(450);const look=await page.locator('[data-row-stamp]').evaluate(el=>{const s=getComputedStyle(el);return {text:s.color,fill:s.backgroundColor}});await page.screenshot({path:join(captures,'final.png')})
+    const final=await seen();check(final,{2:'destroy: Permanently deleted'});assert.ok(final[2].ms>=850,`${final[2].ms} ms to read it`)
+    assert.ok(contrast(look.text,look.fill)>=4.5,JSON.stringify(look))
     // Not less without movement: the strip is not an animation.
     await page.emulateMedia({reducedMotion:'reduce'});await rows.nth(0).hover();await watch();await rows.nth(0).getByRole('button',{name:'Delete',exact:true}).click({force:true,timeout:4000})
     check(await seen(),{0:'trash: Moved to trash'})
