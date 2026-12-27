@@ -57,15 +57,21 @@
 
 /* While mail is being selected, the ticked rows have the only colour (owner
    2026-12-27): the active row is grey, so it cannot pass for a ticked one, and
-   the other rows are a little dim. */
+   the other rows are dim and grey, sender pictures too. On the stronger blue
+   the quieter texts take the full text colour, to stay readable. */
 :root .message-list-scroll [data-conversation-row][data-selecting="true"][data-bulk-checked="false"].bg-primary\/20 {
   background: color-mix(in srgb, var(--foreground) 8%, transparent) !important;
   border-color: color-mix(in srgb, var(--foreground) 28%, transparent) !important;
 }
 
+.message-list-scroll [data-conversation-row][data-selecting="true"][data-bulk-checked="true"] .text-muted-foreground {
+  color: var(--foreground);
+}
+
 @media not (prefers-contrast: more) {
   .message-list-scroll [data-conversation-row][data-selecting="true"][data-bulk-checked="false"]:not([data-active="true"], :focus-within) > :not(.quick-selection-checkbox) {
-    opacity: 0.85;
+    opacity: 0.6;
+    filter: grayscale(1);
   }
 }
 

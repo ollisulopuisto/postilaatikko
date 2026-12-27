@@ -496,7 +496,7 @@
     style:padding-bottom={selectionFooter ? '3.25rem' : undefined}
     data-mail-row-key={JSON.stringify([conversation.accountId || accountId || '', backendConversationId || conversation.threadId])}
     draggable={getLayoutMode() !== 'narrow'}
-    class="group relative w-full flex items-start overflow-hidden touch-pan-y {densityClasses.row[density]} text-left border-b border-border transition-colors duration-300 cursor-pointer outline-none {activeAnimationKind ? `row-anim-${activeAnimationKind}` : ''} {checked ? 'bg-primary/30' : selected
+    class="group relative w-full flex items-start overflow-hidden touch-pan-y {densityClasses.row[density]} text-left border-b border-border transition-colors duration-300 cursor-pointer outline-none {activeAnimationKind ? `row-anim-${activeAnimationKind}` : ''} {checked ? 'bg-primary/50' : selected
       ? 'bg-primary/20'
       : ''} {getAccentBarUnread() && hasUnread ? 'border-l-2 border-l-primary' : ''} {swipeAnim === 'select' ? 'swipe-select-anim' : ''} {swipeAnim === 'delete' ? 'swipe-delete-anim' : ''}"
     onmouseenter={() => onHover?.()}
