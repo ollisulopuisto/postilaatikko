@@ -43,11 +43,7 @@ test('reader/history restore reapplies after a folder load, but not over a moved
 test('keyboard navigation starts at the first row when nothing is selected', () => {
   // getSelectedIndex() reports -1 with no selection ...
   assert.match(list, /function getSelectedIndex\(\): number \{\s*if \(!selectedThreadId\) return -1/)
-  const next = list.slice(list.indexOf('export function selectNext('), list.indexOf('export function selectFirst('))
-  // ... and selectNext moves from -1 to index 0, the first row.
-  assert.match(next, /const newIndex = currentIndex >= activeList\.length - 1 \? activeList\.length - 1 : currentIndex \+ 1/)
-  const prev = list.slice(list.indexOf('export function selectPrevious('), list.indexOf('export function selectNext('))
-  assert.match(prev, /const newIndex = currentIndex <= 0 \? 0 : currentIndex - 1/)
+  // ... and where the keys go from there is run in snoozeFocus.test.mjs.
 })
 
 test('explicit selection still opens conversations in the reader', () => {

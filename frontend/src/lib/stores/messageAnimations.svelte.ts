@@ -1,7 +1,8 @@
 export type MessageAnimationKind = 'archive' | 'trash' | 'move' | 'spam' | 'snooze'
 
-// Animation duration in milliseconds before DOM removal
-export const MESSAGE_EXIT_ANIM_DURATION_MS = 320
+// The time a leaving row takes, in milliseconds: read, leave, close the gap.
+// Nothing waits for it: the list moves on when the action starts.
+export const MESSAGE_EXIT_ANIM_DURATION_MS = 560
 
 /** `settled` ends every removal; `failed` follows it when the action did not go through. */
 export type RemovalPhase = 'start' | 'settled' | 'failed'

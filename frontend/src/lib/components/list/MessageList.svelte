@@ -320,33 +320,43 @@
   }
 
   function beginRemoval(ids: string[], delay: number) {
-    const selection = captureAutoSelectNext(activeList, selectedThreadId, checkedThreadIds)
+    // Rows still on their way out from the action before are no places to go to.
+    const selection = captureAutoSelectNext(stayingRows(), selectedThreadId, checkedThreadIds)
     folderRows.remove(ids, delay, searchView(), activeList, removal => dropRemovedRows(removal, selection))
+    // At once, so that the next key acts on the next mail while the row leaves.
+    if (delay) for (const removal of folderRows.removalsOf(ids)) if (isRemovalVisible(removal)) moveOn(removal, selection)
   }
 
-  function dropRemovedRows(removal: Removal, selection: ReturnType<typeof captureAutoSelectNext>) {
+  const stayingRows = () => activeList.filter(row => !folderRows.isLeaving(row))
+  const isRemovalVisible = (removal: Removal) => isSearchMode ? removal.search === searchView() : folderRows.isOpen(removal)
+
+  /** The active row and the reader go on from the rows of this removal. */
+  function moveOn(removal: Removal, selection: ReturnType<typeof captureAutoSelectNext>) {
     const gone = (row: message.Conversation) => isSearchMode ? folderRows.takesOutResult(removal, row) : folderRows.takesOut(removal, row)
-    const visible = isSearchMode ? removal.search === searchView() : folderRows.isOpen(removal)
     const openRow = activeList.find(row => isOpenRow(row))
-    const openGone = visible && !!openRow && gone(openRow)
-    const activeGone = visible && activeList.some(row => gone(row) && focusedRowIdentity === focusedRowKey(row, accountId || '', folderId || ''))
-    folderRows.takeOut(removal)
-    if (!visible) return
-    if (isSearchMode) {
-      removeSearchResults(removal.ids)
-      pendingServerActionSelection = null
-    }
+    const activeGone = activeList.some(row => gone(row) && focusedRowIdentity === focusedRowKey(row, accountId || '', folderId || ''))
     if ([...checkedThreadIds].some(id => removal.threads.has(id))) checkedThreadIds = new Set([...checkedThreadIds].filter(id => !removal.threads.has(id)))
-    if (!openGone) {
-      if (activeGone) activateAutoSelectedConversation(selection)
+    const staying = stayingRows().filter(row => !gone(row))
+    if (!openRow || !gone(openRow)) {
+      if (activeGone) activateAutoSelectedConversation(selection, staying)
       return
     }
     const isNarrow = getLayoutMode() === 'narrow'
-    const next = findAutoSelectNext(activeList, selection)
+    const next = findAutoSelectNext(staying, selection)
     focusConversation(undefined)
     if (!next || isNarrow) onRowActionComplete?.(true, true)
     if (isNarrow) hideViewer()
     if (next) selectAutoSelectedConversation(next, activeIndexOf(next as message.Conversation), isNarrow)
+  }
+
+  function dropRemovedRows(removal: Removal, selection: ReturnType<typeof captureAutoSelectNext>) {
+    const visible = isRemovalVisible(removal)
+    if (visible) moveOn(removal, selection)
+    folderRows.takeOut(removal)
+    if (visible && isSearchMode) {
+      removeSearchResults(removal.ids)
+      pendingServerActionSelection = null
+    }
   }
 
   const headerTitle = $derived(folderType === 'inbox' && !folderName ? $_('sidebar.inbox') : folderName)
@@ -1579,8 +1589,9 @@
   // The active row was removed: it returns to the last message open in this
   // view (owner 2026-12-17); only when that is gone does the next row down
   // become active. Nothing opens.
-  function activateAutoSelectedConversation(selection: ReturnType<typeof captureAutoSelectNext> | null) {
-    const conv = lastOpenRow() ?? (selection && findAutoSelectNext(activeList, selection))
+  function activateAutoSelectedConversation(selection: ReturnType<typeof captureAutoSelectNext> | null, rows: readonly any[] = activeList) {
+    const last = lastOpenRow()
+    const conv = last && rows.includes(last) ? last : selection && findAutoSelectNext(rows, selection)
     focusConversation(conv ?? undefined)
     if (!conv) return
     const index = activeList.findIndex(item => item.threadId === conv.threadId)
@@ -1773,6 +1784,12 @@
     return row ? activeList.indexOf(row) : -1
   }
 
+  /** The arrow keys step over rows on their way out; -1 when none is left that way. */
+  function pastLeaving(index: number, step: 1 | -1): number {
+    while (activeList[index] && folderRows.isLeaving(activeList[index])) index += step
+    return index
+  }
+
   // Select previous message (exposed for keyboard navigation)
   // Just moves focus, doesn't clear checkboxes or open in viewer
   export function selectPrevious() {
@@ -1780,7 +1797,7 @@
     if (activeList.length === 0) return
 
     const currentIndex = getSelectedIndex()
-    const newIndex = currentIndex <= 0 ? 0 : currentIndex - 1
+    const newIndex = pastLeaving(currentIndex <= 0 ? 0 : currentIndex - 1, -1)
 
     const conv = activeList[newIndex]
     if (conv) {
@@ -1805,7 +1822,7 @@
       return
     }
 
-    const newIndex = currentIndex >= activeList.length - 1 ? activeList.length - 1 : currentIndex + 1
+    const newIndex = pastLeaving(currentIndex >= activeList.length - 1 ? activeList.length - 1 : currentIndex + 1, 1)
 
     const conv = activeList[newIndex]
     if (conv) {

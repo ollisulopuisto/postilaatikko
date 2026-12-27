@@ -202,9 +202,9 @@ export class FolderRows {
     return this.#removals.filter(item => messageIds.some(id => item.ids.has(id)))
   }
 
-  /** True when the rows of a finished action were already taken off the list. */
+  /** True when the list has moved on from these rows, or from any without `threadIds`. */
   removing(threadIds?: readonly string[]): boolean {
-    return this.#removals.some(item => !item.settled && (!threadIds?.length || threadIds.some(id => item.threads.has(id))))
+    return this.#removals.some(item => (!item.settled || item.timer) && (!threadIds?.length || threadIds.some(id => item.threads.has(id))))
   }
 
   /** A search answered while an action runs can still hold the rows it removes. */
@@ -241,6 +241,11 @@ export class FolderRows {
   notLeaving(messageIds: readonly string[]): string[] {
     const leaving = this.#removalsOf(messageIds).filter(removal => removal.timer)
     return messageIds.filter(id => !leaving.some(removal => removal.ids.has(id)))
+  }
+
+  /** True while a row shows what was done to it, on its way out. */
+  isLeaving(row: Row): boolean {
+    return this.#removals.some(item => item.timer && (item.keys.has(this.key(row)) || !!item.search && item.threads.has(row.threadId)))
   }
 
   /** Takes the rows of a removal off the folder's list. */

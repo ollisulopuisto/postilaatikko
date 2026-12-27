@@ -345,6 +345,11 @@
     archive: 'toast.archived', move: 'toast.moved', snooze: 'snooze.done',
     later: 'readLater.added', unlater: 'readLater.removed', star: 'toast.starred', unstar: 'toast.starRemoved',
   }
+  // The gap closes from the row's own height, whatever the density.
+  function foldFrom(stamp: HTMLElement) {
+    const row = stamp.closest<HTMLElement>('[data-conversation-row]')
+    row?.style.setProperty('--row-height', `${row.offsetHeight}px`)
+  }
   function stampLabel(kind: MessageAnimationKind | RowMarkKind): string {
     if (kind === 'trash') return folderType === 'trash' ? 'toast.permanentlyDeleted' : 'toast.movedToTrash'
     if (kind === 'spam') return folderType === 'spam' ? 'toast.markedAsNotSpam' : 'toast.markedAsSpam'
@@ -569,7 +574,7 @@
     {#if stampKind}
       <!-- What was done, on the row itself, before it folds away (owner
            2026-12-27). The notification says the same to a screen reader. -->
-      <div data-row-stamp={stampKind} class="row-stamp row-stamp-{stampKind}" class:row-stamp-stays={!!markKind} aria-hidden="true">
+      <div data-row-stamp={stampKind} use:foldFrom class="row-stamp row-stamp-{stampKind}" class:row-stamp-stays={!!markKind} aria-hidden="true">
         <span class="row-stamp-icon flex-shrink-0"><Icon icon={STAMP_ICON[stampKind]} class="h-5 w-5" /></span>
         <span class="truncate">{$_(stampLabel(stampKind))}</span>
       </div>
@@ -913,26 +918,33 @@
     }
   }
 
-  /* What was done to the row: a coloured strip over it at once, held long
-     enough to see. Then mail that leaves goes the way the action means:
-     archived to the right, moved to the left where the folders are, deleted
-     down, spam shaken off, snoozed dimmed where it is. The time is
-     MESSAGE_EXIT_ANIM_DURATION_MS. Mail that stays gets the strip wiped off
-     (ROW_MARK_MS). */
+  /* What was done to the row, in three phases with an easing each:
+     1. The strip is there at once and its icon settles with a little overshoot.
+     2. It holds still, long enough to read.
+     3. The row picks up speed and goes the way the action means: archived to
+        the right, moved to the left where the folders are, both after a small
+        pull back; deleted falls; spam is shaken off; snoozed dozes off. The
+        gap starts to close before the row is quite gone, slow-fast-slow.
+     In all MESSAGE_EXIT_ANIM_DURATION_MS. Mail that stays gets the strip
+     wiped off (ROW_MARK_MS). */
   :global(.row-anim-archive),
   :global(.row-anim-trash),
   :global(.row-anim-move),
   :global(.row-anim-spam),
   :global(.row-anim-snooze) {
-    animation: 320ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+    --leave: row-leave-right;
+    --leave-ease: cubic-bezier(0.6, -0.18, 0.9, 0.5);
+    animation:
+      var(--leave) 210ms var(--leave-ease) 280ms forwards,
+      row-fold 200ms cubic-bezier(0.45, 0, 0.2, 1) 360ms forwards;
+    z-index: 5;
     pointer-events: none;
   }
 
-  :global(.row-anim-archive) { animation-name: row-leave-archive; }
-  :global(.row-anim-trash) { animation-name: row-leave-trash; transform-origin: 50% 100%; }
-  :global(.row-anim-move) { animation-name: row-leave-move; }
-  :global(.row-anim-spam) { animation-name: row-leave-spam; }
-  :global(.row-anim-snooze) { animation-name: row-leave-snooze; }
+  :global(.row-anim-move) { --leave: row-leave-left; }
+  :global(.row-anim-trash) { --leave: row-leave-down; --leave-ease: cubic-bezier(0.55, 0, 1, 0.5); }
+  :global(.row-anim-spam) { --leave: row-leave-shrink; --leave-ease: cubic-bezier(0.55, 0, 1, 0.5); }
+  :global(.row-anim-snooze) { --leave: row-leave-dim; --leave-ease: ease-in-out; }
 
   .row-stamp {
     --stamp: var(--accent);
@@ -957,11 +969,13 @@
   .row-stamp-snooze { --stamp: var(--control-pan); }
   .row-stamp-unlater,
   .row-stamp-unstar { --stamp: var(--muted-foreground); }
-  .row-stamp-stays { animation: stamp-wipe 480ms cubic-bezier(0.4, 0, 0.2, 1) forwards; }
+  .row-stamp-stays { animation: stamp-wipe 280ms cubic-bezier(0.65, 0, 0.35, 1) 540ms forwards; }
+  /* A shake that dies out, as a thing with weight would. */
+  .row-stamp-spam { animation: stamp-shake 300ms linear; }
 
   .row-stamp-icon {
     display: inline-flex;
-    animation: 200ms cubic-bezier(0.3, 1.5, 0.6, 1) both;
+    animation: 280ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
   }
   .row-stamp-archive .row-stamp-icon { animation-name: icon-pop; }
   .row-stamp-trash .row-stamp-icon { animation-name: icon-drop; }
@@ -969,81 +983,38 @@
   .row-stamp-spam .row-stamp-icon { animation-name: icon-pop; }
   .row-stamp-snooze .row-stamp-icon { animation-name: icon-turn; }
   .row-stamp-later .row-stamp-icon { animation-name: icon-drop; }
-  .row-stamp-unlater .row-stamp-icon { animation-name: icon-lift; animation-duration: 320ms; }
+  .row-stamp-unlater .row-stamp-icon { animation-name: icon-lift; animation-duration: 540ms; }
   .row-stamp-star .row-stamp-icon { animation-name: icon-spin; }
   .row-stamp-unstar .row-stamp-icon { animation-name: icon-pop; }
 
-  @keyframes -global-row-leave-archive {
-    0% { max-height: 90px; }
-    62% { opacity: 1; max-height: 90px; transform: none; }
-    100% {
-      opacity: 0;
-      transform: translateX(60px);
+  @keyframes -global-row-leave-right { to { opacity: 0; transform: translateX(45%); } }
+  @keyframes -global-row-leave-left { to { opacity: 0; transform: translateX(-45%); } }
+  @keyframes -global-row-leave-down { to { opacity: 0; transform: translateY(48px) rotate(1.5deg); } }
+  @keyframes -global-row-leave-shrink { to { opacity: 0; transform: scale(0.88); } }
+  @keyframes -global-row-leave-dim { to { opacity: 0; } }
+
+  @keyframes -global-row-fold {
+    from { max-height: var(--row-height, 90px); }
+    to {
+      min-height: 0;
       max-height: 0;
-      padding-top: 0;
-      padding-bottom: 0;
-      border-bottom-width: 0;
+      margin-block: -1px; /* the border stays: it is !important */
+      padding-block: 0;
+      border-block-width: 0;
     }
   }
 
-  @keyframes -global-row-leave-trash {
-    0% { max-height: 90px; }
-    62% { opacity: 1; max-height: 90px; transform: none; }
-    100% {
-      opacity: 0;
-      transform: translateY(18px) scale(0.86);
-      max-height: 0;
-      padding-top: 0;
-      padding-bottom: 0;
-      border-bottom-width: 0;
-    }
-  }
-
-  @keyframes -global-row-leave-move {
-    0% { max-height: 90px; }
-    62% { opacity: 1; max-height: 90px; transform: none; }
-    100% {
-      opacity: 0;
-      transform: translateX(-60px);
-      max-height: 0;
-      padding-top: 0;
-      padding-bottom: 0;
-      border-bottom-width: 0;
-    }
-  }
-
-  @keyframes -global-row-leave-spam {
-    0% { max-height: 90px; }
-    12% { transform: translateX(-7px); }
-    24% { transform: translateX(7px); }
-    36% { transform: translateX(-4px); }
-    48% { transform: translateX(3px); }
-    62% { opacity: 1; max-height: 90px; transform: none; }
-    100% {
-      opacity: 0;
-      transform: scale(0.96);
-      max-height: 0;
-      padding-top: 0;
-      padding-bottom: 0;
-      border-bottom-width: 0;
-    }
-  }
-
-  @keyframes -global-row-leave-snooze {
-    0%, 50% { opacity: 1; max-height: 90px; }
-    78% { opacity: 0.35; max-height: 90px; }
-    100% {
-      opacity: 0;
-      max-height: 0;
-      padding-top: 0;
-      padding-bottom: 0;
-      border-bottom-width: 0;
-    }
+  @keyframes stamp-shake {
+    0%, 100% { transform: none; }
+    15% { transform: translateX(-8px); }
+    35% { transform: translateX(6px); }
+    55% { transform: translateX(-4px); }
+    75% { transform: translateX(2px); }
   }
 
   @keyframes stamp-wipe {
-    0%, 58% { clip-path: inset(0); }
-    100% { clip-path: inset(0 0 0 100%); }
+    from { clip-path: inset(0); }
+    to { clip-path: inset(0 0 0 100%); }
   }
 
   @keyframes icon-pop { from { transform: scale(0.3); } }
@@ -1061,6 +1032,7 @@
     :global(.row-anim-spam),
     :global(.row-anim-snooze),
     .row-stamp-stays,
+    .row-stamp-spam,
     .row-stamp .row-stamp-icon {
       animation: none !important;
     }

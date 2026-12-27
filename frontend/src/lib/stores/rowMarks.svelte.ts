@@ -3,7 +3,7 @@
 export type RowMarkKind = 'later' | 'unlater' | 'star' | 'unstar'
 
 /** The time of the strip on a row that stays: held, then wiped off. */
-export const ROW_MARK_MS = 480
+export const ROW_MARK_MS = 820
 
 /** Names a conversation, for actions that do not know the mail in it. */
 export const conversationKey = (accountId: string, conversationId: string) => JSON.stringify([accountId, conversationId])

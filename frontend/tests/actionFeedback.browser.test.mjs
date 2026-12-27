@@ -44,11 +44,11 @@ test('mail acted on says on its own row what was done, however quick the answer'
         if(box.height<40||Number(getComputedStyle(row).opacity)<.9)continue
         const key=row.querySelector('[role=checkbox]').ariaLabel.at(-1),at=performance.now();const s=window.seen[key]??={from:at,said:el.innerText.trim(),kind:el.dataset.rowStamp};s.ms=Math.round(at-s.from)
       }
-      if(performance.now()-from<900)requestAnimationFrame(look);else window.watched=true};window.watched=false;look()})
+      if(performance.now()-from<1100)requestAnimationFrame(look);else window.watched=true};window.watched=false;look()})
     const seen=async()=>{await page.waitForFunction(()=>window.watched);return page.evaluate(()=>window.seen)}
     const check=(got,want)=>{
       assert.deepEqual(Object.fromEntries(Object.entries(got).map(([key,s])=>[key,`${s.kind}: ${s.said}`])),want)
-      for(const [key,s] of Object.entries(got))assert.ok(s.ms>=130,`row ${key} was marked for only ${s.ms} ms`)
+      for(const [key,s] of Object.entries(got))assert.ok(s.ms>=260,`row ${key} was marked for only ${s.ms} ms`)
     }
     await rows.nth(1).hover();await watch();await rows.nth(1).getByRole('button',{name:'Delete',exact:true}).click({force:true,timeout:4000})
     check(await seen(),{1:'trash: Moved to trash'});assert.equal(await rows.count(),5,'and the row is gone')
