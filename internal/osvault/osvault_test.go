@@ -2,6 +2,8 @@ package osvault
 
 import (
 	"errors"
+	"strconv"
+	"sync"
 	"testing"
 
 	gokeyring "github.com/zalando/go-keyring"
@@ -91,5 +93,47 @@ func TestAKeyringThatFailsIsReported(t *testing.T) {
 	}
 	if err := Delete("k"); !errors.Is(err, broken) {
 		t.Fatalf("Delete = %v", err)
+	}
+}
+
+// Accounts sign in side by side, and each opens the keyring.
+func TestManyCanUseTheKeyringAtOnce(t *testing.T) {
+	gokeyring.MockInit()
+	var wg sync.WaitGroup
+	for worker := range 8 {
+		wg.Go(func() {
+			key := strconv.Itoa(worker)
+			for i := range 500 {
+				want := strconv.Itoa(i)
+				if err := Set(key, want); err != nil {
+					t.Errorf("Set: %v", err)
+				}
+				if got, err := Get(key); err != nil || got != want {
+					t.Errorf("Get = %q %v, want %q", got, err, want)
+				}
+				if err := Delete(key); err != nil {
+					t.Errorf("Delete: %v", err)
+				}
+			}
+		})
+	}
+	wg.Wait()
+}
+
+// A read that is copying an earlier item must not bring back a secret that is
+// deleted in the meantime.
+func TestAReadDoesNotBringBackADeletedSecret(t *testing.T) {
+	gokeyring.MockInit()
+	for i := range 2000 {
+		if err := gokeyring.Set(legacyService, "k", "old"); err != nil {
+			t.Fatal(err)
+		}
+		var wg sync.WaitGroup
+		wg.Go(func() { _, _ = Get("k") })
+		wg.Go(func() { _ = Delete("k") })
+		wg.Wait()
+		if got, err := Get("k"); !errors.Is(err, ErrNotFound) {
+			t.Fatalf("round %d: after delete Get = %q %v", i, got, err)
+		}
 	}
 }

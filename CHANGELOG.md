@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- A password that is deleted while the app is copying it from the keychain item of an earlier version can no longer come back.
+
 ## Postilaatikko 2026.12.27.5
 
 - The star and the bookmark are sharp while they leap. They were drawn small and stretched, which made them blurry at their largest.
