@@ -77,6 +77,21 @@ test('actual MessageList wires O6 checked state and object geometry',{skip:!brow
     await rows.nth(2).getByRole('checkbox').focus();await page.keyboard.press('Space')
     await page.waitForFunction(()=>document.querySelectorAll('.selection-run').length===2)
     assert.equal(await rows.nth(1).getAttribute('data-bulk-checked'),'false')
+    // An empty box is faint, so the ticked ones stand out; it is clear when it is
+    // pointed at, has the keyboard, or the system asks for more contrast.
+    const outline=(n,want)=>page.waitForFunction(([n,want])=>{
+      const box=document.querySelectorAll('[data-conversation-row] [role=checkbox]')[n],probe=document.createElement('canvas').getContext('2d')
+      probe.fillStyle=getComputedStyle(box).borderTopColor;probe.fillRect(0,0,1,1)
+      const alpha=probe.getImageData(0,0,1,1).data[3]/255;window.boxAlpha=alpha
+      return want==='faint'?alpha>.3&&alpha<.5:alpha===1
+    },[n,want],{timeout:3000}).catch(async()=>assert.fail(`box ${n} is not ${want}: opacity ${await page.evaluate(()=>window.boxAlpha)}`))
+    await page.mouse.move(630,890);await outline(1,'faint');await outline(0,'clear')
+    await rows.nth(1).hover();await outline(1,'clear')
+    await page.mouse.move(630,890);await outline(1,'faint')
+    await rows.nth(0).getByRole('checkbox').focus();await page.keyboard.press('Tab')
+    await rows.nth(1).getByRole('checkbox').focus();await outline(1,'clear')
+    await rows.nth(2).getByRole('checkbox').focus();await outline(1,'faint')
+    await page.emulateMedia({contrast:'more'});await outline(1,'clear');await page.emulateMedia({contrast:null})
     await page.waitForFunction(()=>[...document.querySelectorAll('.quick-selection-checkbox')].every(el=>el.getBoundingClientRect().width>=23.5))
     await page.screenshot({path:join(captures,'o6-real-message-list.png'),fullPage:true})
     await page.getByRole('toolbar').getByRole('button',{name:'Close',exact:true}).click()
