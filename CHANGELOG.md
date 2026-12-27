@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- After you archive, delete, move or snooze mail, the highlight and the reading pane stay with it while its row says what was done, about half a second. Then both go on to the next mail together. A key or a click goes on at once, so quick key presses still take one mail each. If you undo or the server says no, you stay where you were.
 - An account or an identity needs a real mail address. The settings form already checked accounts; the helper, the command line and identities took anything.
 - On a Mac without the helper, undoing a send lets the system rest the app again. It used to stay awake until it quit, which cost battery.
 - Mail opened while it is still being downloaded in the background shows its attachments. They could be missing until the mail was opened again.

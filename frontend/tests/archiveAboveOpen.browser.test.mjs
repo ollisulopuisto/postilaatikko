@@ -82,9 +82,9 @@ test('archiving the row just above the open message leaves the reading pane alon
     assert.equal(await page.evaluate(() => window.__spinner), false, 'the open message never falls back to "Downloading message content"')
     assert.equal(await page.evaluate(() => window.__bodyFetches), fetchesBefore, 'its body is not downloaded again')
     await pane.getByText('Body two').waitFor()
-    // The list moves on at the key, not when the row has left: a quick second E takes the next mail.
+    // The list stays with the mail while its row says what was done, but a quick second E takes the next one.
     await page.keyboard.press('e'); await page.waitForTimeout(120)
-    assert.match(await state(), /three\*/, 'the next mail is active while the row before it still says what was done')
+    assert.match(await state(), /^two\*! /, 'the mail acted on is active while its row says what was done')
     assert.equal(await page.locator('[data-row-stamp]').count(), 1)
     await page.keyboard.press('e'); await page.waitForTimeout(1200)
     assert.deepEqual(await page.evaluate(() => window.__archived), ['msg-one', 'msg-two', 'msg-three'])
