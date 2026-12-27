@@ -16,7 +16,7 @@
   import MessageContextMenu from '$lib/components/common/MessageContextMenu.svelte'
   import Avatar from '$lib/components/kit/Avatar.svelte'
   import { toasts } from '$lib/stores/toast'
-  import { getAccentBarUnread, getShowMessageListCircles, getShowMessageListProfilePics, getAlwaysShowMessageCheckbox } from '$lib/stores/settings.svelte'
+  import { getAccentBarUnread, getShowMessageListCircles, getShowMessageListProfilePics } from '$lib/stores/settings.svelte'
   import { getLayoutMode } from '$lib/stores/layout.svelte'
   import { accountStore, isConfiguredAccountEmail } from '$lib/stores/accounts.svelte'
   import { replyReminders } from '$lib/stores/replyReminders.svelte'
@@ -193,19 +193,9 @@
       standard: 'px-2 py-1 text-xs',
       large: 'px-2.5 py-1 text-sm',
     },
-    checkbox: {
-      micro: 'w-4 h-4',
-      compact: 'w-5 h-5',
-      standard: 'w-6 h-6',
-      large: 'w-7 h-7',
-    },
     // Keyboard focus shows the checkbox in place of the quick actions, so the
     // focus ring has somewhere to be.
     checkboxHidden: 'opacity-0 pointer-events-none has-[:focus-visible]:opacity-100 has-[:focus-visible]:pointer-events-auto',
-    // The checkbox column remains reserved when this preference is enabled,
-    // but it must not fade in on hover: the quick-action rail owns that
-    // interaction and revealing both made the row appear to slide sideways.
-    checkboxAlways: 'opacity-0 focus-within:opacity-100',
     checkboxInner: {
       micro: 'w-3 h-3',
       compact: 'w-4 h-4',
@@ -631,13 +621,10 @@
 
     <!-- The checkbox takes the place of the quick actions, so selecting moves
          nothing (owner 2026-12-27). Before that it shows only to the keyboard.
-         The setting "Always show checkboxes" keeps a column of its own for it.
          An empty box is faint, so the ticked ones stand out (owner 2026-12-27). -->
     <div
-      class="quick-selection-checkbox z-20 flex items-center justify-center {getAlwaysShowMessageCheckbox()
-        ? `relative flex-shrink-0 self-center ${densityClasses.checkbox[density]} transition-opacity duration-200 ${checked || selectionActive ? 'opacity-100' : densityClasses.checkboxAlways}`
-        : `absolute left-0 top-0 ${densityClasses.quickActions[density]} ${checked || selectionActive ? 'opacity-100' : densityClasses.checkboxHidden}`}"
-      style:bottom={getAlwaysShowMessageCheckbox() ? undefined : selectionFooter ? '3.25rem' : '0'}
+      class="quick-selection-checkbox absolute left-0 top-0 z-20 flex items-center justify-center {densityClasses.quickActions[density]} {checked || selectionActive ? 'opacity-100' : densityClasses.checkboxHidden}"
+      style:bottom={selectionFooter ? '3.25rem' : '0'}
     >
       <button
         type="button"
@@ -659,7 +646,7 @@
          4px container padding + 10px button centre = 18px from the row. -->
     <!-- Not while selecting: beside the checkboxes a dot looks like another
          mark of selection, and the bold text still tells unread mail. -->
-    {#if !getAlwaysShowMessageCheckbox() && !selectionActive}
+    {#if !selectionActive}
       <!-- A block of its own: it moves when the mail is read, not when selecting starts. -->
       {#if hasUnread}
       <span

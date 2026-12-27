@@ -95,7 +95,6 @@
   <SettingsCheck label={$_('settingsPanes.photos')} checked={values.listPhotos} disabled={!values.listCircles} onchange={on => void settings.change('listPhotos', on)} />
   <SettingsCheck label={$_('settingsPanes.circles')} checked={values.listCircles} onchange={on => void settings.change('listCircles', on)} />
   <SettingsCheck label={$_('settingsPanes.unreadBar')} checked={values.unreadBar} onchange={on => void settings.change('unreadBar', on)} />
-  <SettingsCheck label={$_('settingsPanes.checkboxes')} checked={values.alwaysCheckbox} onchange={on => void settings.change('alwaysCheckbox', on)} />
 </SettingsRow>
 <SettingsRow id="conversation" label={$_('settingsPanes.conversation')}>
   <SettingsCheck label={$_('settingsPanes.circles')} checked={values.viewerCircles} onchange={on => void settings.change('viewerCircles', on)} />

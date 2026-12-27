@@ -1,6 +1,6 @@
 import { get } from 'svelte/store'
 // @ts-ignore - wailsjs path
-import { GetReadReceiptResponsePolicy, SetReadReceiptResponsePolicy, GetMessageListDensity, SetMessageListDensity, GetThemeMode, SetThemeMode, GetShowTitleBar, SetShowTitleBar, GetRunBackground, SetRunBackground, GetStartHidden, SetStartHidden, GetAutostart, SetAutostart, GetLanguage, SetLanguage, GetComposerMode, SetComposerMode, GetMailtoMode, SetMailtoMode, GetComposerFormat, SetComposerFormat, GetNativeTitleBar, SetNativeTitleBar, GetAlwaysLoadImages, SetAlwaysLoadImages, GetStripTrackingParams, SetStripTrackingParams, GetDarkMailContent, SetDarkMailContent, GetDarkComposerBody, SetDarkComposerBody, GetAccentBarUnread, SetAccentBarUnread, GetShowMessageListCircles, SetShowMessageListCircles, GetShowMessageListProfilePics, SetShowMessageListProfilePics, GetAlwaysShowMessageCheckbox, SetAlwaysShowMessageCheckbox, GetShowViewerCircles, SetShowViewerCircles, GetSpellcheckEnabled, SetSpellcheckEnabled, GetProofreaderStatus, SetProofreaderEnabled, GetSpellcheckLanguages, SetSpellcheckLanguages, GetMarkAsReadDelay, SetMarkAsReadDelay } from '../../../wailsjs/go/app/App.js'
+import { GetReadReceiptResponsePolicy, SetReadReceiptResponsePolicy, GetMessageListDensity, SetMessageListDensity, GetThemeMode, SetThemeMode, GetShowTitleBar, SetShowTitleBar, GetRunBackground, SetRunBackground, GetStartHidden, SetStartHidden, GetAutostart, SetAutostart, GetLanguage, SetLanguage, GetComposerMode, SetComposerMode, GetMailtoMode, SetMailtoMode, GetComposerFormat, SetComposerFormat, GetNativeTitleBar, SetNativeTitleBar, GetAlwaysLoadImages, SetAlwaysLoadImages, GetStripTrackingParams, SetStripTrackingParams, GetDarkMailContent, SetDarkMailContent, GetDarkComposerBody, SetDarkComposerBody, GetAccentBarUnread, SetAccentBarUnread, GetShowMessageListCircles, SetShowMessageListCircles, GetShowMessageListProfilePics, SetShowMessageListProfilePics, GetShowViewerCircles, SetShowViewerCircles, GetSpellcheckEnabled, SetSpellcheckEnabled, GetProofreaderStatus, SetProofreaderEnabled, GetSpellcheckLanguages, SetSpellcheckLanguages, GetMarkAsReadDelay, SetMarkAsReadDelay } from '../../../wailsjs/go/app/App.js'
 import * as store from '$lib/stores/settings.svelte'
 import { applyThemeFromMode } from '$lib/stores/theme.svelte'
 import { addToast } from '$lib/stores/toast'
@@ -22,7 +22,6 @@ export interface SettingValues {
   listCircles: boolean
   listPhotos: boolean
   unreadBar: boolean
-  alwaysCheckbox: boolean
   viewerCircles: boolean
   showTitleBar: boolean
   nativeTitleBar: boolean
@@ -59,7 +58,6 @@ const settings: Settings<SettingValues> = {
   listCircles: { get: GetShowMessageListCircles, set: SetShowMessageListCircles, show: store.setShowMessageListCircles, fallback: true },
   listPhotos: { get: GetShowMessageListProfilePics, set: SetShowMessageListProfilePics, show: store.setShowMessageListProfilePics, fallback: false },
   unreadBar: { get: GetAccentBarUnread, set: SetAccentBarUnread, show: store.setAccentBarUnread, fallback: false },
-  alwaysCheckbox: { get: GetAlwaysShowMessageCheckbox, set: SetAlwaysShowMessageCheckbox, show: store.setAlwaysShowMessageCheckbox, fallback: false },
   viewerCircles: { get: GetShowViewerCircles, set: SetShowViewerCircles, show: store.setShowViewerCircles, fallback: true },
   showTitleBar: { get: GetShowTitleBar, set: SetShowTitleBar, show: store.setShowTitleBar, fallback: true },
   nativeTitleBar: { get: GetNativeTitleBar, set: SetNativeTitleBar, show: store.setNativeTitleBar, fallback: false },
