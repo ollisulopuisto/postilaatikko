@@ -46,6 +46,12 @@ export class RowPrefetch {
     }, HOVER_DELAY_MS)
   }
 
+  /** A row that is about to be opened. */
+  ahead(row: any) {
+    this.bodies(row)
+    this.#thread(row)
+  }
+
   // Reads the thread from the helper's own store, and how its text is split.
   // Only what is already downloaded: no new texts.
   #thread(row: any) {

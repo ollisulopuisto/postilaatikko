@@ -5,6 +5,7 @@ import { insertClipboardTextAtFocus } from './nativePaste'
 import { ClipboardGetText, EventsEmit, EventsOn } from '../../wailsjs/runtime/runtime'
 import { _ } from './i18n'
 import { getShortcut } from './keyboard/registry'
+import { leavingHold } from './stores/leavingHold.svelte'
 
 type Definition = { label: string; id?: string; labelKey?: string; shortcutId?: string; children?: Definition[] }
 type Action = { run: () => unknown; available: () => boolean; token?: string }
@@ -190,6 +191,7 @@ export function installNativeMenu() {
     // Recompute before every click. A new selection can expose identical
     // commands, but must not inherit an in-flight click from the old one.
     if (request.epoch !== epoch || snapshot().key !== snapshotKey || !request.id) { changed(); return }
+    if (request.id !== 'app.undo' && request.id !== 'edit.undo') leavingHold.endBeforeCommand()
     const target = actionTarget(request.id)
     if (!target) { changed(); return }
     try { Promise.resolve(target.run()).catch(error => console.error('[native menu]', error)) } catch (error) { console.error('[native menu]', error) }

@@ -1,10 +1,14 @@
 export type MessageAnimationKind = 'archive' | 'trash' | 'move' | 'spam' | 'snooze' | 'destroy' | 'unlater' | 'unstar'
 
 // The time a leaving row takes, in milliseconds: read, wiped off, gap closed.
-// Nothing waits for it: the list moves on when the action starts.
+// The highlight and the reader stay while the words are read (leavingHold).
 export const MESSAGE_EXIT_ANIM_DURATION_MS = 940
 /** The same for what cannot be undone: it stands longer to be read. */
 export const FINAL_EXIT_ANIM_DURATION_MS = 1300
+
+// Of that, the time its words stand still (--motion-read, --motion-read-final).
+const READ_DURATION_MS = 540
+const FINAL_READ_DURATION_MS = 900
 
 /** `settled` ends every removal; `failed` follows it when the action did not go through. */
 export type RemovalPhase = 'start' | 'settled' | 'failed'
@@ -42,6 +46,11 @@ class MessageAnimationsStore {
   /** How long the rows of these messages take to leave. */
   exitDuration(messageIds: Iterable<string>): number {
     return this.hasAnimating(messageIds) === 'destroy' ? FINAL_EXIT_ANIM_DURATION_MS : MESSAGE_EXIT_ANIM_DURATION_MS
+  }
+
+  /** How long the words on those rows stand still before the rows leave. */
+  readDuration(messageIds: Iterable<string>): number {
+    return this.hasAnimating(messageIds) === 'destroy' ? FINAL_READ_DURATION_MS : READ_DURATION_MS
   }
 
   isAnyAnimating(): boolean {

@@ -63,6 +63,7 @@
   import { runMessageMutation, runArchiveMutation } from '../list/mutationInFlight'
   import { stars } from '$lib/stores/stars.svelte'
   import { messageAnimations } from '$lib/stores/messageAnimations.svelte'
+  import { leavingHold } from '$lib/stores/leavingHold.svelte'
   import { getThreadSnapshot, loadThread, setThreadSnapshot } from './threadSnapshotCache'
 
   setUnreadRestorer(ids => MarkAsUnread(ids))
@@ -362,6 +363,11 @@
     }
   }
 
+  // Mail acted on stays here while its row says what was done; the list then
+  // opens the next one. Until then it is neither cleared nor counted as read.
+  const isHeld = () => leavingHold.holds(conversation?.messages?.map(m => m.id) ?? [])
+  $effect(() => { if (isHeld()) clearMarkAsReadTimer() })
+
   function markCurrentPendingAsRead() {
     clearMarkAsReadTimer()
     const messageIds = pendingReadOnLeave.take()
@@ -458,7 +464,7 @@
         if (remainingCount === 0) {
           // The mutation Promise owns auto-selection. The backend event only
           // invalidates the viewer, preventing event + Promise double-complete.
-          dismissConversation(false)
+          if (!isHeld()) dismissConversation(false)
           return
         }
         // Some messages remain — reload conversation
@@ -478,7 +484,7 @@
 
           if (remainingCount === 0) {
             // The mutation Promise owns auto-selection (same rule as moved).
-            dismissConversation(false)
+            if (!isHeld()) dismissConversation(false)
           } else {
             // Some messages remain - reload conversation
             if (threadId && folderId) {
@@ -729,6 +735,7 @@
       if (threadId !== tid || folderId !== fid || generation !== viewGeneration) return
 
       if (!updated?.messages || updated.messages.length === 0) {
+        if (isHeld()) return
         dismissConversation(true)
         return
       }

@@ -92,8 +92,12 @@ ours does that yet.
    The gap starts to close just before the wipe ends.
 6. **Icons hint.** The box shuts its lid, the bin crumples a little, the spam
    sign is cut to strips. A few pixels, over before the wipe.
-7. **Nobody waits.** The next item is active when the action starts. A quick
-   second key press takes the next item while the first still says its piece.
+7. **The eyes stay, the hands do not wait.** While the strip is read, the
+   highlight and the open item stay where they are. They go on together when the
+   strip starts to leave, so there is one place to look at a time. A key, a
+   click or a menu command ends that at once and takes the next item. Undo and a
+   refusal leave everything where it was. Not yet in Selkeä, which still says
+   that the next item is active when the action starts.
 8. **Large for a moment, then its own size.** A small mark far from the eye is
    missed. It draws the eye by leaping to nearly three times its size, inside
    its own row, and falls back. Draw it at its largest and shrink it to rest:

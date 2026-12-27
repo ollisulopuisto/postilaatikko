@@ -77,6 +77,7 @@
   import { onLaterMark } from '$lib/stores/laterMarks'
   import { stars, type MarkPhase } from '$lib/stores/stars.svelte'
   import { messageAnimations, MESSAGE_EXIT_ANIM_DURATION_MS, type RemovalPhase } from '$lib/stores/messageAnimations.svelte'
+  import { leavingHold } from '$lib/stores/leavingHold.svelte'
 
   interface Props {
     accountId?: string | null
@@ -341,18 +342,40 @@
   }
 
   function cancelRemoval(removal: Removal) {
+    leavingHold.cancel(removal.ids)
     folderRows.cancel(removal)
     if (removal.search) found.putBack(removal.ids, searchQuery)
   }
 
   function beginRemoval(ids: string[], delay: number) {
+    if (delay) leavingHold.end()
     // Rows still on their way out from the action before are no places to go to.
     const selection = captureAutoSelectNext(stayingRows(), selectedThreadId, checkedThreadIds)
     // Mail that only lost its mark is still where it was: the reader keeps it.
     const kind = messageAnimations.hasAnimating(ids), readerStays = kind === 'unlater' || kind === 'unstar'
     folderRows.remove(ids, delay, searchView(), activeList, removal => dropRemovedRows(removal, selection, readerStays))
-    // At once, so that the next key acts on the next mail while the row leaves.
-    if (delay) for (const removal of folderRows.removalsOf(ids)) if (isRemovalVisible(removal)) moveOn(removal, selection, readerStays)
+    if (!delay) return
+    const goOn = () => { for (const removal of folderRows.removalsOf(ids)) if (isRemovalVisible(removal)) moveOn(removal, selection, readerStays) }
+    const begun = folderRows.removalsOf(ids).filter(isRemovalVisible)
+    if (!begun.some(isSeenLeaving)) { goOn(); return }
+    for (const removal of begun) uncheck(removal)
+    // Read ahead, so that the next mail is there when its turn comes.
+    prefetch.ahead(findAutoSelectNext(stayingRows(), selection))
+    leavingHold.start(ids, messageAnimations.readDuration(ids), goOn, readerStays)
+  }
+
+  /** A row out of sight says nothing, so there is nothing to stay for. */
+  function isSeenLeaving(removal: Removal): boolean {
+    if (!listContainerRef || getLayoutMode() === 'narrow') return false
+    const list = listContainerRef.getBoundingClientRect()
+    return [...listContainerRef.querySelectorAll<HTMLElement>('[data-mail-row-key]')].some(el => {
+      const box = el.getBoundingClientRect()
+      return box.height > 0 && box.bottom > list.top && box.top < list.bottom && removal.threads.has(JSON.parse(el.dataset.mailRowKey!)[1])
+    })
+  }
+
+  function uncheck(removal: Removal) {
+    if ([...checkedThreadIds].some(id => removal.threads.has(id))) checkedThreadIds = new Set([...checkedThreadIds].filter(id => !removal.threads.has(id)))
   }
 
   const stayingRows = () => activeList.filter(row => !folderRows.isLeaving(row))
@@ -363,7 +386,7 @@
     const gone = (row: message.Conversation) => isSearchMode ? folderRows.takesOutResult(removal, row) : folderRows.takesOut(removal, row)
     const openRow = activeList.find(row => isOpenRow(row))
     const activeGone = activeList.some(row => gone(row) && focusedRowIdentity === focusedRowKey(row, accountId || '', folderId || ''))
-    if ([...checkedThreadIds].some(id => removal.threads.has(id))) checkedThreadIds = new Set([...checkedThreadIds].filter(id => !removal.threads.has(id)))
+    uncheck(removal)
     const staying = stayingRows().filter(row => !gone(row))
     if (readerStays || !openRow || !gone(openRow)) {
       if (activeGone) activateAutoSelectedConversation(selection, staying)
@@ -503,6 +526,7 @@
     const stopRemovalListener = messageAnimations.onRemoval((phase, ids) => handleRemoval(phase, ids))
     onDestroy(() => {
       stopRemovalListener()
+      for (const removal of folderRows.removals) leavingHold.cancel(removal.ids)
       stopSnoozedListener()
       stopStarListener()
       stopLaterListener()
