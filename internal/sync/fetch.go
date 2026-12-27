@@ -281,12 +281,7 @@ func (e *Engine) fetchMessageBodiesBatch(ctx context.Context, client *imapclient
 		bodyHTML := parsed.BodyHTML
 
 		// Generate snippet
-		var snippet string
-		if parsed.BodyText != "" {
-			snippet = generateSnippet(parsed.BodyText, 200)
-		} else if bodyHTML != "" {
-			snippet = generateSnippet(stripHTMLTags(bodyHTML), 200)
-		}
+		snippet := mailSnippet(parsed.BodyText, bodyHTML)
 
 		results[uid] = &ProcessedBody{
 			Reaction:       parsed.Reaction,
@@ -501,11 +496,7 @@ func (e *Engine) buildMessageFromStreamedData(accountID, folderID string, uid im
 		}
 
 		// Generate snippet
-		if bodyText != "" {
-			m.Snippet = generateSnippet(bodyText, 200)
-		} else if bodyHTML != "" {
-			m.Snippet = generateSnippet(stripHTMLTags(bodyHTML), 200)
-		}
+		m.Snippet = mailSnippet(bodyText, bodyHTML)
 	}
 
 	return m

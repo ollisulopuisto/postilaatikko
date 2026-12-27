@@ -148,3 +148,20 @@ func TestStripHTMLTags_RemovesComments(t *testing.T) {
 		t.Errorf("snippet should keep real text, got %q", result)
 	}
 }
+
+// Some newsletters put HTML in the plain-text part of the mail.
+func TestMailSnippet(t *testing.T) {
+	for _, tc := range []struct{ name, text, html, want string }{
+		{"plain text", "Hello there", "<p>Other</p>", "Hello there"},
+		{"only HTML", "", "<p>Hello &amp; welcome</p>", "Hello & welcome"},
+		{"code in the text part", "\r\n<link rel=stylesheet href=https://fonts.example/a.css>\r\n<STYLE>p{color:red}</STYLE>\r\nThe week in cities", "<p>Other</p>", "The week in cities"},
+		{"nothing but code in the text part", "<style>p{color:red}</style>", "<p>The week in cities</p>", "The week in cities"},
+		{"an address in brackets", "<https://example.test> is the page", "", "<https://example.test> is the page"},
+		{"a comparison", "<3 you all, and 1 < 2", "", "<3 you all, and 1 < 2"},
+		{"a word in brackets", "<link> is the tag I meant", "", "<link> is the tag I meant"},
+	} {
+		if got := mailSnippet(tc.text, tc.html); got != tc.want {
+			t.Errorf("%s: %q, want %q", tc.name, got, tc.want)
+		}
+	}
+}

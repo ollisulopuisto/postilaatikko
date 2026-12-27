@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"html"
+	"regexp"
 	"strings"
 	"time"
 
@@ -85,6 +86,23 @@ func addressListToJSON(addrs []imap.Address) string {
 
 	data, _ := json.Marshal(list)
 	return sanitizeAddressJSON(string(data))
+}
+
+// textIsMarkup matches a plain-text body that is really HTML: it starts with a
+// comment, a doctype, or a tag that only a page has there. A tag that people
+// also write about needs an attribute.
+var textIsMarkup = regexp.MustCompile(`(?i)^\s*<(?:!--|!doctype\s|(?:html|head|body|style|table|div)[\s>]|(?:link|meta|p|span|a|img|center|font)\s+[a-z-]+\s*=)`)
+
+// mailSnippet is the preview of a mail from its two bodies. Some newsletters
+// put HTML in the plain-text part; the list must not show its code.
+func mailSnippet(text, htmlBody string) string {
+	if textIsMarkup.MatchString(text) {
+		text = stripHTMLTags(text)
+	}
+	if snippet := generateSnippet(text, 200); snippet != "" {
+		return snippet
+	}
+	return generateSnippet(stripHTMLTags(htmlBody), 200)
 }
 
 // generateSnippet creates a preview snippet from message body.

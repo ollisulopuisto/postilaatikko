@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- The list no longer shows HTML code as the preview of a newsletter that has code in its plain-text part. Mail that already shows code keeps it until its content is fetched again.
+
 ## Postilaatikko 2026.12.26.3
 
 - While you select mail in the list, the blue unread dots are hidden. Beside the checkboxes they looked like marks of selection. Unread mail is still in bold.
