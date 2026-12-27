@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- While you select mail, the selected messages have a clearly stronger colour and the others turn grey and dim. The message under the pointer is grey instead of blue, so it no longer looks selected.
 - On a Mac, "Check for Updates…" and "Settings…" (⌘,) are now in the Postilaatikko menu, right after "About Postilaatikko", as in other Mac apps. They were in the Help and Mailbox menus.
 
 ## Postilaatikko 2026.12.27.1
