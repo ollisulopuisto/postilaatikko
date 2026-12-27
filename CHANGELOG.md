@@ -4,6 +4,8 @@
 
 - Whatever you do to mail, its row shows at once what was done: a coloured strip with an icon and a word. The words stand still for half a second and are then wiped off: to the right when mail is put away, to the left when it is moved, down a funnel when it is deleted, like a closing curtain for spam, and like an opening one when it is snoozed and will come back. The icons hint at it too. The stronger the colour, the more final: a mark is pale, and mail deleted for good, which used to vanish without any sign on the row, gets a solid strip that stands longer. Mail that stays, as when marked for later or with a star, is then there again. The next mail is active at once, without waiting for the row to leave, so quick key presses in a row each take the next mail. With a fast answer from the server the row used to vanish without a sign.
 
+## Postilaatikko 2026.12.27.2
+
 - While you select mail, the selected messages have a clearly stronger colour and the others turn grey and dim. The message under the pointer is grey instead of blue, so it no longer looks selected.
 - On a Mac, "Check for Updates…" and "Settings…" (⌘,) are now in the Postilaatikko menu, right after "About Postilaatikko", as in other Mac apps. They were in the Help and Mailbox menus.
 
