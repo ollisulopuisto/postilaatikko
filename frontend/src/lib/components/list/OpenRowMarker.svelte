@@ -35,25 +35,28 @@
   function updateOpenMarker() {
     const row = container?.querySelector<HTMLElement>('[data-conversation-row][data-open="true"]')
     if (!container || !row) { openMarker = null; return }
-    const rowRect = row.getBoundingClientRect()
+    const rowRect = row.getBoundingClientRect(), rowStyle = getComputedStyle(row)
+    // The last ticked row has room for the action bar under its mail; the
+    // chevron belongs to the mail only.
+    const barRoom = row.style.paddingBottom ? parseFloat(rowStyle.paddingBottom) - parseFloat(rowStyle.paddingTop) : 0
+    const mailHeight = rowRect.height - barRoom
     const box = container.getBoundingClientRect()
-    const middle = (rowRect.top + rowRect.bottom) / 2
+    const middle = rowRect.top + mailHeight / 2
     if (rowRect.height === 0) { openMarker = null; return }
     // Scrolled out of view: the chevron stays at that edge, half height and
     // dimmed, with an arrow toward the message (owner 2026-12-14, sketch B).
     const pinned = middle < box.top ? 'top' : middle > box.bottom ? 'bottom' : ''
     const pane = container.closest<HTMLElement>('.spark-mail-list-pane') ?? container.closest<HTMLElement>('.spark-message-list') ?? container
-    const height = pinned ? rowRect.height / 2 : rowRect.height
+    const height = pinned ? mailHeight / 2 : mailHeight
     const edge = pane.getBoundingClientRect().right
     // The scrollbar lane runs along the edge; the chevron starts at its left
     // side and covers it at the open row (owner 2026-12-14), so the bulge does
     // not look fused to the scrollbar.
     const laneLeft = Math.min(edge, box.left + container.clientLeft + container.clientWidth)
-    // Open and active: the row's highlight runs into the chevron as one shape
+    // Open and active or ticked: the row's highlight runs into the chevron as one shape
     // (owner 2026-12-14). The row's right end is square then (sidebar-polish
     // CSS); the point starts on its right border and takes its fill and outline.
-    const highlight = !pinned && row.dataset.active === 'true'
-    const rowStyle = getComputedStyle(row)
+    const highlight = !pinned && (row.dataset.active === 'true' || row.dataset.bulkChecked === 'true')
     // Open but not active: the row's right end fades into the reading pane's
     // colour (sidebar-polish CSS) and the point carries it on (owner 2026-12-14).
     const tip = readingPaneColor() ?? paneBackground(pane)
@@ -79,7 +82,7 @@
     let frame = 0
     const schedule = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(updateOpenMarker) }
     const mutations = new MutationObserver(schedule)
-    mutations.observe(list, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-open', 'data-active'] })
+    mutations.observe(list, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-open', 'data-active', 'data-bulk-checked', 'data-selecting'] })
     // The row highlight fades in; read its colours once the fade ends.
     list.addEventListener('transitionend', schedule)
     const sizes = new ResizeObserver(schedule)

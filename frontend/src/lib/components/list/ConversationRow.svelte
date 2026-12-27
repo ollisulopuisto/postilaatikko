@@ -2,7 +2,7 @@
   import { getFocusedPane } from '$lib/stores/keyboard.svelte'
   import { swipeableRow, type SwipeKind } from './wheelSwipe'
   import Icon from '@iconify/svelte'
-  import { markGone, markIn, markLeap, markOut } from '$lib/markMotion'
+  import { markIn, markOut } from '$lib/markMotion'
   import { formatRelativeDate } from '$lib/utils/date'
   import { decodeHtmlEntities } from '$lib/utils/decodeHtmlEntities'
   import { snippetText } from '$lib/utils/snippetText'
@@ -11,6 +11,7 @@
   import { message, operations } from '../../../../wailsjs/go/models'
   // @ts-ignore - wailsjs path
   import { OpenReaderWindow, MarkAsRead, MarkAsUnread, GetMessage, ResolveMailActionTarget } from '../../../../wailsjs/go/app/App'
+  import MarkIcon from '$lib/components/common/MarkIcon.svelte'
   import LaterQueueButton from '$lib/components/common/LaterQueueButton.svelte'
   import MessageContextMenu from '$lib/components/common/MessageContextMenu.svelte'
   import Avatar from '$lib/components/kit/Avatar.svelte'
@@ -147,7 +148,7 @@
       // sender avatars never overlap or touch those controls.
       micro: 'pl-8 pr-3 py-[var(--list-pad-y-compact)] gap-2',
       compact: 'pl-8 pr-4 py-[var(--list-pad-y-compact)] gap-3',
-      standard: 'pl-9 pr-5 py-[var(--list-pad-y)] gap-3',
+      standard: 'pl-8 pr-5 py-[var(--list-pad-y)] gap-3',
       large: 'pl-11 pr-6 py-3 gap-5',
     },
     avatar: {
@@ -198,17 +199,9 @@
       standard: 'w-6 h-6',
       large: 'w-7 h-7',
     },
-    // Hidden state: zero width, with a negative right margin cancelling the
-    // row gap. The quick-action rail is absolute, so hovering must not expand
-    // this column and push the message content sideways.
-    // Focused checkboxes must be visible: keyboard focus (focus-within)
-    // temporarily reveals the column so the focus ring has somewhere to show.
-    checkboxHidden: {
-      micro: 'w-0 h-4 -mr-2 focus-within:w-4 focus-within:mr-0',
-      compact: 'w-0 h-5 -mr-3 focus-within:w-5 focus-within:mr-0',
-      standard: 'w-0 h-6 -mr-4 focus-within:w-6 focus-within:mr-0',
-      large: 'w-0 h-7 -mr-5 focus-within:w-7 focus-within:mr-0',
-    },
+    // Keyboard focus shows the checkbox in place of the quick actions, so the
+    // focus ring has somewhere to be.
+    checkboxHidden: 'opacity-0 pointer-events-none has-[:focus-visible]:opacity-100 has-[:focus-visible]:pointer-events-auto',
     // The checkbox column remains reserved when this preference is enabled,
     // but it must not fade in on hover: the quick-action rail owns that
     // interaction and revealing both made the row appear to slide sideways.
@@ -315,6 +308,18 @@
     } catch (err) {
       console.error('Read status toggle failed:', err)
       toasts.error($_('toast.failedToUpdateReadStatus'))
+    }
+  }
+
+  async function handleStarClick(e: MouseEvent) {
+    e.stopPropagation()
+    const isStarred = !ownIsStarred
+    try {
+      await stars.set(ownMessageIds, isStarred, resolveOwnMessageTarget)
+      toasts.success($_(isStarred ? 'toast.starred' : 'toast.starRemoved'))
+    } catch (err) {
+      console.error('Star toggle failed:', err)
+      toasts.error($_('toast.failedToUpdateStar'))
     }
   }
 
@@ -592,7 +597,7 @@
     >
       <button
         type="button"
-        class="quick-row-action focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        style="--act: var(--family-away)" class="quick-row-action focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         title={withShortcut($_('viewer.doneHint'), 'mail.archiveAndMarkRead')}
         aria-label={$_('common.done')}
         onclick={handleDoneClick}
@@ -612,7 +617,7 @@
       </button>
       <button
         type="button"
-        class="quick-row-action hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        style="--act: var(--family-gone)" class="quick-row-action focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         title={$_('common.delete')}
         aria-label={$_('common.delete')}
         onclick={handleQuickDelete}
@@ -624,22 +629,22 @@
 
     {/if}
 
-    <!-- Checkbox column. Setting OFF (default): hidden (width-clipped) until
-         row hover on desktop, revealed while checked, toggled by swipe on
-         narrow/touch. Setting ON: legacy always-reserved column with opacity
-         fade (invisible until hover on desktop, faint on narrow).
+    <!-- The checkbox takes the place of the quick actions, so selecting moves
+         nothing (owner 2026-12-27). Before that it shows only to the keyboard.
+         The setting "Always show checkboxes" keeps a column of its own for it.
          An empty box is faint, so the ticked ones stand out (owner 2026-12-27). -->
     <div
-      class="quick-selection-checkbox relative z-20 flex-shrink-0 flex items-center justify-center self-center {getAlwaysShowMessageCheckbox()
-        ? `${densityClasses.checkbox[density]} transition-opacity duration-200 ${checked || selectionActive ? 'opacity-100' : densityClasses.checkboxAlways}`
-        : `overflow-hidden transition-all duration-200 ${checked || selectionActive ? densityClasses.checkbox[density] : densityClasses.checkboxHidden[density]}`}"
+      class="quick-selection-checkbox z-20 flex items-center justify-center {getAlwaysShowMessageCheckbox()
+        ? `relative flex-shrink-0 self-center ${densityClasses.checkbox[density]} transition-opacity duration-200 ${checked || selectionActive ? 'opacity-100' : densityClasses.checkboxAlways}`
+        : `absolute left-0 top-0 ${densityClasses.quickActions[density]} ${checked || selectionActive ? 'opacity-100' : densityClasses.checkboxHidden}`}"
+      style:bottom={getAlwaysShowMessageCheckbox() ? undefined : selectionFooter ? '3.25rem' : '0'}
     >
       <button
         type="button"
         role="checkbox"
         aria-checked={checked}
         aria-label={conversation.subject ? `${$_('messageList.checkConversation')}: ${conversation.subject}` : $_('messageList.checkConversation')}
-        class="{densityClasses.checkboxInner[density]} rounded border {checked
+        class="{densityClasses.checkboxInner[density]} rounded border before:absolute before:inset-0 {checked
           ? 'bg-primary border-primary'
           : 'border-muted-foreground/40 group-hover:border-muted-foreground hover:border-primary focus-visible:border-muted-foreground contrast-more:border-muted-foreground'} flex items-center justify-center transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         onclick={handleCheckboxClick}
@@ -739,11 +744,6 @@
               {conversation.messageCount}
             </span>
           {/if}
-          {#if ownIsStarred}
-            <span role="img" class="inline-flex" in:markLeap out:markGone title={$_('viewer.starred')} aria-label={$_('viewer.starred')}>
-              <Icon icon="lucide:star" class="{densityClasses.icon[density]} icon-filled text-yellow-500" />
-            </span>
-          {/if}
           {#if conversation.hasAttachments}
             <span title={$_('viewer.attachments')} aria-label={$_('viewer.attachments')}>
               <Icon icon="lucide:paperclip" class="{densityClasses.icon[density]} text-foreground/70" />
@@ -759,9 +759,22 @@
               <Icon icon="lucide:folder" class="{densityClasses.icon[density]} opacity-60" />
             </span>
           {/if}
-          {#if !selectionActive}
-          <LaterQueueButton onComplete={() => onActionComplete?.(false)} {accountId} conversationId={queueActionsEnabled ? backendConversationId : ''} variant="row" />
-          {/if}
+          <!-- While selecting, the marks stay but cannot be pressed: the row keeps
+               its height and its icons their places. -->
+          <span class="row-marks inline-flex items-center" inert={selectionActive}>
+            <button
+              type="button"
+              class="mark-button mark-button-row inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              title={withShortcut($_(ownIsStarred ? 'viewer.removeStar' : 'viewer.star'), 'mail.star')}
+              aria-label={$_(ownIsStarred ? 'viewer.removeStar' : 'viewer.star')}
+              aria-pressed={ownIsStarred}
+              onclick={handleStarClick}
+              onkeydown={event => event.stopPropagation()}
+            >
+              <MarkIcon icon="lucide:star" on={ownIsStarred} color="var(--color-yellow-500, #eab308)" name="star" />
+            </button>
+            <LaterQueueButton onComplete={() => onActionComplete?.(false)} {accountId} conversationId={queueActionsEnabled ? backendConversationId : ''} variant="row" />
+          </span>
         </div>
       </div>
 
@@ -802,10 +815,21 @@
     transition: background-color 150ms ease, color 150ms ease, transform 150ms ease;
   }
 
-  .quick-row-action:hover {
+  /* Pointed at, a button takes the colour of what it does (src/motion.css). */
+  .quick-row-action:hover:not(:disabled) {
+    z-index: 1;
     color: var(--foreground);
-    background: var(--muted);
-    transform: scale(1.06);
+    background: color-mix(in srgb, var(--act, var(--primary)) 45%, var(--background));
+    box-shadow: 0 0 0 1px var(--act, var(--primary));
+    transform: scale(1.25);
+  }
+  .quick-row-action:active:not(:disabled) { transform: scale(0.92); }
+
+  /* The checkbox with the keyboard stands where the actions and the dot are. */
+  [data-conversation-row]:has(.quick-selection-checkbox :focus-visible) [data-quick-actions],
+  [data-conversation-row]:has(.quick-selection-checkbox :focus-visible) [data-unread-dot] {
+    opacity: 0;
+    pointer-events: none;
   }
 
   /* Swipe-to-select feedback: nudge right, then bounce back; the checkbox

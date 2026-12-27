@@ -24,6 +24,6 @@ test('cards are spaced by one gap token, tighter in compact density', () => {
 })
 
 test('rows take Selkeä list padding (10 px, 6 px compact)', () => {
-  assert.match(row, /standard: 'pl-9 pr-5 py-\[var\(--list-pad-y\)\] gap-3'/)
+  assert.match(row, /standard: 'pl-8 pr-5 py-\[var\(--list-pad-y\)\] gap-3'/)
   assert.match(row, /compact: 'pl-8 pr-4 py-\[var\(--list-pad-y-compact\)\] gap-3'/)
 })

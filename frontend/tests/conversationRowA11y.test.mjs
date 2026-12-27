@@ -48,10 +48,9 @@ test('ConversationRow keyboard activation stays with the focused control', () =>
 })
 
 test('ConversationRow focused checkbox is visible in both hiding modes', () => {
-  // Devin review: the zero-width (default) and opacity-0 (always-show)
+  // Devin review: the hidden (default) and opacity-0 (always-show)
   // wrappers must reveal while the checkbox inside them has keyboard focus.
-  assert.match(conversationRow, /focus-within:w-4 focus-within:mr-0/, 'default wrapper reveals on focus-within')
-  assert.match(conversationRow, /focus-within:w-7 focus-within:mr-0/, 'all densities reveal on focus-within')
+  assert.match(conversationRow, /checkboxHidden: '[^']*has-\[:focus-visible\]:opacity-100/, 'the box shows when it has the keyboard')
   assert.match(conversationRow, /checkboxAlways: 'opacity-0 focus-within:opacity-100'/, 'always-show wrapper turns opaque on focus-within')
 })
 

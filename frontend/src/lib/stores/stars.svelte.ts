@@ -30,12 +30,15 @@ class Stars {
     for (const listener of this.#listeners) listener(phase, messageIds, isStarred)
   }
 
-  async set(messageIds: string[], isStarred: boolean) {
+  /** `whole` gives all the messages of a row that knows only some of them. The
+   * star shows before it answers. */
+  async set(messageIds: string[], isStarred: boolean, whole?: () => Promise<string[]>) {
     this.#pending = new Map([...this.#pending, ...messageIds.map(id => [id, isStarred] as const)])
     this.#tell('asked', messageIds, isStarred)
     try {
-      await (isStarred ? Star : Unstar)(messageIds)
-      this.#tell('done', messageIds, isStarred)
+      const all = whole ? await whole() : messageIds
+      await (isStarred ? Star : Unstar)(all)
+      this.#tell('done', [...new Set([...messageIds, ...all])], isStarred)
     } catch (error) {
       this.#tell('refused', messageIds, isStarred)
       throw error

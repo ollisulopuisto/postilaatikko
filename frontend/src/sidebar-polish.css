@@ -36,13 +36,13 @@
    list edge bulges into a chevron at its row (OpenRowMarker's data-open-marker).
    The fill marks the active row. When the open row is also active, its
    highlight runs on into the chevron, so its right end goes square. */
-.message-list-scroll [data-conversation-row][data-open="true"]:not([data-active="true"]) {
+.message-list-scroll [data-conversation-row][data-open="true"]:not([data-active="true"], [data-bulk-checked="true"]) {
   border-top-right-radius: 0 !important;
   border-bottom-right-radius: 0 !important;
   background-image: var(--open-marker-fade, none) !important;
 }
 
-.message-list-scroll [data-conversation-row][data-open="true"][data-active="true"] {
+.message-list-scroll [data-conversation-row][data-open="true"]:is([data-active="true"], [data-bulk-checked="true"]) {
   border-top-right-radius: 0 !important;
   border-bottom-right-radius: 0 !important;
   border-right-color: transparent !important;

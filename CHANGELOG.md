@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- Selecting mail no longer moves the list. The checkbox appears where the row's buttons were, so the text stays where it is and the rows keep their height.
+- The star can be set in the list. The row you point at shows an outline of the star and the bookmark; the icon you point at grows and fills, and a click marks the mail at once.
+- The buttons for done, read and delete on a row answer the pointer clearly, each in its own colour.
+- While selecting, the arrow of the open mail has the colour of its row.
+
 ## Postilaatikko 2026.12.27.3
 
 - Whatever you do to mail, its row says at once what was done. Mail that leaves the list gets a coloured strip with an icon and words that stand still to be read. The strip then draws in to the left when the mail is done with (archived, moved, deleted) and to the right when it comes back (snoozed); spam shuts like a curtain. With a fast answer from the server the row used to vanish without a sign.
