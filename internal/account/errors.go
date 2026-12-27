@@ -8,6 +8,7 @@ var (
 	ErrDisplayNameRequired = errors.New("display name is required")
 	ErrIdentitySMTPInvalid = errors.New("identity outgoing server is incomplete or unencrypted")
 	ErrEmailRequired       = errors.New("email address is required")
+	ErrEmailInvalid        = errors.New("email address is not valid")
 	ErrIMAPHostRequired    = errors.New("IMAP host is required")
 	ErrSMTPHostRequired    = errors.New("SMTP host is required")
 	ErrUsernameRequired    = errors.New("username is required")

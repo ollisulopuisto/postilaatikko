@@ -30,7 +30,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	wailsRuntime "github.com/wailsapp/wails/v2/pkg/runtime"
 
 	"github.com/ollisulopuisto/postilaatikko/internal/pendingremote"
 	"github.com/ollisulopuisto/postilaatikko/internal/platform"
@@ -90,7 +89,7 @@ func (a *App) QueuePendingSend(accountID, draftID, payload string) (string, erro
 		return "", err
 	}
 	a.holdPendingSendActivity(id)
-	wailsRuntime.EventsEmit(a.ctx, "pending-send:queued", PendingSend{
+	a.emitRuntimeEvent("pending-send:queued", PendingSend{
 		ID: id, AccountID: accountID, DraftID: draftID, Payload: payload,
 		DispatchAt: dispatchAt.Format(time.RFC3339Nano), State: "pending",
 		CreatedAt: now.Format(time.RFC3339Nano),
@@ -162,7 +161,8 @@ func (a *App) CancelPendingSend(id string) error {
 	if n == 0 {
 		return fmt.Errorf("pending send: %q is not pending (already sent or cancelled)", id)
 	}
-	wailsRuntime.EventsEmit(a.ctx, "pending-send:cancelled", id)
+	a.releasePendingSendActivity(id)
+	a.emitRuntimeEvent("pending-send:cancelled", id)
 	return nil
 }
 

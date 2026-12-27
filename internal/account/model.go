@@ -334,10 +334,23 @@ func (s *IdentitySMTP) validate() error {
 	return nil
 }
 
+// checkAddress takes away spaces around a mail address and refuses what is not
+// one. The address goes into message headers, server sign-ins and keyring names.
+func checkAddress(address *string) error {
+	*address = strings.TrimSpace(*address)
+	if *address == "" {
+		return ErrEmailRequired
+	}
+	if parsed, err := mail.ParseAddress(*address); err != nil || parsed.Address != *address {
+		return ErrEmailInvalid
+	}
+	return nil
+}
+
 // Validate validates the identity configuration
 func (c *IdentityConfig) Validate() error {
-	if c.Email == "" {
-		return ErrEmailRequired
+	if err := checkAddress(&c.Email); err != nil {
+		return err
 	}
 	if c.Name == "" {
 		return ErrDisplayNameRequired
@@ -438,8 +451,8 @@ func (c *AccountConfig) Validate() error {
 	if c.DisplayName == "" {
 		return ErrDisplayNameRequired
 	}
-	if c.Email == "" {
-		return ErrEmailRequired
+	if err := checkAddress(&c.Email); err != nil {
+		return err
 	}
 	if c.IMAPHost == "" {
 		return ErrIMAPHostRequired
