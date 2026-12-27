@@ -6,6 +6,7 @@ package osvault
 
 import (
 	"errors"
+	"sync"
 
 	gokeyring "github.com/zalando/go-keyring"
 )
@@ -19,9 +20,23 @@ const (
 // ErrNotFound means there is no such secret under either name.
 var ErrNotFound = gokeyring.ErrNotFound
 
+// Every change here takes several steps under two names. Without the lock a
+// read copying an earlier item could bring back a secret deleted meanwhile.
+// Plain reads go side by side.
+var mu sync.RWMutex
+
 // Get reads a secret, copying it from the earlier name if it is only there.
 func Get(key string) (string, error) {
+	mu.RLock()
 	value, err := gokeyring.Get(Service, key)
+	mu.RUnlock()
+	if !errors.Is(err, ErrNotFound) {
+		return value, err
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	// It may have been stored while this waited for its turn.
+	value, err = gokeyring.Get(Service, key)
 	if !errors.Is(err, ErrNotFound) {
 		return value, err
 	}
@@ -36,6 +51,8 @@ func Get(key string) (string, error) {
 
 // Set stores a secret, and updates the item under the earlier name if there is one.
 func Set(key, value string) error {
+	mu.Lock()
+	defer mu.Unlock()
 	if err := gokeyring.Set(Service, key, value); err != nil {
 		return err
 	}
@@ -52,6 +69,8 @@ func Set(key, value string) error {
 // Delete removes a secret under both names. It reports ErrNotFound only when
 // there was none under either.
 func Delete(key string) error {
+	mu.Lock()
+	defer mu.Unlock()
 	// The earlier item goes first: left behind, it would be read again.
 	legacyErr := gokeyring.Delete(legacyService, key)
 	if legacyErr != nil && !errors.Is(legacyErr, ErrNotFound) {
