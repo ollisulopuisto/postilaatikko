@@ -123,9 +123,10 @@
   import { undoable } from '$lib/components/list/undoToast'
   import { publishUndoOperationCompleted, rememberUnreadForUndo, setUnreadRestorer } from '$lib/components/list/undoMutationEvents'
   import { runMessageMutation, runArchiveMutation } from '$lib/components/list/mutationInFlight'
+  import { stars } from '$lib/stores/stars.svelte'
   import { messageAnimations } from '$lib/stores/messageAnimations.svelte'
   // @ts-ignore - wailsjs path
-  import { PrepareComposerReply, GetPendingMailto, GetDraftForEdit, DeleteDraft, ClearDraftHistory, SendMessageWithDraftGuard, DispatchRemotePendingSend, CancelPendingSend, CompletePendingSend, DismissFilterSuggestion, MarkFilterSuggestionCreated, ListPendingSends, MarkAsRead, MarkAsUnread, Star, Unstar, MarkAsSpamWithUndo, MarkAsNotSpamWithUndo, ResolveMailActionTarget, GetMessage, UndoLatestWithResult, SyncMailboxActionEvents, GetTermsAccepted, SetTermsAccepted, RefreshWindowConstraints, AcceptCertificate, GetStartHiddenActive, CloseWindow, QuitApp, RequestQuitApp, CancelQuitAppRequest, OpenComposerWindow, OpenReaderWindow, GetSystemTheme, NotifyStartupComplete, GetOAuthBuildStatus, GetOAuthWarningDisabled, SetOAuthWarningDisabled, GetLastSeenVersion, SetLastSeenVersion, GetAppInfo, GetWindowDecorationStatus } from '../wailsjs/go/app/App.js'
+  import { PrepareComposerReply, GetPendingMailto, GetDraftForEdit, DeleteDraft, ClearDraftHistory, SendMessageWithDraftGuard, DispatchRemotePendingSend, CancelPendingSend, CompletePendingSend, DismissFilterSuggestion, MarkFilterSuggestionCreated, ListPendingSends, MarkAsRead, MarkAsUnread, MarkAsSpamWithUndo, MarkAsNotSpamWithUndo, ResolveMailActionTarget, GetMessage, UndoLatestWithResult, SyncMailboxActionEvents, GetTermsAccepted, SetTermsAccepted, RefreshWindowConstraints, AcceptCertificate, GetStartHiddenActive, CloseWindow, QuitApp, RequestQuitApp, CancelQuitAppRequest, OpenComposerWindow, OpenReaderWindow, GetSystemTheme, NotifyStartupComplete, GetOAuthBuildStatus, GetOAuthWarningDisabled, SetOAuthWarningDisabled, GetLastSeenVersion, SetLastSeenVersion, GetAppInfo, GetWindowDecorationStatus } from '../wailsjs/go/app/App.js'
   import { actingFolderFor, actingFolderId, archiveAndMarkReadWithUndo, archiveWithUndo } from './lib/actions/actingFolder'
   import { sendErrorMessage } from './lib/sendErrorMessage'
   // @ts-ignore - wailsjs path
@@ -2701,10 +2702,10 @@
     try {
       await runMessageMutation(messageIds, async () => {
         if (shouldStar) {
-          await Star(messageIds)
+          await stars.set(messageIds, true)
           addToast({ type: 'success', message: $_('toast.starred') })
         } else {
-          await Unstar(messageIds)
+          await stars.set(messageIds, false)
           addToast({ type: 'success', message: $_('toast.starRemoved') })
         }
         messageListRef?.clearChecked()

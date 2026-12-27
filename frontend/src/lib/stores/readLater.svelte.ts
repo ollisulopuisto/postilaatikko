@@ -1,4 +1,5 @@
 import { ChangeReadLaterWithUndo, GetReadLaterQueue } from '../../../wailsjs/go/app/App'
+import { tellLaterMark } from './laterMarks'
 import { EventsOn } from '../../../wailsjs/runtime/runtime'
 
 export interface ReadLaterRef { accountId: string; conversationId: string; indexed?: boolean }
@@ -6,6 +7,8 @@ type MembershipEvent = ReadLaterRef & { inQueue: boolean }
 const key = (ref: ReadLaterRef) => JSON.stringify([ref.accountId, ref.conversationId])
 let refs = $state<ReadLaterRef[]>([])
 let busy = $state<Set<string>>(new Set())
+// What was just asked, until the answer: the mark shows at once.
+let asked = $state<Map<string, boolean>>(new Map())
 let ready = $state(false)
 let loading: Promise<void> | null = null
 let subscribed = false
@@ -36,11 +39,15 @@ async function setWithUndo(accountId: string, conversationId: string, inQueue: b
   const ref = { accountId, conversationId }, id = key(ref)
   if (busy.has(id)) return null
   busy = new Set([...busy, id])
+  asked = new Map([...asked, [id, inQueue]])
   try {
-    const result = await ChangeReadLaterWithUndo(accountId, conversationId, inQueue)
+    const result = await tellLaterMark(accountId, conversationId, inQueue, () => ChangeReadLaterWithUndo(accountId, conversationId, inQueue))
     update(ref, inQueue)
     return result
-  } finally { busy = new Set([...busy].filter(item => item !== id)) }
+  } finally {
+    busy = new Set([...busy].filter(item => item !== id))
+    asked = new Map([...asked].filter(([item]) => item !== id))
+  }
 }
 
 async function set(accountId: string, conversationId: string, inQueue: boolean) {
@@ -53,7 +60,10 @@ export const readLaterQueue = {
   get count() { return refs.length },
   get ready() { return ready },
   load,
-  has(accountId: string, conversationId: string) { return refs.some(ref => key(ref) === key({ accountId, conversationId })) },
+  has(accountId: string, conversationId: string) {
+    const id = key({ accountId, conversationId })
+    return asked.get(id) ?? refs.some(ref => key(ref) === id)
+  },
   isBusy(accountId: string, conversationId: string) { return busy.has(key({ accountId, conversationId })) },
   set,
   setWithUndo,

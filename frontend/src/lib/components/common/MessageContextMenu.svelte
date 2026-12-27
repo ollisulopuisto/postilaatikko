@@ -14,8 +14,6 @@
     GetAccounts,
     MarkAsRead,
     MarkAsUnread,
-    Star,
-    Unstar,
     MoveToInboxWithUndo,
     TrashWithUndo,
     MarkAsSpamWithUndo,
@@ -37,6 +35,7 @@
   import { _ } from '$lib/i18n'
   import { dialogGuardOpen, dialogGuardClose } from '$lib/stores/dialogGuard'
   import { runMessageMutation } from '$lib/components/list/mutationInFlight'
+  import { stars } from '$lib/stores/stars.svelte'
   import { messageAnimations, type MessageAnimationKind } from '$lib/stores/messageAnimations.svelte'
   import ShortcutHint from '$lib/components/shortcuts/ShortcutHint.svelte'
   import { undoable } from '$lib/components/list/undoToast'
@@ -308,18 +307,17 @@
   }
 
   async function handleConfirmPermanentDelete() {
+    showDeleteConfirm = false
     try {
       const targetIds = await resolveActionMessages()
-      await runMessageMutation(targetIds, async () => {
+      await runRemoval(targetIds, 'destroy', async () => {
         await DeletePermanently(targetIds)
         toasts.success($_('toast.permanentlyDeleted'))
-        showDeleteConfirm = false
         onActionComplete?.(true, undefined, messageIds)
       })
     } catch (err) {
       console.error('Permanent delete failed:', err)
       toasts.error($_('toast.failedToDelete'))
-      showDeleteConfirm = false
     }
   }
 
@@ -353,10 +351,10 @@
       const targetIds = await resolveActionMessages()
       await runMessageMutation(targetIds, async () => {
         if (isStarred) {
-          await Unstar(targetIds)
+          await stars.set(targetIds, false)
           toasts.success($_('toast.starRemoved'))
         } else {
-          await Star(targetIds)
+          await stars.set(targetIds, true)
           toasts.success($_('toast.starred'))
         }
         onActionComplete?.()

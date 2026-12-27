@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { stars } from '$lib/stores/stars.svelte'
   import { openComposers, registerMenuAction } from './lib/nativeMenu'
   import { onMount, untrack, tick } from 'svelte'
   import Icon from '@iconify/svelte'
@@ -24,7 +25,7 @@
   import { undoable } from './lib/components/list/undoToast'
   import { runMessageMutation, runArchiveMutation } from './lib/components/list/mutationInFlight'
   import type { virtualfolder } from '../wailsjs/go/models'
-  import { GetAccounts, GetFolders, GetFolderTree, GetMessage, OpenMailWindow, OpenComposerWindow, MarkAsRead, MarkAsUnread, Star, Unstar, MarkAsSpamWithUndo, MarkAsNotSpamWithUndo } from '../wailsjs/go/app/App'
+  import { GetAccounts, GetFolders, GetFolderTree, GetMessage, OpenMailWindow, OpenComposerWindow, MarkAsRead, MarkAsUnread, MarkAsSpamWithUndo, MarkAsNotSpamWithUndo } from '../wailsjs/go/app/App'
   import { actingFolderFor, actingFolderId, archiveAndMarkReadWithUndo, archiveWithUndo } from './lib/actions/actingFolder'
   import { EventsEmit, WindowSetTitle, Quit } from '../wailsjs/runtime/runtime'
 
@@ -229,8 +230,8 @@
     if (id === 'mail.star') {
       const shouldStar = list?.hasCheckedMessages() ? list.getCheckedHasUnstarred() : !list?.isSelectedStarred()
       await run(() => runMessageMutation(ids, async () => {
-        if (shouldStar) await Star(ids)
-        else await Unstar(ids)
+        if (shouldStar) await stars.set(ids, true)
+        else await stars.set(ids, false)
         list?.clearChecked()
         refresh()
       }))

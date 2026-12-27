@@ -7,7 +7,7 @@
   import { undoable } from '$lib/components/list/undoToast'
   import { dialogGuardOpen, dialogGuardClose } from '$lib/stores/dialogGuard'
   import { snoozePresets, parseCustomSnooze, toDatetimeLocal } from '$lib/snooze/presets'
-  import type { SnoozeTarget } from '$lib/stores/snoozeDialog.svelte'
+  import { announceSnoozed, type SnoozeTarget } from '$lib/stores/snoozeDialog.svelte'
   import { SnoozeConversationWithUndo } from '../../../../wailsjs/go/app/App'
 
   let { open = $bindable(false), targets, onDone }: {
@@ -47,6 +47,7 @@
     busy = true
     const iso = wakeAt.toISOString()
     const operationIds: string[] = []
+    const changedTargets: typeof targets = []
     let changed = 0
     let failures = 0
     for (const target of targets) {
@@ -54,6 +55,7 @@
         const result = await SnoozeConversationWithUndo(target.accountId, target.conversationId, iso)
         if (result.changed) {
           changed += 1
+          changedTargets.push(target)
           if (result.operationId) operationIds.push(result.operationId)
         }
       } catch (err) {
@@ -65,7 +67,8 @@
     if (failures > 0) toasts.error($_('snooze.failed'))
     if (changed > 0) {
       const message = $_(changed === 1 ? 'snooze.doneUntil' : 'snooze.doneUntilMany', { values: { when: describe(wakeAt), count: changed } })
-      undoable(message, operationIds, { after: () => onDone?.(false) })
+      const messageIds = announceSnoozed(changedTargets)
+      undoable(message, operationIds, { messageIds, action: 'snooze', after: () => onDone?.(false) })
     }
     if (changed > 0 || failures === 0) {
       open = false

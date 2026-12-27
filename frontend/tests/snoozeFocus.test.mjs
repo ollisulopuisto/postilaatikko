@@ -64,10 +64,11 @@ test('the actual snooze command follows list focus to the second duplicate, not 
 
 const script = listSource.slice(listSource.indexOf('>', listSource.lastIndexOf('<script', listSource.indexOf('function focusConversation'))) + 1, listSource.indexOf('</script>', listSource.indexOf('function focusConversation')))
 const parsed = ts.createSourceFile('list.ts', script, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS)
-const actions = ['getSelectedThreadId', 'getSelectedMessageIds', 'getSelectedMessageRefs', 'getSelectedConversationInfo', 'isSelectedStarred', 'isSelectedUnread', 'getSelectedIndex', 'selectNext']
+const actions = ['getSelectedThreadId', 'getSelectedMessageIds', 'getSelectedMessageRefs', 'getSelectedConversationInfo', 'isSelectedStarred', 'isSelectedUnread', 'getSelectedIndex', 'selectNext', 'selectPrevious', 'pastLeaving']
 const methods = parsed.statements.filter(n => ts.isFunctionDeclaration(n) && actions.includes(n.name?.text)).map(n => n.getText(parsed).replace(/^export /, '')).join('\n')
 const actionCode = ts.transpileModule(source.replaceAll('export ', '') + setter + methods, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText
-const makeActionList = new Function('activeList', `
+const makeActionList = new Function('activeList', 'leaving = []', `
+  const folderRows={isLeaving:row=>leaving.includes(row)};
   const accountId='unified',folderId='inbox',isUnifiedView=true,isSearchMode=false,filesShown=false,activeCount=activeList.length;
   const document={activeElement:null},scrollToIndex=()=>{}; let loadMoreButtonRef=null;
   const mailIds=c=>c.messageIds,mailRefs=c=>c.messageIds.map(messageId=>({accountId:c.accountId,messageId}));
@@ -91,6 +92,25 @@ test('keyboard j followed by an action targets the highlighted second account, w
   assert.deepEqual(list.getSelectedConversationInfo(),{accountId:'B',folderId:'inbox-B'})
   assert.equal(list.isSelectedStarred(),true)
   assert.equal(list.isSelectedUnread(),true)
+})
+
+test('the arrow keys start at the first row, stop at the ends and step over rows on their way out', () => {
+  const three = [...actionRows, { ...actionRows[0], threadId: 'c', accountId: 'C', messageIds: ['c-message'] }]
+  for (const key of ['selectNext', 'selectPrevious']) {
+    const list = makeActionList(three)
+    list[key]()
+    assert.equal(list.getSelectedIndex(), 0, key)
+  }
+  const down = makeActionList(three, [three[1]])
+  down.focus(three[0]); down.selectNext()
+  assert.equal(down.getSelectedIndex(), 2)
+  down.selectNext()
+  assert.equal(down.getSelectedIndex(), 2, 'the last row')
+  down.selectPrevious()
+  assert.equal(down.getSelectedIndex(), 0)
+  const top = makeActionList(three, [three[0]])
+  top.focus(three[1]); top.selectPrevious()
+  assert.equal(top.getSelectedIndex(), 1, 'nothing above it stays')
 })
 
 test('stale focused account never falls back to the other account for a mailbox mutation', () => {

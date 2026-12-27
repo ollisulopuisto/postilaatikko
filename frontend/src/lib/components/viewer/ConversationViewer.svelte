@@ -6,7 +6,7 @@
   import { GetReaderIdentityEmails, GetIdentities, GetConversation, GetReadReceiptResponsePolicy, SendReadReceipt, IgnoreReadReceipt, ProcessSMIMEMessage, ProcessPGPMessage, FetchMessageBodyForAccount, PrintHTML, GetInlineAttachmentsForAccount, GetMessageAttachments } from '../../../../wailsjs/go/app/App'
   import { archiveAndMarkReadWithUndo, archiveWithUndo, moveWithUndo } from '$lib/actions/actingFolder'
   // @ts-ignore - wailsjs bindings
-  import { MoveToInboxWithUndo, GetAccounts, CopyToFolder, MarkAsRead, MarkAsUnread, Star, Unstar, TrashWithUndo, MarkAsSpamWithUndo, MarkAsNotSpamWithUndo, DeletePermanently, ResolveMailActionTarget } from '../../../../wailsjs/go/app/App'
+  import { MoveToInboxWithUndo, GetAccounts, CopyToFolder, MarkAsRead, MarkAsUnread, TrashWithUndo, MarkAsSpamWithUndo, MarkAsNotSpamWithUndo, DeletePermanently, ResolveMailActionTarget } from '../../../../wailsjs/go/app/App'
   // @ts-ignore - wailsjs path
   import { EventsOn } from '../../../../wailsjs/runtime/runtime'
   // @ts-ignore - wailsjs path
@@ -61,6 +61,7 @@
   import { publishUndoOperationCreated, rememberUnreadForUndo, setUnreadRestorer } from '../list/undoMutationEvents'
   import { BatchedUndo, undoable } from '../list/undoToast'
   import { runMessageMutation, runArchiveMutation } from '../list/mutationInFlight'
+  import { stars } from '$lib/stores/stars.svelte'
   import { messageAnimations } from '$lib/stores/messageAnimations.svelte'
   import { getThreadSnapshot, loadThread, setThreadSnapshot } from './threadSnapshotCache'
 
@@ -1314,15 +1315,16 @@
   async function handleConfirmPermanentDelete() {
     if (!conversation?.messages) return
     let messageIds = conversation.messages.map(m => m.id)
+    showDeleteConfirm = false
 
     try {
       messageIds = await resolveDisplayedMessageTarget(messageIds)
+      messageAnimations.startRemoval(messageIds, 'destroy')
       await runMessageMutation(messageIds, async () => {
         movingThreadId = threadId
         try {
           await DeletePermanently(messageIds)
           toasts.success($_('toast.permanentlyDeleted'))
-          showDeleteConfirm = false
           onActionComplete?.(true)
         } finally {
           movingThreadId = null
@@ -1330,9 +1332,9 @@
         }
       })
     } catch (err) {
+      messageAnimations.finishRemoval(messageIds)
       console.error('Permanent delete failed:', err)
       toasts.error($_('toast.failedToDelete'))
-      showDeleteConfirm = false
     }
   }
 
@@ -1432,11 +1434,11 @@
       messageIds = await resolveDisplayedMessageTarget(messageIds)
       await runMessageMutation(messageIds, async () => {
         if (wasAllStarred) {
-          await Unstar(messageIds)
+          await stars.set(messageIds, false)
           toasts.success($_('toast.removedStar'))
         }
         if (!wasAllStarred) {
-          await Star(messageIds)
+          await stars.set(messageIds, true)
           toasts.success($_('toast.starred'))
         }
         conversation = await GetConversation(threadId, folderId)

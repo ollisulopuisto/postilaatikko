@@ -1,7 +1,10 @@
-export type MessageAnimationKind = 'archive' | 'trash' | 'move' | 'spam'
+export type MessageAnimationKind = 'archive' | 'trash' | 'move' | 'spam' | 'snooze' | 'destroy' | 'unlater' | 'unstar'
 
-// Animation duration in milliseconds before DOM removal
-export const MESSAGE_EXIT_ANIM_DURATION_MS = 220
+// The time a leaving row takes, in milliseconds: read, wiped off, gap closed.
+// Nothing waits for it: the list moves on when the action starts.
+export const MESSAGE_EXIT_ANIM_DURATION_MS = 940
+/** The same for what cannot be undone: it stands longer to be read. */
+export const FINAL_EXIT_ANIM_DURATION_MS = 1300
 
 /** `settled` ends every removal; `failed` follows it when the action did not go through. */
 export type RemovalPhase = 'start' | 'settled' | 'failed'
@@ -36,6 +39,11 @@ class MessageAnimationsStore {
     return undefined
   }
 
+  /** How long the rows of these messages take to leave. */
+  exitDuration(messageIds: Iterable<string>): number {
+    return this.hasAnimating(messageIds) === 'destroy' ? FINAL_EXIT_ANIM_DURATION_MS : MESSAGE_EXIT_ANIM_DURATION_MS
+  }
+
   isAnyAnimating(): boolean {
     return this.animating.size > 0
   }
@@ -59,15 +67,16 @@ class MessageAnimationsStore {
   }
 
   settleRemoval(messageIds: Iterable<string>) {
-    this.notify('settled', messageIds)
-    const captured = [...messageIds].map(id => [id, this.generations.get(id)] as const)
+    const ids = [...messageIds]
+    this.notify('settled', ids)
+    const captured = ids.map(id => [id, this.generations.get(id)] as const)
     setTimeout(() => {
       for (const [id, generation] of captured) {
         if ((generation === undefined || !this.holds.get(generation)) && this.generations.get(id) === generation) {
           this.end([id])
         }
       }
-    }, MESSAGE_EXIT_ANIM_DURATION_MS)
+    }, this.exitDuration(ids))
   }
 
   startRemoval(messageIds: Iterable<string>, kind: MessageAnimationKind) {

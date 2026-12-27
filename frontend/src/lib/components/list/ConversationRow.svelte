@@ -2,6 +2,7 @@
   import { getFocusedPane } from '$lib/stores/keyboard.svelte'
   import { swipeableRow, type SwipeKind } from './wheelSwipe'
   import Icon from '@iconify/svelte'
+  import { markGone, markIn, markLeap, markOut } from '$lib/markMotion'
   import { formatRelativeDate } from '$lib/utils/date'
   import { decodeHtmlEntities } from '$lib/utils/decodeHtmlEntities'
   import { snippetText } from '$lib/utils/snippetText'
@@ -28,7 +29,8 @@
   import { shownSender } from '$lib/utils/senderName'
   import { isRowOpenTarget } from '../viewer/bubbleLayout'
   import { runMessageMutation } from './mutationInFlight'
-  import { messageAnimations } from '$lib/stores/messageAnimations.svelte'
+  import { stars } from '$lib/stores/stars.svelte'
+  import { messageAnimations, type MessageAnimationKind } from '$lib/stores/messageAnimations.svelte'
 
   interface Props {
     conversation: message.Conversation
@@ -334,6 +336,23 @@
     conversation.messageIds || conversation.messages?.map((m) => m.id) || []
   )
   const activeAnimationKind = $derived(messageAnimations.hasAnimating(ownMessageIds))
+  const STAMP_ICON: Record<MessageAnimationKind, string> = {
+    archive: 'lucide:archive', trash: 'lucide:trash-2', destroy: 'lucide:trash-2', move: 'lucide:folder-input', spam: 'lucide:octagon-alert', snooze: 'lucide:clock',
+    unlater: 'lucide:bookmark', unstar: 'lucide:star-off',
+  }
+  const STAMP_LABEL: Record<Exclude<MessageAnimationKind, 'spam'>, string> = {
+    archive: 'toast.archived', trash: 'toast.movedToTrash', destroy: 'toast.permanentlyDeleted', move: 'toast.moved', snooze: 'snooze.done',
+    unlater: 'readLater.removed', unstar: 'toast.starRemoved',
+  }
+  // The gap closes from the row's own height, whatever the density.
+  function foldFrom(stamp: HTMLElement) {
+    const row = stamp.closest<HTMLElement>('[data-conversation-row]')
+    row?.style.setProperty('--row-height', `${row.offsetHeight}px`)
+  }
+  function stampLabel(kind: MessageAnimationKind): string {
+    if (kind === 'spam') return folderType === 'spam' ? 'toast.markedAsNotSpam' : 'toast.markedAsSpam'
+    return STAMP_LABEL[kind]
+  }
 
   async function resolveOwnMessageTarget(): Promise<string[]> {
     const owningAccountId = conversation.accountId || accountId
@@ -345,7 +364,7 @@
   }
 
   // Determine star/read state from this conversation
-  const ownIsStarred = $derived(conversation.isStarred ?? false)
+  const ownIsStarred = $derived(stars.asked(ownMessageIds) ?? conversation.isStarred ?? false)
   const backendIsRead = $derived((conversation.unreadCount || 0) === 0)
   let readOverride: boolean | null = $state(null)
   const ownIsRead = $derived(readOverride ?? backendIsRead)
@@ -550,6 +569,18 @@
       </div>
     {/if}
 
+    {#if activeAnimationKind}
+      <!-- What was done, on the row itself, before it folds away (owner
+           2026-12-27). The notification says the same to a screen reader. -->
+      <div data-row-stamp={activeAnimationKind} use:foldFrom class="row-stamp row-stamp-{activeAnimationKind}" aria-hidden="true">
+        <span class="row-stamp-icon flex-shrink-0">
+          <Icon icon={STAMP_ICON[activeAnimationKind]} class="h-5 w-5" />
+          {#if activeAnimationKind === 'spam'}<Icon icon={STAMP_ICON.spam} class="h-5 w-5" />{/if}
+        </span>
+        <span class="truncate">{$_(stampLabel(activeAnimationKind))}</span>
+      </div>
+    {/if}
+
     {#if !selectionActive}
     <!-- Quick actions replace the avatar on the active row only (mouse or
          arrows make a row active), so one row shows them: the row keys act
@@ -623,12 +654,17 @@
          4px container padding + 10px button centre = 18px from the row. -->
     <!-- Not while selecting: beside the checkboxes a dot looks like another
          mark of selection, and the bold text still tells unread mail. -->
-    {#if !getAlwaysShowMessageCheckbox() && !selectionActive && hasUnread}
+    {#if !getAlwaysShowMessageCheckbox() && !selectionActive}
+      <!-- A block of its own: it moves when the mail is read, not when selecting starts. -->
+      {#if hasUnread}
       <span
         data-unread-dot
-        class="absolute left-[13px] top-1/2 z-10 w-2.5 h-2.5 -translate-y-1/2 rounded-full bg-primary transition-opacity duration-150 {selected ? 'opacity-0' : ''}"
+        in:markIn
+        out:markOut
+        class="absolute left-[13px] top-[calc(50%-5px)] z-10 w-2.5 h-2.5 rounded-full bg-primary transition-opacity duration-150 {selected ? 'opacity-0' : ''}"
         title={$_('shortcuts.action.markRead')}
       ></span>
+      {/if}
     {/if}
 
     <!-- Sender avatar: colored circle, or the contact's photo when enabled
@@ -704,7 +740,7 @@
             </span>
           {/if}
           {#if ownIsStarred}
-            <span role="img" title={$_('viewer.starred')} aria-label={$_('viewer.starred')}>
+            <span role="img" class="inline-flex" in:markLeap out:markGone title={$_('viewer.starred')} aria-label={$_('viewer.starred')}>
               <Icon icon="lucide:star" class="{densityClasses.icon[density]} icon-filled text-yellow-500" />
             </span>
           {/if}
@@ -888,118 +924,120 @@
     }
   }
 
-  /* Operation exit animations and immediate feedback */
-  :global(.row-anim-archive) {
-    animation: row-exit-archive 220ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  /* What was done to the row, in the app's motion language (src/motion.css,
+     docs/motion.md): a strip that is there at once and stands still to be
+     read, then a wipe that says where the mail went. Mail that leaves is wiped off with its strip,
+     and the gap closes (MESSAGE_EXIT_ANIM_DURATION_MS). */
+  :global(.row-anim-archive),
+  :global(.row-anim-trash),
+  :global(.row-anim-destroy),
+  :global(.row-anim-move),
+  :global(.row-anim-unlater),
+  :global(.row-anim-unstar),
+  :global(.row-anim-spam),
+  :global(.row-anim-snooze) {
+    --leave: leave-behind;
+    animation:
+      var(--leave) var(--motion-leave) var(--ease-leave) var(--motion-read) both,
+      row-fold var(--motion-close) var(--ease-close) calc(var(--motion-read) + var(--motion-leave) - 80ms) forwards;
     pointer-events: none;
   }
 
-  :global(.row-anim-trash) {
-    animation: row-exit-trash 220ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  :global(.row-anim-trash),
+  :global(.row-anim-destroy) { --leave: leave-thrown; }
+  :global(.row-anim-destroy) { --motion-read: var(--motion-read-final); }
+  :global(.row-anim-spam) { --leave: leave-shut; }
+  :global(.row-anim-snooze) { --leave: leave-ahead; }
+
+  .row-stamp {
+    --stamp: var(--family-away);
+    position: absolute;
+    inset: 0;
+    z-index: 30;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0 1.25rem;
+    border-left: 4px solid var(--stamp);
+    background: color-mix(in srgb, var(--stamp) var(--strength-act), var(--background));
+    color: var(--foreground);
+    font-weight: 600;
     pointer-events: none;
   }
 
-  :global(.row-anim-move) {
-    animation: row-exit-move 220ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
-    pointer-events: none;
+  .row-stamp-unlater,
+  .row-stamp-unstar { --stamp: var(--family-unmark); }
+  .row-stamp-move { --stamp: var(--family-sort); }
+  .row-stamp-trash,
+  .row-stamp-destroy { --stamp: var(--family-gone); }
+  .row-stamp-destroy {
+    background: color-mix(in srgb, var(--stamp) var(--strength-final), black);
+    color: white;
   }
-
-  :global(.row-anim-spam) {
-    animation: row-exit-spam 220ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
-    pointer-events: none;
+  .row-stamp-spam { --stamp: var(--family-reject); }
+  .row-stamp-snooze { --stamp: var(--family-time); }
+  .row-stamp-icon {
+    display: inline-flex;
+    animation: var(--motion-settle) var(--ease-settle) both;
   }
+  .row-stamp-archive .row-stamp-icon { animation: none; }
+  .row-stamp-archive .row-stamp-icon :global(svg rect) { animation: icon-lid 380ms cubic-bezier(0.34, 1.4, 0.64, 1) both; }
+  .row-stamp-trash .row-stamp-icon,
+  .row-stamp-destroy .row-stamp-icon { animation: icon-crumple 420ms ease-out both; }
+  .row-stamp-move .row-stamp-icon { animation-name: icon-from-right; }
+  .row-stamp-spam .row-stamp-icon { position: relative; animation: none; }
+  .row-stamp-spam .row-stamp-icon :global(svg) {
+    --cut: repeating-linear-gradient(90deg, #000 0 2.5px, transparent 2.5px 5px);
+    -webkit-mask-image: var(--cut);
+    mask-image: var(--cut);
+    animation: icon-shred 260ms cubic-bezier(0.45, 0, 0.2, 1) 160ms both;
+  }
+  .row-stamp-spam .row-stamp-icon :global(svg + svg) {
+    --cut: repeating-linear-gradient(90deg, transparent 0 2.5px, #000 2.5px 5px);
+    --slip: 3px;
+    position: absolute;
+    inset: 0;
+  }
+  .row-stamp-snooze .row-stamp-icon { animation-name: icon-turn; }
 
-  @keyframes -global-row-exit-archive {
-    0% {
-      opacity: 1;
-      transform: translateX(0) scale(1);
-      max-height: 120px;
-    }
-    40% {
-      opacity: 0.5;
-      transform: translateX(18px) scale(0.98);
-      background-color: color-mix(in srgb, var(--muted) 70%, transparent);
-    }
-    100% {
-      opacity: 0;
-      transform: translateX(45px) scale(0.92);
+  @keyframes -global-row-fold {
+    from { max-height: var(--row-height, 90px); }
+    to {
+      min-height: 0;
       max-height: 0;
-      padding-top: 0;
-      padding-bottom: 0;
-      border-bottom-width: 0;
+      margin-block: -1px; /* the border stays: it is !important */
+      padding-block: 0;
+      border-block-width: 0;
     }
   }
 
-  @keyframes -global-row-exit-trash {
-    0% {
-      opacity: 1;
-      transform: translateX(0) scale(1);
-      max-height: 120px;
-    }
-    30% {
-      opacity: 0.6;
-      transform: translateX(-15px) scale(0.98);
-      background-color: color-mix(in srgb, var(--destructive) 15%, transparent);
-    }
-    100% {
-      opacity: 0;
-      transform: translateX(-45px) scale(0.92);
-      max-height: 0;
-      padding-top: 0;
-      padding-bottom: 0;
-      border-bottom-width: 0;
-    }
+  @keyframes icon-lid { from { transform: translateY(-6px); } }
+  @keyframes icon-shred { to { transform: translateY(var(--slip, -3px)); } }
+  @keyframes icon-crumple {
+    0% { transform: scale(1.2); }
+    30% { transform: scale(0.84, 1.04) rotate(-7deg); }
+    55% { transform: scale(1.06, 0.84) rotate(5deg); }
+    78% { transform: scale(0.95, 1.02) rotate(-2deg); }
+    100% { transform: none; }
   }
 
-  @keyframes -global-row-exit-move {
-    0% {
-      opacity: 1;
-      transform: scale(1) translateX(0);
-      max-height: 120px;
-    }
-    40% {
-      opacity: 0.5;
-      transform: scale(0.96) translateX(-12px);
-      background-color: color-mix(in srgb, var(--muted) 50%, transparent);
-    }
-    100% {
-      opacity: 0;
-      transform: scale(0.88) translateX(-24px);
-      max-height: 0;
-      padding-top: 0;
-      padding-bottom: 0;
-      border-bottom-width: 0;
-    }
-  }
+  @keyframes icon-from-right { from { transform: translateX(26px); } }
+  @keyframes icon-turn { from { transform: rotate(-180deg); } }
 
-  @keyframes -global-row-exit-spam {
-    0% {
-      opacity: 1;
-      transform: translateY(0) scale(1);
-      max-height: 120px;
-    }
-    40% {
-      opacity: 0.5;
-      transform: translateY(10px) scale(0.98);
-      background-color: color-mix(in srgb, var(--muted) 60%, transparent);
-    }
-    100% {
-      opacity: 0;
-      transform: translateY(24px) scale(0.92);
-      max-height: 0;
-      padding-top: 0;
-      padding-bottom: 0;
-      border-bottom-width: 0;
-    }
-  }
-
+  /* Without movement the strip shows for the same time and is then gone. */
   @media (prefers-reduced-motion: reduce) {
     :global(.row-anim-archive),
     :global(.row-anim-trash),
+    :global(.row-anim-destroy),
     :global(.row-anim-move),
-    :global(.row-anim-spam) {
+    :global(.row-anim-unlater),
+    :global(.row-anim-unstar),
+    :global(.row-anim-spam),
+    :global(.row-anim-snooze),
+    .row-stamp .row-stamp-icon,
+    .row-stamp .row-stamp-icon :global(svg),
+    .row-stamp .row-stamp-icon :global(svg rect) {
       animation: none !important;
-      opacity: 0.3 !important;
     }
   }
 </style>

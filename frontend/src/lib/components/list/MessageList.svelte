@@ -46,7 +46,7 @@
   // @ts-ignore - wailsjs bindings
   import { GetMessage, GetPersonThreads, RefreshViewHeaders, MoveToInboxWithUndo, GetConversations, GetConversationCount, SyncFolder, ForceSyncFolder, CancelFolderSync, SetMessageListSortOrder, GetUnifiedFolderConversations, GetUnifiedFolderCount, SearchConversations, SearchUnifiedFolder, GetSearchCount, GetSearchCountUnifiedFolder, SyncUnifiedFolder, SyncVirtualFolder, EmptyUnifiedTrash, TrashWithUndo, DeletePermanently, EmptyTrash, GetVirtualFolderCachedView } from '../../../../wailsjs/go/app/App'
   import { toasts } from '$lib/stores/toast'
-  import { snoozeDialog } from '$lib/stores/snoozeDialog.svelte'
+  import { onSnoozed, snoozeDialog, type SnoozeTarget } from '$lib/stores/snoozeDialog.svelte'
   import { withShortcut, ariaKeyshortcuts } from '$lib/keyboard/format'
   import { nextTriageView, type TriageView } from '$lib/list/triageCycle'
   import { _ } from '$lib/i18n'
@@ -66,7 +66,7 @@
   import { getLayoutMode, hideViewer } from '$lib/stores/layout.svelte'
   import { isDialogGuardActive, onDialogGuardChange } from '$lib/stores/dialogGuard'
   import { captureAutoSelectNext, findAutoSelectNext, openConversationAffected, threadIdsForMessageIds } from './autoSelectNext'
-  import { applyReadDelta } from './readCounts'
+  import { applyReadDelta, applyStars } from './readCounts'
   import { serverSearchResultIdentity } from './serverSearchResults'
   import { LocalSearch, type SearchPage } from './localSearch.svelte'
   import { ServerSearch } from './serverSearch.svelte'
@@ -74,6 +74,8 @@
   import { UNDO_OPERATION_COMPLETED_EVENT, UNDO_OPERATION_CREATED_EVENT, type UndoOperationCreatedDetail } from './undoMutationEvents'
   import { runMessageMutation } from './mutationInFlight'
   import { openCommandPalette } from '$lib/stores/commandPalette.svelte'
+  import { onLaterMark } from '$lib/stores/laterMarks'
+  import { stars, type MarkPhase } from '$lib/stores/stars.svelte'
   import { messageAnimations, MESSAGE_EXIT_ANIM_DURATION_MS, type RemovalPhase } from '$lib/stores/messageAnimations.svelte'
 
   interface Props {
@@ -292,10 +294,45 @@
 
   const searchView = () => isSearchMode ? `${searchSource}:${searchQuery}` : ''
 
-  function handleRemoval(phase: RemovalPhase, ids: string[], delay = MESSAGE_EXIT_ANIM_DURATION_MS) {
+  function handleRemoval(phase: RemovalPhase, ids: string[], delay = messageAnimations.exitDuration(ids)) {
     if (phase === 'start') beginRemoval(ids, delay)
     else if (phase === 'failed') folderRows.removalsOf(ids).forEach(cancelRemoval)
     else folderRows.settle(ids)
+  }
+
+  // In a list of marked mail, taking the mark off takes the mail off the list.
+  function unlist(phase: MarkPhase, messageIds: string[], kind: 'unlater' | 'unstar') {
+    if (!messageIds.length) return
+    if (phase === 'asked') messageAnimations.startRemoval(messageIds, kind)
+    else if (messageAnimations.hasAnimating(messageIds) !== kind) return
+    else if (phase === 'refused') messageAnimations.finishRemoval(messageIds)
+    else messageAnimations.settleRemoval(messageIds)
+  }
+
+  function starAsked(phase: MarkPhase, messageIds: readonly string[], isStarred: boolean) {
+    if (phase === 'done') markStarred(messageIds, isStarred)
+    if (!isStarred && !isSearchMode && filterMode === 'starred') unlist(phase, [...messageIds], 'unstar')
+  }
+
+  function laterAsked(phase: MarkPhase, owner: string, conversationId: string, inQueue: boolean) {
+    if (inQueue || isSearchMode || !viewDependsOnLater(openView())) return
+    unlist(phase, activeList.filter(row => (row.accountId || accountId) === owner && row.threadId === conversationId).flatMap(mailIds), 'unlater')
+  }
+
+  function markStarred(messageIds: readonly string[], isStarred: boolean) {
+    folderRows.markStarred(messageIds, isStarred)
+    for (const search of [local, server]) applyStars(search.rows, messageIds, isStarred)
+  }
+
+  // The Snoozed folder keeps them; everywhere else they are hidden until they wake.
+  function leaveSnoozed(snoozed: SnoozeTarget[]): string[] {
+    if (folderType === 'snoozed') return []
+    const asleep = (row: any) => snoozed.some(target => target.accountId === (row.accountId || accountId) && target.conversationId === (row._canonicalConversationId || row.threadId))
+    const messageIds = activeList.filter(asleep).flatMap(mailIds)
+    if (!messageIds.length) return []
+    messageAnimations.startRemoval(messageIds, 'snooze')
+    messageAnimations.settleRemoval(messageIds)
+    return messageIds
   }
 
   // Archives announce themselves here too, also from places without the exit animation.
@@ -309,33 +346,45 @@
   }
 
   function beginRemoval(ids: string[], delay: number) {
-    const selection = captureAutoSelectNext(activeList, selectedThreadId, checkedThreadIds)
-    folderRows.remove(ids, delay, searchView(), activeList, removal => dropRemovedRows(removal, selection))
+    // Rows still on their way out from the action before are no places to go to.
+    const selection = captureAutoSelectNext(stayingRows(), selectedThreadId, checkedThreadIds)
+    // Mail that only lost its mark is still where it was: the reader keeps it.
+    const kind = messageAnimations.hasAnimating(ids), readerStays = kind === 'unlater' || kind === 'unstar'
+    folderRows.remove(ids, delay, searchView(), activeList, removal => dropRemovedRows(removal, selection, readerStays))
+    // At once, so that the next key acts on the next mail while the row leaves.
+    if (delay) for (const removal of folderRows.removalsOf(ids)) if (isRemovalVisible(removal)) moveOn(removal, selection, readerStays)
   }
 
-  function dropRemovedRows(removal: Removal, selection: ReturnType<typeof captureAutoSelectNext>) {
+  const stayingRows = () => activeList.filter(row => !folderRows.isLeaving(row))
+  const isRemovalVisible = (removal: Removal) => isSearchMode ? removal.search === searchView() : folderRows.isOpen(removal)
+
+  /** The active row and the reader go on from the rows of this removal. */
+  function moveOn(removal: Removal, selection: ReturnType<typeof captureAutoSelectNext>, readerStays = false) {
     const gone = (row: message.Conversation) => isSearchMode ? folderRows.takesOutResult(removal, row) : folderRows.takesOut(removal, row)
-    const visible = isSearchMode ? removal.search === searchView() : folderRows.isOpen(removal)
     const openRow = activeList.find(row => isOpenRow(row))
-    const openGone = visible && !!openRow && gone(openRow)
-    const activeGone = visible && activeList.some(row => gone(row) && focusedRowIdentity === focusedRowKey(row, accountId || '', folderId || ''))
-    folderRows.takeOut(removal)
-    if (!visible) return
-    if (isSearchMode) {
-      removeSearchResults(removal.ids)
-      pendingServerActionSelection = null
-    }
+    const activeGone = activeList.some(row => gone(row) && focusedRowIdentity === focusedRowKey(row, accountId || '', folderId || ''))
     if ([...checkedThreadIds].some(id => removal.threads.has(id))) checkedThreadIds = new Set([...checkedThreadIds].filter(id => !removal.threads.has(id)))
-    if (!openGone) {
-      if (activeGone) activateAutoSelectedConversation(selection)
+    const staying = stayingRows().filter(row => !gone(row))
+    if (readerStays || !openRow || !gone(openRow)) {
+      if (activeGone) activateAutoSelectedConversation(selection, staying)
       return
     }
     const isNarrow = getLayoutMode() === 'narrow'
-    const next = findAutoSelectNext(activeList, selection)
+    const next = findAutoSelectNext(staying, selection)
     focusConversation(undefined)
     if (!next || isNarrow) onRowActionComplete?.(true, true)
     if (isNarrow) hideViewer()
     if (next) selectAutoSelectedConversation(next, activeIndexOf(next as message.Conversation), isNarrow)
+  }
+
+  function dropRemovedRows(removal: Removal, selection: ReturnType<typeof captureAutoSelectNext>, readerStays: boolean) {
+    const visible = isRemovalVisible(removal)
+    if (visible) moveOn(removal, selection, readerStays)
+    folderRows.takeOut(removal)
+    if (visible && isSearchMode) {
+      removeSearchResults(removal.ids)
+      pendingServerActionSelection = null
+    }
   }
 
   const headerTitle = $derived(folderType === 'inbox' && !folderName ? $_('sidebar.inbox') : folderName)
@@ -448,9 +497,15 @@
   // Listen for folder sync events from backend
   onMount(() => {
     window.addEventListener(ARCHIVE_DISPLAY_EVENT, handleArchiveDisplay as (e: Event) => void)
+    const stopSnoozedListener = onSnoozed(leaveSnoozed)
+    const stopStarListener = stars.onChange(starAsked)
+    const stopLaterListener = onLaterMark(laterAsked)
     const stopRemovalListener = messageAnimations.onRemoval((phase, ids) => handleRemoval(phase, ids))
     onDestroy(() => {
       stopRemovalListener()
+      stopSnoozedListener()
+      stopStarListener()
+      stopLaterListener()
       window.removeEventListener(ARCHIVE_DISPLAY_EVENT, handleArchiveDisplay as (e: Event) => void)
     })
     void virtualFoldersStore.load()
@@ -518,8 +573,9 @@
     events.on('snooze:refresh', () => scheduleReload())
     events.on('snooze:expired', () => scheduleReload())
 
-    // Listen for message read-state changes. Star changes ride their own
-    // `messages:starredChanged` event and don't affect unread counts here.
+    events.on('messages:starredChanged', (data: { messageIds: string[], isStarred: boolean }) => markStarred(data.messageIds, data.isStarred))
+
+    // Listen for message read-state changes.
     events.on('messages:readChanged', (data: { messageIds: string[], isRead: boolean }) => {
       // Update the rows in place instead of reading the folder again. Search
       // rows are separate cached arrays with their own unread counts. Keep them in
@@ -543,12 +599,10 @@
     // deleting its local message makes that row invalid immediately; waiting
     // for another IMAP SEARCH leaves a stale, clickable result behind.
     events.on('messages:moved', (data: { messageIds: string[] }) => {
-      folderRows.finishAnimation(data.messageIds)
-      removeSearchResults(data.messageIds)
+      removeSearchResults(folderRows.notLeaving(data.messageIds))
     })
     events.on('messages:deleted', (messageIds: string[]) => {
-      folderRows.finishAnimation(messageIds)
-      removeSearchResults(messageIds)
+      removeSearchResults(folderRows.notLeaving(messageIds))
     })
 
     window.addEventListener(UNDO_OPERATION_CREATED_EVENT, handleUndoOperationCreated as (e: Event) => void)
@@ -1568,8 +1622,9 @@
   // The active row was removed: it returns to the last message open in this
   // view (owner 2026-12-17); only when that is gone does the next row down
   // become active. Nothing opens.
-  function activateAutoSelectedConversation(selection: ReturnType<typeof captureAutoSelectNext> | null) {
-    const conv = lastOpenRow() ?? (selection && findAutoSelectNext(activeList, selection))
+  function activateAutoSelectedConversation(selection: ReturnType<typeof captureAutoSelectNext> | null, rows: readonly any[] = activeList) {
+    const last = lastOpenRow()
+    const conv = last && rows.includes(last) ? last : selection && findAutoSelectNext(rows, selection)
     focusConversation(conv ?? undefined)
     if (!conv) return
     const index = activeList.findIndex(item => item.threadId === conv.threadId)
@@ -1762,6 +1817,12 @@
     return row ? activeList.indexOf(row) : -1
   }
 
+  /** The arrow keys step over rows on their way out; -1 when none is left that way. */
+  function pastLeaving(index: number, step: 1 | -1): number {
+    while (activeList[index] && folderRows.isLeaving(activeList[index])) index += step
+    return index
+  }
+
   // Select previous message (exposed for keyboard navigation)
   // Just moves focus, doesn't clear checkboxes or open in viewer
   export function selectPrevious() {
@@ -1769,7 +1830,7 @@
     if (activeList.length === 0) return
 
     const currentIndex = getSelectedIndex()
-    const newIndex = currentIndex <= 0 ? 0 : currentIndex - 1
+    const newIndex = pastLeaving(currentIndex <= 0 ? 0 : currentIndex - 1, -1)
 
     const conv = activeList[newIndex]
     if (conv) {
@@ -1794,7 +1855,7 @@
       return
     }
 
-    const newIndex = currentIndex >= activeList.length - 1 ? activeList.length - 1 : currentIndex + 1
+    const newIndex = pastLeaving(currentIndex >= activeList.length - 1 ? activeList.length - 1 : currentIndex + 1, 1)
 
     const conv = activeList[newIndex]
     if (conv) {
@@ -2195,7 +2256,6 @@
   }
 
   function handleUndoOperationCreated(event: CustomEvent<UndoOperationCreatedDetail>) {
-    folderRows.finishAnimation(event.detail.messageIds)
     for (const removal of folderRows.removalsOf(event.detail.messageIds)) removal.operation = event.detail.operationId
     for (const search of [local, server]) search.undoableAs(event.detail.operationId, event.detail.messageIds)
   }
@@ -2214,6 +2274,8 @@
 
   async function handleConfirmPermanentDelete() {
     const messageIds = [...pendingDeleteIds]
+    showDeleteConfirm = false
+    messageAnimations.startRemoval(messageIds, 'destroy')
     try {
       const execution = await runMessageMutation(messageIds, async () => {
         await DeletePermanently(messageIds)
@@ -2223,10 +2285,12 @@
       })
       if (!execution.started) return
     } catch (err) {
+      messageAnimations.finishRemoval(messageIds)
       console.error('Permanent delete failed:', err)
       toasts.error($_('toast.failedToDelete'))
+    } finally {
+      messageAnimations.settleRemoval(messageIds)
     }
-    showDeleteConfirm = false
     pendingDeleteIds = []
   }
 

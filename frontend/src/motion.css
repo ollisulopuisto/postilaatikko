@@ -1,0 +1,63 @@
+/* The motion language: what happened to a thing, told on the thing itself.
+   Nothing here knows about mail, so any app can take this file as it is.
+   The rules are in docs/motion.md.
+
+   Hue, icon and motion say which family the act belongs to. The strength of
+   the colour, and the time it stands, say whether it can be taken back. */
+:root {
+  /* Times. The first three run one after another. */
+  --motion-read: 540ms; /* the words stand still */
+  --motion-leave: 280ms; /* the strip is wiped off */
+  --motion-close: 200ms; /* the gap closes, from 80ms before the wipe ends */
+  --motion-read-final: 900ms; /* the same, for what cannot be undone */
+  --motion-settle: 280ms; /* the icon finds its place, while the words are read */
+
+  /* Strength: how much of the family's hue is in the strip. What cannot be
+     undone is all hue, darkened so that white words are read on it. */
+  --strength-act: 38%; /* the thing leaves, and can be brought back */
+  --strength-final: 66%; /* of the hue, the rest black */
+
+  --ease-leave: cubic-bezier(0.65, 0, 0.35, 1); /* slow-fast-slow */
+  --ease-close: cubic-bezier(0.45, 0, 0.2, 1);
+  --ease-settle: cubic-bezier(0.34, 1.56, 0.64, 1); /* a little overshoot */
+}
+
+/* One hue for each family. An app may name its own; two families never share
+   one, and none follows the accent, which the user picks. */
+:root {
+  --family-away: var(--ok); /* green */
+  --family-sort: color-mix(in srgb, var(--label-5) 45%, var(--label-4)); /* teal */
+  --family-time: var(--control-pan); /* violet */
+  --family-reject: var(--warn); /* amber */
+  --family-unmark: var(--muted-foreground); /* grey */
+  --family-gone: var(--danger); /* red */
+}
+
+/* Sideways is time, as text is read: ahead is to the right, behind is to the
+   left. */
+
+/* Ahead: comes back. */
+@keyframes leave-ahead {
+  from { clip-path: inset(0); }
+  to { clip-path: inset(0 0 0 100%); }
+}
+
+/* Behind: done with, or gone from here. The strip draws in
+   towards the left, so its words are the last to go. */
+@keyframes leave-behind {
+  from { clip-path: inset(0); }
+  to { clip-path: inset(0 100% 0 0); }
+}
+
+/* Behind, and thrown away: the edge is slanted, and keeps its slant until its
+   last corner is gone. */
+@keyframes leave-thrown {
+  from { clip-path: polygon(0 0, calc(100% + 56px) 0, 100% 100%, 0 100%); }
+  to { clip-path: polygon(-56px 0, 0 0, -56px 100%, -56px 100%); }
+}
+
+/* Refused, neither ahead nor behind: a curtain closes. */
+@keyframes leave-shut {
+  from { clip-path: inset(0); }
+  to { clip-path: inset(0 50%); }
+}
