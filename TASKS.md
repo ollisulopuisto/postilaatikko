@@ -814,6 +814,6 @@ Security pilot review follow-up: include merge-resolution patches, tolerate null
 - No schema or UI change. Not yet tried against a live helper.
 
 ## ADD-PHONE-001: Add a phone with a QR code
-- Status: Review. Owner: Claude Code. Branch: `feat/add-phone`. Worktree: `../pl-wt-phone`.
+- Status: Done (#779, version 2026.12.28.3). Owner: Claude Code.
 - Owner request 2026-12-28. The helper makes a one-time code, a phone exchanges it for a token that can only schedule, and Settings → Accounts lists and removes phones. No schema change.
 - Not yet tried with a real phone or against the live helper.
