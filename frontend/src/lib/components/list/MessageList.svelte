@@ -2440,13 +2440,25 @@
     return !!button
   }
 
+  // The focused row left the list for whatever reason, and the browser dropped
+  // the focus: it goes to the active row, or to the list when that is empty.
+  let focusWasHere = false
+  function noteFocus(event: FocusEvent) {
+    focusWasHere = !!listContainerRef?.contains(event.target as Node)
+  }
+  $effect(() => {
+    void activeList
+    if (untrack(() => focusWasHere)) void focusRowAfterAction()
+  })
+
   /** The same after an action took a row away, when the focus was on that row. */
   async function focusRowAfterAction() {
-    const had = document.activeElement
-    if (had && had !== document.body && !listContainerRef?.contains(had)) return
-    if (getFocusedPane() !== 'messageList') return
     await tick()
-    focusActiveRow()
+    const now = document.activeElement
+    if (now && now !== document.body && now !== listContainerRef && !now.hasAttribute('data-row-button')) return
+    if (getFocusedPane() !== 'messageList') return
+    // The last one is gone: the list itself, which says that it is empty.
+    if (!focusActiveRow()) listContainerRef?.focus({ preventScroll: true })
   }
 
   // Scroll to a specific index in the list
@@ -2460,6 +2472,8 @@
     }
   }
 </script>
+
+<svelte:document onfocusin={noteFocus} />
 
 <!-- One mail in the folder or in search results. `index` is asked when it is
      needed, as rows above can leave meanwhile. Only a server result can lack
@@ -2718,7 +2732,7 @@
   <span role="status" class="sr-only" data-list-status>{listStatus}</span>
 
   <!-- Conversation List -->
-  <div bind:this={listContainerRef} use:wheelSwipes tabindex="-1" style="overflow-anchor: none" class="message-list-scroll flex-1 min-h-0 overflow-y-auto scrollbar-thin" onscroll={handleListScroll}>
+  <div bind:this={listContainerRef} use:wheelSwipes tabindex="-1" role="region" aria-label={$_('rowSentence.list')} style="overflow-anchor: none" class="message-list-scroll flex-1 min-h-0 overflow-y-auto scrollbar-thin" onscroll={handleListScroll}>
     <div
       class={cn(
         'message-list-card',
