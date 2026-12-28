@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## Postilaatikko 2026.12.28.4
+
 - Settings: filters, exceptions and accounts are at the top of their pane, say how many there are, and never show half a row. Choices of two are radio buttons, and the help texts say what changes for you.
 - Settings → Appearance has Animation: full, less or none. If your computer asks for less motion, that always applies.
 - Settings fits a narrow window: the pane buttons wrap to a second line and the search field takes the whole width.
