@@ -31,7 +31,7 @@
 
 <button style:width={variant === 'toolbar' ? 'auto' : undefined} style:padding-inline={variant === 'toolbar' ? '0.5rem' : undefined} type="button" data-native-action={nativeMenu && variant==='toolbar' ? 'mail.readLater' : undefined}
   class="{inQueue && variant !== 'row' ? 'text-primary bg-primary/15' : ''} inline-flex whitespace-nowrap shrink-0 items-center justify-center rounded text-muted-foreground {variant === 'row' ? '' : 'hover:bg-muted hover:text-foreground'} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring {variant === 'row' ? 'mark-button mark-button-row h-6 w-6' : variant === 'menu' ? 'w-full justify-start gap-2 px-3 py-2 text-sm' : 'viewer-toolbar-action p-2'}"
-  title={variant === 'toolbar' ? undefined : withShortcut(label, shortcut)} data-tooltip={variant === 'toolbar' ? withShortcut(label, shortcut) : undefined} aria-label={label} aria-pressed={inQueue} aria-busy={busy} aria-keyshortcuts={ariaKeyshortcuts(shortcut)}
+  title={variant === 'toolbar' ? undefined : withShortcut(label, shortcut)} data-tooltip={variant === 'toolbar' ? withShortcut(label, shortcut) : undefined} aria-label={variant === 'row' ? $_('shortcuts.action.readLater') : label} aria-pressed={inQueue} aria-busy={busy} aria-keyshortcuts={ariaKeyshortcuts(shortcut)}
   role={variant === 'menu' ? 'menuitem' : undefined}
   disabled={busy || !queue.ready || !accountId || accountId === 'unified' || accountId === 'virtual' || !conversationId}
   onclick={toggle} onkeydown={event => event.stopPropagation()}

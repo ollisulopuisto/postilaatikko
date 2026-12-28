@@ -310,6 +310,15 @@
     "restored": "Conversation brought back",
     "failed": "Could not snooze conversation"
   },
+  "rowSentence": {
+    "list": "Mails",
+    "actions": "Actions for this mail",
+    "selected": "Selected",
+    "unread": "Unread",
+    "attachment": "attachment",
+    "starred": "starred",
+    "later": "marked for later"
+  },
   "messageList": {
     "showOpenMessage": "Show the open message",
     "retainedLookupFailed": "Could not check this message. Try again.",
