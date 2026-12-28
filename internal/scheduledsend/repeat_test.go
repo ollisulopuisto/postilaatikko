@@ -93,25 +93,24 @@ func TestRepeatValidation(t *testing.T) {
 	}
 }
 
-func TestOccurrenceMessageRewritesIdentityHeaders(t *testing.T) {
+func TestOccurrenceMessageGivesEachRunItsOwnID(t *testing.T) {
 	raw := []byte("From: a@example.com\r\nMessage-ID: <first@example.com>\r\nDate: Mon, 02 Nov 2026 09:00:00 +0200\r\nSubject: Pay up\r\n\tfolded\r\n\r\nBody\r\n")
-	if string(occurrenceMessage(raw, "job", 0, 0, time.Now())) != string(raw) {
+	if string(occurrenceMessage(raw, "job", 0, 0)) != string(raw) {
 		t.Fatal("first run must be unchanged")
 	}
-	at := time.Date(2026, time.December, 1, 7, 0, 0, 0, time.UTC)
-	out := string(occurrenceMessage(raw, "job", 0, 1, at))
-	if strings.Contains(out, "first@example.com") || strings.Contains(out, "02 Nov") {
-		t.Fatalf("old identity headers kept: %q", out)
+	out := string(occurrenceMessage(raw, "job", 0, 1))
+	if strings.Contains(out, "first@example.com") {
+		t.Fatalf("old Message-ID kept: %q", out)
 	}
-	for _, want := range []string{"@example.com>", "Date: Tue, 01 Dec 2026 07:00:00 +0000", "Subject: Pay up\r\n\tfolded", "\r\n\r\nBody\r\n"} {
+	for _, want := range []string{"@example.com>", "Date: Mon, 02 Nov 2026 09:00:00 +0200", "Subject: Pay up\r\n\tfolded", "\r\n\r\nBody\r\n"} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("missing %q in %q", want, out)
 		}
 	}
-	if out != string(occurrenceMessage(raw, "job", 0, 1, at)) {
+	if out != string(occurrenceMessage(raw, "job", 0, 1)) {
 		t.Fatal("message ID must be stable for a retry of the same run")
 	}
-	if out == string(occurrenceMessage(raw, "job", 0, 2, at)) {
+	if out == string(occurrenceMessage(raw, "job", 0, 2)) {
 		t.Fatal("each run needs its own message ID")
 	}
 }

@@ -8,8 +8,8 @@ import (
 	"time"
 )
 
-// Transport delivers an already prepared immutable MIME message using the
-// helper's local credentials. It must honor context deadlines and must not
+// Transport delivers an already prepared MIME message, dated by the worker,
+// using the helper's local credentials. It must honor context deadlines and must not
 // retain the payload after returning. A Sent-folder save failure must not be
 // reported as a delivery failure once the provider has accepted the message.
 type Transport interface {
@@ -136,13 +136,14 @@ func (w *Worker) ProcessNext(ctx context.Context) (bool, error) {
 	// all fit this limit. Interrupted claims are recovered only after 15 minutes.
 	delivery := *command.Delivery
 	repeat := delivery.Repeat
+	prepared := command.Delivery.RFC822
 	if repeat != nil {
 		delivery.DueAt = repeat.occurrence(command.Delivery.DueAt, job.seq)
-		delivery.RFC822 = occurrenceMessage(command.Delivery.RFC822, job.id, job.epoch, job.seq, delivery.DueAt)
-		if job.seq > 0 || job.epoch > 0 {
-			defer clear(delivery.RFC822)
-		}
+		prepared = occurrenceMessage(prepared, job.id, job.epoch, job.seq)
+		defer clear(prepared)
 	}
+	delivery.RFC822 = datedMessage(prepared, repeat, time.Now())
+	defer clear(delivery.RFC822)
 	deliveryContext, cancel := context.WithTimeout(ctx, 2*time.Minute)
 	err = w.Transport.Deliver(deliveryContext, delivery)
 	cancel()
