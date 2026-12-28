@@ -418,6 +418,8 @@ Use the [task board](TASKS.md) for current claims and integration status; the [D
 
 ## Planned
 
+- **Phones (Send Later from Open Mailbox).** Built 2026-12-28: a one-time QR code in Settings, a schedule-only token, and a list of phones. The app's side (`openmailbox://pair`) is made in the Open Mailbox repository. Not yet tried with a real phone. Known limits: one queue for all devices, so a phone sees and can cancel mail scheduled on the computer; the code ends when the helper restarts; many Android cameras do not open such links, so there the link must be copied.
+
 - **Wails 2.17.4** (2026-12-23): bumped for the Linux IPC security fix. Go tests pass and the Mac binary compiles; not yet run as an app, and the Flatpak has not been built with it.
 - **Reply Later and Focus & Reply.** Personal queue and focused reply sessions, preserving skipped items/drafts and completing entries only on confirmed send acceptance; UX-025–027. Separate from Send Later scheduling.
 - **People and attachment browsing.** The owner chose sketch A on 2026-12-23: a person opens in the message list, with Threads and Attachments (feat/browse-person). Tried with synthetic mail only, not in the Mac app or against real Gmail. Queries timed read-only on the owner's helper database: up to about 0.4 s for most people, 3 to 4 s for the largest bulk senders. Not started: the same Threads/Attachments choice for a folder and for search results, also part of the sketch.

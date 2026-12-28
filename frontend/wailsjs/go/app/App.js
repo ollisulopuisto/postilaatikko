@@ -822,6 +822,10 @@ export function GetPersonThreads(arg1, arg2, arg3) {
   return window['go']['app']['App']['GetPersonThreads'](arg1, arg2, arg3);
 }
 
+export function GetPhones() {
+  return window['go']['app']['App']['GetPhones']();
+}
+
 export function GetProofreaderStatus() {
   return window['go']['app']['App']['GetProofreaderStatus']();
 }
@@ -1230,6 +1234,10 @@ export function MoveToInboxWithUndo(arg1) {
   return window['go']['app']['App']['MoveToInboxWithUndo'](arg1);
 }
 
+export function NewPhoneLink() {
+  return window['go']['app']['App']['NewPhoneLink']();
+}
+
 export function NotifyStartupComplete() {
   return window['go']['app']['App']['NotifyStartupComplete']();
 }
@@ -1384,6 +1392,10 @@ export function RemoveImageAllowlist(arg1) {
 
 export function RemovePGPKeyServer(arg1) {
   return window['go']['app']['App']['RemovePGPKeyServer'](arg1);
+}
+
+export function RemovePhone(arg1) {
+  return window['go']['app']['App']['RemovePhone'](arg1);
 }
 
 export function RemoveSpellcheckCustomWord(arg1) {

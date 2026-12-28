@@ -69,6 +69,8 @@ type ServerConfig struct {
 	// (pairing.ClaimPath) while it reports a live code. Without a live code
 	// the route falls through to bearer authentication like any unknown route.
 	Pairing PairingEndpoint
+	// Now is the clock for phone codes; tests set it.
+	Now func() time.Time
 }
 
 // PairingEndpoint is the helper's one-time pairing claim handler.
@@ -85,6 +87,7 @@ type Server struct {
 	listener   net.Listener
 	mu         sync.Mutex
 	running    bool
+	phoneCodes phoneCodes
 }
 
 // NewServer initializes a local automation HTTP server.
@@ -103,13 +106,19 @@ func NewServer(config ServerConfig) *Server {
 		config.SearchWriteTimeout = 120 * time.Second
 	}
 
+	if config.Now == nil {
+		config.Now = time.Now
+	}
+
 	s := &Server{
-		config: config,
+		config:     config,
+		phoneCodes: phoneCodes{now: config.Now},
 	}
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("/v1/capabilities", s.handleCapabilities)
 	mux.HandleFunc(pairing.SelfRevokePath, s.handleSelfRevoke)
+	s.mountPhoneRoutes(mux)
 	if config.V1Handler != nil {
 		v1 := config.V1Handler
 		if !config.DisableReadCoalescing {
@@ -328,6 +337,11 @@ func (s *Server) wrapMiddleware(next http.Handler) http.Handler {
 		// token, and exist only while a code is live.
 		if r.URL.Path == pairing.ClaimPath && s.config.Pairing != nil && s.config.Pairing.Live() {
 			s.config.Pairing.ServeHTTP(w, r)
+			return
+		}
+
+		if r.Method == http.MethodPost && r.URL.Path == v1.PhoneClaimPath && s.phoneCodes.live() {
+			s.handlePhoneClaim(w, r, reqID)
 			return
 		}
 

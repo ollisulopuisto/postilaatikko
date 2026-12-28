@@ -444,6 +444,8 @@ export function GetPersonAttachments(arg1:string,arg2:string,arg3:boolean):Promi
 
 export function GetPersonThreads(arg1:string,arg2:number,arg3:number):Promise<message.PersonThreads>;
 
+export function GetPhones():Promise<app.PhoneAccess>;
+
 export function GetProofreaderStatus():Promise<app.ProofreaderStatus>;
 
 export function GetQueueFolderCounts():Promise<app.QueueFolderCounts>;
@@ -648,6 +650,8 @@ export function MoveFromFolderWithUndo(arg1:Array<string>,arg2:string,arg3:strin
 
 export function MoveToInboxWithUndo(arg1:Array<string>):Promise<app.UndoableActionResult>;
 
+export function NewPhoneLink():Promise<app.PhoneLink>;
+
 export function NotifyStartupComplete():Promise<void>;
 
 export function OpenAttachmentForAccount(arg1:string,arg2:string,arg3:string):Promise<void>;
@@ -725,6 +729,8 @@ export function RemoveAccount(arg1:string):Promise<void>;
 export function RemoveImageAllowlist(arg1:number):Promise<void>;
 
 export function RemovePGPKeyServer(arg1:number):Promise<void>;
+
+export function RemovePhone(arg1:string):Promise<void>;
 
 export function RemoveSpellcheckCustomWord(arg1:string):Promise<void>;
 

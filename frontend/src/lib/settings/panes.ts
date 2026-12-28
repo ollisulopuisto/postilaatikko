@@ -59,6 +59,7 @@ export const SETTINGS: Record<PaneID, Record<string, string[]>> = {
     signIn: ['settingsPanes.signIn', 'settingsPanes.signInButton', 'oauthCreds.title'],
     contacts: ['settings.contacts', 'settingsPanes.contactsButton', 'macOSContacts.title'],
     mailService: ['settingsPanes.mailFrom', 'settingsGeneral.mailboxService'],
+    phones: ['phones.label', 'phones.words'],
   },
 }
 

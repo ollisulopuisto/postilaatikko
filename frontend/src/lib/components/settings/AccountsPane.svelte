@@ -11,6 +11,7 @@
   import ContactSources from './ContactSources.svelte'
   import MailboxServiceSummary from './MailboxServiceSummary.svelte'
   import MailboxServiceAccess from './MailboxServiceAccess.svelte'
+  import Phones from './Phones.svelte'
   // @ts-ignore - wailsjs path
   import type { account } from '../../../../wailsjs/go/models'
   import { _ } from '$lib/i18n'
@@ -153,6 +154,9 @@
     {#key serviceOpen}<MailboxServiceSummary short />{/key}
     <Button variant="outline" size="sm" onclick={() => { serviceOpen = true }}>{$_('settingsPanes.changeService')}</Button>
   </div>
+</SettingsRow>
+<SettingsRow id="phones" label={$_('phones.label')}>
+  {#key serviceOpen}<Phones />{/key}
 </SettingsRow>
 
 <SettingsSheet bind:open={credentialsOpen} title={$_('oauthCreds.title')}>

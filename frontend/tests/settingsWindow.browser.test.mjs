@@ -26,7 +26,7 @@ test('Settings: seven panes that save at once, remember their place and can be s
         GetProofreaderStatus:{installed:true,enabled:true,error:'',path:'',appVersion:'1.2.0'},GetWindowDecorationStatus:{effective_mode:'custom'},
         ListExtensions:[{id:'contacts',name:'Contacts',enabled:true,capabilities:[]},{id:'calendar',name:'Calendar',enabled:true,capabilities:[]}],ListEnabledExtensions:['contacts','calendar'],
         GetSmartNotificationSettings:{enabled:true,rules:[1,2,3,4,5,6].map(n=>({id:`r${n}`,action:'mute',scope:'domain',match:`lista${n}.example.test`}))},
-        GetOAuthCredsChoices:{configId:'google-mail',choices:[{id:'custom',label:'Custom'}],current:'custom',hasUserOverride:false},GetMacOSContactsStatus:'authorized',GetMailboxServiceEndpoint:'https://palvelin.example.test',GetMailboxServiceStatus:{connected:true},
+        GetOAuthCredsChoices:{configId:'google-mail',choices:[{id:'custom',label:'Custom'}],current:'custom',hasUserOverride:false},GetMacOSContactsStatus:'authorized',GetMailboxServiceEndpoint:'https://palvelin.example.test',GetMailboxServiceStatus:{connected:true},GetPhones:{problem:'',phones:[]},
         GetFilterRules:[1,2,3,4,5,6].map(n=>({id:`f${n}`,name:`Suodatin ${n}`,enabled:true,fromContains:[`lista${n}@example.test`],actionArchive:true})),
         GetAppInfo:{name:'Postilaatikko',version:'2026.12.25.1',build:'abc',website:'https://example.test'},
       }
@@ -77,6 +77,7 @@ test('Settings: seven panes that save at once, remember their place and can be s
       await page.evaluate(()=>{document.documentElement.dataset.theme='light';document.documentElement.classList.remove('dark')})
     }
     assert.deepEqual(await saves(),[],'looking at the panes changes nothing')
+    await row('phones').getByRole('button',{name:'Lisää puhelin…',exact:true}).waitFor()
 
     // Arrows move between the panes, and the last one is there next time.
     await page.keyboard.press('Meta+3');await is('Saapuneet')
