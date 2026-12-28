@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- A screen reader reads each mail in the list as one sentence: unread, who, what, when, and how many messages, attachment, star or bookmark. The list is a list, and the buttons on a row are beside it instead of inside another button.
+- The arrow keys take the keyboard focus to the mail they go to, so it is read out, and the row has a clearer outline. After you archive or delete with the keyboard, the focus is on the next current mail.
+- The number of selected mails is said aloud. The star and the bookmark keep one name, and say whether they are on.
+
 ## Postilaatikko 2026.12.28.3
 
 - Add a phone: Settings → Accounts → Phones shows a QR code that gives the Open Mailbox app on your phone access to Send Later. The phone can schedule, list and cancel messages, but not read your mail. Phones are listed there, and each can be removed. This needs a helper on another computer with a trusted HTTPS address.

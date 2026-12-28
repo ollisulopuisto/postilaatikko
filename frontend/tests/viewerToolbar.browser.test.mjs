@@ -105,7 +105,7 @@ test('reading-pane toolbar: nine soft buttons on one row and the rest in the men
     // All rows are in one folder, so none says so.
     assert.equal(await rows.locator('[title^="In "]').count(), 0)
     // A starred message says so in the list and in the reader.
-    assert.equal(await rows.getByRole('button', { name: 'Remove star', pressed: true }).count(), 1)
+    assert.equal(await rows.getByRole('button', { name: 'Star', exact: true, pressed: true }).count(), 1)
     assert.equal(await pane.getByRole('img', { name: 'Starred' }).count(), 0)
     await row('two').click(); await pane.getByText('Body two').waitFor()
     await pane.getByRole('heading', { name: /Fixture two/ }).getByRole('img', { name: 'Starred' }).waitFor()

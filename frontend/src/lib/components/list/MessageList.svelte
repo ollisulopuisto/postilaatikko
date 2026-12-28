@@ -28,6 +28,7 @@
   import { replyReminders } from '$lib/stores/replyReminders.svelte'
   import OnlineViewCount from './OnlineViewCount.svelte'
   import Icon from '@iconify/svelte'
+  import { getFocusedPane } from '$lib/stores/keyboard.svelte'
   import ConversationRow from './ConversationRow.svelte'
   import { wheelSwipes } from './wheelSwipe'
   import ListViewBar from './ListViewBar.svelte'
@@ -1354,6 +1355,7 @@
   // What a screen reader is told. A search has a status of its own, and mail in
   // the list speaks for itself.
   const listStatus = $derived.by(() => {
+    if (checkedThreadIds.size) return $_('messageList.selectedCount', { values: { count: checkedThreadIds.size } })
     if (isSearchMode || visibleError || conversations.length || unavailableReplyLaterRefs.length) return ''
     if (loading) return $_('common.loading')
     if (!isUnifiedView && !isVirtualFolderView && (!accountId || !folderId)) return ''
@@ -1661,6 +1663,7 @@
     if (!conv) return
     const index = activeList.findIndex(item => item.threadId === conv.threadId)
     if (index >= 0) scrollToIndex(index)
+    void focusRowAfterAction()
   }
 
   function finishAutoSelectAfterSearchAction(
@@ -1690,6 +1693,7 @@
   function selectAutoSelectedConversation(conversation: any, index: number, isNarrow: boolean) {
     focusConversation(conversation)
     scrollToIndex(index)
+    void focusRowAfterAction()
     if (!isNarrow) selectConversation(conversation.threadId, index)
   }
 
@@ -1868,8 +1872,7 @@
     if (conv) {
       focusConversation(conv)
       scrollToIndex(newIndex)
-      // Blur any focused element so Enter key triggers openSelected() instead of the button
-      ;(document.activeElement as HTMLElement)?.blur?.()
+      focusActiveRow()
     }
   }
 
@@ -1893,8 +1896,7 @@
     if (conv) {
       focusConversation(conv)
       scrollToIndex(newIndex)
-      // Blur any focused element so Enter key triggers openSelected() instead of the button
-      ;(document.activeElement as HTMLElement)?.blur?.()
+      focusActiveRow()
     }
   }
 
@@ -1904,8 +1906,7 @@
     if (activeList.length === 0) return
     focusConversation(activeList[0])
     scrollToIndex(0)
-    // Blur any focused element so Enter key triggers openSelected() instead of the button
-    ;(document.activeElement as HTMLElement)?.blur?.()
+    focusActiveRow()
   }
 
   // Select + scroll to the last LOADED message (G) — does not paginate,
@@ -1916,8 +1917,7 @@
     const last = activeList.length - 1
     focusConversation(activeList[last])
     scrollToIndex(last)
-    // Blur any focused element so Enter key triggers openSelected() instead of the button
-    ;(document.activeElement as HTMLElement)?.blur?.()
+    focusActiveRow()
   }
 
   // Open the currently selected conversation (exposed for keyboard navigation)
@@ -2125,8 +2125,7 @@
     // Move focus (but don't open in viewer)
     focusConversation(conv)
     scrollToIndex(newIndex)
-    // Blur any focused element so Enter key triggers openSelected() instead of the button
-    ;(document.activeElement as HTMLElement)?.blur?.()
+    focusActiveRow()
   }
 
   // Select next message AND check both current and next (Shift+Down/j)
@@ -2149,8 +2148,7 @@
     // Move focus (but don't open in viewer)
     focusConversation(conv)
     scrollToIndex(newIndex)
-    // Blur any focused element so Enter key triggers openSelected() instead of the button
-    ;(document.activeElement as HTMLElement)?.blur?.()
+    focusActiveRow()
   }
 
   const selectionFooterThread = $derived(activeList.filter(row => checkedThreadIds.has(row.threadId)).at(-1)?.threadId)
@@ -2432,6 +2430,24 @@
     folderType,
     allMailSearch,
   }, key => $_(key)))
+
+  // The keyboard's focus goes with the active row, so a screen reader reads it
+  // out. Not while someone writes, reads the mail or uses a dialog.
+  export function focusActiveRow(): boolean {
+    const row = [...(listContainerRef?.querySelectorAll<HTMLElement>('[data-mail-row-key]') ?? [])][getSelectedIndex()]
+    const button = row?.querySelector<HTMLElement>('[data-row-button]')
+    button?.focus({ preventScroll: true })
+    return !!button
+  }
+
+  /** The same after an action took a row away, when the focus was on that row. */
+  async function focusRowAfterAction() {
+    const had = document.activeElement
+    if (had && had !== document.body && !listContainerRef?.contains(had)) return
+    if (getFocusedPane() !== 'messageList') return
+    await tick()
+    focusActiveRow()
+  }
 
   // Scroll to a specific index in the list
   function scrollToIndex(index: number) {
@@ -2780,9 +2796,11 @@
               {$_('search.localSearch')}
             </button>
           </div>
+          <div role="list" aria-label={$_('rowSentence.list')}>
           {#each server.rows as result, index (searchRowKeys[index])}
             {@render mailRow(result, () => index)}
           {/each}
+          </div>
 
           <!-- Show all results button (when results are capped) -->
           {#if server.rows.length < server.total}
@@ -2840,9 +2858,11 @@
           {/if}
         </div>
         {/if}
+        <div role="list" aria-label={$_('rowSentence.list')}>
         {#each local.rows as result, index (searchRowKeys[index])}
           {@render mailRow(result, () => index)}
         {/each}
+        </div>
 
         <!-- Load more search results -->
         {#if local.rows.length < local.total}
@@ -2921,9 +2941,11 @@
           {/if}
           {#if grouping.mode === 'chronological' || !grouping.isFolded(group.id)}
             <div class="inbox-category-items" class:inbox-chronological-items={grouping.mode === 'chronological'}>
+              <div role="list" aria-label={group.label || $_('rowSentence.list')}>
               {#each grouping.rowsOf(group) as conv (conv.threadId + '-' + ((conv as any).accountId || accountId || ''))}
                 {@render mailRow(conv, () => activeIndexOf(conv), () => prefetch.hover(conv))}
               {/each}
+              </div>
               {#if grouping.hasMore(group)}
                 <button
                   type="button"

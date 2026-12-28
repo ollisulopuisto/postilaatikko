@@ -43,15 +43,15 @@ test('star and bookmark are buttons on the row: offered, answering the pointer, 
     await page.getByRole('button',{name:'All',exact:true}).first().click();await page.waitForTimeout(400)
     // In the row the marks are buttons: the row pointed at offers an outline, the
     // icon pointed at grows and fills, and a press marks at once.
-    for(const [name,add,remove] of [['star','Star','Remove star'],['later',null,null]]){
+    for(const [name,label] of [['star','Star'],['later','Mark for later']]){
       const button=rows.first().locator('.mark-button').nth(name==='star'?0:1),offer=()=>button.evaluate(el=>({shown:getComputedStyle(el.querySelector('.mark-offer')).opacity,size:el.querySelector('.mark').getBoundingClientRect().width,fill:getComputedStyle(el.querySelector('.mark-offer path')).fill}))
-      if(add)assert.equal(await button.getAttribute('aria-label'),add)
+      assert.equal(await button.getAttribute('aria-label'),label)
       await rows.nth(2).hover();await page.waitForTimeout(250);assert.equal((await offer()).shown,'0',`${name}: nothing on a row that is not pointed at`)
       await rows.first().hover({position:{x:200,y:12}});await page.waitForTimeout(250);const row=await offer();assert.equal(row.shown,'1',`${name}: the row offers it`);assert.equal(row.fill,'none')
       await button.hover();await page.waitForTimeout(250);const icon=await offer();assert.ok(icon.size>row.size*1.2&&icon.fill!=='none',`${name}: the icon answers the pointer ${JSON.stringify([row,icon])}`)
       if(process.env.POSTI_FEEDBACK_SCREENSHOT_DIR)await page.screenshot({path:join(captures,`hover-${name}.png`)})
       await page.evaluate(()=>{window.wait=500});await button.click();await page.waitForTimeout(60);assert.equal(await rows.first().locator(`[data-mark=${name}]`).count(),1,`${name}: marked at once`)
-      assert.equal(await button.getAttribute('aria-pressed'),'true');if(remove)assert.equal(await button.getAttribute('aria-label'),remove)
+      assert.equal(await button.getAttribute('aria-pressed'),'true');assert.equal(await button.getAttribute('aria-label'),label,'the state changes, not the name')
       await page.waitForTimeout(900);await page.mouse.move(630,890);assert.equal(await rows.first().locator(`[data-mark=${name}]`).count(),1,`${name}: stays`)
       // A web view enlarges the picture it already has, so it has to be drawn large.
       const mark=await rows.first().locator(`[data-mark=${name}]`).evaluate(el=>({drawn:el.querySelector('svg').clientWidth,seen:el.querySelector('svg').getBoundingClientRect().width,offer:el.closest('.mark').querySelector('.mark-offer svg').getBoundingClientRect().width}))

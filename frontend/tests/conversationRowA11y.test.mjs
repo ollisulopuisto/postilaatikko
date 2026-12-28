@@ -39,12 +39,13 @@ test('ConversationRow quick action buttons have high-contrast focus rings', () =
   }
 })
 
-test('ConversationRow keyboard activation stays with the focused control', () => {
-  // Devin review: keydown from the selection checkbox or a quick action must
-  // not bubble into the row handler that opens the conversation.
-  const handler = conversationRow.match(/onkeydown=\{\(e\)[\s\S]*?\n {4}\}\}/)
-  assert.ok(handler, 'row has a keydown handler')
-  assert.match(handler[0], /e\.target !== e\.currentTarget/, 'row opens mail only when the row itself received the key')
+test('ConversationRow has no key handler of its own that a control inside it could trigger', () => {
+  // Devin review: keydown from the checkbox or a quick action must not open the
+  // mail. The row's button has the keys now (rowsWithoutSeeing.browser.test.mjs).
+  const row = conversationRow.match(/<div\n {4}data-conversation-row[\s\S]*?\n {2}>/)
+  assert.ok(row, 'the row exists')
+  assert.doesNotMatch(row[0], /onkeydown|tabindex/, 'the row itself takes no keys')
+  assert.match(row[0], /role="listitem"/)
 })
 
 test('ConversationRow focused checkbox is visible', () => {

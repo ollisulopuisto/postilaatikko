@@ -2065,7 +2065,7 @@
       if (focusMode !== 'off') return
       movePane(e.shiftKey ? -1 : 1)
       if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
-      messageListContainerRef?.focus()
+      if (getFocusedPane() !== 'messageList' || !messageListRef?.focusActiveRow()) messageListContainerRef?.focus()
       return
     }
 
@@ -2371,7 +2371,7 @@
       case 'o':
         // A focused native button owns Enter. Do not swallow its activation
         // based on the app's separate pane-navigation state.
-        if (document.activeElement?.tagName === 'BUTTON') {
+        if (document.activeElement?.tagName === 'BUTTON' && !document.activeElement.hasAttribute('data-row-button')) {
           return
         }
         if (focusedPane === 'sidebar' && sidebarRef?.hasFocusedAccount()) {
@@ -2388,7 +2388,7 @@
       case ' ':  // Space - toggle checkbox on focused message, or expand/collapse account
       case 'x':
         // A focused native button owns Space as well.
-        if (document.activeElement?.tagName === 'BUTTON') {
+        if (document.activeElement?.tagName === 'BUTTON' && !document.activeElement.hasAttribute('data-row-button')) {
           return
         }
         if (focusedPane === 'sidebar' && sidebarRef?.hasFocusedAccount()) {
@@ -2396,6 +2396,7 @@
         } else if (focusedPane === 'sidebar' && sidebarRef?.hasSelectedFolderWithChildren()) {
           sidebarRef.toggleSelectedFolderCollapse()
         } else if (focusedPane === 'messageList') {
+          e.preventDefault()
           messageListRef?.toggleCheck()
         }
         return
