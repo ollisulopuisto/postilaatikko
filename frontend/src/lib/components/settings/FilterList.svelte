@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import Icon from '@iconify/svelte'
+  import { wholeRows } from '$lib/settings/wholeRows'
   import { Button } from '$lib/components/ui/button'
   import {
     GetFilterRules,
@@ -16,6 +17,9 @@
   import FilterDialog from '../common/FilterDialog.svelte'
   import { filterAccountIDs } from '$lib/filters/scope'
   import NativeGmailFilterDialog from '../common/NativeGmailFilterDialog.svelte'
+
+  let { onCount }: { onCount?: (count: number) => void } = $props()
+  $effect(() => onCount?.(rules.length))
 
   let rules = $state<mailfilter.Rule[]>([])
   let loading = $state(true)
@@ -162,7 +166,7 @@
   {:else if rules.length === 0}
     <p class="settings-help">{$_('filters.empty')}</p>
   {:else}
-    <div class="settings-table">
+    <div class="settings-table" use:wholeRows>
       {#each rules as rule, index (rule.id)}
         <div class="flex items-center gap-2 {!rule.enabled ? 'opacity-60' : ''}">
           <input type="checkbox" class="h-4 w-4 shrink-0 accent-primary" checked={rule.enabled} disabled={busy} aria-label={rule.name} onchange={event => void toggle(rule, event.currentTarget)} />

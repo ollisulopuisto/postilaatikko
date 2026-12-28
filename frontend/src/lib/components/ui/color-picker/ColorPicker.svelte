@@ -1,5 +1,6 @@
 <script lang="ts">
   import { fly } from 'svelte/transition'
+  import { motionTime } from '$lib/motionSetting.svelte'
   import { _ } from '$lib/i18n'
 
   interface Props {
@@ -133,7 +134,7 @@
     <div
       class="z-50 bg-popover border border-border rounded-lg shadow-lg p-3"
       style={popoverStyle}
-      transition:fly={{ y: -5, duration: 150 }}
+      transition:fly={{ y: -5, duration: motionTime(150) }}
     >
       <!-- Preset colors grid -->
       <div class="grid grid-cols-4 gap-2 mb-3">

@@ -4,6 +4,7 @@
   import { accountStore } from '$lib/stores/accounts.svelte'
   import AccountDialog from './AccountDialog.svelte'
   import DeleteAccountDialog from './DeleteAccountDialog.svelte'
+  import { wholeRows } from '$lib/settings/wholeRows'
   import SettingsRow from './SettingsRow.svelte'
   import SettingsSheet from './SettingsSheet.svelte'
   import OAuthCredentials from './OAuthCredentials.svelte'
@@ -67,13 +68,13 @@
   }
 </script>
 
-<SettingsRow id="accounts" label={$_('settingsPanes.email')} wide>
+<SettingsRow id="accounts" label={$_('settingsPanes.email')} count={regularAccounts.length} wide>
   {#if accountStore.loading}
     <Icon icon="lucide:loader-circle" class="w-5 h-5 animate-spin text-muted-foreground" />
   {:else if regularAccounts.length === 0}
     <p class="settings-help">{$_('settingsAccounts.noAccountsConfigured')}</p>
   {:else}
-    <div class="settings-table">
+    <div class="settings-table" use:wholeRows>
       {#each regularAccounts as accWithFolders, index (accWithFolders.account.id)}
         {@const acc = accWithFolders.account}
         <div class="flex items-center gap-3">

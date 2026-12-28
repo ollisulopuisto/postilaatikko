@@ -2,6 +2,7 @@ import { installWindowPolicy } from './lib/windowPolicy'
 import { installNativeMenu } from './lib/nativeMenu'
 import './app.css'
 import { initI18n } from './lib/i18n'
+import { installMotionSetting } from './lib/motionSetting.svelte'
 import ComposerApp from './ComposerApp.svelte'
 import { mount } from 'svelte'
 
@@ -9,6 +10,7 @@ import { mount } from 'svelte'
 // ($_ throws if called before the locale is ready)
 async function bootstrap() {
   installWindowPolicy()
+  installMotionSetting()
   await waitForRuntime()
   await initI18n()
   installNativeMenu()

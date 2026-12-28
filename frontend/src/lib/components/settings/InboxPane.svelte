@@ -2,6 +2,7 @@
   import { onMount } from 'svelte'
   import { Button } from '$lib/components/ui/button'
   import SettingsRow from './SettingsRow.svelte'
+  import SettingsRadios from './SettingsRadios.svelte'
   import SettingsSelect from './SettingsSelect.svelte'
   import SettingsSheet from './SettingsSheet.svelte'
   import InboxCards from './InboxCards.svelte'
@@ -12,6 +13,7 @@
   import type { SettingValues } from '$lib/settings/appSettings.svelte'
 
   let { settings }: { settings: AppSettings<SettingValues> } = $props()
+  let filterCount = $state(0)
   let cardsOpen = $state(false)
 
   onMount(initializeInboxDisplayPreferences)
@@ -32,24 +34,18 @@
   ])
 </script>
 
-<SettingsRow id="view" label={$_('settingsPanes.view')}>
-  {#each views as view (view.value)}
-    <label class="settings-check">
-      <input type="radio" name="settings-inbox-view" class="accent-primary" checked={getInboxDisplayMode() === view.value} onchange={() => setInboxDisplayMode(view.value)} />
-      <span>{view.label}</span>
-    </label>
-  {/each}
-</SettingsRow>
-<SettingsRow id="markAsRead" label={$_('settingsPanes.markAsRead')} for="settings-mark-as-read">
-  <SettingsSelect id="settings-mark-as-read" value={String(settings.values.markAsReadDelay)} options={markAsReadOptions} onchange={value => void settings.change('markAsReadDelay', Number(value))} />
+<SettingsRow id="filters" label={$_('filters.title')} count={filterCount} wide>
+  <FilterList onCount={count => { filterCount = count }} />
 </SettingsRow>
 <hr />
+<SettingsRow id="view" label={$_('settingsPanes.view')}>
+  <SettingsRadios name="inbox-view" value={getInboxDisplayMode()} options={views} onchange={value => setInboxDisplayMode(value as InboxDisplayMode)} />
+</SettingsRow>
 <SettingsRow id="cards" label={$_('settingsPanes.cards')}>
   <Button variant="outline" size="sm" title={$_('settingsPanes.cardsHelp')} onclick={() => { cardsOpen = true }}>{$_('settingsPanes.cardsButton')}</Button>
 </SettingsRow>
-<hr />
-<SettingsRow id="filters" label={$_('filters.title')} wide>
-  <FilterList />
+<SettingsRow id="markAsRead" label={$_('settingsPanes.markAsRead')} for="settings-mark-as-read">
+  <SettingsSelect id="settings-mark-as-read" value={String(settings.values.markAsReadDelay)} options={markAsReadOptions} onchange={value => void settings.change('markAsReadDelay', Number(value))} />
 </SettingsRow>
 
 <SettingsSheet bind:open={cardsOpen} title={$_('inbox.cardSettings')}>

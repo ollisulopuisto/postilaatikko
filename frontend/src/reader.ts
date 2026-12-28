@@ -4,6 +4,7 @@ import './app.css'
 import './lib/iconify-offline'
 import { mount } from 'svelte'
 import { initI18n } from './lib/i18n'
+import { installMotionSetting } from './lib/motionSetting.svelte'
 import ReaderApp from './ReaderApp.svelte'
 import { bringLater } from './lib/late/latePart.svelte'
 import { composerPart } from './lib/late/parts'
@@ -21,6 +22,7 @@ interface ReaderBackend {
 
 async function bootstrap() {
   installWindowPolicy()
+  installMotionSetting()
   const host = window as unknown as { go: { app: { ReaderApp: ReaderBackend; App: unknown } } }
   const deadline = Date.now() + 10000
   while (!host.go?.app?.ReaderApp) {

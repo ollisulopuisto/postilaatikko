@@ -3,10 +3,8 @@
 // large, hangs there for a moment, falls to its own size and lands with a
 // squash. It stays until it is taken off, and then swells a little and is gone.
 import { backOut, cubicIn, cubicOut, quadIn, sineInOut } from 'svelte/easing'
-import { prefersReducedMotion } from 'svelte/motion'
 import { scale, type TransitionConfig } from 'svelte/transition'
-
-const time = (ms: number) => prefersReducedMotion.current ? 0 : ms
+import { currentMotion, motionTime as time } from './motionSetting.svelte'
 
 const LEAP_SIZE = 2.8
 /** The mark is drawn this many times its size and shrunk to rest (MarkIcon). A
@@ -25,6 +23,8 @@ export function leap(t: number): { x: number; y: number; lift: number } {
 }
 
 export function markLeap(_node: Element): TransitionConfig {
+  // Less motion: it grows to its size and does not leap.
+  if (currentMotion() === 'subtle') return { duration: 160, css: t => `transform: scale(${cubicOut(t) / DRAWN});` }
   return {
     duration: time(620),
     css: t => { const { x, y, lift } = leap(t); return `transform: translateY(${-lift}px) scale(${x / DRAWN}, ${y / DRAWN}); z-index: 40;` },

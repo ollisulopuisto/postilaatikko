@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- Settings: filters, exceptions and accounts are at the top of their pane, say how many there are, and never show half a row. Choices of two are radio buttons, and the help texts say what changes for you.
+- Settings → Appearance has Animation: full, less or none. If your computer asks for less motion, that always applies.
+- Settings fits a narrow window: the pane buttons wrap to a second line and the search field takes the whole width.
 - A screen reader reads each mail in the list as one sentence: unread, who, what, when, and how many messages, attachment, star or bookmark. The list is a list, and the buttons on a row are beside it instead of inside another button.
 - The arrow keys take the keyboard focus to the mail they go to, so it is read out, and the row has a clearer outline. After you archive or delete with the keyboard, the focus is on the next current mail, or on the list when that was the last one.
 - The number of selected mails is said aloud. The star and the bookmark keep one name, and say whether they are on.

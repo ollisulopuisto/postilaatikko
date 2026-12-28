@@ -6,6 +6,7 @@ import './sidebar-polish-final.css'
 import './sidebar-video-fixes.css'
 import './sidebar-tooltips'
 import { initI18n } from './lib/i18n'
+import { installMotionSetting } from './lib/motionSetting.svelte'
 import App from './App.svelte'
 import { mount } from 'svelte'
 // @ts-ignore - wailsjs path
@@ -21,6 +22,7 @@ import { EventsOn } from '../wailsjs/runtime/runtime'
 // native frame before the settings IPC calls complete.
 async function bootstrap(): Promise<void> {
   installWindowPolicy()
+  installMotionSetting()
   await waitForRuntime()
   await initI18n()
   await waitForBackendReady()

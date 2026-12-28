@@ -103,7 +103,9 @@ ours does that yet.
    its own row, and falls back. Draw it at its largest and shrink it to rest:
    a web view stretches the picture it already has, and a small one blurs.
 9. **Less motion.** With `prefers-reduced-motion` the strip shows for the same
-   time and is then gone.
+   time and is then gone. Settings has the same choice: full, less (the words
+   stand as long, the wipe is quicker, icons are still) or none
+   (`lib/motionSetting.svelte.ts`). The computer's wish always wins.
 
 ## Times
 
