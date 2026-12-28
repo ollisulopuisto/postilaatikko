@@ -31,6 +31,8 @@ const (
 	CodeBodyTooLarge ErrorCode = "body_too_large"
 	// CodeRateLimited indicates the caller must slow down or retry later.
 	CodeRateLimited ErrorCode = "rate_limited"
+	// CodePairingFailed indicates a one-time code that is wrong, used or expired.
+	CodePairingFailed ErrorCode = "pairing_failed"
 	// CodeIdempotencyConflict indicates a key was reused for a different operation.
 	CodeIdempotencyConflict ErrorCode = "idempotency_conflict"
 	// CodeRevisionConflict indicates the resource changed since the caller read it.

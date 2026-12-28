@@ -1517,3 +1517,36 @@ func (c *Client) identityMutation(ctx context.Context, method, path string, conf
 	c.clean(&resp.Data.SignatureHTML)
 	return &resp.Data, nil
 }
+
+// NewPhoneCode makes the helper's one-time code for a phone, replacing any
+// earlier one.
+func (c *Client) NewPhoneCode(ctx context.Context) (*v1.PhoneCode, error) {
+	data, err := c.doRequest(ctx, http.MethodPost, "/v1/phones/code", nil, "")
+	if err != nil {
+		return nil, err
+	}
+	var response v1.Response[v1.PhoneCode]
+	if err := json.Unmarshal(data, &response); err != nil {
+		return nil, err
+	}
+	return &response.Data, nil
+}
+
+// ListPhones returns the phones that can schedule mail through the helper.
+func (c *Client) ListPhones(ctx context.Context) ([]v1.Phone, error) {
+	data, err := c.doRequest(ctx, http.MethodGet, "/v1/phones", nil, "")
+	if err != nil {
+		return nil, err
+	}
+	var response v1.Response[v1.PhoneList]
+	if err := json.Unmarshal(data, &response); err != nil {
+		return nil, err
+	}
+	return response.Data.Items, nil
+}
+
+// RemovePhone ends a phone's access.
+func (c *Client) RemovePhone(ctx context.Context, id string) error {
+	_, err := c.doRequest(ctx, http.MethodDelete, "/v1/phones/"+url.PathEscape(id), nil, "")
+	return err
+}

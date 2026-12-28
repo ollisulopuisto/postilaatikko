@@ -34,6 +34,7 @@ require (
 	golang.org/x/text v0.44.0
 	google.golang.org/api v0.304.0
 	modernc.org/sqlite v1.42.2
+	rsc.io/qr v0.2.0
 	software.sslmate.com/src/go-pkcs12 v0.7.2
 )
 

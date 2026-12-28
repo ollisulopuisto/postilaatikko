@@ -19,6 +19,24 @@ In Postilaatikko open **Settings → Accounts → Mail comes from → Change… 
 - Re-running `setup` keeps the data, identity and certificate and reinstalls the service. Replacing the certificate would require re-pairing every desktop.
 - The pairing protocol (`docs/plans/2026-11-25-helper-pairing-protocol.md`) has not yet had the external cryptographic review that is required before a stable release.
 
+## Add a phone
+
+A phone can schedule mail through the helper with the Open Mailbox app. In Postilaatikko open **Settings → Accounts → Phones → Add a phone…** and point the phone's camera at the QR code. The app asks before it connects.
+
+- The phone may only schedule: it holds `schedule.read` and `schedule.write`. It sees your sender addresses and the messages waiting to be sent (up to three recipients and the subject), also those scheduled on the computer, and can cancel them. It cannot read other mail.
+- **Phones** lists them by name, with **Remove**. Mail a removed phone had scheduled is still sent.
+- The code works once, for 15 minutes. A new code or a restart of the helper ends it.
+- The helper's address must have a certificate the phone trusts, for example from `tailscale serve`. A helper with the self-signed certificate that `setup` makes cannot be used.
+
+The API behind it:
+
+- `POST /v1/phones/code`, `GET /v1/phones` and `DELETE /v1/phones/{id}` need `account.manage`, `schedule.read` and `schedule.write`. The last two see only clients that can schedule and do nothing else, so they cannot end a computer's access.
+- The QR code holds `openmailbox://pair?helper=<https origin>&code=<code>`.
+- `POST /v1/pairing/phone` with `{"code", "deviceName"}` and no token answers `{"data": {"token", "clientId", "capabilities"}}`. A wrong code gives 403 `pairing_failed`. When no code can be used, the route does not exist and gives 401. More than 10 attempts in a minute give 429.
+- The code is 128 random bits. The helper keeps only its digest, in memory. There is no channel binding as in the desktop's pairing, because an app cannot do that and a proxy such as Tailscale ends the TLS: the protection is HTTPS with a trusted certificate.
+
+## Manual setup
+
 The manual setup below (your own WebPKI certificate and a hand-copied token) still works.
 
 ## Prepare the helper

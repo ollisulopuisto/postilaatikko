@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- Add a phone: Settings → Accounts → Phones shows a QR code that gives the Open Mailbox app on your phone access to Send Later. The phone can schedule, list and cancel messages, but not read your mail. Phones are listed there, and each can be removed. This needs a helper on another computer with a trusted HTTPS address.
+- The helper lets such a client send messages with attachments (up to 10 MB in all; before, 1 MB with everything) and see which addresses it can send from.
+
 ## Postilaatikko 2026.12.28.2
 
 - Selected mails next to each other are one highlighted block, with one outline, instead of a box around each.

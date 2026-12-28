@@ -812,3 +812,8 @@ Security pilot review follow-up: include merge-resolution patches, tolerate null
 - Owner request 2026-12-28: Open Mailbox (iOS/Android) schedules mail through the helper with a token that cannot read mail.
 - `POST /v1/scheduled-sends` accepts 15 MiB from clients with `schedule.write`; every request was capped at 1 MiB, so most attachments failed. `GET /v1/scheduled-sends/senders` returns account IDs and sender addresses for `schedule.read`.
 - No schema or UI change. Not yet tried against a live helper.
+
+## ADD-PHONE-001: Add a phone with a QR code
+- Status: Review. Owner: Claude Code. Branch: `feat/add-phone`. Worktree: `../pl-wt-phone`.
+- Owner request 2026-12-28. The helper makes a one-time code, a phone exchanges it for a token that can only schedule, and Settings → Accounts lists and removes phones. No schema change.
+- Not yet tried with a real phone or against the live helper.
