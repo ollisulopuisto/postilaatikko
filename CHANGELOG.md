@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- Settings is a window beside your mail, not a dialog over it. Drag it by its title row, see a change in the list at once, and go on using the mail while it is open. It opens where you left it.
+- While Settings has the focus, its keys are its own: Delete or ⌘Enter there never touches a mail or a letter behind it. F6 goes to the mail, ⌘, comes back to Settings, and Esc or ⌘W closes it.
+
 ## Postilaatikko 2026.12.28.4
 
 - Settings: filters, exceptions and accounts are at the top of their pane, say how many there are, and never show half a row. Choices of two are radio buttons, and the help texts say what changes for you.

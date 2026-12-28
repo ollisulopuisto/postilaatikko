@@ -1,5 +1,6 @@
 // Native clicks call the very same UI handlers as buttons/shortcuts. There is
 // no backend mutation RPC here and no synthetic keyboard-event dispatch.
+import { windowWithKeys } from '$lib/stores/floatingWindow'
 import catalog from '../../../internal/nativemenu/catalog.json'
 import { insertClipboardTextAtFocus } from './nativePaste'
 import { ClipboardGetText, EventsEmit, EventsOn } from '../../wailsjs/runtime/runtime'
@@ -93,7 +94,7 @@ export function openComposers(): HTMLElement[] {
 
 function readScope(root: Document) {
   const composer = [...root.querySelectorAll<HTMLElement>('[data-composer-root]')].find(visible)
-  const modal = [...root.querySelectorAll<HTMLElement>('[role="dialog"]:not([aria-modal="false"]), [role="alertdialog"]:not([aria-modal="false"])')].filter(visible).at(-1)
+  const modal = [...root.querySelectorAll<HTMLElement>('[role="dialog"]:not([aria-modal="false"]), [role="alertdialog"]:not([aria-modal="false"])')].filter(visible).at(-1) ?? windowWithKeys() ?? undefined
   const controls = new Map<string, HTMLElement[]>()
   for (const control of root.querySelectorAll<HTMLElement>('[data-native-action]')) {
     const id = control.dataset.nativeAction!

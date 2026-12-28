@@ -50,7 +50,7 @@ test('Settings: seven panes that save at once, remember their place and can be s
       await window.show()
     })
     const dialog=page.locator('.settings-window'),title=dialog.getByRole('heading').first(),saves=()=>page.evaluate(()=>window.saves.splice(0))
-    const is=name=>page.waitForFunction(text=>document.querySelector('.settings-title [role=heading]')?.textContent.trim()===text,name)
+    const is=name=>page.waitForFunction(text=>document.querySelector('.settings-title h2')?.textContent.trim()===text,name)
     const row=id=>dialog.locator(`[data-setting="${id}"]`)
     await row('language').waitFor({timeout:60000})
 

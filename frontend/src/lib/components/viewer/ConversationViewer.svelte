@@ -51,6 +51,7 @@
   import { withShortcut } from '$lib/keyboard/format'
   import { _ } from '$lib/i18n'
   import { isDialogGuardActive, onDialogGuardChange, dialogGuardOpen, dialogGuardClose } from '$lib/stores/dialogGuard'
+  import { windowWithKeys } from '$lib/stores/floatingWindow'
   import { getShowViewerCircles, getDarkMailContent, getMarkAsReadDelay, getAlwaysLoadImages } from '$lib/stores/settings.svelte'
   import { isImageAllowedSync } from '$lib/stores/imageAllowlist.svelte'
   import { linkifyText } from '$lib/utils/emailLinks'
@@ -535,7 +536,7 @@
       if (!isFocused) return
       // A dialog over the reader (settings, filters) owns its own keys:
       // without this, Tab stopped moving between its fields.
-      if (e.target instanceof Element && e.target.closest('[role="dialog"], [role="alertdialog"]')) return
+      if (windowWithKeys() || e.target instanceof Element && e.target.closest('[role="dialog"], [role="alertdialog"]')) return
 
       // Handle Tab for message navigation. preventDefault is called only when
       // we actually navigate, so at the first/last boundary native Tab passes

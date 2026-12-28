@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { overlayOpen } from '$lib/stores/floatingWindow'
   import { toasts } from '$lib/stores/toast'
   import { formatLastSyncTime, manualSyncOutcome } from '$lib/sidebar/syncFeedback'
   import Icon from '@iconify/svelte'
@@ -222,8 +223,23 @@
   let deletingAccount = $state<account.Account | null>(null)
   let snoozedCount = $state<number | undefined>(undefined)
 
+  let settingsWindow = $state<{ focus: () => void } | null>(null)
+  let beforeSettings: HTMLElement | null = null
+
+  /** Opens Settings, or gives the keyboard to it when it is open already. */
   export function openSettings() {
+    if (showSettingsDialog) { settingsWindow?.focus(); return }
+    beforeSettings = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null
     showSettingsDialog = true
+  }
+
+  // The keyboard goes back to where it was, unless it is there already.
+  function settingsClosed(hadKeys: boolean) {
+    const back = beforeSettings
+    beforeSettings = null
+    if (!hadKeys) return
+    if (back?.isConnected && !back.closest('.spark-sidebar-host')) back.focus()
+    else setFocusedPane('messageList')
   }
 
   $effect(() => {
@@ -806,7 +822,7 @@
 
       <span class="flex-1"></span>
 
-      <button class="sidebar-bottom-button sidebar-settings-entry" type="button" data-sidebar-settings onclick={() => (showSettingsDialog = true)} title={withShortcut($_('sidebar.settings'), 'app.preferences')} aria-label={$_('sidebar.settings')}>
+      <button class="sidebar-bottom-button sidebar-settings-entry" type="button" data-sidebar-settings onclick={openSettings} title={withShortcut($_('sidebar.settings'), 'app.preferences')} aria-label={$_('sidebar.settings')}>
         {#if settingsAccount}
           <Avatar email={settingsAccount.email} name={settingsAccount.name} size={24} photoData={settingsPhoto?.data} photoMediaType={settingsPhoto?.mediaType} />
         {:else}
@@ -960,11 +976,9 @@
 <!-- Settings Dialog -->
 <Late part={settingsPart} wanted={showSettingsDialog} onFail={() => (showSettingsDialog = false)}>{#snippet children(SettingsDialog)}
 <SettingsDialog
+  bind:this={settingsWindow}
   bind:open={showSettingsDialog}
-  onClose={() => {
-    showSettingsDialog = false
-    setFocusedPane('messageList')
-  }}
+  onClose={settingsClosed}
 />
 {/snippet}</Late>
 
@@ -1000,7 +1014,7 @@
     query: allFoldersQuery,
     defaultPrevented: e.defaultPrevented,
     ownedElsewhere: escapeOwnedElsewhere,
-    overlayOpen: !!document.querySelector('[role="dialog"], [role="alertdialog"], [role="menu"]'),
+    overlayOpen: overlayOpen('[role="dialog"], [role="alertdialog"], [role="menu"]'),
   })
   if (action === 'ignore') return
   e.preventDefault()
