@@ -310,6 +310,15 @@
     "restored": "Keskustelu palautettu",
     "failed": "Keskustelun lykkääminen epäonnistui"
   },
+  "rowSentence": {
+    "list": "Viestit",
+    "actions": "Viestin toiminnot",
+    "selected": "Valittu",
+    "unread": "Lukematon",
+    "attachment": "liite",
+    "starred": "merkitty tähdellä",
+    "later": "merkitty myöhemmäksi"
+  },
   "messageList": {
     "showOpenMessage": "Näytä avoin viesti",
     "retainedLookupFailed": "Viestiä ei voitu tarkistaa. Yritä uudelleen.",

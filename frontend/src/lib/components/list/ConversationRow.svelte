@@ -1,9 +1,9 @@
 <script lang="ts">
-  import { getFocusedPane } from '$lib/stores/keyboard.svelte'
+  import { getFocusedPane, setFocusedPane } from '$lib/stores/keyboard.svelte'
   import { swipeableRow, type SwipeKind } from './wheelSwipe'
   import Icon from '@iconify/svelte'
   import { markIn, markOut } from '$lib/markMotion'
-  import { formatRelativeDate } from '$lib/utils/date'
+  import { formatRelativeDate, formatSpokenDate } from '$lib/utils/date'
   import { decodeHtmlEntities } from '$lib/utils/decodeHtmlEntities'
   import { snippetText } from '$lib/utils/snippetText'
   import { _ } from '$lib/i18n'
@@ -12,6 +12,8 @@
   // @ts-ignore - wailsjs path
   import { OpenReaderWindow, MarkAsRead, MarkAsUnread, GetMessage, ResolveMailActionTarget } from '../../../../wailsjs/go/app/App'
   import MarkIcon from '$lib/components/common/MarkIcon.svelte'
+  import { rowSentence } from './rowSentence'
+  import { laterQueue } from '$lib/stores/later.svelte'
   import LaterQueueButton from '$lib/components/common/LaterQueueButton.svelte'
   import MessageContextMenu from '$lib/components/common/MessageContextMenu.svelte'
   import Avatar from '$lib/components/kit/Avatar.svelte'
@@ -477,8 +479,29 @@
     // Open at once (owner 2026-12-23): waiting for a possible second click cost
     // every click 220 ms. A double click then also opens the message in a tab.
     if (e.detail > 1) return
+    rowButton?.focus({ preventScroll: true })
     onSelect(e)
   }
+
+  // Everything the row shows by weight, dot, icon or number, in words.
+  let rowButton = $state<HTMLButtonElement>()
+  const waited = $derived(unansweredSince ? daysWaited(unansweredSince, new Date()) : 0)
+  const noReply = $derived(!unansweredSince ? '' : waited > 0 ? $_('replyReminder.noReply', { values: { days: waited } }) : $_('replyReminder.noReplyYet'))
+  const sentence = $derived(rowSentence({
+    first: [checked && $_('rowSentence.selected'), hasUnread && $_('rowSentence.unread')],
+    who: getParticipantNames(),
+    subject: conversation.subject || $_('viewer.noSubject'),
+    when: formatSpokenDate(new Date(conversation.latestDate)),
+    marks: [
+      conversation.messageCount > 1 && $_('undoHistory.messages', { values: { count: conversation.messageCount } }),
+      conversation.hasAttachments && $_('rowSentence.attachment'),
+      ownIsStarred && $_('rowSentence.starred'),
+      queueActionsEnabled && laterQueue.has(accountId, backendConversationId) && $_('rowSentence.later'),
+      noReply,
+      isNonLocal && $_('search.notSyncedLocally').replace(/[()]/g, ''),
+      showFolder && folderName && $_('messageList.foundIn', { values: { folder: folderName } }),
+    ],
+  }))
 
 </script>
 
@@ -500,6 +523,9 @@
   onOpenInTab={!useMultiSelect && backendConversationId && onOpenInTab ? () => onOpenInTab(accountId, folderId, backendConversationId, folderType, conversation.subject || '') : undefined}
   onOpenChange={(open: boolean) => { if (open) handleContextMenu() }}
 >
+  <!-- The pointer uses the whole row; the keyboard and a screen reader use the
+       button inside it, which stands beside the other controls. -->
+  <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
   <div
     data-conversation-row
     data-density={density}
@@ -527,23 +553,26 @@
       try { await OpenReaderWindow(accountId, folderId, backendConversationId, folderType) }
       catch (error) { toasts.error(String(error)) }
     }}
-    onkeydown={(e) => {
-      if (e.key !== 'Enter' && e.key !== ' ') return
-      // Inner controls (selection checkbox, quick actions) keep their native
-      // Enter/Space activation; only keys on the row itself open the mail.
-      if (e.target !== e.currentTarget) return
-      e.preventDefault()
-      onSelect()
-    }}
     ondragstart={handleDragStart}
     ontouchstart={handleTouchStart}
     ontouchmove={handleTouchMove}
     ontouchend={handleTouchEnd}
     ontouchcancel={handleTouchEnd}
     use:swipeableRow={playSwipeFeedback}
-    role="button"
-    tabindex="0"
+    role="listitem"
   >
+    <!-- Its press bubbles to the row. Enter, Space and the letters belong to the
+         list's own keys (App.svelte), as on a row the arrows made active. -->
+    <button
+      bind:this={rowButton}
+      type="button"
+      data-row-button
+      class="pointer-events-none absolute inset-0 z-[1] rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+      aria-label={sentence}
+      aria-current={open ? 'true' : undefined}
+      onfocus={() => { setFocusedPane('messageList'); if (!selected) onPointerActivate?.() }}
+    ></button>
+
     {#if swipeAnim === 'select'}
       <!-- Swipe feedback: select/deselect bubble pops in at the left edge
            while the row nudges right, fading out as the row settles -->
@@ -583,7 +612,8 @@
     <div
       data-quick-actions
       class="absolute inset-y-0 left-0 z-20 flex flex-col items-center justify-center gap-0.5 bg-transparent transition-opacity duration-150 {selected ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none focus-within:opacity-100 focus-within:pointer-events-auto'} {densityClasses.quickActions[density]}"
-      aria-label={$_('common.done')}
+      role="group"
+      aria-label={$_('rowSentence.actions')}
     >
       <button
         type="button"
@@ -651,6 +681,7 @@
       {#if hasUnread}
       <span
         data-unread-dot
+        aria-hidden="true"
         in:markIn
         out:markOut
         class="absolute left-[13px] top-[calc(50%-5px)] z-10 w-2.5 h-2.5 rounded-full bg-primary transition-opacity duration-150 {selected ? 'opacity-0' : ''}"
@@ -681,7 +712,7 @@
     <!-- Subject and time lead the row; sender and compact status metadata sit
          on one secondary line so folder labels don't compete for headline space. -->
     <div class="flex-1 min-w-0">
-      <div class="flex items-baseline gap-2">
+      <div class="flex items-baseline gap-2" aria-hidden="true">
         <!-- Subject (with highlighting if in search mode) -->
         {#if highlightedSubject}
           <p
@@ -707,12 +738,12 @@
       <div class="flex min-w-0 items-center gap-2">
         <!-- Sender is secondary to the subject. -->
         {#if highlightedFromName}
-          <span class="min-w-0 flex-1 truncate {densityClasses.senderText[density]} {hasUnread ? 'font-medium text-foreground/80' : 'text-muted-foreground'}">
+          <span aria-hidden="true" class="min-w-0 flex-1 truncate {densityClasses.senderText[density]} {hasUnread ? 'font-medium text-foreground/80' : 'text-muted-foreground'}">
             <!-- eslint-disable-next-line svelte/no-at-html-tags -- highlightMatches only inserts <mark> around already-escaped text -->
             {@html highlightedFromName}
           </span>
         {:else}
-          <span class="min-w-0 flex-1 truncate {densityClasses.senderText[density]} {hasUnread ? 'font-medium text-foreground/80' : 'text-muted-foreground'}">
+          <span aria-hidden="true" class="min-w-0 flex-1 truncate {densityClasses.senderText[density]} {hasUnread ? 'font-medium text-foreground/80' : 'text-muted-foreground'}">
             {getParticipantNames()}
           </span>
         {/if}
@@ -721,28 +752,28 @@
              available without spending a full label-sized column on the folder. -->
         <div class="flex flex-shrink-0 items-center gap-1.5 text-muted-foreground">
           {#if unansweredSince}
-            <span data-no-reply class="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-primary/15 px-1.5 text-[11px] leading-4 text-foreground">
+            <span data-no-reply aria-hidden="true" class="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-primary/15 px-1.5 text-[11px] leading-4 text-foreground">
               <Icon icon="lucide:bell" class="h-3 w-3" />
-              {daysWaited(unansweredSince, new Date()) > 0 ? $_('replyReminder.noReply', { values: { days: daysWaited(unansweredSince, new Date()) } }) : $_('replyReminder.noReplyYet')}
+              {noReply}
             </span>
           {/if}
           {#if conversation.messageCount > 1}
-            <span class="rounded-full bg-muted px-1.5 text-[10px] leading-4 tabular-nums" title={$_('undoHistory.messages', { values: { count: conversation.messageCount } })}>
+            <span aria-hidden="true" class="rounded-full bg-muted px-1.5 text-[10px] leading-4 tabular-nums" title={$_('undoHistory.messages', { values: { count: conversation.messageCount } })}>
               {conversation.messageCount}
             </span>
           {/if}
           {#if conversation.hasAttachments}
-            <span title={$_('viewer.attachments')} aria-label={$_('viewer.attachments')}>
+            <span title={$_('viewer.attachments')} aria-hidden="true">
               <Icon icon="lucide:paperclip" class="{densityClasses.icon[density]} text-foreground/70" />
             </span>
           {/if}
           {#if isNonLocal}
-            <span title={$_('search.notSyncedLocally')}>
+            <span title={$_('search.notSyncedLocally')} aria-hidden="true">
               <Icon icon="lucide:cloud" class="{densityClasses.icon[density]} text-muted-foreground" />
             </span>
           {/if}
           {#if showFolder && folderName}
-            <span title={$_('messageList.foundIn', { values: { folder: folderName } })} aria-label={$_('messageList.foundIn', { values: { folder: folderName } })}>
+            <span title={$_('messageList.foundIn', { values: { folder: folderName } })} aria-hidden="true">
               <Icon icon="lucide:folder" class="{densityClasses.icon[density]} opacity-60" />
             </span>
           {/if}
@@ -753,7 +784,7 @@
               type="button"
               class="mark-button mark-button-row inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               title={withShortcut($_(ownIsStarred ? 'viewer.removeStar' : 'viewer.star'), 'mail.star')}
-              aria-label={$_(ownIsStarred ? 'viewer.removeStar' : 'viewer.star')}
+              aria-label={$_('viewer.star')}
               aria-pressed={ownIsStarred}
               onclick={handleStarClick}
               onkeydown={event => event.stopPropagation()}
