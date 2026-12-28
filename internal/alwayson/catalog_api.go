@@ -1018,6 +1018,7 @@ func mountMailboxV1Routes(mux v1.RouteMux, d *mailboxRouteDeps) {
 	}
 	if d.scheduledSends != nil {
 		v1.MountScheduledSendRoutes(mux, d.scheduledSends, requireCap)
+		v1.MountScheduledSendSendersRoute(mux, d.catalog, requireCap)
 	}
 	if d.calendar != nil {
 		v1.MountCalendarReadRoutes(mux, d.calendar, requireCap)

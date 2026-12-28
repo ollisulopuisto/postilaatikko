@@ -224,6 +224,7 @@ var classifiedRoutes = []routeClassification{
 	// Send later surface: queue reads can race a worker claim, so none coalesce.
 	post("POST /v1/scheduled-sends", false),
 	get("GET /v1/scheduled-sends", false),
+	get("GET /v1/scheduled-sends/senders", false),
 	get("GET /v1/scheduled-sends/{id}", false),
 	get("GET /v1/scheduled-sends/{id}/content", false),
 	post("POST /v1/scheduled-sends/{id}/cancel", false),

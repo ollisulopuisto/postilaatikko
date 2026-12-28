@@ -24,6 +24,11 @@ import (
 const (
 	// MaxRequestBodyBytes bounds the maximum allowable incoming request body size (1 MiB).
 	MaxRequestBodyBytes = 1 << 20
+	// MaxScheduledSendBodyBytes bounds POST /v1/scheduled-sends (15 MiB): a
+	// message of scheduledsend.MaxMessageBytes in base64, plus its envelope.
+	MaxScheduledSendBodyBytes = 15 << 20
+	// scheduledSendTimeout covers uploading that body over a phone connection.
+	scheduledSendTimeout = 3 * time.Minute
 )
 
 type contextKey string
@@ -383,8 +388,18 @@ func (s *Server) wrapMiddleware(next http.Handler) http.Handler {
 			defer done()
 		}
 
-		// 5. Enforce MaxRequestBodyBytes
-		r.Body = http.MaxBytesReader(w, r.Body, MaxRequestBodyBytes)
+		// 5. Enforce the body limit. Only a client allowed to schedule may send
+		// the larger prepared message, and only to the route that takes it.
+		bodyLimit := int64(MaxRequestBodyBytes)
+		if r.Method == http.MethodPost && r.URL.Path == "/v1/scheduled-sends" &&
+			NewTokenAuthorizer(grant).RequireCapability(r.Context(), string(v1.CapabilityScheduleWrite)) == nil {
+			bodyLimit = MaxScheduledSendBodyBytes
+			deadline := time.Now().Add(scheduledSendTimeout)
+			controller := http.NewResponseController(w)
+			_ = controller.SetReadDeadline(deadline)
+			_ = controller.SetWriteDeadline(deadline)
+		}
+		r.Body = http.MaxBytesReader(w, r.Body, bodyLimit)
 
 		// 6. Inject grant & request ID into context
 		ctx := context.WithValue(r.Context(), clientGrantKey, grant)
