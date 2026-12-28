@@ -61,3 +61,26 @@
   from { clip-path: inset(0); }
   to { clip-path: inset(0 50%); }
 }
+
+/* Settings > Appearance > Animation (lib/motionSetting). Less: the words stand
+   as long as before, everything around them is quicker or still. */
+:root[data-motion="subtle"] {
+  --motion-leave: 140ms;
+  --motion-close: 120ms;
+  --motion-settle: 0ms;
+  --ease-settle: ease-out;
+}
+
+:root[data-motion="subtle"] .row-stamp .row-stamp-icon,
+:root[data-motion="subtle"] .row-stamp .row-stamp-icon svg,
+:root[data-motion="subtle"] .row-stamp .row-stamp-icon svg rect { animation: none !important; }
+
+/* None: a change is there at once. What turns while the app works still turns. */
+:root[data-motion="off"] :not(.animate-spin),
+:root[data-motion="off"] ::before,
+:root[data-motion="off"] ::after {
+  animation: none !important;
+  transition: none !important;
+}
+
+:root[data-motion="off"] { scroll-behavior: auto; }

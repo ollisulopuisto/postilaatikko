@@ -2,6 +2,7 @@
   import { onMount } from 'svelte'
   import Icon from '@iconify/svelte'
   import { Button } from '$lib/components/ui/button'
+  import { wholeRows } from '$lib/settings/wholeRows'
   import SettingsRow from './SettingsRow.svelte'
   import SettingsCheck from './SettingsCheck.svelte'
   import { _ } from '$lib/i18n'
@@ -73,13 +74,9 @@
   }
 </script>
 
-<SettingsRow id="enabled" label={$_('settingsPanes.newMail')}>
-  <SettingsCheck label={$_('settingsPanes.notify')} checked={preferences.enabled} disabled={!loaded || saving} onchange={toggleEnabled} />
-</SettingsRow>
-<hr />
-<SettingsRow id="exceptions" label={$_('settingsPanes.exceptions')} help={$_('settingsPanes.exceptionsHelp')} wide>
+<SettingsRow id="exceptions" label={$_('settingsPanes.exceptions')} help={$_('settingsPanes.exceptionsHelp')} count={preferences.rules.length} wide>
   {#if preferences.rules.length > 0}
-    <div class="settings-table">
+    <div class="settings-table" use:wholeRows>
       {#each preferences.rules as rule (rule.id)}
         <div class="flex flex-wrap items-center gap-2">
           <select class="settings-select" value={rule.action} onchange={(event) => updateRule(rule.id, { action: (event.currentTarget as HTMLSelectElement).value as Rule['action'] })} disabled={saving} aria-label={$_('settingsGeneral.notificationAction')}>
@@ -114,4 +111,8 @@
   {:else}
     <Button variant="outline" size="sm" class="mt-2" disabled={!loaded || !preferences.enabled} onclick={() => { adding = true }}>{$_('settingsPanes.addException')}</Button>
   {/if}
+</SettingsRow>
+<hr />
+<SettingsRow id="enabled" label={$_('settingsPanes.newMail')}>
+  <SettingsCheck label={$_('settingsPanes.notify')} checked={preferences.enabled} disabled={!loaded || saving} onchange={toggleEnabled} />
 </SettingsRow>

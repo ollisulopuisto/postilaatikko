@@ -78,6 +78,27 @@ test('Settings: seven panes that save at once, remember their place and can be s
     }
     assert.deepEqual(await saves(),[],'looking at the panes changes nothing')
     await row('phones').getByRole('button',{name:'Lisää puhelin…',exact:true}).waitFor()
+    // Selkeä: a table is at the top of its pane, and shows whole rows only.
+    for(const [key,name,id] of [[3,'Saapuneet','filters'],[5,'Ilmoitukset','exceptions'],[7,'Tilit','accounts']]){
+      await page.keyboard.press(`Meta+${key}`);await is(name);const table=row(id).locator('.settings-table');await table.waitFor()
+      assert.equal(await dialog.locator('.settings-pane [data-setting]').first().getAttribute('data-setting'),id,`${name}: the table comes first`)
+      const cut=()=>table.evaluate(t=>{const b=t.getBoundingClientRect();return [...t.children].map(e=>e.getBoundingClientRect()).filter(r=>r.bottom>b.top+2&&r.top<b.bottom-2&&(r.top<b.top-0.5||r.bottom>b.bottom+0.5)).length})
+      assert.equal(await cut(),0,`${name}: no row is cut in half`)
+      assert.match(await row(id).locator('.settings-label').innerText(),/ \(6\)$/,`${name}: and how many there are`)
+      await table.evaluate(t=>{t.scrollTop=17});await page.waitForTimeout(400);assert.equal(await cut(),0,`${name}: nor after scrolling`)
+      await table.evaluate(t=>{t.scrollTop=9999});await page.waitForTimeout(400);assert.equal(await cut(),0,`${name}: nor at the end`)
+    }
+    // Two choices are radio buttons.
+    await page.keyboard.press('Meta+4');await is('Kirjoittaminen')
+    for(const id of ['window','mailto','format'])assert.equal(await row(id).getByRole('radio').count(),2,id)
+    await row('format').getByRole('radio',{name:'Markdown'}).waitFor()
+    // Animation: full, less or none, at once and in the next window.
+    await page.keyboard.press('Meta+2');await is('Ulkoasu');const motion=row('animation').getByRole('combobox')
+    assert.equal(await motion.inputValue(),'full');await motion.selectOption('off')
+    const moves=()=>page.evaluate(()=>{const e=document.createElement('div');e.style.cssText='transition:opacity 1s;animation:leave-behind 1s';document.body.append(e);const c=getComputedStyle(e),r=[c.transitionDuration,c.animationName];e.remove();return r.join()})
+    assert.equal(await moves(),'0s,none');await page.evaluate(()=>window.show());await row('animation').waitFor();assert.equal(await motion.inputValue(),'off')
+    await motion.selectOption('full');assert.equal(await moves(),'1s,leave-behind')
+    await page.emulateMedia({reducedMotion:'reduce'});await row('animation').getByText('Tietokone pyytää vähentämään liikettä',{exact:false}).waitFor();assert.equal(await motion.isDisabled(),true);await page.emulateMedia({reducedMotion:null})
 
     // Arrows move between the panes, and the last one is there next time.
     await page.keyboard.press('Meta+3');await is('Saapuneet')
@@ -133,6 +154,9 @@ test('Settings: seven panes that save at once, remember their place and can be s
     await page.setViewportSize({width:500,height:800});await page.keyboard.press('Meta+1');await is('Yleiset')
     const [label,field]=[await row('language').locator('.settings-label').boundingBox(),await row('language').locator('select').boundingBox()]
     assert.ok(label.y+label.height<=field.y,'label above its field');assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+    const tabs=await dialog.getByRole('tab').evaluateAll(all=>all.map(e=>{const b=e.getBoundingClientRect();return [b.left>=0&&b.right<=innerWidth,Math.round(b.top)]}))
+    assert.ok(tabs.every(t=>t[0]),'every pane button is in sight');assert.equal(new Set(tabs.map(t=>t[1])).size,2,'on two lines')
+    assert.ok((await search.boundingBox()).width>400,'the search field takes the width')
     await page.screenshot({path:join(captures,'settings-narrow.png')})
     assert.deepEqual(errors,[])
   }finally{await browser.close();await server.close()}

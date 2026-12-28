@@ -6,7 +6,7 @@
   import { Button } from '$lib/components/ui/button'
   import SettingsRow from './SettingsRow.svelte'
   import SettingsCheck from './SettingsCheck.svelte'
-  import SettingsSelect from './SettingsSelect.svelte'
+  import SettingsRadios from './SettingsRadios.svelte'
   import SettingsSheet from './SettingsSheet.svelte'
   import SpellWordList from '$lib/spellcheck/SpellWordList.svelte'
   import { SPELLCHECK_DICTS } from '$lib/spellcheck/locales'
@@ -72,18 +72,13 @@
 </script>
 
 <SettingsRow id="window" label={$_('settingsPanes.openIn')}>
-  {#each windows as option (option.value)}
-    <label class="settings-check">
-      <input type="radio" name="settings-composer-window" class="accent-primary" checked={values.composerMode === option.value} onchange={() => setWindow(option.value)} />
-      <span>{option.label}</span>
-    </label>
-  {/each}
+  <SettingsRadios name="composer-window" value={values.composerMode} options={windows} onchange={setWindow} />
 </SettingsRow>
-<SettingsRow id="mailto" label={$_('settings.mailtoMode')} for="settings-mailto">
-  <SettingsSelect id="settings-mailto" value={values.mailtoMode} options={windows} onchange={value => void settings.change('mailtoMode', value)} />
+<SettingsRow id="mailto" label={$_('settings.mailtoMode')}>
+  <SettingsRadios name="mailto" value={values.mailtoMode} options={windows} onchange={value => void settings.change('mailtoMode', value)} />
 </SettingsRow>
-<SettingsRow id="format" label={$_('settings.composerFormat')} for="settings-format" help={values.composerFormat === 'markdown' ? $_('settingsPanes.formatMarkdownHelp') : ''}>
-  <SettingsSelect id="settings-format" value={values.composerFormat} options={formats} onchange={value => void settings.change('composerFormat', value)} />
+<SettingsRow id="format" label={$_('settings.composerFormat')} help={values.composerFormat === 'markdown' ? $_('settingsPanes.formatMarkdownHelp') : ''}>
+  <SettingsRadios name="format" value={values.composerFormat} options={formats} onchange={value => void settings.change('composerFormat', value)} />
 </SettingsRow>
 <hr />
 <SettingsRow id="spelling" label={$_('spellcheck.title')}>

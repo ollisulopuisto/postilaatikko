@@ -24,6 +24,7 @@ export const SETTINGS: Record<PaneID, Record<string, string[]>> = {
   appearance: {
     theme: ['settingsGeneral.theme'],
     dark: ['settingsPanes.darkMode', 'settingsPanes.darkMail', 'settingsPanes.darkComposer'],
+    animation: ['settingsPanes.animation', 'settingsPanes.motionFull', 'settingsPanes.motionSubtle', 'settingsPanes.motionOff'],
     list: ['settingsPanes.list', 'settingsGeneral.messageListDensity'],
     listDetails: ['settingsPanes.list', 'settingsPanes.photos', 'settingsPanes.circles', 'settingsPanes.unreadBar'],
     conversation: ['settingsPanes.conversation', 'settingsPanes.circles'],

@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- Settings: filters, exceptions and accounts are at the top of their pane, say how many there are, and never show half a row. Choices of two are radio buttons, and the help texts say what changes for you.
+- Settings → Appearance has Animation: full, less or none. If your computer asks for less motion, that always applies.
+- Settings fits a narrow window: the pane buttons wrap to a second line and the search field takes the whole width.
+
 ## Postilaatikko 2026.12.28.3
 
 - Add a phone: Settings → Accounts → Phones shows a QR code that gives the Open Mailbox app on your phone access to Send Later. The phone can schedule, list and cancel messages, but not read your mail. Phones are listed there, and each can be removed. This needs a helper on another computer with a trusted HTTPS address.

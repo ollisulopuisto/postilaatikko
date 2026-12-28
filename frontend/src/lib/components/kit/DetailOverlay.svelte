@@ -26,6 +26,7 @@
 
   import { type Snippet, onMount, onDestroy } from 'svelte'
   import { fly } from 'svelte/transition'
+  import { motionTime } from '$lib/motionSetting.svelte'
   import { cubicOut } from 'svelte/easing'
   import Icon from '@iconify/svelte'
   import { isResponsive } from '$lib/stores/layout.svelte'
@@ -91,7 +92,7 @@
            {fillsWindow ? 'inset-0' : 'right-0 w-[340px] border-l border-border'}"
     role="dialog"
     aria-modal="false"
-    transition:fly={{ x: 360, duration: 200, easing: cubicOut }}
+    transition:fly={{ x: 360, duration: motionTime(200), easing: cubicOut }}
   >
     <!-- Header bar: back (responsive only), title, focus toggle, close. -->
     <div class="flex items-center gap-2 px-3 py-2 border-b border-border shrink-0">

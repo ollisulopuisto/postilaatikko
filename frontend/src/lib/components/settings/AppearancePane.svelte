@@ -8,6 +8,8 @@
   import SidebarCardsSettings from './SidebarCardsSettings.svelte'
   import { _ } from '$lib/i18n'
   import { getSidebarWidth, setSidebarWidth } from '$lib/stores/uiState.svelte'
+  import { prefersReducedMotion } from 'svelte/motion'
+  import { getMotion, setMotion } from '$lib/motionSetting.svelte'
   import type { AppSettings } from '$lib/settings/saveAtOnce'
   import type { SettingValues } from '$lib/settings/appSettings.svelte'
 
@@ -48,6 +50,12 @@
     { value: 'yaru-dark', label: 'Yaru (Dark)' },
   ])
 
+  const motions = $derived([
+    { value: 'full', label: $_('settingsPanes.motionFull') },
+    { value: 'subtle', label: $_('settingsPanes.motionSubtle') },
+    { value: 'off', label: $_('settingsPanes.motionOff') },
+  ])
+
   // Message list density options
   const densityOptions = $derived([
     { value: 'micro', label: $_('settingsGeneral.densityMicro') },
@@ -86,6 +94,9 @@
 <SettingsRow id="dark" label={$_('settingsPanes.darkMode')}>
   <SettingsCheck label={$_('settingsPanes.darkMail')} checked={values.darkMailContent} onchange={on => void settings.change('darkMailContent', on)} />
   <SettingsCheck label={$_('settingsPanes.darkComposer')} checked={values.darkComposerBody} onchange={on => void settings.change('darkComposerBody', on)} />
+</SettingsRow>
+<SettingsRow id="animation" label={$_('settingsPanes.animation')} for="settings-animation" help={prefersReducedMotion.current ? $_('settingsPanes.motionReduced') : ''}>
+  <SettingsSelect id="settings-animation" value={prefersReducedMotion.current ? 'off' : getMotion()} options={motions} disabled={prefersReducedMotion.current} onchange={setMotion} />
 </SettingsRow>
 <hr />
 <SettingsRow id="list" label={$_('settingsPanes.list')} for="settings-density">
