@@ -2,6 +2,9 @@ package v1
 
 import (
 	"net/http"
+	"strings"
+
+	"github.com/ollisulopuisto/postilaatikko/internal/account"
 )
 
 // ScheduledSendSender is one account a schedule-only client can queue mail
@@ -45,19 +48,19 @@ func scheduledSendSenders(catalog CatalogOperations, identities IdentityCatalogO
 	senders := make([]ScheduledSendSender, 0, len(accounts))
 	for _, acc := range accounts {
 		// The delivery worker refuses these accounts, so do not offer them.
-		if !acc.Enabled || acc.NoOutgoingServer || acc.SharedMailboxParentID != "" {
+		encrypted := acc.SMTPSecurity == account.SecurityTLS || acc.SMTPSecurity == account.SecurityStartTLS
+		if !acc.Enabled || acc.NoOutgoingServer || acc.SharedMailboxParentID != "" || !encrypted {
 			continue
 		}
 		items, err := identities.GetIdentities(acc.ID)
 		if err != nil {
 			return nil, err
 		}
-		if len(items) == 0 {
-			continue
-		}
-		addresses := make([]string, 0, len(items))
+		addresses := []string{acc.Email}
 		for _, identity := range items {
-			addresses = append(addresses, identity.Email)
+			if !strings.EqualFold(identity.Email, acc.Email) {
+				addresses = append(addresses, identity.Email)
+			}
 		}
 		senders = append(senders, ScheduledSendSender{AccountID: acc.ID, Addresses: addresses})
 	}

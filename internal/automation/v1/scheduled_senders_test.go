@@ -14,10 +14,12 @@ type senderCatalog struct{}
 
 func (senderCatalog) GetAccounts() ([]*account.Account, error) {
 	return []*account.Account{
-		{ID: "acc-1", Email: "a@example.com", Enabled: true, IMAPHost: "imap.example.com"},
-		{ID: "acc-off", Email: "off@example.com"},
-		{ID: "acc-receive", Email: "receive@example.com", Enabled: true, NoOutgoingServer: true},
-		{ID: "acc-shared", Email: "shared@example.com", Enabled: true, SharedMailboxParentID: "acc-1"},
+		{ID: "acc-1", Email: "a@example.com", Enabled: true, IMAPHost: "imap.example.com", SMTPSecurity: account.SecurityTLS},
+		{ID: "acc-off", Email: "off@example.com", SMTPSecurity: account.SecurityTLS},
+		{ID: "acc-receive", Email: "receive@example.com", Enabled: true, NoOutgoingServer: true, SMTPSecurity: account.SecurityTLS},
+		{ID: "acc-shared", Email: "shared@example.com", Enabled: true, SharedMailboxParentID: "acc-1", SMTPSecurity: account.SecurityTLS},
+		{ID: "acc-plain", Email: "plain@example.com", Enabled: true, SMTPSecurity: account.SecurityNone},
+		{ID: "acc-bare", Email: "bare@example.com", Enabled: true, SMTPSecurity: account.SecurityStartTLS},
 	}, nil
 }
 func (senderCatalog) GetFolders(string) ([]*folder.Folder, error)                { return nil, nil }
@@ -49,7 +51,7 @@ func TestScheduledSendSendersListsOnlyAccountsThatCanSend(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status %d: %s", rec.Code, body)
 	}
-	if !strings.Contains(body, `"items":[{"accountId":"acc-1","addresses":["a@example.com","alias@example.com"]}]`) {
+	if !strings.Contains(body, `"items":[{"accountId":"acc-1","addresses":["a@example.com","alias@example.com"]},{"accountId":"acc-bare","addresses":["bare@example.com"]}]`) {
 		t.Fatalf("unexpected senders: %s", body)
 	}
 	if strings.Contains(body, "imap.example.com") || strings.Contains(body, "signature") {
