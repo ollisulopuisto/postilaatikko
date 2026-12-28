@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Mail you schedule is dated when it is sent, not when you scheduled it, so it no longer lands below newer mail in the recipient's inbox. This covers changed times, repeats, and mail scheduled from a phone. The change is in the helper, so mail already waiting there gets it too.
+
 ## Postilaatikko 2026.12.28.5
 
 - Settings is a window beside your mail, not a dialog over it. Drag it by its title row, see a change in the list at once, and go on using the mail while it is open. It opens where you left it.

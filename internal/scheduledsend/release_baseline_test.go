@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -40,7 +41,9 @@ func TestReleaseBaselineDeliveryLifecycle(t *testing.T) {
 			calls := 0
 			worker := Worker{Store: store, Transport: baselineTransport(func(_ context.Context, d Delivery) error {
 				calls++
-				if d.From != command.Delivery.From || string(d.RFC822) != string(command.Delivery.RFC822) {
+				// Only the Date of sending is added, on a line of its own at the top.
+				date, prepared, _ := strings.Cut(string(d.RFC822), "\r\n")
+				if d.From != command.Delivery.From || !strings.HasPrefix(date, "Date: ") || prepared != string(command.Delivery.RFC822) {
 					t.Error("delivery changed in transit")
 				}
 				return tc.failure

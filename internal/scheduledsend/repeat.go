@@ -1,10 +1,12 @@
 package scheduledsend
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"net/mail"
 	"strings"
 	"time"
 )
@@ -97,50 +99,20 @@ func (r Repeat) next(first time.Time, current, sent int, now time.Time) (index i
 	return 0, time.Time{}, false
 }
 
-// occurrenceMessage gives a repeated run its own Message-ID and Date. Run 0 of
-// the original series is returned unchanged. The ID is derived from the job and run so a retry of the
-// same run reuses it.
-func occurrenceMessage(raw []byte, jobID string, epoch, index int, at time.Time) []byte {
+// occurrenceMessage gives a repeated run its own Message-ID. Run 0 of the
+// original series is returned unchanged. The ID is derived from the job and run
+// so a retry of the same run reuses it.
+func occurrenceMessage(raw []byte, jobID string, epoch, index int) []byte {
 	if index == 0 && epoch == 0 {
 		return raw
 	}
-	text := string(raw)
-	eol := "\r\n"
-	end := strings.Index(text, eol+eol)
-	if end < 0 {
-		eol = "\n"
-		end = strings.Index(text, eol+eol)
-	}
-	if end < 0 {
-		return raw
-	}
-	head, body := text[:end], text[end:]
 	domain := "localhost"
-	var kept []string
-	skipping := false
-	for _, line := range strings.Split(head, eol) {
-		if line != "" && (line[0] == ' ' || line[0] == '\t') {
-			if !skipping {
-				kept = append(kept, line)
-			}
-			continue
-		}
-		skipping = false
-		lower := strings.ToLower(line)
-		switch {
-		case strings.HasPrefix(lower, "message-id:"):
-			if at := strings.LastIndex(line, "@"); at >= 0 {
-				domain = strings.Trim(strings.TrimSpace(line[at+1:]), "<> ")
-			}
-			skipping = true
-		case strings.HasPrefix(lower, "date:"):
-			skipping = true
-		default:
-			kept = append(kept, line)
+	if message, err := mail.ReadMessage(bytes.NewReader(raw)); err == nil {
+		id := message.Header.Get("Message-Id")
+		if at := strings.LastIndex(id, "@"); at >= 0 {
+			domain = strings.Trim(id[at+1:], "<> ")
 		}
 	}
 	digest := sha256.Sum256([]byte(fmt.Sprintf("%s/%d/%d", jobID, epoch, index)))
-	header := "Message-ID: <" + hex.EncodeToString(digest[:16]) + "@" + domain + ">" + eol +
-		"Date: " + at.Format(time.RFC1123Z)
-	return []byte(header + eol + strings.Join(kept, eol) + body)
+	return replaceHeader(raw, "Message-ID", "<"+hex.EncodeToString(digest[:16])+"@"+domain+">")
 }

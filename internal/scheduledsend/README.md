@@ -37,7 +37,7 @@ Clients cannot cancel/reschedule a job after a worker claims it. `ErrDeliverySta
 
 ## Delivery contract
 
-The client must serialize/sign/encrypt RFC822 **once before scheduling**, preserving those bytes and a stable Message-ID on every attempt. The existing `ComposeMessage.ToRFC822()` generates a fresh Message-ID and Date per invocation, so it must not be called repeatedly by a retry worker. Envelope Bcc recipients remain in `Delivery.To`; a Bcc header in the MIME payload is rejected.
+The client must serialize/sign/encrypt RFC822 **once before scheduling**, preserving those bytes and a stable Message-ID on every attempt. The worker replaces only the outermost Date header, with the time of the attempt. The existing `ComposeMessage.ToRFC822()` generates a fresh Message-ID and Date per invocation, so it must not be called repeatedly by a retry worker. Envelope Bcc recipients remain in `Delivery.To`; a Bcc header in the MIME payload is rejected.
 
 A `Transport` uses helper-local account credentials. It returns `DeliveryError{Kind: SafeRetry}` only when it knows the mail provider did not accept the message. A dropped connection during/after DATA, timeout with uncertain acceptance, or an untyped error becomes `outcome_unknown`. A stable Message-ID is useful for reconciliation but does not guarantee provider deduplication or exactly-once delivery.
 
