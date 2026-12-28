@@ -60,7 +60,7 @@ test('actual MessageList wires O6 checked state and object geometry',{skip:!brow
       window.runtime=new Proxy({EventsOnMultiple:()=>()=>{}},{get:(t,k)=>t[k]||(()=>Promise.resolve())})
       window.go={app:{App:new Proxy({},{get:(_,name)=>async(...args)=>{
         window.calls.push({name,args})
-        if(name==='GetConversations')return [0,1,2].map(i=>({threadId:'sample'+i,accountId:'a',folderId:args[1],subject:'Synthetic row '+i,snippet:'Mail fixture',messageCount:1,unreadCount:0,participants:[{name:'Example sender',email:'sender@example.test'}],latestDate:'2026-11-20T12:00:00Z',messageIds:['sample-message'+i]}))
+        if(name==='GetConversations')return [0,1,2].map(i=>({threadId:'sample'+i,accountId:'a',folderId:args[1],subject:'Synthetic row '+i,snippet:'Mail fixture',messageCount:1,unreadCount:i===0?1:0,participants:[{name:'Example sender',email:'sender@example.test'}],latestDate:'2026-11-20T12:00:00Z',messageIds:['sample-message'+i]}))
         if(name==='GetFTSIndexStatus')return {isComplete:true,totalCount:1,indexedCount:1}
         if(name==='IsFTSIndexing')return false
         if(/Count/.test(name))return 1
@@ -111,8 +111,8 @@ test('actual MessageList wires O6 checked state and object geometry',{skip:!brow
     await rows.nth(0).getByRole('checkbox').focus();await page.keyboard.press('Tab')
     await rows.nth(1).getByRole('checkbox').focus();await outline(1,'clear')
     await rows.nth(2).getByRole('checkbox').focus();await outline(1,'faint')
-    // The ticked rows have the strongest colour. The row pointed at is only grey,
-    // so it cannot pass for a ticked one, and the other rows are dim and grey.
+    // The ticked rows have the only colour. The row pointed at is only grey, so it
+    // cannot pass for a ticked one, and the other rows look as they did before.
     const looks=()=>page.evaluate(()=>[...document.querySelectorAll('[data-conversation-row]')].map(row=>{
       const probe=document.createElement('canvas').getContext('2d',{willReadFrequently:true})
       probe.fillStyle=getComputedStyle(row).backgroundColor;probe.fillRect(0,0,1,1)
@@ -126,7 +126,7 @@ test('actual MessageList wires O6 checked state and object geometry',{skip:!brow
     assert.ok(look[1].fill&&look[1].colour<8,`the row pointed at is grey: ${JSON.stringify(look)}`)
     assert.deepEqual(look.map(row=>row.dim),[100,100,100])
     await rows.nth(0).hover();await page.mouse.move(630,890);await settle();look=await looks()
-    assert.deepEqual(look.map(row=>row.dim),[100,60,100],'a row that is not ticked is dim')
+    assert.deepEqual(look.map(row=>[row.dim,row.grey]),[[100,false],[100,false],[100,false]],'mail that is not ticked is not dimmed')
     // The small text stays readable on the stronger colour, in both themes.
     for(const theme of ['light','dark']){
       await page.evaluate(theme=>{document.documentElement.className=theme;document.documentElement.dataset.theme=theme},theme);await settle()
@@ -134,14 +134,43 @@ test('actual MessageList wires O6 checked state and object geometry',{skip:!brow
         const c=document.createElement('canvas').getContext('2d',{willReadFrequently:true})
         const lum=colours=>{for(const colour of colours){c.fillStyle=colour;c.fillRect(0,0,1,1)};const [r,g,b]=[...c.getImageData(0,0,1,1).data].map(v=>{v/=255;return v<=.03928?v/12.92:((v+.055)/1.055)**2.4});return .2126*r+.7152*g+.0722*b}
         const row=document.querySelector('[data-bulk-checked="true"]'),under=[];for(let el=row;el;el=el.parentElement)under.unshift(getComputedStyle(el).backgroundColor)
-        const back=lum(under);return Math.min(...[...row.querySelectorAll('.truncate')].map(el=>{const text=lum([...under,getComputedStyle(el).color]);return (Math.max(text,back)+.05)/(Math.min(text,back)+.05)}))
+        const back=lum(under);return Math.min(...[...document.querySelectorAll('[data-bulk-checked="true"] .truncate, [data-bulk-checked="true"] .truncate + span')].map(el=>{const text=lum([...under,getComputedStyle(el).color]);return (Math.max(text,back)+.05)/(Math.min(text,back)+.05)}))
       })
       assert.ok(contrast>=4.5,`${theme}: contrast ${contrast.toFixed(1)} in a ticked row`)
+      // In a ticked row too, the sender of unread mail stands out more than that of read mail.
+      const senders=await page.evaluate(()=>['0','2'].map(n=>{
+        const c=document.createElement('canvas').getContext('2d',{willReadFrequently:true})
+        c.fillStyle=getComputedStyle(document.querySelectorAll('[data-conversation-row]')[n].querySelector('span.truncate')).color;c.fillRect(0,0,1,1);return c.getImageData(0,0,1,1).data[3]
+      }))
+      assert.ok(senders[0]>senders[1],`${theme}: unread ${senders[0]}, read ${senders[1]}`)
     }
-    assert.deepEqual(look.map(row=>row.grey),[false,true,false],'and has no colour')
-    await page.emulateMedia({contrast:'more'});await settle();look=await looks();assert.equal(look[1].dim,100);assert.equal(look[1].grey,false);await outline(1,'clear');await page.emulateMedia({contrast:null})
+    await page.emulateMedia({contrast:'more'});await settle();await outline(1,'clear');await page.emulateMedia({contrast:null})
     await page.waitForFunction(()=>[...document.querySelectorAll('.quick-selection-checkbox')].every(el=>el.getBoundingClientRect().width>=23.5))
     await page.screenshot({path:join(captures,'o6-real-message-list.png'),fullPage:true})
+    // Ticked neighbours are one block: one outline, and no line, corner or gap
+    // of another colour where they meet. A mail that is not ticked splits it.
+    const seams=async()=>{
+      await page.mouse.move(630,890);await settle()
+      const shot=(await page.screenshot()).toString('base64')
+      return page.evaluate(async shot=>{
+        const image=new Image();image.src=`data:image/png;base64,${shot}`;await image.decode()
+        const c=document.createElement('canvas');c.width=image.width;c.height=image.height
+        const probe=c.getContext('2d',{willReadFrequently:true});probe.drawImage(image,0,0)
+        const rows=[...document.querySelectorAll('[data-conversation-row]')].map(row=>row.getBoundingClientRect())
+        return rows.slice(1).map((row,i)=>{
+          const top=Math.floor(rows[i].bottom)-6,height=Math.ceil(row.top)+6-top,colours=new Set()
+          for(const x of [row.left+3,row.left+row.width/2,row.right-4])for(let y=0;y<height;y++)colours.add(probe.getImageData(Math.round(x),top+y,1,1).data.join())
+          return colours.size
+        })
+      },shot)
+    }
+    const tops=()=>rows.evaluateAll(items=>items.map(row=>row.querySelector('.truncate').getBoundingClientRect().top))
+    const apart=await tops();assert.ok((await seams()).every(n=>n>1),'a mail that is not ticked stays apart')
+    await rows.nth(1).getByRole('checkbox').click();await page.evaluate(()=>document.activeElement.blur())
+    assert.deepEqual(await seams(),[1,1],'one colour from the first ticked mail to the last')
+    assert.equal(await page.locator('.selection-run').count(),1,'one outline')
+    assert.deepEqual(await tops(),apart,'the text stays where it was')
+    await page.screenshot({path:join(captures,'o6-one-block.png'),fullPage:true})
     await page.getByRole('toolbar').getByRole('button',{name:'Close',exact:true}).click()
     assert.equal(await page.locator('.quick-row-action').count(),9)
     await settle();assert.deepEqual((await looks()).map(row=>row.dim),[100,100,100],'nothing is dim without a selection')
