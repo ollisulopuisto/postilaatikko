@@ -806,3 +806,9 @@ Security pilot review follow-up: include merge-resolution patches, tolerate null
 ## ROADMAP-STATUS-001: Reconcile shipped roadmap notes
 - Status: Review. Owner: Codex. Branch: `codex/roadmap-status-reconciliation`. Worktree: `/Users/dst/.codex/worktrees/roadmap-status-reconciliation/postilaatikko`. Commit: `53ca7c74`.
 - Update roadmap status for shipped snooze/calendar recognition and implemented O6 selection actions; record the undo-history and dark-mode/density proposals as awaiting owner decisions, not approved implementation. GitHub issue creation for item 6 was attempted but the repository has Issues disabled.
+
+## SCHEDULE-API-CLIENT-001: Send later for clients without mailbox access
+- Status: Review. Owner: Claude Code. Branch: `agent/SCHEDULE-API-CLIENT-001`. Worktree: `~/Documents/koodi/postilaatikko-schedule-api`.
+- Owner request 2026-12-28: Open Mailbox (iOS/Android) schedules mail through the helper with a token that cannot read mail.
+- `POST /v1/scheduled-sends` accepts 15 MiB from clients with `schedule.write`; every request was capped at 1 MiB, so most attachments failed. `GET /v1/scheduled-sends/senders` returns account IDs and sender addresses for `schedule.read`.
+- No schema or UI change. Not yet tried against a live helper.

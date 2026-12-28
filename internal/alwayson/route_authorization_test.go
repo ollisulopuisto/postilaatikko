@@ -32,7 +32,7 @@ var readRoutes = map[string]bool{
 	"POST /v1/contacts/legacy/get": true, "POST /v1/contacts/photos": true, "POST /v1/contacts/account-photos": true,
 	"POST /v1/contacts/browse": true, "POST /v1/contacts/detail": true, "GET /v1/contacts/sources": true, "GET /v1/contacts/stats": true,
 	"POST /v1/contacts/addressbooks": true, "POST /v1/contacts/source-addressbooks": true, "POST /v1/contacts/linked-accounts": true,
-	"GET /v1/scheduled-sends": true, "GET /v1/scheduled-sends/e1": true, "GET /v1/scheduled-sends/e1/content": true,
+	"GET /v1/scheduled-sends": true, "GET /v1/scheduled-sends/senders": true, "GET /v1/scheduled-sends/e1": true, "GET /v1/scheduled-sends/e1/content": true,
 	"GET /v1/calendar/sources": true, "GET /v1/calendar/calendars": true, "GET /v1/calendar/events/e1": true, "POST /v1/calendar/events/query": true,
 }
 

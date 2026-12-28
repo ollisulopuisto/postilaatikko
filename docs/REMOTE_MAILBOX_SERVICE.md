@@ -66,6 +66,8 @@ The helper host is trusted with account authorization and mailbox data, includin
 A desktop paired with a one-time code can queue, list, reschedule and cancel scheduled messages through the helper's mailbox API; it needs no Studio key, extra port or helper CLI. Routes (bearer token, capabilities `schedule.read` for reads and `schedule.write` for changes):
 
 - `POST /v1/scheduled-sends` with an `Idempotency-Key` UUID (the job ID). The body holds `accountId`, `from`, `to` (all envelope recipients including Bcc), `rfc822` (the prepared message, base64, with one stable Message-ID and no Bcc header), optional `gmailThreadId` and `repeat`, and `dueAt` as RFC 3339 with an explicit zone. The same key with the same message returns the existing status; a different message is a 409.
+- The body may be up to 15 MiB, which fits a prepared message of 10 MiB. Other routes keep the 1 MiB limit.
+- `GET /v1/scheduled-sends/senders` lists the accounts that can send, as `accountId` and `addresses` only. A client with just `schedule.read` and `schedule.write` (for example a phone) can use it instead of `GET /v1/accounts`, which needs `mail.read`.
 - `GET /v1/scheduled-sends`, `GET /v1/scheduled-sends/{id}`, `POST /v1/scheduled-sends/{id}/cancel`, `POST /v1/scheduled-sends/{id}/reschedule` (`{"dueAt": ...}`). Once delivery has started, cancel and reschedule return 409.
 
 Jobs use the same encrypted queue and worker as the older Studio channel (the payload is sealed with the helper's own key), and the helper sends with its stored account credentials.
