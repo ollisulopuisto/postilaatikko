@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## Postilaatikko 2026.12.28.2
+
 - Selected mails next to each other are one highlighted block, with one outline, instead of a box around each.
 - Mail that is not selected is no longer dimmed or grey while you select. It looks as it did before, so you can still tell read from unread. In selected mail, too, the sender of unread mail now stands out more than that of read mail; it was the other way round.
 
