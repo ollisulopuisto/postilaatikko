@@ -1,7 +1,7 @@
 <script lang="ts">
   import { setContext, tick } from 'svelte'
   import Icon from '@iconify/svelte'
-  import * as Dialog from '$lib/components/ui/dialog'
+  import FloatingWindow from '$lib/components/ui/floating-window/FloatingWindow.svelte'
   import * as Tabs from '$lib/components/ui/tabs'
   import { Button } from '$lib/components/ui/button'
   import ConfirmDialog from '$lib/components/ui/confirm-dialog/ConfirmDialog.svelte'
@@ -9,7 +9,6 @@
   import { GetWindowDecorationStatus, RequestQuitApp } from '../../../../wailsjs/go/app/App.js'
   import { openAppSettings } from '$lib/settings/appSettings.svelte'
   import { PANES, findSettings, lastPane, nextMatch, rememberPane, type PaneID } from '$lib/settings/panes'
-  import { dialogGuardOpen, dialogGuardClose } from '$lib/stores/dialogGuard'
   import { _ } from '$lib/i18n'
   import GeneralPane from './GeneralPane.svelte'
   import AppearancePane from './AppearancePane.svelte'
@@ -21,7 +20,8 @@
 
   interface Props {
     open?: boolean
-    onClose?: () => void
+    /** hadKeys: Settings had the keyboard when it closed. */
+    onClose?: (hadKeys: boolean) => void
   }
 
   let { open = $bindable(false), onClose }: Props = $props()
@@ -34,6 +34,7 @@
   let showRestartDialog = $state(false)
   let query = $state('')
   let content = $state<HTMLElement>()
+  let floating = $state<FloatingWindow>()
 
   const matches = $derived(findSettings(query, $_))
   const nothingFound = $derived(query.trim() !== '' && matches.length === 0)
@@ -42,10 +43,14 @@
   $effect(() => {
     if (!open) return
     void load()
-    // Suppresses background refreshes and keeps the keyboard in this window.
-    dialogGuardOpen()
-    return dialogGuardClose
+    void tick().then(focusPane)
   })
+
+  /** Settings was open already: the keyboard comes back to it. */
+  export function focus() {
+    floating?.focus()
+    focusPane()
+  }
 
   async function load() {
     loading = true
@@ -77,23 +82,21 @@
       event.preventDefault()
       pane = nextMatch(matches, pane, event.key === 'ArrowDown' ? 1 : -1)
       void showMatch()
-    } else if (event.key === 'Escape' && query) {
-      event.preventDefault()
-      event.stopPropagation()
-      search('')
     }
   }
 
-  // ⌘1 to ⌘7 choose a pane, unless something is open on top of the window.
-  function windowKeys(event: KeyboardEvent) {
-    if (!open || !(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) return
+  // ⌘1 to ⌘7 choose a pane, and the first Esc clears the search.
+  function windowKeys(event: KeyboardEvent): boolean {
+    if (event.key === 'Escape' && query && event.target instanceof HTMLInputElement && event.target.type === 'search') {
+      search('')
+      return true
+    }
+    if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) return false
     const next = PANES[Number(event.key) - 1]
-    const top = Array.from(document.querySelectorAll('[role="dialog"], [role="alertdialog"]')).at(-1)
-    if (!next || !top?.contains(content ?? null)) return
-    event.preventDefault()
-    event.stopPropagation()
+    if (!next) return false
     choose(next.id)
     void tick().then(focusPane)
+    return true
   }
 
   // The arrow keys move between the panes from the start.
@@ -101,24 +104,21 @@
     content?.querySelector<HTMLElement>('[role="tab"][data-state="active"]')?.focus()
   }
 
-  function handleOpenChange(isOpen: boolean) {
-    open = isOpen
-    if (isOpen) return
+  function closed(hadKeys: boolean) {
+    open = false
     query = ''
-    onClose?.()
+    onClose?.(hadKeys)
   }
 </script>
 
-<svelte:window onkeydowncapture={windowKeys} />
-
-<Dialog.Root bind:open onOpenChange={handleOpenChange}>
-  <Dialog.Content class="settings-window bg-[var(--surface-panel)]" onOpenAutoFocus={event => { event.preventDefault(); focusPane() }} preventCloseAutoFocus onInteractOutside={event => event.preventDefault()}>
+{#if open}
+  <FloatingWindow bind:this={floating} class="settings-window" placeKey="postilaatikko.settings.place" labelledby="settings-window-title" describedby="settings-window-about" onKey={windowKeys} onClose={closed}>
+    {#snippet title()}
+      <h2 id="settings-window-title">{$_(`settingsPanes.${pane}`)}</h2>
+      <p id="settings-window-about" class="sr-only">{$_('settings.description')}</p>
+      <input type="search" class="settings-search" value={query} placeholder={$_('settingsPanes.search')} aria-label={$_('settingsPanes.search')} oninput={event => search(event.currentTarget.value)} onkeydown={searchKeys} />
+    {/snippet}
     <div bind:this={content} class="contents">
-      <div class="settings-title">
-        <Dialog.Title>{$_(`settingsPanes.${pane}`)}</Dialog.Title>
-        <Dialog.Description class="sr-only">{$_('settings.description')}</Dialog.Description>
-        <input type="search" class="settings-search" value={query} placeholder={$_('settingsPanes.search')} aria-label={$_('settingsPanes.search')} oninput={event => search(event.currentTarget.value)} onkeydown={searchKeys} />
-      </div>
       <Tabs.Root value={pane} onValueChange={value => choose(value as PaneID)} class="settings-body">
         <Tabs.List class="settings-panes bg-transparent">
           {#each PANES as item (item.id)}
@@ -157,8 +157,8 @@
         </Tabs.Content>
       </Tabs.Root>
     </div>
-  </Dialog.Content>
-</Dialog.Root>
+  </FloatingWindow>
+{/if}
 
 <ConfirmDialog
   bind:open={showRestartDialog}

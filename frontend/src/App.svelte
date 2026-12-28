@@ -110,6 +110,7 @@
     getPaneNav
   } from '$lib/stores/keyboard.svelte'
   import { isDialogGuardActive } from '$lib/stores/dialogGuard'
+  import { windowWithKeys } from '$lib/stores/floatingWindow'
   import { dispatchExtensionShortcut } from '$lib/stores/extensionShortcuts.svelte'
   import { shortcutsOverlay, openShortcutsOverlay } from '$lib/stores/shortcutsOverlay.svelte'
   import { executeCommand, openCommandPalette, registerCommand } from '$lib/stores/commandPalette.svelte'
@@ -1914,7 +1915,7 @@
       if (!isMacPlatform()) return
       if (e.defaultPrevented || e.isComposing || getActiveExtension() !== 'mail' || showComposer ||
         isInputElement(e.target) || isInputElement(e.composedPath()[0]) || isInputElement(document.activeElement) ||
-        document.querySelector('[role="menu"]') || isDialogGuardActive()) return
+        document.querySelector('[role="menu"]') || dialogAtKeyDown || isDialogGuardActive()) return
       e.preventDefault()
       void navigateMessageHistory(KEY.HISTORY_BACK(e) ? -1 : 1)
       return
@@ -1923,7 +1924,7 @@
     // actions on the primary workspace, while allowing workspace navigation
     // and the standard close-tab shortcut from every secondary tab.
     if (activeMailWorkspace !== 'primary') {
-      if (document.querySelector('[role="menu"]') || isDialogGuardActive() || showComposer) return
+      if (document.querySelector('[role="menu"]') || dialogAtKeyDown || isDialogGuardActive() || showComposer) return
       if ((e.ctrlKey || e.metaKey) && !e.altKey && getActiveExtension() === 'mail') {
         if (e.key.toLowerCase() === 'tab' && mailWorkspaceTabs.length > 0) {
           e.preventDefault()
@@ -2736,7 +2737,7 @@
   }
 </script>
 
-<svelte:window onmousemove={handleMouseMove} onmouseup={handleMouseUp} onkeydowncapture={() => { dialogAtKeyDown = isDialogGuardActive() }} onkeydown={handleGlobalKeyDown} onkeyup={handleGlobalKeyUp} />
+<svelte:window onmousemove={handleMouseMove} onmouseup={handleMouseUp} onkeydowncapture={(e) => { dialogAtKeyDown = isDialogGuardActive() || (windowWithKeys() !== null && !PANE_KEY(e)) }} onkeydown={handleGlobalKeyDown} onkeyup={handleGlobalKeyUp} />
 
 <div data-native-view={getActiveExtension()} data-native-mail-primary={getActiveExtension()==='mail' && activeMailWorkspace==='primary'} data-native-context={JSON.stringify([getActiveExtension(),activeMailWorkspace,selectedAccountId,selectedFolderId,selectedThreadId,getFocusedPane(),showComposer])} class="flex flex-col h-full w-full overflow-hidden bg-background">
   <!-- Title strip (#448): window buttons and window-level navigation in one

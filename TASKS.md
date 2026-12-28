@@ -817,3 +817,8 @@ Security pilot review follow-up: include merge-resolution patches, tolerate null
 - Status: Done (#779, version 2026.12.28.3). Owner: Claude Code.
 - Owner request 2026-12-28. The helper makes a one-time code, a phone exchanges it for a token that can only schedule, and Settings → Accounts lists and removes phones. No schema change.
 - Not yet tried with a real phone or against the live helper.
+
+## SETTINGS-FLOAT-001: Settings as a window beside the mail
+- Status: Review. Owner: Claude Code. Branch: `feat/settings-floating`. Worktree: `../pl-wt-float`.
+- Owner request 2026-12-28, after Selkeä's Settings page. Settings is dragged by its title row and does not block the mail. While it has the focus, no key or menu command reaches the mail or a letter behind it.
+- Not yet tried in the real Mac app or with a screen reader.

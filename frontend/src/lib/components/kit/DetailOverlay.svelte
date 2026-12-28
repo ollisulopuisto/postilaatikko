@@ -31,6 +31,7 @@
   import Icon from '@iconify/svelte'
   import { isResponsive } from '$lib/stores/layout.svelte'
   import { isDialogGuardActive } from '$lib/stores/dialogGuard'
+  import { windowWithKeys } from '$lib/stores/floatingWindow'
 
   interface Props {
     open: boolean
@@ -64,7 +65,7 @@
     // A modal dialog (composer, confirm, scope picker, …) is open on top — let
     // it consume Esc and close itself. Without this the overlay's capture
     // handler fires first and tears the overlay down, blanking the detail pane.
-    if (isDialogGuardActive()) return
+    if (isDialogGuardActive() || windowWithKeys()) return
     if (focused) {
       e.preventDefault()
       e.stopPropagation()

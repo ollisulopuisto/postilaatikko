@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { windowWithKeys } from '$lib/stores/floatingWindow'
   import { registerMenuAction } from '$lib/nativeMenu'
   import { onMount, onDestroy, getContext, setContext, untrack, tick } from 'svelte'
   import Icon from '@iconify/svelte'
@@ -1252,6 +1253,8 @@
 
   // Keyboard shortcuts
   function handleKeyDown(e: KeyboardEvent) {
+    // Settings beside the letter has the keys: ⌘Enter there never sends it.
+    if (windowWithKeys()) return
     if (!composerRoot?.getClientRects().length || composerRoot.closest('[hidden], [inert], [aria-hidden="true"]')) return
     // Collapsed, the keys belong to the mail behind: never send or close from there.
     if (isCollapsed) return

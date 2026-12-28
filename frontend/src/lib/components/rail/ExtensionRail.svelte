@@ -1,5 +1,6 @@
 <script lang="ts">
   let { onSearch = () => {}, onAddVirtualFolder = () => {}, onEditVirtualFolder = () => {}, onRevealContext = () => {}, onHideContext = () => {}, foldersOpen = false, currentAccountId = null, currentFolderId = null }: { onSearch?: () => void; onAddVirtualFolder?: () => void; onEditVirtualFolder?: (id: string) => void; onRevealContext?: () => void; onHideContext?: () => void; foldersOpen?: boolean; currentAccountId?: string | null; currentFolderId?: string | null } = $props()
+  import { overlayOpen } from '$lib/stores/floatingWindow'
   import RailButton from './RailButton.svelte'
   import RailBadgeDialog from './RailBadgeDialog.svelte'
   import { getRailTabs } from '$lib/stores/extensionRegistry.svelte'
@@ -53,7 +54,7 @@
     return `hsl(${Math.abs(hash) % 360} 54% 40%)`
   }
   function keydown(event: KeyboardEvent) {
-    if (event.defaultPrevented || document.querySelector('[role="dialog"], [role="alertdialog"]')) return
+    if (event.defaultPrevented || overlayOpen()) return
     const target = event.target as HTMLElement | null
     if (target instanceof Element && target.closest('input, textarea, select, [contenteditable="true"]')) return
     const index = shortcutIndex(event, mac), entry = nav.quick[index]
