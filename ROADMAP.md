@@ -418,7 +418,7 @@ Use the [task board](TASKS.md) for current claims and integration status; the [D
 
 ## Planned
 
-- **Phones (Send Later from Open Mailbox).** Built 2026-12-28: a one-time QR code in Settings, a schedule-only token, and a list of phones. The app's side (`openmailbox://pair`) is made in the Open Mailbox repository. Not yet tried with a real phone. Known limits: one queue for all devices, so a phone sees and can cancel mail scheduled on the computer; the code ends when the helper restarts; many Android cameras do not open such links, so there the link must be copied.
+- **Phones (Send Later from Open Mailbox).** Released in 2026.12.28.3: a one-time QR code in Settings, a schedule-only token, and a list of phones. The app's side (`openmailbox://pair`) is made in the Open Mailbox repository. Not yet tried with a real phone. Known limits: one queue for all devices, so a phone sees and can cancel mail scheduled on the computer; the code ends when the helper restarts; many Android cameras do not open such links, so there the link must be copied. Owner decision 2026-12-28: Open Mailbox uses the helper for Send Later only, and each app keeps its own snoozes for now. If the phone later reads mail from the helper, it needs a second, wider kind of access in Add a phone, and a list of phones that does not recognise them by their rights.
 
 - **Wails 2.17.4** (2026-12-23): bumped for the Linux IPC security fix. Go tests pass and the Mac binary compiles; not yet run as an app, and the Flatpak has not been built with it.
 - **Reply Later and Focus & Reply.** Personal queue and focused reply sessions, preserving skipped items/drafts and completing entries only on confirmed send acceptance; UX-025–027. Separate from Send Later scheduling.
