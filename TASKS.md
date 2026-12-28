@@ -822,3 +822,8 @@ Security pilot review follow-up: include merge-resolution patches, tolerate null
 - Status: Done (#785, 2026.12.28.5). Owner: Claude Code.
 - Owner request 2026-12-28, after Selkeä's Settings page. Settings is dragged by its title row and does not block the mail. While it has the focus, no key or menu command reaches the mail or a letter behind it.
 - Not yet tried in the real Mac app or with a screen reader.
+
+## SCHEDULE-DATE-001: Date a scheduled message when it is sent
+- Status: Review. Owner: Claude Code. Branch: `agent/SCHEDULE-DATE-001`. Worktree: `~/Documents/koodi/postilaatikko-schedule-api`.
+- Owner request 2026-12-28, after the first message scheduled from Open Mailbox arrived with the time it was scheduled. The helper sets `Date` at each delivery attempt. Repeating messages are unchanged. No schema change.
+- Not yet tried against a live helper.

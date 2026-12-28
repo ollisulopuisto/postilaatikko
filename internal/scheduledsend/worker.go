@@ -142,6 +142,9 @@ func (w *Worker) ProcessNext(ctx context.Context) (bool, error) {
 		if job.seq > 0 || job.epoch > 0 {
 			defer clear(delivery.RFC822)
 		}
+	} else {
+		delivery.RFC822 = sentAt(command.Delivery.RFC822, time.Now())
+		defer clear(delivery.RFC822)
 	}
 	deliveryContext, cancel := context.WithTimeout(ctx, 2*time.Minute)
 	err = w.Transport.Deliver(deliveryContext, delivery)

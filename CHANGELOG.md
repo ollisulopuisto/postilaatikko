@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Send Later: a message is dated when it is sent, not when it was scheduled or first planned to go. Before, one scheduled from the phone could land below newer mail. The helper does this, so it must be updated.
+
 ## Postilaatikko 2026.12.28.5
 
 - Settings is a window beside your mail, not a dialog over it. Drag it by its title row, see a change in the list at once, and go on using the mail while it is open. It opens where you left it.

@@ -39,6 +39,8 @@ Clients cannot cancel/reschedule a job after a worker claims it. `ErrDeliverySta
 
 The client must serialize/sign/encrypt RFC822 **once before scheduling**, preserving those bytes and a stable Message-ID on every attempt. The existing `ComposeMessage.ToRFC822()` generates a fresh Message-ID and Date per invocation, so it must not be called repeatedly by a retry worker. Envelope Bcc recipients remain in `Delivery.To`; a Bcc header in the MIME payload is rejected.
 
+The worker changes one header: `Date` becomes the time of the delivery attempt, in the UTC offset the client wrote, so that a message scheduled in the evening for the next morning is not dated the evening before. Repeating messages get the planned time of each later run instead, with a new Message-ID. The stored payload keeps its original `Date`.
+
 A `Transport` uses helper-local account credentials. It returns `DeliveryError{Kind: SafeRetry}` only when it knows the mail provider did not accept the message. A dropped connection during/after DATA, timeout with uncertain acceptance, or an untyped error becomes `outcome_unknown`. A stable Message-ID is useful for reconciliation but does not guarantee provider deduplication or exactly-once delivery.
 
 Provider acceptance is the send boundary. Failure to append a Sent copy, update contacts, or clean up a draft after acceptance must never be reported as a retryable delivery failure. The SMTP adapter returns `AcceptedWithoutSentCopy` for the first case; the worker records `sent` with `sent_copy_failed`, retains encrypted payloads for future copy recovery, and never repeats SMTP. The original client draft remains available. Queue status stores fixed error codes, never provider error strings or message content.
