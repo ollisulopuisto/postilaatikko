@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- Selected mails next to each other are one highlighted block, with one outline, instead of a box around each.
+- Mail that is not selected is no longer dimmed or grey while you select. It looks as it did before, so you can still tell read from unread. In selected mail, too, the sender of unread mail now stands out more than that of read mail; it was the other way round.
+
 ## Postilaatikko 2026.12.28.1
 
 - After you archive, delete, move or snooze mail, the highlight and the reading pane stay with it while its row says what was done, about half a second. Then both go on to the next mail together. A key or a click goes on at once, so quick key presses still take one mail each. If you undo or the server says no, you stay where you were.

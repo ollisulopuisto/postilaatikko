@@ -56,23 +56,35 @@
 }
 
 /* While mail is being selected, the ticked rows have the only colour (owner
-   2026-12-27): the active row is grey, so it cannot pass for a ticked one, and
-   the other rows are dim and grey, sender pictures too. On the stronger blue
-   the quieter texts take the full text colour, to stay readable. */
+   2026-12-27): the active row is grey, so it cannot pass for a ticked one. The
+   other rows keep the look they had: dimmed, read and unread mail looked alike
+   (owner 2026-12-28). On the stronger blue every text is a step
+   stronger, to stay readable, unread mail still above read mail. */
 :root .message-list-scroll [data-conversation-row][data-selecting="true"][data-bulk-checked="false"].bg-primary\/20 {
   background: color-mix(in srgb, var(--foreground) 8%, transparent) !important;
   border-color: color-mix(in srgb, var(--foreground) 28%, transparent) !important;
 }
 
 .message-list-scroll [data-conversation-row][data-selecting="true"][data-bulk-checked="true"] .text-muted-foreground {
+  color: color-mix(in srgb, var(--foreground) 85%, transparent);
+}
+
+.message-list-scroll [data-conversation-row][data-selecting="true"][data-bulk-checked="true"] .text-foreground\/80 {
   color: var(--foreground);
 }
 
-@media not (prefers-contrast: more) {
-  .message-list-scroll [data-conversation-row][data-selecting="true"][data-bulk-checked="false"]:not([data-active="true"], :focus-within) > :not(.quick-selection-checkbox) {
-    opacity: 0.6;
-    filter: grayscale(1);
-  }
+/* Ticked neighbours are one block (owner 2026-12-28): each fills the gap below
+   it and has no corners where they meet. Each row is alone in the wrapper of its
+   context menu, so the neighbours are the wrappers. */
+.message-list-scroll :has(> [data-bulk-checked="true"]):has(+ * > [data-bulk-checked="true"]) > [data-conversation-row] {
+  border-bottom-left-radius: 0 !important;
+  border-bottom-right-radius: 0 !important;
+  box-shadow: 0 calc(var(--list-card-gap) / 2) 0 0 color-mix(in oklab, var(--primary) 50%, transparent) !important;
+}
+
+.message-list-scroll :has(> [data-bulk-checked="true"]) + * > [data-conversation-row][data-bulk-checked="true"] {
+  border-top-left-radius: 0 !important;
+  border-top-right-radius: 0 !important;
 }
 
 /* Category cards keep their border but do not need an extra composited shadow
