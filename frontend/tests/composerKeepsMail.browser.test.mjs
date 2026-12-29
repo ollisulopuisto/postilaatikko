@@ -330,6 +330,17 @@ test('the composer keeps what is written, attached and marked', { skip: !browser
       await count(second, 'queuePendingSend', 1)
     })
 
+    for (const format of ['rich', 'markdown']) {
+      await check(`Cmd+Enter in the text sends it as it was written (${format})`, async open => {
+        const page = await open({ format, props: { initialMessage: newTo() } })
+        await write(page, 'First line')
+        await page.keyboard.press('ControlOrMeta+Enter')
+        const [[, , json]] = await count(page, 'queuePendingSend', 1)
+        assert.equal(JSON.parse(json).text_body, 'First line')
+        for (const [, message] of await of(page, 'saveDraft')) assert.equal(message.text_body, 'First line')
+      })
+    }
+
     await check('the status of a save follows its synchronising', async open => {
       const page = await open({ props: { initialMessage: newTo() } })
       await write(page, 'x')
