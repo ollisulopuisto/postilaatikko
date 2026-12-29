@@ -132,6 +132,10 @@ func oauthCredentialMutation(provider string, pending *oauth2.TokenResponse, sco
 		Scopes:    oauth2.GrantedScopes(pending, scopes),
 		StableID:  oauth2.ExtractStableSubjectFromIDToken(pending.IDToken),
 	}
+	// Every helper has the built-in client; one of the user's own goes along.
+	if shipped, _ := oauth2.ShippedClientConfigForID(oauth2.ClientConfigIDForProvider(provider)); provider != customOAuthProviderName && pending.Client.ClientID != "" && pending.Client != shipped {
+		mutation.Client = &v1.OAuthClient{ClientID: pending.Client.ClientID, ClientSecret: pending.Client.ClientSecret}
+	}
 	if custom != nil {
 		mutation.Custom = &v1.CustomOAuthProvider{
 			AuthURL: custom.AuthURL, TokenURL: custom.TokenURL, UserinfoEndpoint: custom.UserinfoEndpoint,
@@ -258,7 +262,7 @@ func (a *App) CompleteOAuthAccountSetup(provider, email, accountName, displayNam
 	if useService {
 		err = serviceClient.SetAccountOAuthCredentials(a.accountContext(), acc.ID, mutation, accountMutationKey())
 	} else {
-		err = a.credStore.SetOAuthTokens(acc.ID, tokens)
+		err = a.saveOAuthSignIn(acc.ID, tokens, a.pendingOAuthTokens.Client)
 	}
 	if err != nil {
 		// Rollback: delete the account if we can't save tokens
@@ -589,7 +593,11 @@ func (a *App) SavePendingOAuthTokens(accountID string) error {
 	if useService {
 		err = serviceClient.SetAccountOAuthCredentials(a.accountContext(), accountID, mutation, accountMutationKey())
 	} else {
-		err = a.credStore.SetOAuthTokens(accountID, tokens)
+		if customConfig != nil {
+			err = a.credStore.SetOAuthTokens(accountID, tokens)
+		} else {
+			err = a.saveOAuthSignIn(accountID, tokens, a.pendingOAuthTokens.Client)
+		}
 	}
 	if err != nil {
 		return fmt.Errorf("failed to store OAuth tokens: %w", err)
@@ -605,7 +613,7 @@ func (a *App) SavePendingOAuthTokens(accountID string) error {
 	if !useService {
 		sharedMailboxes, _ := a.accountStore.ListBySharedMailboxParent(accountID)
 		for _, sm := range sharedMailboxes {
-			if smErr := a.credStore.SetOAuthTokens(sm.ID, tokens); smErr != nil {
+			if smErr := a.saveOAuthSignIn(sm.ID, tokens, a.pendingOAuthTokens.Client); smErr != nil {
 				log.Warn().Err(smErr).Str("sharedID", sm.ID).Msg("Failed to propagate tokens to shared mailbox")
 			}
 		}
@@ -719,4 +727,13 @@ func (a *App) ReauthorizeAccount(accountID string) error {
 
 	// Start OAuth flow - frontend will handle storing new tokens
 	return a.StartOAuthFlow(provider)
+}
+
+// saveOAuthSignIn stores a sign-in on this computer with the client it was made
+// with, which is the only one that can renew it.
+func (a *App) saveOAuthSignIn(accountID string, tokens *credentials.OAuthTokens, client oauth2.ClientCredentials) error {
+	if err := a.credStore.SetOAuthTokens(accountID, tokens); err != nil {
+		return err
+	}
+	return a.credStore.SetAccountOAuthClient(accountID, tokens.Provider, client)
 }

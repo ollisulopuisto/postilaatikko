@@ -89,19 +89,15 @@ func (t *bearerRefreshTransport) RoundTrip(req *http.Request) (*http.Response, e
 }
 
 // resolveProvider returns the OAuth2 provider config for refreshing this account's
-// token. Custom ("bring your own app") accounts store their endpoints/creds per account
-// (no static client-config registration), so they resolve from GetCustomOAuthProvider;
-// shipped providers use the static client-config lookup.
+// token. A mail sign-in is renewed with the client the account has; the other
+// slots use the static client-config lookup.
 func (t *bearerRefreshTransport) resolveProvider() (oauth2.ProviderConfig, error) {
-	if t.clientConfigID == "custom-mail" {
-		cfg, ok, err := t.credStore.GetCustomOAuthProvider(t.accountID)
+	if name, ok := strings.CutSuffix(t.clientConfigID, "-mail"); ok {
+		provider, err := t.credStore.AccountOAuthProvider(t.accountID, name)
 		if err != nil {
-			return oauth2.ProviderConfig{}, fmt.Errorf("auth broker: get custom provider for %s: %w", t.accountID, err)
+			return oauth2.ProviderConfig{}, fmt.Errorf("auth broker: %w", err)
 		}
-		if !ok {
-			return oauth2.ProviderConfig{}, fmt.Errorf("auth broker: no custom provider configured for account %s", t.accountID)
-		}
-		return oauth2.CustomProviderConfig(cfg.AuthURL, cfg.TokenURL, cfg.UserinfoEndpoint, cfg.Scopes, cfg.ClientID, cfg.ClientSecret), nil
+		return provider, nil
 	}
 
 	provider, err := oauth2.GetProviderForClientConfig(t.clientConfigID)

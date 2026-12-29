@@ -302,6 +302,11 @@ func (t *SMTPTransport) ApplyAccountOAuthMutation(accountID string, mutation v1.
 		}
 	}
 
+	var client oauth2.ClientCredentials // empty: the built-in one
+	if mutation.Client != nil {
+		client = oauth2.ClientCredentials{ClientID: mutation.Client.ClientID, ClientSecret: mutation.Client.ClientSecret}
+	}
+
 	attempted := 0
 	var operationErr error
 	for _, current := range snapshots {
@@ -311,10 +316,13 @@ func (t *SMTPTransport) ApplyAccountOAuthMutation(accountID string, mutation v1.
 			break
 		}
 		if custom != nil {
-			if err := t.creds.SetCustomOAuthProvider(current.id, *custom); err != nil {
-				operationErr = fmt.Errorf("store custom OAuth provider: %w", err)
-				break
-			}
+			err = t.creds.SetCustomOAuthProvider(current.id, *custom)
+		} else {
+			err = t.creds.SetAccountOAuthClient(current.id, mutation.Provider, client)
+		}
+		if err != nil {
+			operationErr = fmt.Errorf("store the OAuth client: %w", err)
+			break
 		}
 		if mutation.StableID != "" {
 			if err := t.accounts.SetOAuthStableID(current.id, mutation.StableID); err != nil {
@@ -403,7 +411,7 @@ func (t *SMTPTransport) CopySharedMailboxCredentials(primaryAccountID, childAcco
 	if err != nil {
 		return err
 	}
-	return t.creds.SetOAuthTokens(childAccountID, tokens)
+	return t.creds.CopyOAuthSignIn(primaryAccountID, childAccountID, tokens)
 }
 
 // Accounts lists helper-local account IDs for the explicit pairing/setup flow.
@@ -789,23 +797,13 @@ func (t *SMTPTransport) tokensWithForce(ctx context.Context, accountID string, f
 	expected := *tokens
 	expected.Scopes = append([]string(nil), tokens.Scopes...)
 	defer expected.Clear()
-	var refreshed *oauth2.TokenResponse
-	if tokens.Provider == "custom" {
-		provider, ok, err := t.creds.GetCustomOAuthProvider(accountID)
-		if err != nil || !ok {
-			return nil, errors.New("helper custom OAuth configuration unavailable")
-		}
-		config := oauth2.CustomProviderConfig(provider.AuthURL, provider.TokenURL, provider.UserinfoEndpoint, provider.Scopes, provider.ClientID, provider.ClientSecret)
-		refreshed, err = t.oauth.RefreshTokenWithProvider(config, tokens.RefreshToken)
-		if err != nil {
-			return nil, err
-		}
+	provider, err := t.creds.AccountOAuthProvider(accountID, tokens.Provider)
+	if err != nil {
+		return nil, err
 	}
-	if tokens.Provider != "custom" {
-		refreshed, err = t.oauth.RefreshToken(tokens.Provider, tokens.RefreshToken)
-		if err != nil {
-			return nil, err
-		}
+	refreshed, err := t.oauth.RefreshTokenWithProvider(provider, tokens.RefreshToken)
+	if err != nil {
+		return nil, err
 	}
 	tokens.AccessToken = refreshed.AccessToken
 	if refreshed.RefreshToken != "" {

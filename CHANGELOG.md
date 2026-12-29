@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 - The Undo Send bar is one small line: a ring that empties, who the mail goes to, and Undo. Point at it, or reach it with the keyboard, for Edit recipients and Send now, and for the whole list when there are several recipients. Undo stays where it is.
+- Your own Google or Microsoft client (Settings → Accounts → OAuth credentials) also works when a helper on another computer handles the mail: the helper gets it with the sign-in. The helper has to be updated first. Accounts that are already signed in keep the client they have until you sign in again; before, they stopped working when the client was changed.
 - ⌘Enter sends the mail as you wrote it. When writing in Markdown or plain text, it first added a blank line at the cursor, and that line was sent too.
 - Mail you schedule is dated when it is sent, not when you scheduled it, so it no longer lands below newer mail in the recipient's inbox. This covers changed times, repeats, and mail scheduled from a phone. The change is in the helper, so mail already waiting there gets it too.
 - Tests: the check that ⌘Enter in Settings never sends the letter behind it now uses a letter with a recipient, and no longer fails now and then on the sender suggestion.

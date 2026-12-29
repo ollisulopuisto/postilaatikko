@@ -85,7 +85,7 @@ func (a *App) prepareGmailFilterConsent(accountID string) (string, *credentials.
 		previous.Clear()
 		return "", nil, empty, err
 	}
-	resolved, resolveErr := oauth2.GetProvider("google")
+	resolved, resolveErr := a.credStore.AccountOAuthProvider(accountID, "google")
 	if resolveErr != nil {
 		previous.Clear()
 		return "", nil, empty, resolveErr

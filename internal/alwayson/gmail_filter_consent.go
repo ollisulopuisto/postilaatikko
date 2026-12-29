@@ -80,7 +80,7 @@ func (r *SyncRuntime) GmailConsent(ctx context.Context, clientID string, req v1.
 		if err != nil {
 			return result, err
 		}
-		resolved, err := oauth2.GetProvider("google")
+		resolved, err := r.contacts.creds.AccountOAuthProvider(req.AccountID, "google")
 		if err != nil {
 			return result, err
 		}
@@ -182,7 +182,7 @@ func (r *SyncRuntime) GmailConsent(ctx context.Context, clientID string, req v1.
 		if refreshGrant == "" {
 			refreshGrant = previous.RefreshToken
 		}
-		cfg, err := oauth2.GetProvider("google")
+		cfg, err := r.contacts.creds.AccountOAuthProvider(session.accountID, "google")
 		if err != nil {
 			return result, err
 		}

@@ -290,7 +290,7 @@ func (a *App) AddMicrosoftSharedMailbox(primaryAccountID, sharedEmail, displayNa
 	}
 
 	// Copy OAuth tokens to the new account
-	if tokenErr := a.credStore.SetOAuthTokens(acc.ID, tokens); tokenErr != nil {
+	if tokenErr := a.credStore.CopyOAuthSignIn(primaryAccountID, acc.ID, tokens); tokenErr != nil {
 		// Clean up the account if token storage fails
 		if delErr := a.accountStore.Delete(acc.ID); delErr != nil {
 			log := logging.WithComponent("app")

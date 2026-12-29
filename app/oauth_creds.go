@@ -175,6 +175,10 @@ func (a *App) SetOAuthCredsChoice(configID, choiceID string) error {
 	if a.credStore == nil {
 		return fmt.Errorf("credential store not initialized")
 	}
+	// Accounts that are signed in keep the client they have.
+	if err := a.credStore.KeepOAuthClients(configID); err != nil {
+		return err
+	}
 	switch choiceID {
 	case "custom":
 		return a.credStore.SetOAuthActiveChoice(configID, "custom")
@@ -267,7 +271,13 @@ func (a *App) SetOAuthCreds(configID, clientID, clientSecret string) error {
 	if a.credStore == nil {
 		return fmt.Errorf("credential store not initialized")
 	}
-	return a.credStore.SetUserClientCreds(configID, clientID, clientSecret)
+	if err := a.credStore.KeepOAuthClients(configID); err != nil {
+		return err
+	}
+	if err := a.credStore.SetUserClientCreds(configID, clientID, clientSecret); err != nil {
+		return err
+	}
+	return a.credStore.RenewOAuthClientSecret(configID, oauth2.ClientCredentials{ClientID: clientID, ClientSecret: clientSecret})
 }
 
 // ClearOAuthCreds removes a user-supplied override for the given config id,
@@ -277,6 +287,9 @@ func (a *App) SetOAuthCreds(configID, clientID, clientSecret string) error {
 func (a *App) ClearOAuthCreds(configID string) error {
 	if a.credStore == nil {
 		return fmt.Errorf("credential store not initialized")
+	}
+	if err := a.credStore.KeepOAuthClients(configID); err != nil {
+		return err
 	}
 	return a.credStore.ClearUserClientCreds(configID)
 }
