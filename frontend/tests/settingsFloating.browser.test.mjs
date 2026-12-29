@@ -161,16 +161,18 @@ test('Settings is a window beside the mail: dragged, never in the way, and its k
     // Beside a letter that is being written, ⌘Enter in Settings or in what it
     // opened does not send, and Esc does not close the letter.
     await page.keyboard.press('c'); const letter = page.locator('[data-composer-root]'); await letter.waitFor()
-    await letter.locator('input').first().fill('someone@example.test')
+    await page.evaluate(() => { window.__calls = [] })
+    await letter.locator('input[type=email]').first().fill('someone@example.test')
     await page.keyboard.press('Meta+Comma'); await panel.waitFor()
     await page.waitForFunction(() => document.querySelector('.settings-window').contains(document.activeElement))
-    await page.evaluate(() => { window.__calls = [] })
+    // Leaving the address asks for a sender suggestion, which sends nothing.
+    await page.waitForFunction(() => window.__calls.includes('SuggestSender'))
     await page.keyboard.press('Meta+Enter')
     await sheetButton.click(); await sheet.waitFor(); await page.waitForTimeout(250); await page.keyboard.press('Meta+Enter')
     await page.keyboard.press('Escape'); await sheet.waitFor({ state: 'detached' }); assert.equal(await letter.count(), 1)
     await page.keyboard.press('Escape'); await panel.waitFor({ state: 'detached' }); assert.equal(await letter.count(), 1)
     await page.waitForTimeout(300)
-    assert.deepEqual(await page.evaluate(() => window.__calls.filter(name => /Send|Dispatch/i.test(name) && !/^(Get|List|Is)/.test(name))), [])
+    assert.deepEqual(await page.evaluate(() => window.__calls.filter(name => /Send|Dispatch/i.test(name) && !/^(Get|List|Is|Suggest)/.test(name))), [])
     assert.equal(await page.getByRole('alertdialog').count(), 0, 'nor does it ask anything')
     assert.deepEqual(errors, [])
   } finally { await browser?.close(); server.kill() }

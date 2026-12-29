@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 - Mail you schedule is dated when it is sent, not when you scheduled it, so it no longer lands below newer mail in the recipient's inbox. This covers changed times, repeats, and mail scheduled from a phone. The change is in the helper, so mail already waiting there gets it too.
+- Tests: the check that ⌘Enter in Settings never sends the letter behind it now uses a letter with a recipient, and no longer fails now and then on the sender suggestion.
 
 ## Postilaatikko 2026.12.28.5
 
