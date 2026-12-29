@@ -50,7 +50,8 @@
           preview.of(previewFor(mode)),
           markdownCheckers,
           history(),
-          keymap.of([{ key: 'Mod-b', run: wrap('**') }, { key: 'Mod-i', run: wrap('*') }, ...defaultKeymap, ...historyKeymap]),
+          // ⌘Enter sends the mail (the composer does that); the default is a blank line.
+          keymap.of([{ key: 'Mod-Enter', run: () => true }, { key: 'Mod-b', run: wrap('**') }, { key: 'Mod-i', run: wrap('*') }, ...defaultKeymap, ...historyKeymap]),
           EditorView.lineWrapping,
           placeholderExt(placeholder),
           EditorView.contentAttributes.of({ 'aria-label': placeholder, spellcheck: 'false' }),
