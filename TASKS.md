@@ -824,6 +824,6 @@ Security pilot review follow-up: include merge-resolution patches, tolerate null
 - Not yet tried in the real Mac app or with a screen reader.
 
 ## SEND-DATE-001: Date scheduled mail when it is sent
-- Status: Review. Owner: Claude Code. Branch: `fix/scheduled-date`. Worktree: `../pl-wt-date`.
+- Status: Done (#787, 2026.12.29.1). Owner: Claude Code.
 - Owner request 2026-12-28, found with the first mail scheduled from a phone. The helper replaces the outer Date header just before each attempt and keeps the sender's time zone; signed content and the Message-ID stay as prepared.
 - Known limit: when the Sent copy fails, the kept message still has the date of scheduling, and it has to be repaired by hand as before.
