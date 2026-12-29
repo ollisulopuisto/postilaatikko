@@ -166,23 +166,13 @@ func (r *contactsRuntime) getAccountAccessToken(accountID string) (string, error
 	expected := *tokens
 	expected.Scopes = append([]string(nil), tokens.Scopes...)
 	defer expected.Clear()
-	var refreshed *oauth2.TokenResponse
-	if tokens.Provider == customOAuthProviderName {
-		provider, ok, err := r.creds.GetCustomOAuthProvider(accountID)
-		if err != nil || !ok {
-			return "", fmt.Errorf("custom OAuth configuration unavailable for account %s", accountID)
-		}
-		config := oauth2.CustomProviderConfig(provider.AuthURL, provider.TokenURL, provider.UserinfoEndpoint, provider.Scopes, provider.ClientID, provider.ClientSecret)
-		refreshed, err = r.oauth.RefreshTokenWithProvider(config, tokens.RefreshToken)
-		if err != nil {
-			return "", err
-		}
+	provider, err := r.creds.AccountOAuthProvider(accountID, tokens.Provider)
+	if err != nil {
+		return "", err
 	}
-	if tokens.Provider != customOAuthProviderName {
-		refreshed, err = r.oauth.RefreshToken(tokens.Provider, tokens.RefreshToken)
-		if err != nil {
-			return "", err
-		}
+	refreshed, err := r.oauth.RefreshTokenWithProvider(provider, tokens.RefreshToken)
+	if err != nil {
+		return "", err
 	}
 	tokens.AccessToken = refreshed.AccessToken
 	if refreshed.RefreshToken != "" {

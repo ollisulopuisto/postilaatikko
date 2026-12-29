@@ -60,6 +60,15 @@ type OAuthCredentialMutation struct {
 	Scopes       []string             `json:"scopes"`
 	StableID     string               `json:"stableId,omitempty"`
 	Custom       *CustomOAuthProvider `json:"customProvider,omitempty"`
+	// Client is the user's own client at a known provider, when the sign-in was
+	// made with one. Without it the built-in client is meant.
+	Client *OAuthClient `json:"client,omitempty"`
+}
+
+// OAuthClient is a client registration at a provider the helper knows.
+type OAuthClient struct {
+	ClientID     string `json:"clientId"`
+	ClientSecret string `json:"clientSecret,omitempty"`
 }
 
 // CustomOAuthProvider contains the account-scoped configuration needed for
@@ -81,7 +90,13 @@ func (m *OAuthCredentialMutation) Normalize() error {
 		if m.Custom == nil || m.Custom.AuthURL == "" || m.Custom.TokenURL == "" || m.Custom.ClientID == "" {
 			return InvalidRequest("Custom OAuth provider configuration is incomplete", nil)
 		}
+		if m.Client != nil {
+			return InvalidRequest("A custom provider has its client in its own configuration", nil)
+		}
 		return nil
+	}
+	if m.Client != nil && m.Client.ClientID == "" {
+		return InvalidRequest("OAuth client ID is required", nil)
 	}
 	if m.Custom != nil {
 		return InvalidRequest("Custom provider configuration is only valid for the custom provider", nil)
@@ -96,6 +111,9 @@ func (m *OAuthCredentialMutation) ClearSecrets() {
 	m.AccessToken, m.RefreshToken = "", ""
 	if m.Custom != nil {
 		m.Custom.ClientSecret = ""
+	}
+	if m.Client != nil {
+		m.Client.ClientSecret = ""
 	}
 }
 

@@ -14,7 +14,6 @@ import (
 	v1 "github.com/ollisulopuisto/postilaatikko/internal/automation/v1"
 	"github.com/ollisulopuisto/postilaatikko/internal/gmail"
 	"github.com/ollisulopuisto/postilaatikko/internal/mailfilter"
-	"github.com/ollisulopuisto/postilaatikko/internal/oauth2"
 )
 
 type helperGmailProvider struct {
@@ -48,7 +47,7 @@ func (r *SyncRuntime) gmailPublicationOwner(accountID string) (helperGmailProvid
 	if tokens.Provider != "google" || tokens.RefreshToken == "" {
 		return p, false, fmt.Errorf("existing helper Google Mail grant required")
 	}
-	cfg, err := oauth2.GetProvider("google")
+	cfg, err := r.contacts.creds.AccountOAuthProvider(accountID, "google")
 	if err != nil {
 		return p, false, err
 	}

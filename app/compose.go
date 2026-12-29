@@ -159,25 +159,13 @@ func (ops *composeOps) refreshStoredOAuthToken(ctx context.Context, accountID st
 	return tokens, nil
 }
 
-// refreshOAuthToken obtains a new access token using the stored refresh token,
-// resolving the provider config by name for shipped providers (Google/Microsoft) or
-// from per-account storage for custom ("bring your own app") providers — whose
-// endpoints/creds oauth2.GetProvider can't supply. The default branch is unchanged from
-// the prior inline call, so shipped accounts behave exactly as before.
+// refreshOAuthToken obtains a new access token with the stored refresh token and
+// the client the account signed in with.
 func (ops *composeOps) refreshOAuthToken(accountID string, tokens *credentials.OAuthTokens) (*oauth2.TokenResponse, error) {
-	if tokens.Provider != customOAuthProviderName {
-		return ops.oauth2Manager.RefreshToken(tokens.Provider, tokens.RefreshToken)
-	}
-
-	cfg, ok, err := ops.credStore.GetCustomOAuthProvider(accountID)
+	provider, err := ops.credStore.AccountOAuthProvider(accountID, tokens.Provider)
 	if err != nil {
-		return nil, fmt.Errorf("failed to load custom OAuth provider: %w", err)
+		return nil, err
 	}
-	if !ok {
-		return nil, fmt.Errorf("custom OAuth provider config missing for account")
-	}
-
-	provider := oauth2.CustomProviderConfig(cfg.AuthURL, cfg.TokenURL, cfg.UserinfoEndpoint, cfg.Scopes, cfg.ClientID, cfg.ClientSecret)
 	return ops.oauth2Manager.RefreshTokenWithProvider(provider, tokens.RefreshToken)
 }
 

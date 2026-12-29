@@ -37,6 +37,10 @@ type TokenResponse struct {
 	ExpiresIn    int    `json:"expires_in"` // Seconds until expiry
 	Scope        string `json:"scope"`
 	IDToken      string `json:"id_token,omitempty"` // OpenID Connect
+
+	// Client is the client the sign-in was made with. Only that client can renew
+	// it, so whoever stores the tokens stores this too.
+	Client ClientCredentials `json:"-"`
 }
 
 // Manager handles OAuth2 authorization flows
@@ -370,6 +374,7 @@ func (m *Manager) exchangeCodeContext(ctx context.Context, provider ProviderConf
 	if err := json.Unmarshal(body, &tokens); err != nil {
 		return nil, fmt.Errorf("failed to parse token response: %w", err)
 	}
+	tokens.Client = ClientCredentials{ClientID: provider.ClientID, ClientSecret: provider.ClientSecret}
 
 	return &tokens, nil
 }
