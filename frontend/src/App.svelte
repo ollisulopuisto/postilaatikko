@@ -2,6 +2,7 @@
   import { openComposers, registerMenuAction } from './lib/nativeMenu'
   import Icon from '@iconify/svelte'
   import PendingSendToast from './lib/components/common/PendingSendToast.svelte'
+  import { pendingSummary } from './lib/composer/pendingSummary'
   import MailWindowApp from './MailWindowApp.svelte'
   import MessageHistoryBar from './lib/components/list/MessageHistoryBar.svelte'
   import { emptyMessageHistory, visitMessage, stepMessageHistory } from './lib/navigation/messageHistory'
@@ -925,16 +926,6 @@
       pendingRemove(ps.id)
       addToast({ type: 'error', message: $_('pendingSend.alreadySending') })
     }
-  }
-
-  // Recipient summary for the undo bar, read from the queued payload so the
-  // user can see who a reply-all is about to reach before the countdown ends.
-  function pendingSummary(ps: PendingSendItem): { mode: string; to: string; cc: string; bcc: string } {
-    let payload: smtp.ComposeMessage | null = null
-    try { payload = new smtp.ComposeMessage(JSON.parse(ps.payload)) } catch { /* unreadable payload: show no summary */ }
-    const join = (list?: { name?: string; address: string }[]) =>
-      (list || []).map(a => a.name ? `${a.name} <${a.address}>` : a.address).filter(Boolean).join(', ')
-    return { mode: payload?.reply_mode || '', to: join(payload?.to), cc: join(payload?.cc), bcc: join(payload?.bcc) }
   }
 
   function syncMailboxActionEvents() {
@@ -3028,7 +3019,7 @@
     now={pendingNow}
     dispatching={!!pendingSends[0].dispatching}
     manualRecovery={!!pendingSends[0].manualRecovery}
-    summary={pendingSummary(pendingSends[0])}
+    summary={pendingSummary(pendingSends[0].payload)}
     onSendNow={() => void pendingDispatch(pendingSends[0])}
     onUndo={() => void pendingCancel(pendingSends[0])}
     onEditRecipients={pendingSends[0].draftId ? () => void pendingCancel(pendingSends[0], true) : undefined}

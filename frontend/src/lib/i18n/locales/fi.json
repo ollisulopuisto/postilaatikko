@@ -1856,6 +1856,8 @@
     "to": "Vastaanottaja",
     "cc": "Kopio",
     "bcc": "Piilokopio",
+    "goesTo": "Lähtee: {name}",
+    "goesToMany": "Lähtee: {name} ja {count, plural, one {# muu} other {# muuta}}",
     "editRecipients": "Muokkaa vastaanottajia"
   },
   "macOSContacts": {

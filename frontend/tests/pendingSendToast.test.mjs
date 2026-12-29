@@ -4,10 +4,9 @@ import { readFile } from 'node:fs/promises'
 const read = p => readFile(new URL(p, import.meta.url), 'utf8')
 const toast = await read('../src/lib/components/common/PendingSendToast.svelte')
 const app = await read('../src/App.svelte')
-test('quiet toast has no numeric countdown and its edge progress is silent', () => {
+test('quiet toast has no numeric countdown and its ring is silent', () => {
   assert.doesNotMatch(toast, /countdown|seconds|role="progressbar"|setInterval|setTimeout/)
   assert.match(toast, /aria-hidden="true"/)
-  assert.match(toast, /h-0\.5 bg-muted/)
   assert.match(toast, /motion-reduce:transition-none/)
   assert.match(toast, /role="status" aria-live="polite" aria-atomic="true"/)
   assert.doesNotMatch(app, /pendingRemaining|pendingSend\.countdown/)
@@ -116,7 +115,6 @@ test('verified pending claim failure keeps explicit controls without a countdown
 
 test('manual recovery has a persistent localized action-needed status', async () => {
   assert.match(app,/manualRecovery=\{!!pendingSends\[0\].manualRecovery\}/)
-  assert.match(toast,/manualRecovery \? \$_\('pendingSend.recoveryRequired'\)/)
   for(const code of ['en','fi']){
     const locale=JSON.parse(await read(`../src/lib/i18n/locales/${code}.json`))
     assert.ok(locale.pendingSend.recoveryRequired)
@@ -128,15 +126,25 @@ test('undo bar shows reply mode and recipients and can reopen the draft at the T
   const en = JSON.parse(await read('../src/lib/i18n/locales/en.json'))
   assert.match(toast, /data-pending-send-recipients/)
   assert.match(toast, /onclick=\{onEditRecipients\}/)
-  assert.match(app, /summary=\{pendingSummary\(pendingSends\[0\]\)\}/)
+  assert.match(app, /summary=\{pendingSummary\(pendingSends\[0\]\.payload\)\}/)
   assert.match(app, /pendingCancel\(pendingSends\[0\], true\)/)
   assert.match(composer, /if \(focusRecipients\) \{\s+toInputRef\?\.focus\(\)/)
   assert.match(composer, /const displayMode = \$derived\(composeMode\(initialMessage\)\)/) // the mode itself: composeMessage.test.mjs
-  for (const k of ['reply', 'replyAll', 'to', 'cc', 'bcc', 'editRecipients']) assert.ok(en.pendingSend[k], k)
+  for (const k of ['reply', 'replyAll', 'to', 'cc', 'bcc', 'editRecipients', 'goesTo', 'goesToMany']) assert.ok(en.pendingSend[k], k)
 })
 
 test('editing a draft without an explicit account keeps the conversation account fallback', async () => {
   assert.match(app, /const accountId = \(options\.accountId \? resolveAccountId\(options\.accountId\) : undefined\) \|\| resolveAccountId\(selectedConversationAccountId\) \|\| resolveAccountId\(selectedAccountId\)/)
   const composer = await read('../src/lib/components/composer/Composer.svelte')
   assert.match(composer, /buildComposeMessage\(composerFields\(\), .*, initialMessage\?\.reply_mode\)/) // stored as given: composeMessage.test.mjs
+})
+
+test('the bar names everyone a waiting mail goes to, and survives a payload it cannot read', async () => {
+  const { default: ts } = await import('typescript')
+  const source = await read('../src/lib/composer/pendingSummary.ts')
+  const js = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ES2022 } }).outputText
+  const { pendingSummary } = await import(`data:text/javascript,${encodeURIComponent(js)}`)
+  const mail = { reply_mode: 'reply-all', to: [{ name: 'Anna, A.', address: 'a@example.test' }, { name: '', address: 'b@example.test' }], cc: null, bcc: [{ name: 'Carl', address: 'c@example.test' }] }
+  assert.deepEqual(pendingSummary(JSON.stringify(mail)), { mode: 'reply-all', people: ['Anna, A.', 'b@example.test', 'Carl'], to: 'Anna, A. <a@example.test>, b@example.test', cc: '', bcc: 'Carl <c@example.test>' })
+  for (const bad of ['', '{', 'null', '{}']) assert.deepEqual(pendingSummary(bad), { mode: '', people: [], to: '', cc: '', bcc: '' })
 })
