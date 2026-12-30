@@ -29,30 +29,37 @@
 }
 
 /* No hover look: moving the mouse over a row makes it the active row, which
-   has the selected look below. A row that merely slides under a still mouse
+   is grey, below. A row that merely slides under a still mouse
    gets nothing, so only one row ever looks current. */
 
-/* The message the reading pane shows has no fill or outline of its own: the
-   list edge bulges into a chevron at its row (OpenRowMarker's data-open-marker).
-   The fill marks the active row. When the open row is also active, its
-   highlight runs on into the chevron, so its right end goes square. */
-.message-list-scroll [data-conversation-row][data-open="true"]:not([data-active="true"], [data-bulk-checked="true"]) {
+/* The message the reading pane shows has the accent's fill, which runs on into
+   the chevron on the list's edge (OpenRowMarker's data-open-marker), so its
+   right end goes square. While mail is being selected only ticked rows have
+   colour: then the open row is plain and just its right end fades. */
+.message-list-scroll [data-conversation-row][data-open="true"][data-selecting="true"]:not([data-active="true"], [data-bulk-checked="true"]) {
   border-top-right-radius: 0 !important;
   border-bottom-right-radius: 0 !important;
   background-image: var(--open-marker-fade, none) !important;
 }
 
-.message-list-scroll [data-conversation-row][data-open="true"]:is([data-active="true"], [data-bulk-checked="true"]) {
+.message-list-scroll [data-conversation-row][data-open="true"]:is([data-selecting="false"], [data-active="true"], [data-bulk-checked="true"]) {
   border-top-right-radius: 0 !important;
   border-bottom-right-radius: 0 !important;
   border-right-color: transparent !important;
 }
 
-/* Selection follows the theme's accent (the system accent in light/dark). */
+/* The open row follows the theme's accent (the system accent in light/dark). */
 :root .message-list-scroll [data-conversation-row].bg-primary\/20 {
-  background: color-mix(in srgb, var(--accent) 22%, transparent) !important;
+  background: color-mix(in srgb, var(--accent) 26%, transparent) !important;
   border-color: color-mix(in srgb, var(--accent) 55%, transparent) !important;
   box-shadow: none !important;
+}
+
+/* The active row, which keys and the buttons on it act on, is only grey, so it
+   never looks more open than the open one (owner 2026-12-30). With the arrow
+   keys it also has the focus outline. */
+.message-list-scroll [data-conversation-row][data-active="true"][data-open="false"][data-selecting="false"]:not([data-stamped]) {
+  background: color-mix(in srgb, var(--foreground) 7%, transparent) !important;
 }
 
 /* While mail is being selected, the ticked rows have the only colour (owner
@@ -60,7 +67,7 @@
    other rows keep the look they had: dimmed, read and unread mail looked alike
    (owner 2026-12-28). On the stronger blue every text is a step
    stronger, to stay readable, unread mail still above read mail. */
-:root .message-list-scroll [data-conversation-row][data-selecting="true"][data-bulk-checked="false"].bg-primary\/20 {
+:root .message-list-scroll [data-conversation-row][data-active="true"][data-selecting="true"][data-bulk-checked="false"]:not([data-stamped]) {
   background: color-mix(in srgb, var(--foreground) 8%, transparent) !important;
   border-color: color-mix(in srgb, var(--foreground) 28%, transparent) !important;
 }

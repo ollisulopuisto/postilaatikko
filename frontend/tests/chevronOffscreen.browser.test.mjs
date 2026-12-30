@@ -67,11 +67,14 @@ test('when the open message scrolls out of view, a half-height chevron with an a
     let [m] = await marker()
     assert.equal(m.pinned, '', 'in view: the normal chevron')
 
-    // Open but not active (owner 2026-12-14): the row's right end fades into the
+    // While mail is selected the open row is left plain (owner 2026-12-30). Then,
+    // when it is not active either (owner 2026-12-14), the row's right end fades into the
     // reading pane's colour, which carries on into the point; only the head has a border.
     const r4 = await row('r4').boundingBox()
     await page.mouse.move(r4.x + r4.width / 2, r4.y + r4.height / 2, { steps: 4 })
     await page.waitForTimeout(400)
+    const box = page.locator('[data-conversation-row]:not([data-open="true"], [data-active="true"]) [role=checkbox]').first()
+    await box.evaluate(node => node.click()); await page.waitForTimeout(300)
     const fade = await page.evaluate(() => {
       const node = document.querySelector('[data-open-marker]')
       const openRow = document.querySelector('[data-conversation-row][data-open="true"]')
@@ -97,6 +100,8 @@ test('when the open message scrolls out of view, a half-height chevron with an a
     assert.notEqual(fade.tip, fade.listColor, 'the tip differs from the list background')
     assert.ok(fade.joined, 'the point starts at the row')
     if (process.env.POSTI_CHEVRON_SCREENSHOT_DIR) await page.screenshot({ path: `${process.env.POSTI_CHEVRON_SCREENSHOT_DIR}/chevron-open-fade.png` })
+    await page.getByRole('toolbar', { name: 'Actions for selected messages' }).getByRole('button', { name: 'Close', exact: true }).click()
+    await page.waitForFunction(() => document.querySelector('[data-open-marker]').dataset.highlight === 'true')
 
     // Partly scrolled under the list header: the chevron is clipped to the
     // list's scroll area, never drawn over the header (owner 2026-12-15).

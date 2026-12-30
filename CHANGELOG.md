@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 - Mails next to each other that you archive, delete or move together stay one block while they say what was done, as they are when selected. The arrow of the open mail takes the same colour.
+- The open mail is the one that stands out in the list: it has the accent colour, arrow included. The row under the mouse, or the one the arrow keys are on, is only a faint grey; with the arrow keys it also has an outline.
 
 ## Postilaatikko 2026.12.29.1
 

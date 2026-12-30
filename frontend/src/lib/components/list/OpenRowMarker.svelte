@@ -53,11 +53,11 @@
     // side and covers it at the open row (owner 2026-12-14), so the bulge does
     // not look fused to the scrollbar.
     const laneLeft = Math.min(edge, box.left + container.clientLeft + container.clientWidth)
-    // Open and active, ticked or just acted on: the row's highlight runs into the chevron as one shape
-    // (owner 2026-12-14). The row's right end is square then (sidebar-polish
+    // The row's highlight runs into the chevron as one shape (owner 2026-12-14).
+    // Only while mail is selected is an open row that is not ticked left plain. The row's right end is square then (sidebar-polish
     // CSS); the point starts on its right border and takes its fill and outline.
-    const highlight = !pinned && (row.dataset.active === 'true' || row.dataset.bulkChecked === 'true' || !!row.dataset.stamped)
-    // Open but not active: the row's right end fades into the reading pane's
+    const highlight = !pinned && (row.dataset.selecting !== 'true' || row.dataset.active === 'true' || row.dataset.bulkChecked === 'true' || !!row.dataset.stamped)
+    // Open but left plain: the row's right end fades into the reading pane's
     // colour (sidebar-polish CSS) and the point carries it on (owner 2026-12-14).
     const tip = readingPaneColor() ?? paneBackground(pane)
     const left = pinned ? laneLeft : Math.min(laneLeft, rowRect.right - 1)
