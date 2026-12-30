@@ -87,6 +87,28 @@
   border-top-right-radius: 0 !important;
 }
 
+/* Rows that say what was done to them have the strip's colour to their very
+   edge, and neighbours are one block as when they were ticked (owner
+   2026-12-30). A leaving row is clipped to its own box, so it cannot paint the
+   gap below it: it grows over it instead, and nothing moves. */
+:root .message-list-scroll [data-conversation-row][data-stamped] {
+  background: var(--strip-bar) border-box var(--strip) !important;
+  transition: none !important;
+}
+
+.message-list-scroll :has(> [data-stamped]):has(+ * > [data-stamped]) > [data-conversation-row] {
+  min-height: calc(var(--row-height) + var(--list-card-gap) / 2 + 1px);
+  margin-bottom: -1px; /* a pixel under the next, or a hairline shows between them */
+  border-bottom-left-radius: 0 !important;
+  border-bottom-right-radius: 0 !important;
+}
+
+.message-list-scroll :has(> [data-stamped]) + * > [data-conversation-row][data-stamped] {
+  margin-top: 0;
+  border-top-left-radius: 0 !important;
+  border-top-right-radius: 0 !important;
+}
+
 /* Category cards keep their border but do not need an extra composited shadow
    while the parent scroll container is moving. */
 [data-theme="dark"] .inbox-display-category,
