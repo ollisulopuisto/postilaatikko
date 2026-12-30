@@ -25,7 +25,7 @@ test('snooze opened from the context menu confirms with its Lykkää button and 
           return []}})}}
         await(await import('/src/lib/i18n/index.ts')).initI18n('fi')
         const{mount,createRawSnippet}=await import('/snooze-mount.js');const Menu=(await import('/src/lib/components/common/MessageContextMenu.svelte')).default
-        mount(Menu,{target:document.querySelector('#fixture'),props:{conversationId:'c1',messageIds:['m1'],accountId:'a',currentFolderId:'inbox',folderType:'inbox',isStarred:false,isRead:true,
+        mount(Menu,{target:document.querySelector('#fixture'),props:{conversationId:'c1',messages:[{accountId:'a',messageId:'m1'}],accountId:'a',currentFolderId:'inbox',folderType:'inbox',isStarred:false,isRead:true,
           children:createRawSnippet(()=>({render:()=>'<div id="row" style="width:400px;height:60px">Lasku 303</div>'}))}})
       })
       await page.locator('#row').click({button:'right'})

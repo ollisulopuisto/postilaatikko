@@ -2174,7 +2174,7 @@
               <!-- Wrap each message in its own context menu -->
               <MessageContextMenu
                 nativeActive={isViewerVisible && isFocused && msg.id===(focusedMessageId??getLastMessageId())}
-                messageIds={(msg as any).matched === false ? [] : [msg.id]}
+                messages={(msg as any).matched === false ? [] : [{ accountId: msg.accountId || accountId || '', messageId: msg.id }]}
                 accountId={msg.accountId || accountId || ''}
                 conversationId={msg.threadId || threadId || ''}
                 currentFolderId={folderId || ''}

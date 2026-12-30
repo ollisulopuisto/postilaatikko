@@ -39,14 +39,17 @@
   import { messageAnimations, type MessageAnimationKind } from '$lib/stores/messageAnimations.svelte'
   import ShortcutHint from '$lib/components/shortcuts/ShortcutHint.svelte'
   import { undoable } from '$lib/components/list/undoToast'
+  import type { MailRef } from '$lib/components/list/rowMails'
 
   interface Props {
     nativeActive?: boolean
     laterActionsEnabled?: boolean
     laterTargets?: { accountId: string; conversationId: string }[]
     conversationId?: string
-    messageIds: string[]
+    /** The mails the menu acts on, each with its own account: ticked mails can be in several. */
+    messages: MailRef[]
     replyMessageId?: string
+    /** The account of the row or message the menu is on. */
     accountId: string
     currentFolderId: string
     folderType: string
@@ -69,7 +72,7 @@
     laterActionsEnabled = true,
     laterTargets,
     conversationId,
-    messageIds,
+    messages,
     replyMessageId,
     accountId,
     currentFolderId,
@@ -128,14 +131,14 @@
   // Computed values
   const isTrashFolder = $derived(folderType === 'trash')
   const isSpamFolder = $derived(folderType === 'spam')
+  const messageIds = $derived(messages.map((ref) => ref.messageId))
   const isSingleMessage = $derived(messageIds.length === 1)
   const replyTargetMessageId = $derived(replyMessageId || (isSingleMessage ? messageIds[0] : ''))
   const canReply = $derived(Boolean(replyTargetMessageId && onReply))
 
   async function resolveActionMessages(): Promise<string[]> {
-    if (!messageIds.length) return []
-    if (!accountId) throw new Error('Cannot validate a message action without its account')
-    const messages = messageIds.map((messageId) => ({ accountId, messageId }))
+    if (!messages.length) return []
+    if (messages.some((ref) => !ref.accountId)) throw new Error('Cannot validate a message action without its account')
     return ResolveMailActionTarget(operations.Target.createFrom({
       kind: messages.length === 1 ? 'message' : 'matched_messages',
       messages,

@@ -2496,7 +2496,7 @@
     folderType={isSearchMode
       ? (allMailSearch || isVirtualFolderView ? row.folderType || 'folder' : folderType)
       : (isVirtualFolderView ? folderTypesByID[rowFolderId] || 'folder' : folderType)}
-    {selectedMessageIds}
+    {selectedMessageRefs}
     {selectedQueueRefs}
     {selectedQueueReady}
     selectedIsStarred={!selectedHasUnstarred}
