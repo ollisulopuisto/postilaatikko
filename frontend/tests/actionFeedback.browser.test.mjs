@@ -13,7 +13,7 @@ test('mail acted on says on its own row what was done, however quick the answer'
   const server=await createServer({root,cacheDir:join(root,'node_modules/.vite-test',String(process.pid),'actionFeedback'),plugins:[{name:'needs-me-mount',resolveId(id){if(id==='/needs-me-mount.js')return id},load(id){if(id==='/needs-me-mount.js')return `export {mount} from 'svelte'`}}],server:{host:'127.0.0.1',port:5342,strictPort:true,fs:{allow:[root,realpathSync(join(root,'node_modules'))]}},logLevel:'error'})
   await server.listen();const {chromium}=await import(browserModule);const browser=await chromium.launch({executablePath:process.env.POSTI_CHROMIUM_BUNDLED?undefined:'/usr/bin/google-chrome-stable',headless:true,args:['--no-sandbox']})
   try{
-    const page=await browser.newPage({viewport:{width:640,height:900}});const errors=[];page.on('pageerror',e=>errors.push(e.message))
+    const page=await browser.newPage({viewport:{width:640,height:900},deviceScaleFactor:2});const errors=[];page.on('pageerror',e=>errors.push(e.message))
     await page.route('**/needs-me-fixture',r=>r.fulfill({contentType:'text/html',body:'<html class="dark" data-theme="dark"><body style="margin:0"><div id="fixture"></div></body></html>'}));await page.goto('http://127.0.0.1:5342/needs-me-fixture')
     await page.evaluate(async()=>{
       await import('/src/app.css');await import('/src/sidebar-polish.css');await import('/src/lib/iconify-offline.ts');window.calls=[];window.gone=new Set();window.wait=10
@@ -58,6 +58,32 @@ test('mail acted on says on its own row what was done, however quick the answer'
     check(await seen(),{1:'trash: Moved to trash'});assert.equal(await rows.count(),5,'and the row is gone')
     await rows.nth(1).hover();await watch();await rows.nth(1).getByRole('button',{name:'Done',exact:true}).last().click({force:true,timeout:4000})
     check(await seen(),{2:'archive: Archived'});assert.equal(await rows.count(),4)
+    // Neighbours acted on together are one block, as they were when selected: no
+    // line, corner or gap of another colour where two strips meet, whatever was
+    // done, also where one of them is the open mail and the other the active row.
+    const stamped=id=>page.locator(`[data-mail-row-key*="${id}"]`)
+    await stamped('sample3').click();await page.locator('[data-mail-row-key*="sample3"][data-open="true"]').waitFor();await stamped('sample4').hover();await page.waitForTimeout(300)
+    const tops=()=>rows.evaluateAll(all=>all.map(row=>row.getBoundingClientRect().top)),apart=await tops()
+    for(const kind of ['archive','trash','destroy','move','spam','snooze','unlater','unstar']){
+      await page.evaluate(async kind=>{
+        const {messageAnimations}=await import('/src/lib/stores/messageAnimations.svelte.ts');messageAnimations.startRemoval(['sample-message3','sample-message4'],kind)
+        await new Promise(requestAnimationFrame);document.getAnimations().forEach(a=>a.pause());await new Promise(done=>setTimeout(done,100))
+      },kind)
+      const shot=(await page.screenshot(kind==='archive'?{path:join(captures,'one-block.png')}:{})).toString('base64')
+      const seam=await page.evaluate(async shot=>{
+        const image=new Image();image.src=`data:image/png;base64,${shot}`;await image.decode()
+        const c=document.createElement('canvas');c.width=image.width;c.height=image.height
+        const probe=c.getContext('2d',{willReadFrequently:true});probe.drawImage(image,0,0)
+        const [upper,lower]=[3,4].map(n=>document.querySelector(`[data-mail-row-key*="sample${n}"]`)),a=upper.getBoundingClientRect(),b=lower.getBoundingClientRect()
+        // How far apart the colours down one line are, in steps of 255: a gradient may round one step off.
+        const spread=x=>{const seen=[];for(let y=Math.floor(a.bottom*2)-20;y<b.top*2+20;y++)seen.push([...probe.getImageData(Math.round(x*2),y,1,1).data]);return Math.max(...[0,1,2].map(n=>Math.max(...seen.map(c=>c[n]))-Math.min(...seen.map(c=>c[n]))))}
+        return {bar:spread(a.left+2)<=2,middle:spread(a.left+a.width/2)<=2,end:spread(a.right-3)<=2,
+          arrow:[...document.querySelectorAll('[data-open-marker] path')].some(el=>el.getAttribute('fill')===getComputedStyle(upper.querySelector('[data-row-stamp]')).backgroundColor)}
+      },shot)
+      assert.deepEqual(seam,{bar:true,middle:true,end:true,arrow:true},`${kind}: two strips are one block, and the open mail's arrow is part of it`)
+      assert.deepEqual(await tops(),apart,`${kind}: no row moves`)
+      await page.evaluate(async()=>(await import('/src/lib/stores/messageAnimations.svelte.ts')).messageAnimations.finishRemoval(['sample-message3','sample-message4']));await page.waitForTimeout(100)
+    }
     // Several at once, as the buttons over a selection do it.
     await page.mouse.move(630,890);await watch()
     await page.evaluate(async()=>{
