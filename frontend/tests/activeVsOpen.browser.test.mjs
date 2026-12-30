@@ -89,7 +89,28 @@ test('hover and arrows move the active row without opening; E archives the activ
         // point joins it without covering the row's text.
         merged: node.dataset.highlight === 'true' && m.left <= r.right && getComputedStyle(openRow).borderTopRightRadius === '0px' && node.querySelector('[data-marker-outline]').getAttribute('stroke') === getComputedStyle(openRow).borderTopColor }
     }))
-    assert.deepEqual(await marker(), [{ name: 'one', centred: true, rowTall: true, onPaneEdge: true, intoPane: true, merged: false }], 'one chevron, on the list edge at the open row, pointing into the reading pane')
+    assert.deepEqual(await marker(), [{ name: 'one', centred: true, rowTall: true, onPaneEdge: true, intoPane: true, merged: true }], 'one chevron, on the list edge at the open row, pointing into the reading pane')
+    // Owner 2026-12-30: the row under the mouse looked more open than the open
+    // one. Only the open row has colour; the active row is a faint grey, in both
+    // themes, whether the mouse or the arrows made it active.
+    const looks = () => rows.evaluateAll(nodes => Object.fromEntries(nodes.map(node => {
+      const paint = colour => {
+        const probe = document.createElement('canvas').getContext('2d', { willReadFrequently: true })
+        probe.fillStyle = colour; probe.fillRect(0, 0, 1, 1)
+        const [r, g, b, a] = probe.getImageData(0, 0, 1, 1).data
+        return { colour: (Math.max(r, g, b) - Math.min(r, g, b)) * a / 255, alpha: a / 255 }
+      }
+      const style = getComputedStyle(node), fill = paint(style.backgroundColor), edge = paint(style.borderTopColor)
+      return [node.textContent.match(/Fixture (\w+)/)[1], `${fill.alpha === 0 ? 'none' : fill.colour > 20 ? 'colour' : fill.colour < 8 ? 'grey' : '?'}${edge.alpha ? ' outlined' : ''}`]
+    })))
+    const checkLooks = async (want, message) => {
+      for (const theme of ['light', 'dark']) {
+        await page.evaluate(theme => { document.documentElement.classList.remove('light', 'dark'); document.documentElement.classList.add(theme); document.documentElement.dataset.theme = theme }, theme)
+        await page.waitForTimeout(250)
+        assert.deepEqual(await looks(), want, `${message}, ${theme}`)
+      }
+    }
+    await checkLooks({ one: 'colour outlined', two: 'none', three: 'grey', four: 'none' }, 'the open row stands out more than the row under the mouse')
     assert.equal(await row('one').evaluate(node => getComputedStyle(node).boxShadow), 'none', 'the open row has no outline of its own')
     await pane.getByText('Body one').waitFor()
 
@@ -107,10 +128,12 @@ test('hover and arrows move the active row without opening; E archives the activ
     await page.keyboard.press('ArrowDown')
     await page.waitForTimeout(150)
     assert.equal(await state(), 'one! two* four', 'arrow moves active only')
+    await checkLooks({ one: 'colour outlined', two: 'grey', four: 'none' }, 'the same with the arrows')
     await pane.getByText('Body one').waitFor()
     await page.keyboard.press('Enter')
     await pane.getByText('Body two').waitFor()
     assert.equal(await state(), 'one two*! four', 'Enter opens the active row')
+    await checkLooks({ one: 'none', two: 'colour outlined', four: 'none' }, 'open and active')
     // The marker redraws on the next frame; give it a moment.
     for (let i = 0; i < 20 && (await marker()).some(item => !item.centred || !item.onPaneEdge); i++) await page.waitForTimeout(25)
     assert.deepEqual((await marker()).map(item => item.name + (item.centred && item.onPaneEdge ? '' : '?')), ['two'], 'the chevron follows the open message')
