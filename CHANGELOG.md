@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- About Postilaatikko: the long build number stays inside the window, and the rest is in the middle again.
+
 ## Postilaatikko 2026.12.30.1
 
 - Mails next to each other that you archive, delete or move together stay one block while they say what was done, as they are when selected. The arrow of the open mail takes the same colour.
