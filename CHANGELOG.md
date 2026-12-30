@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Mails next to each other that you archive, delete or move together stay one block while they say what was done, as they are when selected. The arrow of the open mail takes the same colour.
+
 ## Postilaatikko 2026.12.29.1
 
 - The Undo Send bar is one small line: a ring that empties, who the mail goes to, and Undo. Point at it, or reach it with the keyboard, for Edit recipients and Send now, and for the whole list when there are several recipients. Undo stays where it is.

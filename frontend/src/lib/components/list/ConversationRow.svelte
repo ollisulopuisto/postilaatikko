@@ -344,7 +344,9 @@
   // The gap closes from the row's own height, whatever the density.
   function foldFrom(stamp: HTMLElement) {
     const row = stamp.closest<HTMLElement>('[data-conversation-row]')
-    row?.style.setProperty('--row-height', `${row.offsetHeight}px`)
+    if (!row) return
+    row.style.removeProperty('--row-height') // an earlier act's: the height follows it
+    row.style.setProperty('--row-height', `${row.offsetHeight}px`)
   }
   function stampLabel(kind: MessageAnimationKind): string {
     if (kind === 'spam') return folderType === 'spam' ? 'toast.markedAsNotSpam' : 'toast.markedAsSpam'
@@ -533,10 +535,11 @@
     data-active={selected}
     data-selecting={selectionActive}
     data-open={open}
+    data-stamped={activeAnimationKind}
     style:padding-bottom={selectionFooter ? '3.25rem' : undefined}
     data-mail-row-key={JSON.stringify([conversation.accountId || accountId || '', backendConversationId || conversation.threadId])}
     draggable={getLayoutMode() !== 'narrow'}
-    class="group relative w-full flex items-start overflow-hidden touch-pan-y {densityClasses.row[density]} text-left border-b border-border transition-colors duration-300 cursor-pointer outline-none {activeAnimationKind ? `row-anim-${activeAnimationKind}` : ''} {checked ? 'bg-primary/50' : selected
+    class="group relative w-full flex items-start overflow-hidden touch-pan-y {densityClasses.row[density]} text-left border-b border-border transition-colors duration-300 cursor-pointer outline-none {activeAnimationKind ? `row-anim-${activeAnimationKind}` : ''} {activeAnimationKind ? '' : checked ? 'bg-primary/50' : selected
       ? 'bg-primary/20'
       : ''} {getAccentBarUnread() && hasUnread ? 'border-l-2 border-l-primary' : ''} {swipeAnim === 'select' ? 'swipe-select-anim' : ''} {swipeAnim === 'delete' ? 'swipe-delete-anim' : ''}"
     onmouseenter={() => onHover?.()}
@@ -991,8 +994,23 @@
   :global(.row-anim-spam) { --leave: leave-shut; }
   :global(.row-anim-snooze) { --leave: leave-ahead; }
 
-  .row-stamp {
+  /* The row has the strip's colour under its border too, so that strips that
+     meet are one block (sidebar-polish.css). */
+  :global([data-stamped]) {
     --stamp: var(--family-away);
+    --strip: color-mix(in srgb, var(--stamp) var(--strength-act), var(--background));
+    --strip-bar: linear-gradient(to right, var(--stamp) 5px, transparent 5px);
+  }
+  :global([data-stamped="unlater"]),
+  :global([data-stamped="unstar"]) { --stamp: var(--family-unmark); }
+  :global([data-stamped="move"]) { --stamp: var(--family-sort); }
+  :global([data-stamped="trash"]),
+  :global([data-stamped="destroy"]) { --stamp: var(--family-gone); }
+  :global([data-stamped="destroy"]) { --strip: color-mix(in srgb, var(--stamp) var(--strength-final), black); }
+  :global([data-stamped="spam"]) { --stamp: var(--family-reject); }
+  :global([data-stamped="snooze"]) { --stamp: var(--family-time); }
+
+  .row-stamp {
     position: absolute;
     inset: 0;
     z-index: 30;
@@ -1001,23 +1019,13 @@
     gap: 0.75rem;
     padding: 0 1.25rem;
     border-left: 4px solid var(--stamp);
-    background: color-mix(in srgb, var(--stamp) var(--strength-act), var(--background));
+    background: var(--strip);
     color: var(--foreground);
     font-weight: 600;
     pointer-events: none;
   }
 
-  .row-stamp-unlater,
-  .row-stamp-unstar { --stamp: var(--family-unmark); }
-  .row-stamp-move { --stamp: var(--family-sort); }
-  .row-stamp-trash,
-  .row-stamp-destroy { --stamp: var(--family-gone); }
-  .row-stamp-destroy {
-    background: color-mix(in srgb, var(--stamp) var(--strength-final), black);
-    color: white;
-  }
-  .row-stamp-spam { --stamp: var(--family-reject); }
-  .row-stamp-snooze { --stamp: var(--family-time); }
+  .row-stamp-destroy { color: white; }
   .row-stamp-icon {
     display: inline-flex;
     animation: var(--motion-settle) var(--ease-settle) both;

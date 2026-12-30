@@ -106,6 +106,9 @@ ours does that yet.
    time and is then gone. Settings has the same choice: full, less (the words
    stand as long, the wipe is quicker, icons are still) or none
    (`lib/motionSetting.svelte.ts`). The computer's wish always wins.
+10. **Together is one.** Neighbours acted on together are one block, without a
+    line or a gap where they meet, as they are when selected. Each still says its
+    own words. Not yet in Selkeä.
 
 ## Times
 

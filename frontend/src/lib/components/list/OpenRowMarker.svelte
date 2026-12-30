@@ -53,10 +53,10 @@
     // side and covers it at the open row (owner 2026-12-14), so the bulge does
     // not look fused to the scrollbar.
     const laneLeft = Math.min(edge, box.left + container.clientLeft + container.clientWidth)
-    // Open and active or ticked: the row's highlight runs into the chevron as one shape
+    // Open and active, ticked or just acted on: the row's highlight runs into the chevron as one shape
     // (owner 2026-12-14). The row's right end is square then (sidebar-polish
     // CSS); the point starts on its right border and takes its fill and outline.
-    const highlight = !pinned && (row.dataset.active === 'true' || row.dataset.bulkChecked === 'true')
+    const highlight = !pinned && (row.dataset.active === 'true' || row.dataset.bulkChecked === 'true' || !!row.dataset.stamped)
     // Open but not active: the row's right end fades into the reading pane's
     // colour (sidebar-polish CSS) and the point carries it on (owner 2026-12-14).
     const tip = readingPaneColor() ?? paneBackground(pane)
@@ -82,7 +82,7 @@
     let frame = 0
     const schedule = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(updateOpenMarker) }
     const mutations = new MutationObserver(schedule)
-    mutations.observe(list, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-open', 'data-active', 'data-bulk-checked', 'data-selecting'] })
+    mutations.observe(list, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-open', 'data-active', 'data-bulk-checked', 'data-selecting', 'data-stamped'] })
     // The row highlight fades in; read its colours once the fade ends.
     list.addEventListener('transitionend', schedule)
     const sizes = new ResizeObserver(schedule)
