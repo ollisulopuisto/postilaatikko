@@ -96,7 +96,7 @@
     if (!raw || !tree.folder) return
     e.preventDefault()
 
-    let payload: { messageIds: string[]; sourceAccountId: string }
+    let payload: { messageIds: string[] }
     try {
       payload = JSON.parse(raw)
     } catch {

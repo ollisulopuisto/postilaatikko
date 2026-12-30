@@ -13,6 +13,7 @@
   import { OpenReaderWindow, MarkAsRead, MarkAsUnread, GetMessage, ResolveMailActionTarget } from '../../../../wailsjs/go/app/App'
   import MarkIcon from '$lib/components/common/MarkIcon.svelte'
   import { rowSentence } from './rowSentence'
+  import { mailRefs, type MailRef } from './rowMails'
   import { laterQueue } from '$lib/stores/later.svelte'
   import LaterQueueButton from '$lib/components/common/LaterQueueButton.svelte'
   import MessageContextMenu from '$lib/components/common/MessageContextMenu.svelte'
@@ -52,7 +53,7 @@
     backendConversationId?: string
     queueActionsEnabled?: boolean
     selectedQueueRefs?: { accountId: string; conversationId: string }[]
-    selectedMessageIds: string[]  // All message IDs from checked conversations (for multi-select)
+    selectedMessageRefs: MailRef[]  // The mails of all checked rows, each with its own account (for multi-select)
     selectedIsStarred: boolean    // Aggregated star state for multi-select
     selectedIsRead: boolean       // Aggregated read state for multi-select
     highlightedSubject?: string     // Subject with <mark> tags for search highlighting
@@ -89,7 +90,7 @@
     backendConversationId = conversation.threadId,
     queueActionsEnabled = true,
     selectedQueueRefs = [],
-    selectedMessageIds,
+    selectedMessageRefs,
     selectedIsStarred,
     selectedIsRead,
     highlightedSubject = '',
@@ -385,12 +386,14 @@
     }
   }
 
+  const selectedMessageIds = $derived(selectedMessageRefs.map(ref => ref.messageId))
+
   // Computed values for context menu based on selection state
-  const contextMenuMessageIds = $derived(useMultiSelect ? selectedMessageIds : ownMessageIds)
+  const contextMenuMessages = $derived(useMultiSelect ? selectedMessageRefs : mailRefs(conversation, accountId))
   const contextMenuIsStarred = $derived(useMultiSelect ? selectedIsStarred : ownIsStarred)
   const contextMenuIsRead = $derived(useMultiSelect ? selectedIsRead : ownIsRead)
 
-  // Drag start handler: stash messageIds + sourceAccountId in dataTransfer so
+  // Drag start handler: stash messageIds in dataTransfer so
   // the folder drop target can move them via MoveToFolder(). If this row is
   // part of the multi-select, drag the whole checked set; otherwise drag just
   // this row's messages (matches the context-menu selection rule).
@@ -398,7 +401,7 @@
     if (!e.dataTransfer) return
     const messageIds = checked ? selectedMessageIds : ownMessageIds
     if (messageIds.length === 0) return
-    const payload = JSON.stringify({ messageIds, sourceAccountId: accountId })
+    const payload = JSON.stringify({ messageIds })
     e.dataTransfer.setData('application/x-aerion-messages', payload)
     e.dataTransfer.effectAllowed = 'move'
   }
@@ -510,7 +513,7 @@
 <MessageContextMenu
   nativeActive={selected && !useMultiSelect && getFocusedPane()!=='viewer'}
   bind:this={contextMenuRef}
-  messageIds={contextMenuMessageIds}
+  messages={contextMenuMessages}
   replyMessageId={useMultiSelect ? undefined : (ownMessageIds.at(-1) || undefined)}
   conversationId={useMultiSelect ? undefined : backendConversationId}
   laterTargets={useMultiSelect ? selectedQueueRefs : undefined}
