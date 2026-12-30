@@ -60,7 +60,8 @@
         <div class="select-text text-sm text-muted-foreground">
           <p>{$_('settingsAbout.version', { values: { version: appInfo.version } })}</p>
           {#if appInfo.build}
-            <p class="text-xs" data-testid="about-build">{$_('settingsAbout.build', { values: { build: appInfo.build } })}</p>
+            <!-- The commit after the plus is one long word: it goes on a line of its own. -->
+            <p class="text-xs [overflow-wrap:anywhere]" data-testid="about-build">{#each $_('settingsAbout.build', { values: { build: appInfo.build } }).split('+') as part, i (i)}{#if i}+<wbr />{/if}{part}{/each}</p>
           {/if}
         </div>
       {:else if loading}
