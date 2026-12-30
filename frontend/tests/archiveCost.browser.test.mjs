@@ -78,9 +78,13 @@ test('archiving a mail does not go through the whole page', { skip: !browserModu
       await page.keyboard.press('ArrowDown') // active and open part: the colour shows on the open one
       await page.waitForTimeout(500)
       assert.equal(await page.evaluate(() => window.listWrites), 0)
-      const fade = n => row(n).evaluate(el => getComputedStyle(el).backgroundImage)
-      assert.match(await fade(2), /linear-gradient/, 'open row')
-      assert.equal(await fade(3), 'none')
+      // The open row has the accent; the fade it has while mail is selected is
+      // measured and written, and only on that row.
+      const look = n => row(n).evaluate(el => ({ fill: getComputedStyle(el).backgroundColor, fade: el.style.getPropertyValue('--open-marker-fade') }))
+      const [open, other] = [await look(2), await look(4)]
+      assert.match(open.fade, /linear-gradient/, 'open row')
+      assert.notEqual(open.fill, 'rgba(0, 0, 0, 0)', 'open row')
+      assert.deepEqual(other, { fill: 'rgba(0, 0, 0, 0)', fade: '' })
     })
     await t.test('an open composer still turns the mail commands off', async () => {
       const off = await page.evaluate(async () => {
