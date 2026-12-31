@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Unread mail stays unread when you move, archive or delete it, also when it is the open one and the server is slow to answer. With "mark as read when leaving", or a delay that ran out during the move, it was marked as read.
 - About Postilaatikko: the long build number stays inside the window, and the rest is in the middle again.
 
 ## Postilaatikko 2026.12.30.1
