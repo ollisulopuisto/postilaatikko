@@ -23,6 +23,21 @@ class MessageAnimationsStore {
     return () => { this.listeners.delete(listener) }
   }
 
+  private departures = new Set<(messageIds: string[]) => void>()
+
+  /** Hears of mail that is on its way out, however it goes. */
+  onDeparture(listener: (messageIds: string[]) => void) {
+    this.departures.add(listener)
+    return () => { this.departures.delete(listener) }
+  }
+
+  /** Says that mail is on its way out. startRemoval does it too: this is for a
+   *  move that shows nothing on the rows, such as a drag to a folder. */
+  depart(messageIds: Iterable<string>) {
+    const ids = [...messageIds]
+    for (const listener of this.departures) listener(ids)
+  }
+
   private notify(phase: RemovalPhase, messageIds: Iterable<string>) {
     const ids = [...messageIds].filter(Boolean)
     for (const listener of this.listeners) listener(phase, ids)
@@ -97,6 +112,8 @@ class MessageAnimationsStore {
       }
     }
     this.animating = next
+    // Mail that only loses a mark stays where it is.
+    if (kind !== 'unlater' && kind !== 'unstar') this.depart(messageIds)
     this.notify('start', messageIds)
   }
 

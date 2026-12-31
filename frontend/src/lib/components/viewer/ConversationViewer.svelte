@@ -371,13 +371,7 @@
 
   // Moving is not reading. The reader goes on to the next mail before a slow
   // server has answered, so mail on its way out is let go of when it starts.
-  // Mail that only loses a mark stays, and is read as usual.
-  onDestroy(messageAnimations.onRemoval((phase, messageIds) => {
-    if (phase !== 'start') return
-    const kind = messageAnimations.hasAnimating(messageIds)
-    if (kind === 'unlater' || kind === 'unstar') return
-    pendingReadOnLeave.cancel(messageIds)
-  }))
+  onDestroy(messageAnimations.onDeparture(messageIds => pendingReadOnLeave.cancel(messageIds)))
 
   function markCurrentPendingAsRead() {
     clearMarkAsReadTimer()

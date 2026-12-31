@@ -13,7 +13,7 @@ test('unread mail stays unread when it is moved, also the open one',{skip:!brows
   await server.listen();const {chromium}=await import(browserModule);const browser=await chromium.launch({executablePath:process.env.POSTI_CHROMIUM_BUNDLED?undefined:'/usr/bin/google-chrome-stable',headless:true,args:['--no-sandbox']})
   try{
     // [when to mark as read, how long the move takes, does the backend tell of it before it answers, dragged to the folder]
-    await Promise.all([[-2,2500,true],[-2,50,false],[-1,50,true],[3000,4000,true],[3000,4000,true,true],[-2,2500,true,true]].map(async([delay,slow,tells,drag])=>{
+    await Promise.all([[-2,2500,true],[-2,50,false],[-1,50,true],[8000,9000,true],[8000,9000,true,true],[-2,2500,true,true]].map(async([delay,slow,tells,drag])=>{
       const name=`mark as read ${delay}, move takes ${slow} ms, ${tells?'told':'not told'}${drag?', dragged':''}`
       const page=await browser.newPage({viewport:{width:1280,height:900}});const errors=[];page.on('pageerror',e=>errors.push(e.message))
       await page.addInitScript(([delay,slow,tells])=>{
@@ -26,7 +26,7 @@ test('unread mail stays unread when it is moved, also the open one',{skip:!brows
           GetAccounts:[{id:'demo',name:'Demo',email:'demo@example.test',type:'imap',enabled:true}],
           GetUIState:{selectedAccountId:'unified',selectedFolderId:'inbox',selectedFolderName:'Inbox',selectedFolderType:'inbox'}}
         const date=id=>new Date(Date.UTC(2026,10,20,12-ids.indexOf(id))).toISOString()
-        const move=async ids=>{await new Promise(done=>setTimeout(done,slow));window.moved.push(...ids);if(tells)for(const fn of window.listeners.get('messages:moved')||[])fn({messageIds:ids,destFolderId:'work'});return {operationId:'op'}}
+        const move=async ids=>{window.readBefore=window.read.length;await new Promise(done=>setTimeout(done,slow));window.moved.push(...ids);if(tells)for(const fn of window.listeners.get('messages:moved')||[])fn({messageIds:ids,destFolderId:'work'});return {operationId:'op'}}
         const own={
           GetUnifiedFolderConversations:()=>ids.filter(id=>!window.moved.includes(id)).map(id=>({threadId:`t-${id}`,accountId:'demo',folderId:'inbox',subject:`Subject ${id}`,snippet:'Fixture',latestDate:date(id),messageCount:1,unreadCount:1,participants:[{name:'Fixture sender',email:'fixture@example.test'}],messageIds:[id]})),
           GetConversation:(...args)=>{const thread=args.find(a=>/^t-/.test(a)),id=thread.slice(2);return {threadId:thread,subject:`Subject ${id}`,messages:[{id,accountId:'demo',folderId:'inbox',threadId:thread,subject:`Subject ${id}`,fromName:'Fixture sender',fromEmail:'fixture@example.test',toList:'[]',ccList:'[]',date:date(id),bodyHtml:'<p>Body</p>',bodyText:'Body',isRead:false,bodyFetched:true}]}},
@@ -52,7 +52,8 @@ test('unread mail stays unread when it is moved, also the open one',{skip:!brows
         await rows.nth(1).click({button:'right'});await page.getByRole('menuitem').filter({hasText:/^\s*Move to folder/i}).click()
         await page.locator('[role=dialog] [data-folder-id="work"] [role=option]').click()
       }
-      await page.waitForFunction(()=>window.moved.length===2,null,{timeout:10000});await page.waitForTimeout(1500)
+      await page.waitForFunction(()=>window.moved.length===2,null,{timeout:15000});await page.waitForTimeout(1500)
+      assert.equal(await page.evaluate(()=>window.readBefore),0,`${name}: still unread when the move began`)
       assert.deepEqual(await page.evaluate(()=>window.read.filter(id=>window.moved.includes(id))),[],`${name}: moved mail was marked as read`)
       assert.deepEqual(errors,[]);await page.close()
     }))
