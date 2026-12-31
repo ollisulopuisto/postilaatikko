@@ -9,6 +9,7 @@
   import { toasts } from '$lib/stores/toast'
   import { _ } from '$lib/i18n'
   import { runMessageMutation } from '$lib/components/list/mutationInFlight'
+  import { messageAnimations } from '$lib/stores/messageAnimations.svelte'
   import { undoable } from '$lib/components/list/undoToast'
   import { isFolderFavorite, favoritesFull, toggleFolderFavorite } from '$lib/sidebar/favorites'
 
@@ -112,6 +113,7 @@
     const folderName = tree.folder.name
     try {
       await runMessageMutation(payload.messageIds, async () => {
+        messageAnimations.depart(payload.messageIds)
         const result = await moveWithUndo(payload.messageIds, tree.folder!.id)
         if (result.coalesced) return
         onMessagesMoved?.()

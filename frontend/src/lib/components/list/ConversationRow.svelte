@@ -680,8 +680,8 @@
 
     <!-- Same absolute anchor as the middle hover action: left-1 (4px) +
          4px container padding + 10px button centre = 18px from the row. -->
-    <!-- Not while selecting: beside the checkboxes a dot looks like another
-         mark of selection, and the bold text still tells unread mail. -->
+    <!-- While selecting, the checkbox has this place and the dot stands before
+         the date: bold text alone did not tell unread mail (owner 2026-12-31). -->
     {#if !selectionActive}
       <!-- A block of its own: it moves when the mail is read, not when selecting starts. -->
       {#if hasUnread}
@@ -736,6 +736,10 @@
         {/if}
 
         <!-- Time remains easy to scan at the far edge of the headline. -->
+        {#if selectionActive && hasUnread}
+          <!-- On the blue of a ticked row it has the text's colour, to be seen. -->
+          <span data-unread-dot class="h-2.5 w-2.5 flex-shrink-0 self-center rounded-full {checked ? 'bg-foreground' : 'bg-primary'}"></span>
+        {/if}
         <span class="{densityClasses.dateText[density]} text-muted-foreground flex-shrink-0">
           {formatRelativeDate(new Date(conversation.latestDate))}
         </span>
@@ -851,7 +855,7 @@
 
   /* The checkbox with the keyboard stands where the actions and the dot are. */
   [data-conversation-row]:has(.quick-selection-checkbox :focus-visible) [data-quick-actions],
-  [data-conversation-row]:has(.quick-selection-checkbox :focus-visible) [data-unread-dot] {
+  [data-conversation-row][data-selecting="false"]:has(.quick-selection-checkbox :focus-visible) [data-unread-dot] {
     opacity: 0;
     pointer-events: none;
   }

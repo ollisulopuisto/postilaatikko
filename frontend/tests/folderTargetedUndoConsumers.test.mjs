@@ -60,6 +60,7 @@ test('FolderTreeItem forwards the mutation token without a later lookup', async 
     'console',
     `${transpile(`
       let isDragOver = false
+      const messageAnimations = { depart() {} }
       const tree = { folder: { id: 'folder-destination', name: 'Destination' } }
       const selectedFolderId = 'folder-source'
       const selectionSource = 'account'
