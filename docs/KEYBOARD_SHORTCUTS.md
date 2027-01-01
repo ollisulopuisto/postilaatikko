@@ -178,8 +178,8 @@ Collapsed accounts show only their header (not folders) in navigation.
 Action shortcuts (Delete, Archive, Spam, Star, Read/Unread) follow this priority:
 
 1. **Checked messages** - If any messages are checked (via Space or Shift+navigation), actions apply to ALL checked messages
-2. **Keyboard-focused message** - Otherwise, actions apply to the message that's currently focused in the message list (the one with keyboard highlight from j/k navigation)
-3. The message being viewed in the conversation pane is independent - you can navigate to and delete a different message without opening it first
+2. **The open message** - Otherwise, actions apply to the message in the reading pane, whichever pane has the focus
+3. The row under the mouse or the `j`/`k` keys is never acted on by itself. Press `x` to check it first: `x`, then `e`, archives it without opening it. `x` also works while the reading pane has the focus. With nothing open and nothing checked, the action keys do nothing
 
 First `Escape` clears checkboxes, second `Escape` closes the conversation viewer.
 

@@ -37,61 +37,56 @@ test('folder-local rows may use the account and folder supplied by the list', ()
 
 const listSource = await readFile(new URL('../src/lib/components/list/MessageList.svelte', import.meta.url), 'utf8')
 const setter = listSource.slice(listSource.indexOf('  function focusConversation('), listSource.indexOf('  // Reader/history restoration'))
-const snooze = listSource.slice(listSource.indexOf('  export function snoozeSelection'), listSource.indexOf('  export function toggleMoveToDialog'))
-const harnessCode = ts.transpileModule(source.replaceAll('export ', '') + setter + snooze.replace('export ', ''), { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText
+const snooze = listSource.slice(listSource.indexOf('  export function snoozeSelection'), listSource.indexOf('  /** Puts the ticked'))
+const openRow = listSource.match(/ {2}const openMailRow = .*\n/)[0]
+const harnessCode = ts.transpileModule(source.replaceAll('export ', '') + setter + openRow + snooze.replace('export ', ''), { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText
 const makeList = new Function('conversations', `
   const accountId='unified',folderId='inbox',checkedThreadIds=new Set(),selectedQueueReady=true,selectedQueueRefs=[];
-  const isSearchMode=false,serverSearchMode=false,serverSearchResults=[],searchResults=[],readerSelection=null;
+  const isSearchMode=false,serverSearchMode=false,serverSearchResults=[],searchResults=[],activeList=conversations; let readerSelection=null;
   let selectedThreadId=null,focusedRowIdentity=null; const shown=[];
   const snoozeDialog={show:targets=>{shown.push(targets);return true}};
   ${harnessCode}
-  return {focus:focusConversation,snooze:snoozeSelection,shown};
+  return {focus:focusConversation,open:row=>{readerSelection=row&&{threadId:row._canonicalConversationId||row.threadId,accountId:row.accountId,folderId:row.folderId}},snooze:snoozeSelection,shown};
 `)
 
-test('the actual snooze command opens for an auto-selected duplicate row without an opened reader', () => {
+test('the actual snooze command takes the open conversation of the right account, not the row under the mouse', () => {
   const list = makeList(rows)
   list.focus(rows[0])
   list.snooze()
-  assert.deepEqual(list.shown, [[{ accountId: 'A', conversationId: 'shared' }]])
-})
-test('the actual snooze command follows list focus to the second duplicate, not the old reader account', () => {
-  const list = makeList(rows)
-  list.focus(rows[0])
-  list.focus(rows[1])
+  assert.deepEqual(list.shown, [], 'nothing open')
+  list.open(rows[1])
   list.snooze()
   assert.deepEqual(list.shown, [[{ accountId: 'B', conversationId: 'shared' }]])
 })
 
 const script = listSource.slice(listSource.indexOf('>', listSource.lastIndexOf('<script', listSource.indexOf('function focusConversation'))) + 1, listSource.indexOf('</script>', listSource.indexOf('function focusConversation')))
 const parsed = ts.createSourceFile('list.ts', script, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS)
-const actions = ['getSelectedThreadId', 'getSelectedMessageIds', 'getSelectedMessageRefs', 'getSelectedConversationInfo', 'isSelectedStarred', 'isSelectedUnread', 'getSelectedIndex', 'selectNext', 'selectPrevious', 'pastLeaving']
+const actions = ['getOpenMessageIds', 'getOpenMessageRefs', 'isOpenStarred', 'isOpenUnread', 'getSelectedIndex', 'selectNext', 'selectPrevious', 'pastLeaving']
 const methods = parsed.statements.filter(n => ts.isFunctionDeclaration(n) && actions.includes(n.name?.text)).map(n => n.getText(parsed).replace(/^export /, '')).join('\n')
-const actionCode = ts.transpileModule(source.replaceAll('export ', '') + setter + methods, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText
+const actionCode = ts.transpileModule(source.replaceAll('export ', '') + setter + openRow + methods, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText
 const makeActionList = new Function('activeList', 'leaving = []', `
   const folderRows={isLeaving:row=>leaving.includes(row)};
   const accountId='unified',folderId='inbox',isUnifiedView=true,isSearchMode=false,filesShown=false,activeCount=activeList.length;
   const document={activeElement:null},scrollToIndex=()=>{},focusActiveRow=()=>{}; let loadMoreButtonRef=null;
   const mailIds=c=>c.messageIds,mailRefs=c=>c.messageIds.map(messageId=>({accountId:c.accountId,messageId}));
-  let selectedThreadId=null,focusedRowIdentity=null;
+  let selectedThreadId=null,focusedRowIdentity=null,readerSelection=null;
   ${actionCode}
-  return {focus:focusConversation,${actions.join(',')}};
+  return {focus:focusConversation,open:row=>{readerSelection={threadId:row._canonicalConversationId||row.threadId,accountId:row.accountId,folderId:row.folderId}},${actions.join(',')}};
 `)
 const actionRows = [
   { ...rows[0], messageIds: ['a-message'], _canonicalConversationId:'a-canonical', isStarred:false, unreadCount:0 },
   { ...rows[1], messageIds: ['b-message'], _canonicalConversationId:'b-canonical', isStarred:true, unreadCount:2 },
 ]
 
-test('keyboard j followed by an action targets the highlighted second account, with matching state', () => {
+test('an action takes the open mail of the right account, with matching state, wherever the arrows are', () => {
   const list = makeActionList(actionRows)
-  list.focus(actionRows[0]); list.selectNext()
-  assert.equal(list.getSelectedIndex(),1)
+  list.open(actionRows[1]); list.focus(actionRows[1]); list.selectPrevious()
+  assert.equal(list.getSelectedIndex(),0)
   // App's archive/read/trash context takes these refs, not a bare thread ID.
-  assert.deepEqual(list.getSelectedMessageRefs(), [{accountId:'B',messageId:'b-message'}])
-  assert.deepEqual(list.getSelectedMessageIds(), ['b-message'])
-  assert.equal(list.getSelectedThreadId(),'b-canonical')
-  assert.deepEqual(list.getSelectedConversationInfo(),{accountId:'B',folderId:'inbox-B'})
-  assert.equal(list.isSelectedStarred(),true)
-  assert.equal(list.isSelectedUnread(),true)
+  assert.deepEqual(list.getOpenMessageRefs(), [{accountId:'B',messageId:'b-message'}])
+  assert.deepEqual(list.getOpenMessageIds(), ['b-message'])
+  assert.equal(list.isOpenStarred(),true)
+  assert.equal(list.isOpenUnread(),true)
 })
 
 test('the arrow keys start at the first row, stop at the ends and step over rows on their way out', () => {
@@ -113,14 +108,12 @@ test('the arrow keys start at the first row, stop at the ends and step over rows
   assert.equal(top.getSelectedIndex(), 1, 'nothing above it stays')
 })
 
-test('stale focused account never falls back to the other account for a mailbox mutation', () => {
+test('an open mail that left the list never falls back to the other account for a mailbox mutation', () => {
   const remaining = [...actionRows]
   const list = makeActionList(remaining)
-  list.focus(actionRows[1]); remaining.pop()
-  assert.deepEqual(list.getSelectedMessageRefs(),[])
-  assert.deepEqual(list.getSelectedMessageIds(),[])
-  assert.equal(list.getSelectedThreadId(),null)
-  assert.equal(list.getSelectedConversationInfo(),null)
-  assert.equal(list.isSelectedStarred(),false)
-  assert.equal(list.isSelectedUnread(),false)
+  list.open(actionRows[1]); list.focus(actionRows[0]); remaining.pop()
+  assert.deepEqual(list.getOpenMessageRefs(),[])
+  assert.deepEqual(list.getOpenMessageIds(),[])
+  assert.equal(list.isOpenStarred(),false)
+  assert.equal(list.isOpenUnread(),false)
 })

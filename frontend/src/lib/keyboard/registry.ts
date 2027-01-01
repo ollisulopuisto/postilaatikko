@@ -249,7 +249,7 @@ export const CORE_SHORTCUTS: ShortcutDef[] = [
   { id: 'list.contextMenu', label: 'shortcuts.action.contextMenu', group: 'messageList', combos: ['ContextMenu', 'RightAlt'], panes: MAIL, inline: app('ContextMenu', 'Alt', 'AltRight') },
   { id: 'list.escape', label: 'shortcuts.action.escape', group: 'messageList', combos: ['Escape', 'u'], panes: MAIL, dispatch: true, inline: app('Escape'), legacy: ['Escape'] },
 
-  // Message actions (checked messages, else the keyboard-focused message)
+  // Message actions (checked messages, else the open message)
   { id: 'mail.reply', icon: 'lucide:reply', label: 'shortcuts.action.reply', group: 'messageActions', combos: ['Mod+r', 'r'], panes: MAIL, dispatch: true },
   { id: 'mail.replyAll', icon: 'lucide:reply-all', label: 'shortcuts.action.replyAll', group: 'messageActions', combos: ['Mod+Shift+r', 'a'], panes: MAIL, dispatch: true },
   { id: 'mail.forward', icon: 'lucide:forward', label: 'shortcuts.action.forward', group: 'messageActions', combos: ['f', 'Mod+l'], panes: MAIL, dispatch: true },

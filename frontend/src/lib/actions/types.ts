@@ -4,7 +4,7 @@
 import type { CoreCommandId } from '../keyboard/registry'
 
 /** Where a list action's targets came from. */
-export type ListTargetKind = 'checked' | 'focused' | 'none'
+export type ListTargetKind = 'checked' | 'open' | 'none'
 
 /** A backend-safe target; IDs are always qualified by their owning account. */
 export type ActionTarget =
@@ -40,17 +40,17 @@ export interface ListTargetSource {
   hasChecked(): boolean
   checkedIds(): string[]
   checkedRefs?(): MessageRef[]
-  /** The keyboard-focused / selected row's message ids. */
-  focusedIds(): string[]
-  focusedRefs?(): MessageRef[]
+  /** The open conversation's message ids, when it is in the list. */
+  openIds(): string[]
+  openRefs?(): MessageRef[]
   /** True when at least one checked message is not starred. */
   checkedHasUnstarred(): boolean
-  /** True when the focused row is starred. */
-  selectedStarred(): boolean
+  /** True when the open conversation is starred. */
+  openStarred(): boolean
   /** True when at least one checked message is unread. */
   checkedHasUnread(): boolean
-  /** True when the focused row is unread. */
-  selectedUnread(): boolean
+  /** True when the open conversation is unread. */
+  openUnread(): boolean
 }
 
 /** Everything an action needs to decide availability and run. */

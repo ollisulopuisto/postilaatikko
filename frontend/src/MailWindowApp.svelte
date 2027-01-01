@@ -229,7 +229,7 @@
       return
     }
     if (id === 'mail.star') {
-      const shouldStar = list?.hasCheckedMessages() ? list.getCheckedHasUnstarred() : !list?.isSelectedStarred()
+      const shouldStar = list?.hasCheckedMessages() ? list.getCheckedHasUnstarred() : !list?.isOpenStarred()
       await run(() => runMessageMutation(ids, async () => {
         if (shouldStar) await stars.set(ids, true)
         else await stars.set(ids, false)
@@ -310,7 +310,7 @@
     if (event.key === 'e') {
       event.preventDefault()
       if (getFocusedPane() === 'viewer') viewer?.archiveAndMarkRead()
-      else void archiveAndMarkRead(list?.getSelectedMessageIds() ?? [])
+      else void archiveAndMarkRead(list?.getOpenMessageIds() ?? [])
       return
     }
     if (event.key === 'l' || event.key === 'L') {
@@ -364,7 +364,7 @@
       'nav.messageMenu':()=>list?.openContextMenu(),
     }
     const removes=Object.entries(commands).map(([id,run])=>registerMenuAction(id,run,()=>id.startsWith('nav.')?listActive():available()&&(!embedded || id==='app.find' || id==='app.search')))
-    const ids=()=>list?.hasCheckedMessages()?list.getCheckedMessageIds():list?.getSelectedMessageIds()??[]
+    const ids=()=>list?.hasCheckedMessages()?list.getCheckedMessageIds():list?.getOpenMessageIds()??[]
     for(const id of ['mail.archive','mail.archiveAndMarkRead','mail.trash','mail.markRead','mail.markUnread','mail.star','mail.spam']) {
       removes.push(registerMenuAction(id,()=>bulkAction(id,undefined,ids()),()=>listActive()&&ids().length>0))
     }

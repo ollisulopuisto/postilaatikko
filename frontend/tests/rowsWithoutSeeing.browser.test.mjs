@@ -76,8 +76,8 @@ test('the mail rows can be read and used by name, role and keyboard alone',{skip
     await page.keyboard.press('Enter');await page.waitForFunction(()=>document.querySelector('[role=listitem] [aria-current=true]')?.getAttribute('aria-label').includes('Choir practice'))
     assert.match(await focused(),/Sender 2:/,'opening keeps the place in the list')
 
-    // The task: archive the unread mail from Sender 4. The next row has the focus.
-    await until(/^Unread\. Sender 4:/);await page.keyboard.press('e')
+    // The task: archive the unread mail from Sender 4, which is not the open one: X ticks it first. The next row has the focus.
+    await until(/^Unread\. Sender 4:/);await page.keyboard.press('x'); await page.keyboard.press('e')
     await list.getByRole('button',{name:/Sender 4:/}).waitFor({state:'detached'})
     assert.deepEqual(await page.evaluate(()=>window.acts),['m4']);await page.waitForTimeout(150)
     assert.match(await focused(),/^(Unread\. )?Sender [25]:/,'the focus is on a mail, not lost')
@@ -87,7 +87,7 @@ test('the mail rows can be read and used by name, role and keyboard alone',{skip
     await page.keyboard.press('Shift+F6');assert.equal(await focused(),at)
     // Undone after its row has left: the place in the list stays, as it does for
     // the eye, and what happened is said.
-    const before=await focused();await page.keyboard.press('e');await page.waitForTimeout(1500);const next=await focused();assert.notEqual(next,before)
+    const before=await focused();await page.keyboard.press('x'); await page.keyboard.press('e');await page.waitForTimeout(1500);const next=await focused();assert.notEqual(next,before)
     await page.keyboard.press('z');await list.getByRole('button',{name:before,exact:true}).waitFor();await page.waitForTimeout(400);assert.equal(await focused(),next)
     const said=await page.locator('[role=status],[role=alert]').allInnerTexts();assert.ok(said.some(t=>/undone/i.test(t)),`undo is said: ${JSON.stringify(said)}`)
     // The screen reader's voice follows the app's language.
@@ -95,7 +95,7 @@ test('the mail rows can be read and used by name, role and keyboard alone',{skip
     await page.evaluate(async()=>(await import('/src/lib/i18n/index.ts')).setLocale('fi'));await list.getByRole('button',{name:/minuuttia sitten/}).first().waitFor();assert.equal(await lang(),'fi')
     await page.evaluate(async()=>(await import('/src/lib/i18n/index.ts')).setLocale('en'));await list.getByRole('button',{name:/minutes ago/}).first().waitFor()
     // The last one gone: the focus is on the list, which says that it is empty.
-    for(let i=0;i<12&&await page.getByRole('listitem').getByRole('button',{name:/Sender \d:/}).count();i++){await page.keyboard.press('e');await page.waitForTimeout(1100)}
+    for(let i=0;i<12&&await page.getByRole('listitem').getByRole('button',{name:/Sender \d:/}).count();i++){await page.keyboard.press('x'); await page.keyboard.press('e');await page.waitForTimeout(1100)}
     assert.equal(await page.getByRole('button',{name:/Sender \d:/}).count(),0);await page.waitForTimeout(300)
     assert.deepEqual(await page.evaluate(()=>{const e=document.activeElement;return [e===document.body,!!e.getAttribute('aria-label')]}),[false,true],'empty: the focus is on the named list')
     assert.ok((await page.getByRole('status').allInnerTexts()).some(t=>/no (messages|mail)/i.test(t)),'and that it is empty is said')
