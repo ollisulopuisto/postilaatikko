@@ -51,7 +51,7 @@ test('mail with one person opens in the list, and closing it brings the list bac
       const data = { IsReady: true, GetThemeMode: 'dark', GetLanguage: 'fi', GetAccounts: [{ id: 'demo', name: 'Demo', email: 'demo@example.test', type: 'imap', enabled: true }],
         GetUIState: { selectedAccountId: 'demo', selectedFolderId: 'inbox', selectedFolderName: 'Fixture folder', selectedFolderType: 'folder' }, GetFolderTree: [{ folder, children: [] }], GetFolders: [{ ...folder, children: [] }],
         GetConversations: inbox, GetConversationCount: 30, GetShowViewerCircles: true }
-      window.go = { app: { App: new Proxy({}, { get: (_, key) => async (...args) => /ResolveMailActionTarget|Archive|Trash/.test(key) && !key.startsWith('Get') ? (window.mutated.push(key), []) : key in calls ? calls[key](...args) : key in data ? data[key] : key.startsWith('Get') || key.startsWith('List') ? [] : null }) } }
+      window.go = { app: { App: new Proxy({}, { get: (_, key) => async (...args) => /ResolveMailActionTarget|Archive|Trash/.test(key) && !key.startsWith('Get') ? (window.mutated.push([key, JSON.stringify(args)]), []) : key in calls ? calls[key](...args) : key in data ? data[key] : key.startsWith('Get') || key.startsWith('List') ? [] : null }) } }
     })
     await page.goto(`http://127.0.0.1:${port}`, { waitUntil: 'domcontentloaded' })
     const rows = page.locator('[data-mail-row-key]')
@@ -85,7 +85,9 @@ test('mail with one person opens in the list, and closing it brings the list bac
     await page.evaluate(() => document.activeElement?.blur())
     await page.keyboard.press('e')
     await page.waitForTimeout(300)
-    assert.deepEqual(await page.evaluate(() => window.mutated), [], 'a key never archives a conversation that is not on screen')
+    // The list of files hides the rows; the open conversation is the one on screen.
+    const acted = (await page.evaluate(() => window.mutated)).filter(([key]) => key === 'ResolveMailActionTarget').flatMap(([, args]) => args.match(/"messageId":"[^"]+"/g))
+    assert.deepEqual(acted, ['"messageId":"t20-1"'], 'a key never archives a conversation that is not on screen')
     await files.nth(1).click()
     await page.locator('[data-message-id="plan-3"]').waitFor()
     await page.waitForFunction(() => {

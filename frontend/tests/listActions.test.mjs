@@ -21,15 +21,15 @@ async function load(relative) {
 const { resolveListTarget } = await load('../src/lib/actions/target.ts')
 const { LIST_ACTIONS, getListAction, runListAction } = await load('../src/lib/actions/listActions.ts')
 
-function source({ checked = [], focused = [], checkedHasUnstarred = false, selectedStarred = false, checkedHasUnread = false, selectedUnread = false } = {}) {
+function source({ checked = [], open = [], checkedHasUnstarred = false, openStarred = false, checkedHasUnread = false, openUnread = false } = {}) {
   return {
     hasChecked: () => checked.length > 0,
     checkedIds: () => checked,
-    focusedIds: () => focused,
+    openIds: () => open,
     checkedHasUnstarred: () => checkedHasUnstarred,
-    selectedStarred: () => selectedStarred,
+    openStarred: () => openStarred,
     checkedHasUnread: () => checkedHasUnread,
-    selectedUnread: () => selectedUnread,
+    openUnread: () => openUnread,
   }
 }
 
@@ -49,29 +49,29 @@ function recordingExecutor() {
   }
 }
 
-test('checked messages win over the focused row', () => {
-  const target = resolveListTarget(source({ checked: ['m1', 'm2'], focused: ['m9'] }))
+test('checked messages win over the open mail', () => {
+  const target = resolveListTarget(source({ checked: ['m1', 'm2'], open: ['m9'] }))
   assert.equal(target.kind, 'checked')
   assert.deepEqual(target.messageIds, ['m1', 'm2'])
 })
 
-test('the focused row is used when nothing is checked', () => {
-  const target = resolveListTarget(source({ focused: ['m9', 'm10'] }))
-  assert.equal(target.kind, 'focused')
+test('the open mail is used when nothing is checked', () => {
+  const target = resolveListTarget(source({ open: ['m9', 'm10'] }))
+  assert.equal(target.kind, 'open')
   assert.deepEqual(target.messageIds, ['m9', 'm10'])
 })
 
-test('no checked messages and no focused row resolves to no target', () => {
+test('no checked messages and no open mail resolves to no target', () => {
   const target = resolveListTarget(source())
   assert.equal(target.kind, 'none')
   assert.deepEqual(target.messageIds, [])
 })
 
-test('star value: checked sets starred while any is unstarred, focused toggles the row', () => {
+test('star value: checked sets starred while any is unstarred, the open mail toggles', () => {
   assert.equal(resolveListTarget(source({ checked: ['a'], checkedHasUnstarred: true })).star, true)
   assert.equal(resolveListTarget(source({ checked: ['a'], checkedHasUnstarred: false })).star, false)
-  assert.equal(resolveListTarget(source({ focused: ['a'], selectedStarred: false })).star, true)
-  assert.equal(resolveListTarget(source({ focused: ['a'], selectedStarred: true })).star, false)
+  assert.equal(resolveListTarget(source({ open: ['a'], openStarred: false })).star, true)
+  assert.equal(resolveListTarget(source({ open: ['a'], openStarred: true })).star, false)
 })
 
 test('every list action is unavailable without a target', () => {
@@ -82,7 +82,7 @@ test('every list action is unavailable without a target', () => {
 })
 
 test('every list action is available with a target', () => {
-  const some = resolveListTarget(source({ focused: ['m1'] }))
+  const some = resolveListTarget(source({ open: ['m1'] }))
   for (const def of LIST_ACTIONS) {
     assert.equal(def.isAvailable({ target: some }), true, def.id)
   }
@@ -97,7 +97,7 @@ test('list actions cover the mail commands the panel offers', () => {
 
 test('actions receive MESSAGE ids from the resolved target, never a thread id', async () => {
   const { calls, executor } = recordingExecutor()
-  const target = resolveListTarget(source({ focused: ['msg-uuid-1'] }))
+  const target = resolveListTarget(source({ open: ['msg-uuid-1'] }))
   for (const id of ['mail.archive', 'mail.spam', 'mail.markRead', 'mail.markUnread']) {
     await runListAction(id, target, executor)
   }
@@ -131,7 +131,7 @@ test('running an action with no target does nothing', async () => {
 
 test('unknown action ids are ignored', async () => {
   const { calls, executor } = recordingExecutor()
-  await runListAction('mail.nope', resolveListTarget(source({ focused: ['a'] })), executor)
+  await runListAction('mail.nope', resolveListTarget(source({ open: ['a'] })), executor)
   assert.equal(getListAction('mail.nope'), undefined)
   assert.deepEqual(calls, [])
 })

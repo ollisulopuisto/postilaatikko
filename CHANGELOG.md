@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- The keys for archive, delete, star, move and the rest act on the open mail only, or on the mail you have ticked. Before, they could act on the row the mouse happened to be over. To act on that row without opening it, tick it first with T (target), or Space; T also works while you are in the reading pane. T takes the place of X, which no longer does anything.
+- Later (L) acts on ticked mail when there is any, as the other keys do.
 - "Mark as read when leaving" has a lower limit: mail you only glance at stays unread. Choose 2, 5 or 10 seconds in Settings, Inbox. The time in that setting also holds in the Unread view, where mail is marked when you leave it.
 - The Unread view follows "Manually only": leaving a mail there no longer marks it as read.
 

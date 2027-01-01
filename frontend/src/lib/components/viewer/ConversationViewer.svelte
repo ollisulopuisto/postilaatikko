@@ -1831,6 +1831,10 @@
     handleStar()
   }
 
+  export function toggleRead() {
+    return handleMarkRead()
+  }
+
   export function requestReadState(read: boolean) {
     return setReadState(read)
   }

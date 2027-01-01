@@ -1296,21 +1296,21 @@
     registerCommand('mail.markRead', () => runListAction('mail.markRead'), () => listActionAvailable('mail.markRead'))
     registerCommand('mail.markUnread', () => runListAction('mail.markUnread'), () => listActionAvailable('mail.markUnread'))
     registerCommand('mail.toggleRead', () => runListAction('mail.toggleRead'), () => listActionAvailable('mail.toggleRead'))
-    registerCommand('mail.readLater', () => toggleLaterQueue('readLater'), () => selectedThreadId !== null)
-    registerCommand('mail.snooze', () => { if (getFocusedPane() === 'viewer') openSnoozeDialog(); else messageListRef?.snoozeSelection() }, () => selectedThreadId !== null || !!messageListRef)
+    registerCommand('mail.readLater', () => { if (hasTicked()) messageListRef?.readLaterSelection(); else return toggleLaterQueue('readLater') }, () => selectedThreadId !== null || hasTicked())
+    registerCommand('mail.snooze', () => { if (actsInViewer()) openSnoozeDialog(); else messageListRef?.snoozeSelection() }, () => selectedThreadId !== null || hasTicked())
     registerCommand('mail.moveTo', () => {
-      if (getFocusedPane() === 'viewer' && selectedThreadId) viewerRef?.toggleFolderPicker('move')
+      if (actsInViewer()) viewerRef?.toggleFolderPicker('move')
       else messageListRef?.toggleMoveToDialog()
     })
     registerCommand('mail.createFilter', () => {
-      if (getFocusedPane() === 'viewer' && selectedThreadId) {
+      if (actsInViewer()) {
         viewerRef?.openCreateFilter()
         return
       }
       messageListRef?.openCreateFilter()
     }, () => selectedThreadId !== null)
     registerCommand('mail.copyTo', () => {
-      if (getFocusedPane() === 'viewer' && selectedThreadId) viewerRef?.toggleFolderPicker('copy')
+      if (actsInViewer()) viewerRef?.toggleFolderPicker('copy')
       else messageListRef?.toggleCopyToDialog()
     })
     registerCommand('mail.deletePermanently', () => runListAction('mail.trash', { permanent: true }), () => listActionAvailable('mail.trash'))
@@ -1367,14 +1367,14 @@
     add('app.close', () => closeWorkspaceTab(activeMailWorkspace), () => noComposer() && getActiveExtension()==='mail' && activeMailWorkspace !== 'primary')
     for (const id of ['mail.archive','mail.archiveAndMarkRead','mail.spam','mail.trash','mail.star','mail.markRead','mail.markUnread','mail.toggleRead','mail.deletePermanently','mail.moveTo','mail.copyTo','mail.createFilter','mail.readLater','mail.snooze','mail.reply','mail.replyAll','mail.forward'] as const) {
       add(id, () => {
-        if (getFocusedPane()==='viewer' && selectedThreadId && viewerRef) {
+        if (actsInViewer() && viewerRef) {
           if (id==='mail.markRead'||id==='mail.markUnread') return viewerRef.requestReadState(id==='mail.markRead')
           if (id==='mail.deletePermanently') return viewerRef.requestPermanentDelete()
           if (id==='mail.archive') return viewerRef.archive()
           if (id==='mail.trash') return viewerRef.requestTrash()
         }
         return KEY_HANDLERS[id] ? KEY_HANDLERS[id]() : executeCommand(id)
-      }, () => mail() && ((getFocusedPane()==='viewer' && !!viewerRef?.nativeMailReady()) || (id==='mail.deletePermanently' ? listActionAvailable('mail.trash') : id.startsWith('mail.') && ['mail.archive','mail.archiveAndMarkRead','mail.spam','mail.trash','mail.star','mail.markRead','mail.markUnread','mail.toggleRead'].includes(id) ? listActionAvailable(id) : selectedThreadId!==null)))
+      }, () => mail() && ((actsInViewer() && !!viewerRef?.nativeMailReady()) || (id==='mail.deletePermanently' ? listActionAvailable('mail.trash') : id.startsWith('mail.') && ['mail.archive','mail.archiveAndMarkRead','mail.spam','mail.trash','mail.star','mail.markRead','mail.markUnread','mail.toggleRead'].includes(id) ? listActionAvailable(id) : selectedThreadId!==null)))
     }
     for (const [id,key] of Object.entries({'filter.all':'list.filterAll','filter.cycle':'list.triageCycle','filter.unread':'list.filterUnread','filter.readLater':'list.filterReadLater','nav.accountPrev':'nav.accountPrev','nav.accountNext':'nav.accountNext'})) {
       add(id, () => KEY_HANDLERS[key](), mail)
@@ -1812,8 +1812,17 @@
     const msgId = getLastMessageId()
     if (msgId) handleReply(kind, msgId, viewerRef?.isImagesLoaded(msgId) || false)
   }
+  const hasTicked = () => messageListRef?.hasCheckedMessages() ?? false
+  /**
+   * The mail keys act on the ticked mail, else on the open one, whichever pane
+   * has the focus. The reader does it when it has the focus, or when the open
+   * mail is not in the list (another folder, a filter it no longer matches).
+   */
+  function actsInViewer(): boolean {
+    return !!selectedThreadId && !hasTicked() && (getFocusedPane() === 'viewer' || !messageListRef?.hasOpenRow())
+  }
   function viewerOr(viewerCall: (() => void) | undefined, commandId: CommandId) {
-    if (getFocusedPane() === 'viewer' && selectedThreadId && viewerCall) {
+    if (actsInViewer() && viewerCall) {
       viewerCall()
       return
     }
@@ -1836,20 +1845,22 @@
       if (getActiveExtension() !== 'mail') return
       // Reader-only tabs own their viewer shortcut handler.
       if (activeMailWorkspace !== 'primary') return
-      if (getFocusedPane() === 'viewer' && selectedThreadId) viewerRef?.toggleFolderPicker('move')
+      if (actsInViewer()) viewerRef?.toggleFolderPicker('move')
       else messageListRef?.toggleMoveToDialog()
     },
     'mail.spam': () => viewerOr(() => viewerRef?.spam(), 'mail.spam'),
-    'mail.toggleRead': () => void executeCommand('mail.toggleRead'),
+    'mail.toggleRead': () => viewerOr(() => viewerRef?.toggleRead(), 'mail.toggleRead'),
     'mail.markRead': () => viewerOr(() => viewerRef?.markRead(), 'mail.markRead'),
     'mail.markUnread': () => viewerOr(() => viewerRef?.markUnread(), 'mail.markUnread'),
     'mail.star': () => viewerOr(() => viewerRef?.toggleStar(), 'mail.star'),
     'mail.trash': () => {
-      if (getFocusedPane() === 'viewer' && viewerRef?.hasFocusedMessage()) viewerRef.trash()
+      if (actsInViewer() && viewerRef && (viewerRef.hasFocusedMessage() || !messageListRef?.hasOpenRow())) viewerRef.trash()
       else void executeCommand('mail.trash')
     },
     'mail.deletePermanently': () => {
-      if (getFocusedPane() === 'viewer' && viewerRef?.hasFocusedMessage()) viewerRef.deletePermanently()
+      if (actsInViewer() && viewerRef && (viewerRef.hasFocusedMessage() || !messageListRef?.hasOpenRow())) {
+        if (viewerRef.hasFocusedMessage()) viewerRef.deletePermanently(); else viewerRef.requestPermanentDelete()
+      }
       else void executeCommand('mail.deletePermanently')
     },
     'list.escape': () => {
@@ -2247,7 +2258,7 @@
       if (KEY.LIST_MOVE_TO(e)) {
         if (!isMailActive()) return
         e.preventDefault()
-        if (focusedPane === 'viewer' && selectedThreadId) {
+        if (actsInViewer()) {
           viewerRef?.toggleFolderPicker('move')
           return
         }
@@ -2257,7 +2268,7 @@
       if (KEY.LIST_COPY_TO(e)) {
         if (!isMailActive()) return
         e.preventDefault()
-        if (focusedPane === 'viewer' && selectedThreadId) {
+        if (actsInViewer()) {
           viewerRef?.toggleFolderPicker('copy')
           return
         }
@@ -2378,7 +2389,7 @@
         }
         return
       case ' ':  // Space - toggle checkbox on focused message, or expand/collapse account
-      case 'x':
+      case 't':
         // A focused native button owns Space as well.
         if (document.activeElement?.tagName === 'BUTTON' && !document.activeElement.hasAttribute('data-row-button')) {
           return
@@ -2387,7 +2398,9 @@
           sidebarRef.toggleFocusedAccount()
         } else if (focusedPane === 'sidebar' && sidebarRef?.hasSelectedFolderWithChildren()) {
           sidebarRef.toggleSelectedFolderCollapse()
-        } else if (focusedPane === 'messageList') {
+        } else if (focusedPane === 'messageList' || (focusedPane === 'viewer' && e.key === 't')) {
+          // T ticks the row under the mouse or the arrows, also from the reader,
+          // where Space scrolls.
           e.preventDefault()
           messageListRef?.toggleCheck()
         }
@@ -2473,15 +2486,15 @@
   // win, then the keyboard-focused row (see lib/actions/target.ts).
   function currentListTarget(): ListTarget {
     return resolveListTarget({
-      hasChecked: () => messageListRef?.hasCheckedMessages() ?? false,
+      hasChecked: hasTicked,
       checkedIds: () => messageListRef?.getCheckedMessageIds() ?? [],
       checkedRefs: () => messageListRef?.getCheckedMessageRefs() ?? [],
-      focusedIds: () => messageListRef?.getSelectedMessageIds() ?? [],
-      focusedRefs: () => messageListRef?.getSelectedMessageRefs() ?? [],
+      openIds: () => messageListRef?.getOpenMessageIds() ?? [],
+      openRefs: () => messageListRef?.getOpenMessageRefs() ?? [],
       checkedHasUnstarred: () => messageListRef?.getCheckedHasUnstarred() ?? false,
-      selectedStarred: () => messageListRef?.isSelectedStarred() ?? false,
+      openStarred: () => messageListRef?.isOpenStarred() ?? false,
       checkedHasUnread: () => messageListRef?.getCheckedHasUnread() ?? false,
-      selectedUnread: () => messageListRef?.isSelectedUnread() ?? false,
+      openUnread: () => messageListRef?.isOpenUnread() ?? false,
     })
   }
 

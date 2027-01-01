@@ -3,7 +3,8 @@ import type { ListTarget, ListTargetSource } from './types'
 /**
  * The one statement of the message-action target hierarchy from
  * docs/KEYBOARD_SHORTCUTS.md: checked messages if any are checked, otherwise
- * the keyboard-focused row, otherwise nothing. The key handlers, the command
+ * the open mail, otherwise nothing. The row under the mouse or the arrows is
+ * never a target by itself. The key handlers, the command
  * panel and any contextual surface call this instead of repeating it.
  */
 export function resolveListTarget(source: ListTargetSource): ListTarget {
@@ -17,15 +18,15 @@ export function resolveListTarget(source: ListTargetSource): ListTarget {
       read: source.checkedHasUnread(),
     }
   }
-  const focused = source.focusedIds()
-  if (focused.length > 0) {
-    const refs = source.focusedRefs?.() ?? []
+  const open = source.openIds()
+  if (open.length > 0) {
+    const refs = source.openRefs?.() ?? []
     return {
-      kind: 'focused',
-      messageIds: focused,
+      kind: 'open',
+      messageIds: open,
       actionTarget: refs.length ? { kind: 'matched_messages', messages: refs } : null,
-      star: !source.selectedStarred(),
-      read: source.selectedUnread(),
+      star: !source.openStarred(),
+      read: source.openUnread(),
     }
   }
   return { kind: 'none', messageIds: [], actionTarget: null, star: true, read: false }

@@ -21,15 +21,15 @@ async function load(relative) {
 const { resolveListTarget } = await load('../src/lib/actions/target.ts')
 const { runListAction } = await load('../src/lib/actions/listActions.ts')
 
-function source({ checked = [], focused = [], checkedHasUnread = false, selectedUnread = false } = {}) {
+function source({ checked = [], open = [], checkedHasUnread = false, openUnread = false } = {}) {
   return {
     hasChecked: () => checked.length > 0,
     checkedIds: () => checked,
-    focusedIds: () => focused,
+    openIds: () => open,
     checkedHasUnstarred: () => false,
-    selectedStarred: () => false,
+    openStarred: () => false,
     checkedHasUnread: () => checkedHasUnread,
-    selectedUnread: () => selectedUnread,
+    openUnread: () => openUnread,
   }
 }
 
@@ -60,9 +60,9 @@ test('checked messages that are all read target marking them unread', () => {
   assert.equal(target.read, false)
 })
 
-test('the focused row decides by its own read state when nothing is checked', () => {
-  assert.equal(resolveListTarget(source({ focused: ['m3'], selectedUnread: true })).read, true)
-  assert.equal(resolveListTarget(source({ focused: ['m3'], selectedUnread: false })).read, false)
+test('the open mail decides by its own read state when nothing is checked', () => {
+  assert.equal(resolveListTarget(source({ open: ['m3'], openUnread: true })).read, true)
+  assert.equal(resolveListTarget(source({ open: ['m3'], openUnread: false })).read, false)
 })
 
 test('no target has no read value to apply', () => {
@@ -73,7 +73,7 @@ test('no target has no read value to apply', () => {
 
 test('mail.toggleRead runs markRead when the target is unread and markUnread otherwise', async () => {
   const unread = recordingExecutor()
-  await runListAction('mail.toggleRead', { kind: 'focused', messageIds: ['m3'], star: true, read: true }, unread.executor)
+  await runListAction('mail.toggleRead', { kind: 'open', messageIds: ['m3'], star: true, read: true }, unread.executor)
   assert.deepEqual(unread.calls, [['markRead', ['m3']]])
 
   const read = recordingExecutor()

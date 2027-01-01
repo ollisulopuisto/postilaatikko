@@ -221,7 +221,7 @@
       onActivate(id)
       return
     }
-    if (KEY.LIST_TOGGLE_CHECK(e)) {
+    if (KEY.LIST_TOGGLE_CHECK(e) && e.key !== 't') { // T is Today in the calendar
       if (!onToggleCheck || !selectedId) return
       e.preventDefault()
       e.stopPropagation()

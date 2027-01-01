@@ -385,7 +385,7 @@
       // Forward those shortcuts from non-interactive body content; links and
       // controls keep their normal keyboard behavior.
       var forwardedShortcutKeys = new Set([
-        'ArrowUp', 'ArrowDown', 'j', 'k', 'g', 'G', ' ', 'x', 'o', 'Enter',
+        'ArrowUp', 'ArrowDown', 'j', 'k', 'g', 'G', ' ', 't', 'o', 'Enter',
         'e', 'c', 'v', 'r', 'a', 'f', '/', '!', 'z', 'I', 'U', 'u', 's',
         'F', '#', 'd', 'Backspace', 'Delete', 'Escape'
       ]);

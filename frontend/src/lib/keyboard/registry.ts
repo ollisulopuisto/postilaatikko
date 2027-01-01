@@ -238,7 +238,7 @@ export const CORE_SHORTCUTS: ShortcutDef[] = [
   { id: 'list.last', label: 'shortcuts.action.listLast', group: 'messageList', combos: ['Shift+g'], panes: MAIL, predicates: [KEY.LIST_LAST] },
   { id: 'list.nextCheck', label: 'shortcuts.action.listNextCheck', group: 'messageList', combos: ['Shift+ArrowDown', 'Shift+j'], panes: MAIL, predicates: [KEY.LIST_NEXT_CHECK] },
   { id: 'list.prevCheck', label: 'shortcuts.action.listPrevCheck', group: 'messageList', combos: ['Shift+ArrowUp', 'Shift+k'], panes: MAIL, predicates: [KEY.LIST_PREV_CHECK] },
-  { id: 'list.toggleCheck', label: 'shortcuts.action.listToggleCheck', group: 'messageList', combos: ['Space', 'x'], panes: MAIL, predicates: [KEY.LIST_TOGGLE_CHECK], inline: app(' ', 'x') },
+  { id: 'list.toggleCheck', label: 'shortcuts.action.listToggleCheck', group: 'messageList', combos: ['Space', 't'], panes: MAIL, predicates: [KEY.LIST_TOGGLE_CHECK], inline: app(' ', 't') },
   { id: 'list.open', icon: 'lucide:mail-open', label: 'shortcuts.action.listOpen', group: 'messageList', combos: ['Enter', 'o'], panes: MAIL, predicates: [KEY.LIST_OPEN], inline: app('Enter', 'o') },
   { id: 'list.selectAll', icon: 'lucide:list-checks', label: 'shortcuts.action.listSelectAll', group: 'messageList', combos: ['Mod+a'], panes: MAIL, predicates: [KEY.LIST_SELECT_ALL], dispatch: true },
   { id: 'list.triageCycle', label: 'shortcuts.action.triageCycle', hint: 'shortcuts.hint.triageCycle', group: 'messageList', combos: ['Mod+d'], panes: MAIL, dispatch: true, menu: 'View' },
@@ -249,7 +249,7 @@ export const CORE_SHORTCUTS: ShortcutDef[] = [
   { id: 'list.contextMenu', label: 'shortcuts.action.contextMenu', group: 'messageList', combos: ['ContextMenu', 'RightAlt'], panes: MAIL, inline: app('ContextMenu', 'Alt', 'AltRight') },
   { id: 'list.escape', label: 'shortcuts.action.escape', group: 'messageList', combos: ['Escape', 'u'], panes: MAIL, dispatch: true, inline: app('Escape'), legacy: ['Escape'] },
 
-  // Message actions (checked messages, else the keyboard-focused message)
+  // Message actions (checked messages, else the open message)
   { id: 'mail.reply', icon: 'lucide:reply', label: 'shortcuts.action.reply', group: 'messageActions', combos: ['Mod+r', 'r'], panes: MAIL, dispatch: true },
   { id: 'mail.replyAll', icon: 'lucide:reply-all', label: 'shortcuts.action.replyAll', group: 'messageActions', combos: ['Mod+Shift+r', 'a'], panes: MAIL, dispatch: true },
   { id: 'mail.forward', icon: 'lucide:forward', label: 'shortcuts.action.forward', group: 'messageActions', combos: ['f', 'Mod+l'], panes: MAIL, dispatch: true },

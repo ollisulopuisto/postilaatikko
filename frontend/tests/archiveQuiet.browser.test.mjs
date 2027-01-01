@@ -114,7 +114,7 @@ test('an archived row leaves at once, nothing else moves and no new mail is clai
       await page.evaluate(() => { window.__fail = true })
       const intact = await order()
       await row(8).hover()
-      await page.keyboard.press('e')
+      await page.keyboard.press('t'); await page.keyboard.press('e')
       // It leaves before the answer comes.
       await row(8).waitFor({ state: 'detached', timeout: 1350 })
       await page.waitForTimeout(300)
@@ -160,7 +160,7 @@ async function searchResults(page, { rows, row, order, pane }) {
   await page.evaluate(() => { window.__fail = false })
   // Undo does too.
   await row(15).hover()
-  await page.keyboard.press('e')
+  await page.keyboard.press('t'); await page.keyboard.press('e')
   await page.waitForTimeout(1900) // past the answer, so that Undo is this mail's
   assert.ok(!(await order()).includes('15'))
   await undo(page).click()
@@ -193,7 +193,7 @@ async function longVirtualList(page, { row, order }) {
   await page.waitForTimeout(300)
   const all = await order()
   await row(60).hover()
-  await page.keyboard.press('e')
+  await page.keyboard.press('t'); await page.keyboard.press('e')
   await page.waitForTimeout(3000)
   assert.deepEqual(await order(), all.filter(id => id !== '60'), 'mail below the first page stays')
   await undo(page).click()

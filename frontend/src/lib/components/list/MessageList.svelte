@@ -2041,16 +2041,20 @@
     handleSearchInput()
   }
 
-  // Get the currently selected thread ID (exposed for parent access)
-  export function getSelectedThreadId(): string | null {
-    const conversation = focusedRow()
-    return conversation?._canonicalConversationId || (conversation?._queueCanonical === false ? null : conversation?.threadId || null)
+  /**
+   * With nothing ticked, the mail keys act on the open mail only. The row under
+   * the mouse or the arrows is for T and Enter: acting on it unasked hit the
+   * wrong mail (owner 2027-01-01).
+   */
+  const openMailRow = (): any => activeList.find(row => isOpenRow(row))
+
+  export function hasOpenRow(): boolean {
+    return !!openMailRow()
   }
 
-  // Get message IDs for the keyboard-focused thread (for delete without checking)
-  export function getSelectedMessageIds(): string[] {
-    if (!selectedThreadId) return []
-    const conv = focusedRow()
+  // Get message IDs for the open thread (for delete without checking)
+  export function getOpenMessageIds(): string[] {
+    const conv = openMailRow()
     if (!conv) return []
     return mailIds(conv)
   }
@@ -2059,9 +2063,8 @@
     return unreadAmong(activeList, ids)
   }
 
-  export function getSelectedMessageRefs(): { accountId: string; messageId: string }[] {
-    if (!selectedThreadId) return []
-    const conversation = focusedRow()
+  export function getOpenMessageRefs(): { accountId: string; messageId: string }[] {
+    const conversation = openMailRow()
     return conversation ? mailRefs(conversation, accountId) : []
   }
 
@@ -2069,30 +2072,15 @@
     return selectedMessageRefs
   }
 
-  // Get account and folder info for the keyboard-focused thread (for unified inbox)
-  export function getSelectedConversationInfo(): { accountId: string; folderId: string } | null {
-    if (!selectedThreadId) return null
-    const conv = focusedRow()
-    if (!conv) return null
-
-    const realAccountId = (isUnifiedView || isSearchMode) && conv.accountId ? conv.accountId : accountId
-    const realFolderId = (isUnifiedView || isSearchMode) && conv.folderId ? conv.folderId : folderId
-
-    if (!realAccountId || !realFolderId) return null
-    return { accountId: realAccountId, folderId: realFolderId }
-  }
-
-  // Check if the keyboard-focused thread is starred
-  export function isSelectedStarred(): boolean {
-    if (!selectedThreadId) return false
-    const conv = focusedRow()
+  // Check if the open thread is starred
+  export function isOpenStarred(): boolean {
+    const conv = openMailRow()
     return conv?.isStarred ?? false
   }
 
-  // True when the keyboard-focused conversation has unread messages
-  export function isSelectedUnread(): boolean {
-    if (!selectedThreadId) return false
-    const conv = focusedRow()
+  // True when the open conversation has unread messages
+  export function isOpenUnread(): boolean {
+    const conv = openMailRow()
     return (conv?.unreadCount ?? 0) > 0
   }
 
@@ -2205,12 +2193,12 @@
   }
 
   // Row component refs keyed by threadId — lets keyboard shortcuts reach the
-  // focused row's context-menu folder picker (Alt+M / Alt+C)
+  // target row's context-menu folder picker (Alt+M / Alt+C)
   let rowRefs: Record<string, ConversationRow | null> = {}
 
-  function getFocusedRowRef(): ConversationRow | null {
-    if (!selectedThreadId) return null
-    return rowRefs[selectedThreadId] ?? null
+  function getOpenRowRef(): ConversationRow | null {
+    const threadId = openRowThreadId()
+    return threadId ? rowRefs[threadId] ?? null : null
   }
 
   function getMoveTargetRowRef(): ConversationRow | null {
@@ -2219,14 +2207,14 @@
     }
     const firstCheckedThread = checkedThreadIds.values().next().value
     if (firstCheckedThread) return rowRefs[firstCheckedThread] ?? null
-    return getFocusedRowRef()
+    return getOpenRowRef()
   }
 
   export function isFolderPickerOpen(): boolean {
-    return getFocusedRowRef()?.isFolderPickerOpen() ?? false
+    return getMoveTargetRowRef()?.isFolderPickerOpen() ?? false
   }
 
-  /** Opens the Snooze dialog for the checked conversations, else the focused one. Returns false when nothing is targetable. */
+  /** Opens the Snooze dialog for the checked conversations, else the open one. Returns false when nothing is targetable. */
   export function snoozeSelection(): boolean {
     // Checked rows own the action. A mixed selection with an unresolved server
     // result does nothing rather than snoozing a partial subset, and never
@@ -2235,14 +2223,18 @@
       if (selectedQueueReady) snoozeDialog.show(selectedQueueRefs)
       return true
     }
-    const activeRows: any[] = isSearchMode ? found.rows : conversations
-    const focused = findFocusedRow(activeRows, focusedRowIdentity, selectedThreadId, accountId || '', folderId || '')
-    if (!focused) return true
+    const open = openMailRow()
+    if (!open) return true
     // Same guard as queue actions: an unresolved row has no canonical conversation yet.
-    if (focused._queueCanonical === false) return true
-    const owningAccountId = focused.accountId || accountId || ''
-    snoozeDialog.show([{ accountId: owningAccountId, conversationId: focused._canonicalConversationId || focused.threadId }])
+    if (open._queueCanonical === false) return true
+    const owningAccountId = open.accountId || accountId || ''
+    snoozeDialog.show([{ accountId: owningAccountId, conversationId: open._canonicalConversationId || open.threadId }])
     return true
+  }
+
+  /** Puts the ticked conversations in Later, or takes them out. */
+  export function readLaterSelection() {
+    void toggleSelectedLaterQueue('readLater')
   }
 
   export function toggleMoveToDialog() {
