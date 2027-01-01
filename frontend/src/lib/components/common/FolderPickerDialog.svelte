@@ -117,7 +117,9 @@
     return rows
   }
 
-  $effect(() => { void displayFolders; focusedIndex = displayFolders.length ? 0 : -1 })
+  // Enter moves to this row: the first folder that matches, never a parent that
+  // is listed only to show where the match is.
+  $effect(() => { focusedIndex = displayFolders.length ? Math.max(0, displayFolders.findIndex(item => matchingIDs.has(item.id))) : -1 })
   $effect(() => { if (focusedIndex >= 0) listEl?.querySelectorAll<HTMLElement>('[role="option"]')[focusedIndex]?.scrollIntoView({ block: 'nearest' }) })
 
   function select(item: FolderChoice) { onSelect(item.id, item.name, item.accountId) }
@@ -171,7 +173,7 @@
       </Select.Root>
     {/if}
     {#if failedAccounts.length}<p class="text-xs text-destructive" role="status">{$_('search.unavailableAccounts')}: {failedAccounts.join(', ')}</p>{/if}
-    <div bind:this={listEl} class="border border-border rounded-md max-h-72 overflow-y-auto" role="listbox" aria-label={title} aria-busy={foldersLoading}>
+    <div bind:this={listEl} class="border border-border rounded-md p-1 max-h-72 overflow-y-auto" role="listbox" aria-label={title} aria-busy={foldersLoading}>
       {#if foldersLoading}
         <p class="p-3 text-sm text-muted-foreground">{$_('common.loading')}</p>
       {:else if visibleRows.length}
@@ -184,7 +186,9 @@
           {:else if row.node}
             {@const item = row.node.folder}
             {@const hasChildren = row.node.children.length > 0}
-            <div class="flex items-center pr-2 hover:bg-muted/50 {displayFolders[focusedIndex]?.id === item.id ? 'bg-muted/50' : ''}" style={`padding-left: ${12 + (row.depth || 0) * 20}px`} data-folder-id={item.id}>
+            {@const isTarget = displayFolders[focusedIndex]?.id === item.id}
+            <!-- Selkeä, Lists: the selected row has the accent's fill and outline, the hovered one only grey. -->
+            <div class="group flex items-center pr-2 rounded-md border {isTarget ? 'folder-target' : 'border-transparent hover:bg-[var(--surface-hover)] hover:border-border'}" style={`padding-left: ${12 + (row.depth || 0) * 20}px`} data-folder-id={item.id}>
               {#if hasChildren}
                 <button type="button" class="h-8 w-7 shrink-0 grid place-items-center text-muted-foreground hover:text-foreground" aria-label={$_(expandedFolders[item.id] || searchQuery.trim() ? 'search.collapseFolder' : 'search.expandFolder')} aria-expanded={!!(expandedFolders[item.id] || searchQuery.trim())} onclick={() => toggleExpanded(item)}>
                   <Icon icon={expandedFolders[item.id] || searchQuery.trim() ? 'lucide:chevron-down' : 'lucide:chevron-right'} class="w-4 h-4" />
@@ -192,12 +196,12 @@
               {:else}
                 <span class="w-7 shrink-0"></span>
               {/if}
-              <button type="button" role="option" aria-selected={displayFolders[focusedIndex]?.id === item.id}
+              <button type="button" role="option" aria-selected={isTarget}
                 class="min-w-0 flex-1 flex gap-2 items-start py-2 text-left"
                 aria-label={`${item.path || item.name} · ${item.accountName} · ${item.accountEmail}`}
                 onclick={() => select(item)}>
                 <Icon icon="lucide:folder" class="w-4 h-4 shrink-0 mt-0.5" />
-                <span class="min-w-0 flex-1 text-sm break-words">{item.name || item.path}{#if searchQuery.trim() && item.path !== item.name}<span class="block text-xs text-muted-foreground">{item.path}</span>{/if}</span>
+                <span class="min-w-0 flex-1 text-sm break-words">{item.name || item.path}{#if searchQuery.trim() && item.path !== item.name}<span class="block text-xs {isTarget ? '' : 'text-muted-foreground group-hover:text-foreground'}">{item.path}</span>{/if}</span>
               </button>
             </div>
           {/if}
@@ -208,3 +212,10 @@
     <Dialog.Footer><Button variant="outline" onclick={() => (open = false)}>{$_('common.cancel')}</Button></Dialog.Footer>
   </Dialog.Content>
 </Dialog.Root>
+
+<style>
+  .folder-target {
+    background: color-mix(in srgb, var(--accent) 26%, transparent);
+    border-color: color-mix(in srgb, var(--accent) 70%, var(--foreground));
+  }
+</style>

@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- "Move to folder": the folder that Enter moves to has the accent colour and an outline, so it is plain to see. The row under the mouse is only grey.
+- "Move to folder": after a search, Enter moves to the first folder that matches. Before, it could move to that folder's parent, which is listed only to show where the match is.
+
 ## Postilaatikko 2027.01.01.1
 
 - The keys for archive, delete, star, move and the rest act on the open mail only, or on the mail you have ticked. Before, they could act on the row the mouse happened to be over. To act on that row without opening it, tick it first with T (target), or Space; T also works while you are in the reading pane. T takes the place of X, which no longer does anything.
