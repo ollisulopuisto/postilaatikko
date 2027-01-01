@@ -55,8 +55,10 @@ export const LIST_FIRST = (e: KeyboardEvent): boolean =>
 export const LIST_LAST = (e: KeyboardEvent): boolean =>
   e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && (e.key === 'G' || e.key === 'g')
 
+// Space, or T for "target" / "tähtää": the mail keys then act on this row. Not X,
+// which cuts in the owner's other app (owner 2027-01-01).
 export const LIST_TOGGLE_CHECK = (e: KeyboardEvent): boolean =>
-  (e.key === ' ' || e.key === 'x') && noMods(e)
+  (e.key === ' ' || e.key === 't') && noMods(e)
 
 // Enter / o — open the focused list item (Enter or 'o' for Gmail parity)
 export const LIST_OPEN = (e: KeyboardEvent): boolean =>

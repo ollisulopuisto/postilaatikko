@@ -71,7 +71,7 @@ On macOS, `⌘` works wherever `Ctrl` is listed below, unless macOS reserves the
 | `Shift+G` (macOS `⇧G`) | Last loaded item |
 | `Shift+↓` (macOS `⇧↓`) / `Shift+J` (macOS `⇧J`) | Select next and check |
 | `Shift+↑` (macOS `⇧↑`) / `Shift+K` (macOS `⇧K`) | Select previous and check |
-| `Space` / `x` | Check or uncheck |
+| `Space` / `t` | Check or uncheck |
 | `Enter` (macOS `↩`) / `o` | Open |
 | `Ctrl+A` (macOS `⌘A`) | Select all messages |
 | `Ctrl+D` (macOS `⌘D`) | Cycle triage — All → Unread → Later |
@@ -179,7 +179,7 @@ Action shortcuts (Delete, Archive, Spam, Star, Read/Unread) follow this priority
 
 1. **Checked messages** - If any messages are checked (via Space or Shift+navigation), actions apply to ALL checked messages
 2. **The open message** - Otherwise, actions apply to the message in the reading pane, whichever pane has the focus
-3. The row under the mouse or the `j`/`k` keys is never acted on by itself. Press `x` to check it first: `x`, then `e`, archives it without opening it. `x` also works while the reading pane has the focus. With nothing open and nothing checked, the action keys do nothing
+3. The row under the mouse or the `j`/`k` keys is never acted on by itself. Press `t` (target) to check it first: `t`, then `e`, archives it without opening it. `t` also works while the reading pane has the focus. With nothing open and nothing checked, the action keys do nothing
 
 First `Escape` clears checkboxes, second `Escape` closes the conversation viewer.
 

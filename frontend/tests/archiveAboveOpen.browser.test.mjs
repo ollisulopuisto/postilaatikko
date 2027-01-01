@@ -75,7 +75,7 @@ test('archiving the row just above the open message leaves the reading pane alon
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 4 })
     await page.waitForTimeout(250)
     assert.equal(await state(), 'one* two! three four five six', 'hover activates the row above')
-    await page.keyboard.press('x'); await page.keyboard.press('e')
+    await page.keyboard.press('t'); await page.keyboard.press('e')
     await page.waitForTimeout(1200)
     assert.deepEqual(await page.evaluate(() => window.__archived), ['msg-one'])
     assert.equal(await state(), 'two*! three four five six', 'the open row becomes active too')

@@ -2389,7 +2389,7 @@
         }
         return
       case ' ':  // Space - toggle checkbox on focused message, or expand/collapse account
-      case 'x':
+      case 't':
         // A focused native button owns Space as well.
         if (document.activeElement?.tagName === 'BUTTON' && !document.activeElement.hasAttribute('data-row-button')) {
           return
@@ -2398,8 +2398,8 @@
           sidebarRef.toggleFocusedAccount()
         } else if (focusedPane === 'sidebar' && sidebarRef?.hasSelectedFolderWithChildren()) {
           sidebarRef.toggleSelectedFolderCollapse()
-        } else if (focusedPane === 'messageList' || (focusedPane === 'viewer' && e.key === 'x')) {
-          // X ticks the row under the mouse or the arrows, also from the reader,
+        } else if (focusedPane === 'messageList' || (focusedPane === 'viewer' && e.key === 't')) {
+          // T ticks the row under the mouse or the arrows, also from the reader,
           // where Space scrolls.
           e.preventDefault()
           messageListRef?.toggleCheck()

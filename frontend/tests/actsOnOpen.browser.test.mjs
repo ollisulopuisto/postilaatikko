@@ -1,7 +1,7 @@
 // Full App with deterministic Wails fixtures; never accesses a mailbox.
 // The mail keys act on the ticked mail, else on the open one, and on nothing
 // else: not on the row under the mouse or the arrows (owner 2027-01-01: mail
-// was archived by accident). X ticks that row, from the list and the reader.
+// was archived by accident). T ticks that row, from the list and the reader.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
@@ -77,22 +77,24 @@ test('the mail keys act on ticked mail, else on the open mail, never on the row 
       check(await press('l'), ['one'], `${where}: later`)
       await page.keyboard.press('v'); await page.locator('[role=dialog] [data-folder-id="work"] [role=option]').click(); await page.waitForTimeout(400)
       check(await acts(), ['one'], `${where}: move`)
-      // X ticks the row under the mouse; the keys then take that one, once.
-      await hover('three'); await page.keyboard.press('x'); await page.waitForTimeout(150)
-      check(await rows.evaluateAll(nodes => nodes.filter(node => node.dataset.bulkChecked === 'true').map(node => node.textContent.match(/Fixture (\w+)/)[1]).join()), 'three', `${where}: X ticks the row under the mouse`)
+      // T ticks the row under the mouse; the keys then take that one, once.
+      await hover('three'); await page.keyboard.press('t'); await page.waitForTimeout(150)
+      check(await rows.evaluateAll(nodes => nodes.filter(node => node.dataset.bulkChecked === 'true').map(node => node.textContent.match(/Fixture (\w+)/)[1]).join()), 'three', `${where}: T ticks the row under the mouse`)
       check(await press('s'), ['three'], `${where}: star the ticked`)
       check(await press('s'), ['one'], `${where}: and after that the open one again`)
-      await hover('three'); await page.keyboard.press('x'); check(await press('l'), ['three'], `${where}: ticked for later`)
-      await hover('two'); await page.keyboard.press('x'); await page.waitForTimeout(150)
+      await hover('three'); await page.keyboard.press('t'); check(await press('l'), ['three'], `${where}: ticked for later`)
+      await hover('two'); await page.keyboard.press('t'); await page.waitForTimeout(150)
       await page.keyboard.press('Escape'); await page.waitForTimeout(150)
       check(await rows.evaluateAll(nodes => nodes.filter(node => node.dataset.bulkChecked === 'true').length), 0, `${where}: Escape unticks`)
       check(await pane.getByText('Body one').count(), 1, `${where}: and leaves the mail open`)
     }
+    await row('one').click(); await hover('three'); await page.keyboard.press('x'); await page.waitForTimeout(150)
+    check(await rows.evaluateAll(nodes => nodes.filter(node => node.dataset.bulkChecked === 'true').length), 0, 'X does nothing')
     // Nothing open and nothing ticked: nothing to act on.
     await row('one').click(); await page.keyboard.press('Escape'); await hover('three')
     check(await press('e'), [], 'nothing open: archive'); check(await press('#'), [], 'nothing open: delete')
     await page.keyboard.press('ArrowDown'); check(await press('e'), [], 'nothing open: archive after an arrow')
-    await page.keyboard.press('x'); check(await press('e', 1200), ['four'], 'nothing open: X, then E')
+    await page.keyboard.press('t'); check(await press('e', 1200), ['four'], 'nothing open: T, then E')
     await row('one').click(); await pane.getByText('Body one').waitFor(); await hover('three')
     check(await press('e', 1200), ['one'], 'archive')
     assert.deepEqual(failures, [])

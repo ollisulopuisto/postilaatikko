@@ -2043,7 +2043,7 @@
 
   /**
    * With nothing ticked, the mail keys act on the open mail only. The row under
-   * the mouse or the arrows is for X and Enter: acting on it unasked hit the
+   * the mouse or the arrows is for T and Enter: acting on it unasked hit the
    * wrong mail (owner 2027-01-01).
    */
   const openMailRow = (): any => activeList.find(row => isOpenRow(row))
