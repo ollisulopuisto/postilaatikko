@@ -29,7 +29,7 @@
     { value: '2000', label: $_('settingsGeneral.markAsReadAfter2s') },
     { value: '3000', label: $_('settingsGeneral.markAsReadAfter3s') },
     { value: '5000', label: $_('settingsGeneral.markAsReadAfter5s') },
-    { value: '-2', label: $_('settingsGeneral.markAsReadOnLeave') },
+    ...[2, 5, 10].map(seconds => ({ value: String(-seconds), label: $_('settingsGeneral.markAsReadOnLeaveAfter', { values: { seconds } }) })),
     { value: '-1', label: $_('settingsGeneral.markAsReadManual') },
   ])
 </script>

@@ -177,7 +177,6 @@
     "markAsReadAfter2s": "Após 2 segundos",
     "markAsReadAfter3s": "Após 3 segundos",
     "markAsReadAfter5s": "Após 5 segundos",
-    "markAsReadOnLeave": "Ao sair da conversa",
     "markAsReadManual": "Apenas manualmente",
     "titleBarPostilaatikko": "Postilaatikko",
     "titleBarCompatibilityWayland": "As decorações personalizadas da janela não são compatíveis com a sessão KDE Wayland atual. A barra de título do sistema será usada.",

@@ -57,7 +57,7 @@
   import { linkifyText } from '$lib/utils/emailLinks'
   import { getIsDarkActive } from '$lib/stores/theme.svelte'
   import { contactPhotos } from '$lib/stores/contactPhotos.svelte'
-  import { PendingReadOnLeave } from './pendingReadOnLeave'
+  import { PendingReadOnLeave, readLimit } from './pendingReadOnLeave'
   import { preserveThreadMessageScope } from './threadScope'
   import { publishUndoOperationCreated, rememberUnreadForUndo, setUnreadRestorer } from '../list/undoMutationEvents'
   import { BatchedUndo, undoable } from '../list/undoToast'
@@ -392,16 +392,17 @@
       markAsReadTimer = setTimeout(() => {
         markAsReadTimer = null
         markCurrentPendingAsRead()
-      }, delay)
+      }, Math.max(0, delay - pendingReadOnLeave.openFor()))
     }
-    // delay === -2: handled by finalizeReadOnLeave on leave
+    // delay < -1: handled by handleReadOnLeave
     // delay === -1: manual only, never auto-mark
   }
 
   function handleReadOnLeave() {
     clearMarkAsReadTimer()
-    const delay = getMarkAsReadDelay()
-    if (!handedOverToTab && (deferMarkAsReadUntilLeave || delay === -2)) {
+    // A glance is not reading: the time in the settings holds here too.
+    const limit = readLimit(getMarkAsReadDelay())
+    if (!handedOverToTab && limit !== null && pendingReadOnLeave.openFor() >= limit) {
       finalizeReadOnLeave()
     } else {
       pendingReadOnLeave.clear()
@@ -709,7 +710,8 @@
   let wasDeferringReadForUnreadView = false
   $effect(() => {
     const shouldDefer = deferMarkAsReadUntilLeave
-    if (wasDeferringReadForUnreadView && !shouldDefer) handleReadOnLeave()
+    // The mail is still open, only the view around it changed: the time runs on.
+    if (wasDeferringReadForUnreadView && !shouldDefer) untrack(scheduleMarkAsRead)
     wasDeferringReadForUnreadView = shouldDefer
   })
 

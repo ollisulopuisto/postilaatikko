@@ -72,7 +72,8 @@ func TestSetGetMarkAsReadDelay(t *testing.T) {
 		{name: "100ms", delay: 100, wantValue: 100},
 		{name: "5000ms", delay: 5000, wantValue: 5000},
 		{name: "50ms_invalid", delay: 50, wantErr: true},
-		{name: "negative_invalid", delay: -3, wantErr: true},
+		{name: "on_leave_after_10s", delay: -10, wantValue: -10},
+		{name: "negative_invalid", delay: -61, wantErr: true},
 		{name: "over_max", delay: 5001, wantErr: true},
 	}
 

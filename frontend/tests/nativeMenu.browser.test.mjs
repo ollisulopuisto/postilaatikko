@@ -258,7 +258,7 @@ test('real App native menus reuse navigation and isolate Calendar, Contacts and 
     })
     await page.locator('[data-mail-row-key]').dblclick()
     await page.locator('.mail-window [data-message-id="msg1"]').waitFor()
-    await page.waitForTimeout(250)
+    await page.waitForTimeout(2250) // -2: left after at least two seconds
     assert.equal(await page.evaluate(()=>window.backendCalls.some(([name])=>name==='MarkAsRead')),false,'read-on-leave does not mark while reading')
     await page.evaluate(async()=>{(await import('/src/lib/stores/uiState.svelte.ts')).setActiveExtension('calendar')})
     await page.waitForFunction(()=>window.backendCalls.some(([name,args])=>name==='MarkAsRead'&&args[0].includes('msg1')))
