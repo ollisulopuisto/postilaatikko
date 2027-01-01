@@ -39,6 +39,7 @@ test('unread mail stays unread when it is moved, also the open one',{skip:!brows
       await page.goto('http://127.0.0.1:5614',{waitUntil:'domcontentloaded'})
       const rows=page.locator('[data-conversation-row]');await rows.nth(2).waitFor({timeout:30000})
       await rows.nth(0).click();await page.locator('[data-conversation-row][data-open=true]').waitFor();await page.getByRole('heading',{name:'Subject m1'}).first().waitFor()
+      if(delay===-2)await page.waitForTimeout(2200) // open long enough to count as read when it is left
       for(const i of [0,1]){await rows.nth(i).getByRole('checkbox').focus();await page.keyboard.press('Space')}
       assert.equal(await page.locator('[data-conversation-row][data-bulk-checked=true]').count(),2)
       if(drag){

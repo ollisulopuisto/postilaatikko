@@ -796,7 +796,7 @@
     "markAsReadAfter2s": "2 sekunnin kuluttua",
     "markAsReadAfter3s": "3 sekunnin kuluttua",
     "markAsReadAfter5s": "5 sekunnin kuluttua",
-    "markAsReadOnLeave": "Viestistä poistuttaessa",
+    "markAsReadOnLeaveAfter": "Poistuttaessa, jos auki vähintään {seconds} sekuntia",
     "markAsReadManual": "Vain manuaalisesti",
     "readReceipts": "Lukukuittaukset",
     "askEachTime": "Kysy joka kerta",

@@ -266,7 +266,7 @@ func (s *Store) SetReadReceiptResponsePolicy(policy string) error {
 }
 
 // GetMarkAsReadDelay returns the delay before marking messages as read (in milliseconds)
-// Returns: -1 = manual only, 0 = immediate, >0 = delay in ms
+// Returns: -N = on leaving, if open for N seconds, -1 = manual only, 0 = immediate, >0 = delay in ms
 func (s *Store) GetMarkAsReadDelay() (int, error) {
 	value, err := s.Get(KeyMarkAsReadDelay)
 	if err != nil {
@@ -283,11 +283,11 @@ func (s *Store) GetMarkAsReadDelay() (int, error) {
 }
 
 // SetMarkAsReadDelay sets the delay before marking messages as read (in milliseconds)
-// Valid values: -2 (on leaving conversation), -1 (manual only), 0 (immediate), or 100-5000 (delay in ms)
+// Valid values: -60 to -2 (on leaving, if open for that many seconds), -1 (manual only), 0 (immediate), or 100-5000 (delay in ms)
 func (s *Store) SetMarkAsReadDelay(delayMs int) error {
 	// Validate delay
-	if delayMs < -2 {
-		return fmt.Errorf("invalid delay: %d (must be -2, -1, 0, or 100-5000)", delayMs)
+	if delayMs < -60 {
+		return fmt.Errorf("invalid delay: %d (must be -60 to 0, or 100-5000)", delayMs)
 	}
 	if delayMs > 0 && delayMs < 100 {
 		return fmt.Errorf("invalid delay: %d (minimum non-zero delay is 100ms)", delayMs)

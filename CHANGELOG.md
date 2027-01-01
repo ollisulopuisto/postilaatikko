@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- "Mark as read when leaving" has a lower limit: mail you only glance at stays unread. Choose 2, 5 or 10 seconds in Settings, Inbox. The time in that setting also holds in the Unread view, where mail is marked when you leave it.
+- The Unread view follows "Manually only": leaving a mail there no longer marks it as read.
+
 ## Postilaatikko 2026.12.31.1
 
 - Unread mail keeps its dot while you select: it stands before the date, as the checkbox has its usual place.

@@ -15,6 +15,8 @@ test('the mail rows can be read and used by name, role and keyboard alone',{skip
   try{
     const context=await browser.newContext({viewport:{width:1280,height:800}})
     const page=await context.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message))
+    // The mails are minutes old. Just after midnight the oldest were in yesterday's list.
+    await page.clock.setFixedTime(new Date(new Date().setHours(12,0,0,0)))
     await page.addInitScript(()=>{
       if(window!==window.top)return
       window.listeners=new Map();window.gone=new Set();window.acts=[];window.refuse=false

@@ -11,7 +11,7 @@ async function loadTracker() {
   return import(`data:text/javascript;base64,${Buffer.from(outputText).toString('base64')}`)
 }
 
-const { PendingReadOnLeave } = await loadTracker()
+const { PendingReadOnLeave, readLimit } = await loadTracker()
 
 test('opening and waiting keep unread messages pending without marking them', () => {
   const pending = new PendingReadOnLeave()
@@ -66,4 +66,24 @@ test('unmatched unread context messages are not marked read when leaving the thr
     { id: 'local-unread', isRead: false },
   ])
   assert.deepEqual(pending.take(), ['matched-unread', 'local-unread'])
+})
+
+test('the setting tells how long mail must be open before it counts as read', () => {
+  assert.deepEqual([0, 1000, -2, -10, -1].map(readLimit), [0, 1000, 2000, 10000, null])
+})
+
+test('the time runs from the first showing until the mail is left', t => {
+  let now = 100
+  t.mock.method(performance, 'now', () => now)
+  const pending = new PendingReadOnLeave()
+  assert.equal(pending.openFor(), 0)
+  pending.capture([{ id: 'a', isRead: false }])
+  now = 1600
+  pending.capture([{ id: 'a', isRead: false }]) // the same mail, loaded again
+  assert.equal(pending.openFor(), 1500)
+  pending.clear()
+  assert.equal(pending.openFor(), 0)
+  pending.capture([{ id: 'b', isRead: false }])
+  now = 1700
+  assert.equal(pending.openFor(), 100)
 })

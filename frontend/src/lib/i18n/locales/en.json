@@ -796,7 +796,7 @@
     "markAsReadAfter2s": "After 2 seconds",
     "markAsReadAfter3s": "After 3 seconds",
     "markAsReadAfter5s": "After 5 seconds",
-    "markAsReadOnLeave": "When leaving conversation",
+    "markAsReadOnLeaveAfter": "When leaving, if open for {seconds} seconds",
     "markAsReadManual": "Manually only",
     "readReceipts": "Read Receipts",
     "askEachTime": "Ask me each time",
