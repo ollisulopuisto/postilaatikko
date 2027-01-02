@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- History: a clock button at the top right shows what has been done to mail, by day: which mail, when, and the folder it was moved to. Each action has its own Undo for 24 hours. What can no longer be undone stays in the list with the reason: undone already, too old, or the mail has changed since. It is also in the Edit menu and in the command palette.
+- The old "Undo History" in the Edit menu opened empty even when there was something to undo. Fixed.
 - New guide, "Getting started": one page on going through mail with the keyboard. It tells how T picks a mail so that you can archive or move it without opening it.
 - "Move to folder": the folder that Enter moves to has the accent colour and an outline, so it is plain to see. The row under the mouse is only grey.
 - "Move to folder": after a search, Enter moves to the first folder that matches. Before, it could move to that folder's parent, which is listed only to show where the match is.

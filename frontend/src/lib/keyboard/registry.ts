@@ -168,6 +168,7 @@ export const CORE_COMMANDS = [
   { id: 'mail.markRead', category: 'commandPalette.categories.mail', shortcutId: 'mail.markRead', keepOpen: true },
   { id: 'mail.markUnread', category: 'commandPalette.categories.mail', shortcutId: 'mail.markUnread', keepOpen: true },
   { id: 'mail.star', category: 'commandPalette.categories.mail', shortcutId: 'mail.star', keepOpen: true },
+  { id: 'app.history', category: 'commandPalette.categories.general', titleKey: 'undoHistory.title', icon: 'lucide:history' },
   { id: 'app.undo', category: 'commandPalette.categories.general', shortcutId: 'app.undo', keepOpen: true },
   { id: 'focus.messageList', category: 'commandPalette.categories.navigation', titleKey: 'shortcuts.action.paneNext', icon: 'lucide:list' },
   { id: 'focus.viewer', category: 'commandPalette.categories.navigation', titleKey: 'shortcuts.action.threadFocus', icon: 'lucide:eye' },

@@ -94,17 +94,36 @@
     "keepContextVisible": "Keep this column visible"
   },
   "undoHistory": {
-    "outcomeUnknown": "Outcome unknown · inspect mailbox before retrying",
-    "title": "Undo History",
-    "description": "Recent mailbox actions you can still undo. Cmd-Z on Mac (Ctrl-Z elsewhere) undoes the latest mailbox action when a composer is not being edited.",
-    "loading": "Loading undo history…",
-    "empty": "There are no actions available to undo.",
-    "loadFailed": "Undo history could not be loaded.",
+    "title": "History",
+    "description": "What you have done to mail. An action can be undone for 24 hours. Sent mail and mail deleted permanently cannot be brought back, and they are not listed here.",
+    "loading": "Loading history…",
+    "empty": "Nothing has been done to mail yet.",
+    "loadFailed": "The history could not be loaded.",
     "retry": "Try again",
     "undo": "Undo",
     "minutesLeft": "Undo available for {count} min",
     "hoursLeft": "Undo available for {count} hr",
-    "messages": "{count} messages"
+    "messages": "{count, plural, one {# message} other {# messages}}",
+    "emptyUndoable": "There is nothing to undo.",
+    "filter": "Show",
+    "filterAll": "All",
+    "filterUndoable": "Can be undone",
+    "more": "+ {count} more",
+    "times": "{count} times",
+    "status": {
+      "undone": "Undone",
+      "changed": "Changed since",
+      "expired": "Too old",
+      "unknown": "Outcome unknown",
+      "unavailable": "Cannot be undone"
+    },
+    "why": {
+      "undone": "This action has been undone.",
+      "changed": "The mail has changed since. Undo the newer actions first.",
+      "expired": "More than 24 hours have passed.",
+      "unknown": "The mail server did not confirm what happened. Check where the mail is.",
+      "unavailable": "There is no way back from this action."
+    }
   },
   "mailWindow": {
     "allMail": "All Mail",

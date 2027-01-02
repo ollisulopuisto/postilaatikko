@@ -1510,6 +1510,9 @@ export namespace app {
 	    state: string;
 	    undoState: string;
 	    undoAvailable: boolean;
+	    blocked: string;
+	    destination: string;
+	    mails: v1.ActionHistoryMail[];
 	
 	    static createFrom(source: any = {}) {
 	        return new UndoHistoryEntry(source);
@@ -1526,6 +1529,9 @@ export namespace app {
 	        this.state = source["state"];
 	        this.undoState = source["undoState"];
 	        this.undoAvailable = source["undoAvailable"];
+	        this.blocked = source["blocked"];
+	        this.destination = source["destination"];
+	        this.mails = this.convertValues(source["mails"], v1.ActionHistoryMail);
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -4958,6 +4964,20 @@ export namespace unsubscribe {
 
 export namespace v1 {
 	
+	export class ActionHistoryMail {
+	    subject: string;
+	    from: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new ActionHistoryMail(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.subject = source["subject"];
+	        this.from = source["from"];
+	    }
+	}
 	export class AccountSetupHookRequest {
 	    extensionId: string;
 	    providers: string[];

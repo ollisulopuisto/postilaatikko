@@ -18,7 +18,18 @@ var (
 	ErrActionUndoConflict    = errors.New("undo idempotency key conflict")
 )
 
-// ActionUndoSummary is a privacy-minimal mailbox operation history item.
+// UndoBlockedChanged: the mail has changed since the operation, so Undo would be refused.
+const UndoBlockedChanged = "changed"
+
+// ActionHistoryMail names one mail an operation was about.
+type ActionHistoryMail struct {
+	Subject string `json:"subject"`
+	From    string `json:"from"`
+}
+
+// ActionUndoSummary is a mailbox operation history item. Mails (the first few),
+// Destination and Blocked are read from the mailbox when the history is asked
+// for; they are not stored with the operation.
 type ActionUndoSummary struct {
 	OperationID   string     `json:"operationId"`
 	Action        ActionKind `json:"action"`
@@ -28,6 +39,15 @@ type ActionUndoSummary struct {
 	State         string     `json:"state"`
 	UndoState     string     `json:"undoState"`
 	UndoAvailable bool       `json:"undoAvailable"`
+
+	Blocked     string              `json:"blocked,omitempty"`
+	Destination string              `json:"destination,omitempty"`
+	Mails       []ActionHistoryMail `json:"mails,omitempty"`
+}
+
+// ActionHistoryDescriber adds what the mailbox knows to history items.
+type ActionHistoryDescriber interface {
+	DescribeActionHistory(context.Context, []ActionUndoSummary) ([]ActionUndoSummary, error)
 }
 
 // ActionUndoRecord contains private server-side snapshot data used only to
@@ -114,6 +134,13 @@ func MountActionUndoRoutes(mux RouteMux, store ActionUndoStore, operations Actio
 		if err != nil {
 			writeHeaderError(w, r, http.StatusInternalServerError, CodeInternal, "Could not load undo history", true)
 			return
+		}
+		if describer, ok := operations.(ActionHistoryDescriber); ok {
+			items, err = describer.DescribeActionHistory(r.Context(), items)
+			if err != nil {
+				writeHeaderError(w, r, http.StatusInternalServerError, CodeInternal, "Could not read the mail of the undo history", true)
+				return
+			}
 		}
 		writeUndoResponse(w, r, http.StatusOK, items)
 	})
