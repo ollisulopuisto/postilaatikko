@@ -14,6 +14,8 @@ For a macOS DMG:
 2. Open the DMG and drag **Postilaatikko.app** to **Applications**.
 3. Open the app and add your mail accounts. Provider authorization and optional contacts/calendar access are separate setup steps.
 
+Then read [Getting started](docs/GETTING_STARTED.md): one page on going through mail with the keyboard, including `t`, which picks a mail without opening it.
+
 The macOS release workflow signs and notarizes its app and DMG. A local development build is ad-hoc signed and is not notarized. Do not disable system-wide security protections to run an unverified download.
 
 The source also has Linux, Windows and Flatpak build paths. Availability of a package does not establish that every provider or native integration has been tested on that platform. See [Build](docs/BUILD.md) and [Release](docs/RELEASE.md) for packaging details.
