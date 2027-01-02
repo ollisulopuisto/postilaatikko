@@ -60,7 +60,7 @@
         ondragstart={(event) => dragCard(event, card.id)}
         ondragover={(event) => event.preventDefault()} ondrop={(event) => drop(event, card.id, card.entries.length)}>
         {#if !editing}
-          <span class="inline-flex h-5 w-4 shrink-0 cursor-grab items-center justify-center text-muted-foreground/60 opacity-0 transition-opacity group-hover/card:opacity-100 active:cursor-grabbing"
+          <span class="inline-flex h-5 w-4 shrink-0 cursor-grab items-center justify-center text-muted-foreground opacity-0 transition-opacity group-hover/card:opacity-100 active:cursor-grabbing"
             draggable="true" role="button" tabindex="-1" aria-label={$_('navigation.dragCard')}
             ondragstart={(event) => dragCard(event, card.id)}>
             <Icon icon="lucide:grip-vertical" class="h-4 w-4" />
@@ -90,7 +90,7 @@
                   {#if badgeCount(entry) !== undefined && badgeCount(entry)! > 0}<span class="ml-auto shrink-0 rounded-full bg-muted px-1.5 py-0.5 text-xs tabular-nums text-muted-foreground" title={entry.unreadCount ? `${entry.unreadCount} unread / ${entry.totalCount || 0} messages` : `${badgeCount(entry)} messages`}>{badgeCount(entry)}</span>{/if}
                 </button>
                 {#if !editing}
-                  <button type="button" class="absolute {entry.kind === 'virtual' ? 'right-8' : 'right-1'} top-1/2 z-10 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded bg-background/80 hover:bg-muted focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-opacity {isQuick(id) ? 'text-amber-500' : 'text-muted-foreground/60 opacity-0 group-hover:opacity-100'}"
+                  <button type="button" class="absolute {entry.kind === 'virtual' ? 'right-8' : 'right-1'} top-1/2 z-10 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded bg-background/80 hover:bg-muted focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-opacity {isQuick(id) ? 'text-amber-500' : 'text-muted-foreground opacity-0 group-hover:opacity-100'}"
                     aria-label={$_('navigation.favorite')} aria-pressed={isQuick(id)} title={$_('navigation.favorite')}
                     disabled={!isQuick(id) && quickFull()}
                     onclick={() => nav.toggleQuick(id)}>

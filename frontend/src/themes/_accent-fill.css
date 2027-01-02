@@ -1,14 +1,28 @@
 /* Selkeä, owner 2026-12-13 (option C): a filled button is the accent itself,
    and the text on it is black or white, whichever has more contrast. Lab's
    lightness is a function of luminance alone, and black wins from 49.4 up.
-   Unlayered and imported last, so it covers every theme family. */
+   Unlayered and imported last. The doubled attribute keeps it above the
+   families' own values, which Tailwind moves after this file (so they used to
+   win, and the text on their filled buttons was 2.4:1 to 3.8:1).
+   Accent, red and amber text: Selkeä has its own readable values for light and
+   dark. The other families only have the colour itself, so it is mixed with
+   their text colour until it is readable as text (4.5:1, overlayContrast test). */
+[data-theme] {
+  --warning-text: color-mix(in oklab, #d97706 45%, var(--text));
+}
 [data-theme]:not([data-theme="light"]):not([data-theme="dark"]) {
+  --accent-text: color-mix(in oklab, var(--accent) 50%, var(--text));
+  --danger-text: color-mix(in oklab, var(--danger) 50%, var(--text));
+  --text-tertiary: var(--text-secondary);
   --accent-fill: var(--accent);
   --accent-fill-hover: color-mix(in oklab, var(--accent) 88%, var(--text));
 }
 @supports (color: lab(from red l a b)) {
   :root,
-  [data-theme] {
+  [data-theme][data-theme] {
     --text-on-accent-fill: lab(from var(--accent-fill) calc((49.4 - l) * 1000) 0 0);
+  }
+  [data-theme][data-theme]:not([data-theme="light"]):not([data-theme="dark"]) {
+    --text-on-danger: lab(from var(--danger) calc((49.4 - l) * 1000) 0 0);
   }
 }

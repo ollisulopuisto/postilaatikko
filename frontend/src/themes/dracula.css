@@ -16,7 +16,7 @@
     --text-on-accent-fill: hsl(231 15% 18%);     /* Background */
     --surface-sunken: hsl(232 14% 31%);              /* Selection #44475A */
     /* Foreground */
-    --text-secondary: hsl(224 27% 51%);       /* Comment #6272A4 */
+    --text-secondary: hsl(224 27% 75%);  /* Comment #6272A4, 51% did not reach 4.5:1 */
     --surface-hover: hsl(232 14% 31%);                 /* Selection */
        /* Foreground */
     --danger: hsl(0 100% 67%);             /* Red #FF5555 */

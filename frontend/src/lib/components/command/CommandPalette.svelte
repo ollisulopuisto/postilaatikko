@@ -223,7 +223,7 @@
           bind:this={inputEl}
           bind:value={query}
           type="text"
-          class="min-w-0 flex-1 bg-transparent border-none outline-none text-base placeholder:text-muted-foreground/60 text-foreground"
+          class="min-w-0 flex-1 bg-transparent border-none outline-none text-base placeholder:text-muted-foreground text-foreground"
           placeholder={$_('commandPalette.placeholder')}
           aria-label={$_('commandPalette.placeholder')}
           autocomplete="off"
@@ -254,7 +254,7 @@
       >
         {#if results.length === 0}
           <div class="py-12 px-4 text-center">
-            <Icon icon="lucide:clipboard-list" class="w-8 h-8 text-muted-foreground/50 mx-auto mb-2" />
+            <Icon icon="lucide:clipboard-list" class="w-8 h-8 text-muted-foreground mx-auto mb-2" />
             <p class="text-sm text-muted-foreground">
               {$_('commandPalette.noResults', { values: { query: query.trim() } })}
             </p>
@@ -279,7 +279,7 @@
                 role="option"
                 aria-selected={i === selectedIndex}
                 class="flex items-center gap-3 px-3 py-2 rounded-xl text-sm cursor-pointer transition-colors select-none {i === selectedIndex
-                  ? 'bg-primary/15 text-primary font-medium'
+                  ? 'row-target font-medium'
                   : 'hover:bg-muted/60 text-foreground'}"
                 onclick={() => runCommand(cmd)}
                 onmouseenter={() => (selectedIndex = i)}
@@ -292,7 +292,7 @@
                 <!-- Label and Category -->
                 <div class="flex-1 min-w-0">
                   <div class="truncate leading-tight">{cmd.title}</div>
-                  <div class="text-[11px] {i === selectedIndex ? 'text-primary/70' : 'text-muted-foreground'} truncate">
+                  <div class="text-[11px] {i === selectedIndex ? '' : 'text-muted-foreground'} truncate">
                     {cmd.category}
                   </div>
                 </div>
@@ -328,7 +328,7 @@
             <span>{$_('commandPalette.hints.close')}</span>
           </span>
         </div>
-        <div class="hidden sm:block font-medium text-[10px] uppercase tracking-wider text-muted-foreground/70">
+        <div class="hidden sm:block font-medium text-[10px] uppercase tracking-wider text-muted-foreground">
           Postilaatikko
         </div>
       </footer>

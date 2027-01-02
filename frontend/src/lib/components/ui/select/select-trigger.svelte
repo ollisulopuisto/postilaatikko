@@ -22,5 +22,5 @@
   {#if children}
     {@render children()}
   {/if}
-  <Icon icon="lucide:chevron-down" class="h-4 w-4 opacity-50" />
+  <Icon icon="lucide:chevron-down" class="h-4 w-4 shrink-0 text-muted-foreground" />
 </SelectPrimitive.Trigger>

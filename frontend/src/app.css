@@ -5,6 +5,13 @@
 @tailwind utilities;
 
 @layer base {
+  /* Tailwind's own grey was 1.3:1 in the light themes. */
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--text-secondary);
+    opacity: 1;
+  }
+
   * {
     border-color: var(--border);
   }
@@ -590,7 +597,7 @@
 
 .sidebar-primary-link-selected {
   background: color-mix(in srgb, var(--primary) 13%, transparent);
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 .navigation-entry-label {
@@ -777,7 +784,7 @@
 
 .sidebar-inbox-account.bg-primary\/10 {
   background: color-mix(in srgb, var(--primary) 13%, transparent);
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 .sidebar-bottom-actions {
@@ -852,7 +859,7 @@
   margin-top: 0.5rem;
   padding: 0.7rem;
   border-radius: 0.65rem;
-  color: var(--accent);
+  color: var(--accent-text);
   font-size: 0.9rem;
 }
 
@@ -1364,12 +1371,16 @@ mark {
    (--muted), blockquote (--muted-foreground / --border). Otherwise the white
    markers/boxes would stay white on the white surface. */
 .composer-body--light {
-  --foreground: 240 6% 10%;        /* near-black text + list markers */
-  --muted: 240 5% 96%;             /* light grey code/pre background */
-  --muted-foreground: 240 4% 40%;  /* readable grey (blockquote) on white */
-  --border: 240 6% 88%;            /* light dividers/borders */
+  --text: hsl(240 6% 10%);            /* near-black text + list markers */
+  --surface-sunken: hsl(240 5% 96%);  /* light grey code/pre background */
+  --text-secondary: hsl(240 4% 40%);  /* readable grey (blockquote) on white */
+  --border: hsl(240 6% 88%);          /* light dividers/borders */
+  --foreground: var(--text);
+  --muted: var(--surface-sunken);
+  --muted-foreground: var(--text-secondary);
+  --accent-text: color-mix(in oklab, var(--accent) 50%, var(--text));
   background-color: #ffffff;
-  color: var(--foreground);
+  color: var(--text);
 }
 .composer-body--light textarea::placeholder {
   color: var(--muted-foreground);
@@ -1380,7 +1391,7 @@ mark {
 }
 
 .composer-editor a {
-  color: var(--accent);
+  color: var(--accent-text);
   text-decoration: underline;
 }
 
@@ -1477,7 +1488,7 @@ mark {
 }
 
 .signature-editor a {
-  color: var(--accent);
+  color: var(--accent-text);
   text-decoration: underline;
 }
 
@@ -1655,7 +1666,7 @@ mark {
   border: 0;
   border-radius: 0 0 1.05rem 1.05rem;
   background: transparent !important;
-  color: var(--accent);
+  color: var(--accent-text);
   font-family: var(--font-ui);
   font-size: 0.875rem;
   font-weight: 400;
@@ -1667,7 +1678,7 @@ mark {
 
 .inbox-category-show-all:hover {
   background: color-mix(in srgb, var(--primary) 22%, transparent) !important;
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 /* A quiet chronological timeline: no card border, no calendar icon and no
@@ -1819,7 +1830,7 @@ mark {
   box-shadow: none;
 }
 
-.settings-pane-button[data-state="active"] svg { color: var(--primary); }
+.settings-pane-button[data-state="active"] svg { color: var(--accent-text); }
 
 .settings-pane {
   max-height: calc(100vh - 11rem);
@@ -1968,7 +1979,7 @@ mark {
   align-items: center;
   justify-content: center;
   border-radius: 0.7rem;
-  color: var(--accent);
+  color: var(--accent-text);
   background: color-mix(in srgb, var(--primary) 12%, transparent);
 }
 
@@ -2146,3 +2157,20 @@ mark {
    the same icon filled in; the drawing sets fill="none" on its own shapes. */
 .icon-filled [fill="none"],
 .icon-filled [fill="none"] * { fill: currentColor; }
+
+/* The row that Enter acts on: in the move dialog, the command palette, menus and
+   drop-down lists (Selkeä, Lists: accent fill and an outline, never grey alone).
+   The outline mixes in the text colour: the accent at 55 % stayed under 3:1 in
+   most themes. Text is one colour on the fill, so the small print stays readable. */
+.row-target,
+[role="menu"] [data-highlighted],
+[role="option"][data-highlighted] {
+  background: color-mix(in srgb, var(--accent) 26%, transparent) !important;
+  color: var(--text) !important;
+  outline: 1px solid color-mix(in srgb, var(--accent) 70%, var(--text)) !important;
+  outline-offset: -1px !important;
+}
+
+.row-target .text-muted-foreground,
+[role="menu"] [data-highlighted] .text-muted-foreground,
+[role="option"][data-highlighted] .text-muted-foreground { color: inherit !important; }

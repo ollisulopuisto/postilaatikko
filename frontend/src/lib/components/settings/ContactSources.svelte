@@ -179,8 +179,8 @@
                 <div class="text-xs text-muted-foreground flex items-center gap-1.5">
                   <span class="capitalize">{source.type}</span>
                   {#if source.account_id}
-                    <span class="text-muted-foreground/50">·</span>
-                    <span class="text-muted-foreground/80">{$_('contactSource.linked')}</span>
+                    <span class="text-muted-foreground">·</span>
+                    <span class="text-muted-foreground">{$_('contactSource.linked')}</span>
                   {/if}
                 </div>
               </div>

@@ -111,6 +111,14 @@ export const LIST_MOVE_TO = (e: KeyboardEvent): boolean =>
 export const LIST_COPY_TO = (e: KeyboardEvent): boolean =>
   altOnly(e) && e.key === 'c'
 
+// Next / previous account in the move and copy dialog — Mod+D / Mod+Shift+D
+// (owner 2027-01-01). The same keys belong to the list, which a dialog keeps out.
+export const PICKER_NEXT_ACCOUNT = (e: KeyboardEvent): boolean =>
+  ctrlOrMeta(e) && !e.shiftKey && e.key.toLowerCase() === 'd'
+
+export const PICKER_PREV_ACCOUNT = (e: KeyboardEvent): boolean =>
+  ctrlOrMeta(e) && e.shiftKey && e.key.toLowerCase() === 'd'
+
 // A symbol is identified by its produced character, not the physical key.
 // On Finnish macOS Option+3 produces #; on other platforms AltGr may also
 // report Ctrl+Alt. Ordinary Ctrl+Alt combinations remain reserved.
@@ -171,6 +179,8 @@ export const KEY = {
   SIDEBAR_LAST,
   LIST_MOVE_TO,
   LIST_COPY_TO,
+  PICKER_NEXT_ACCOUNT,
+  PICKER_PREV_ACCOUNT,
   SHORTCUTS_HELP,
   COMMAND_PALETTE,
   LIST_TOGGLE_READ,

@@ -4,6 +4,9 @@
 
 - "Move to folder": the folder that Enter moves to has the accent colour and an outline, so it is plain to see. The row under the mouse is only grey.
 - "Move to folder": after a search, Enter moves to the first folder that matches. Before, it could move to that folder's parent, which is listed only to show where the match is.
+- "Move to folder" and "Copy to folder": ⌘D (Ctrl+D) goes through the accounts, and ⌘⇧D goes back.
+- Windows, dialogs and menus are easier to read: links, warnings, hint texts in search fields, close buttons and arrows reach Selkeä's contrast limits in every theme. In menus, drop-down lists and the command palette, the row that Enter acts on has the accent colour and an outline.
+- With a dark theme and a light writing area, the text you write is dark again. It was as light as the paper.
 
 ## Postilaatikko 2027.01.01.1
 

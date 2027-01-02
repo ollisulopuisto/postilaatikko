@@ -22,10 +22,11 @@ test('the folder that mail is about to move to is plain to see',{skip:!browserMo
       window.moved=[]
       const folder=(id,name,path,type='folder',children=[])=>({folder:{id,accountId:'demo',name,path,type,unreadCount:0,totalCount:1},children})
       const folders=[folder('inbox','Inbox','inbox','inbox'),folder('misc','misc','misc','folder',[folder('bisnes','bisnes','misc/bisnes')]),folder('home','perhe','perhe','folder',[folder('b1','bisnes-auto','perhe/bisnes-auto'),folder('b2','bisnes-koti','perhe/bisnes-koti')])]
-      const data={GetAppInfo:{version:'2026.11.22.1'},GetLastSeenWhatsNewVersion:'2026.11.22.1',GetWindowDecorationStatus:{effective_mode:'native'},IsReady:true,GetThemeMode:'dark',GetLanguage:'en',GetMessageListDensity:'standard',GetUnifiedFolderCount:1,GetMarkAsReadDelay:-1,GetFolderTree:folders,GetFolders:folders.map(t=>t.folder),
-        GetAccounts:[{id:'demo',name:'Demo',email:'demo@example.test',type:'imap',enabled:true}],
+      const data={GetAppInfo:{version:'2026.11.22.1'},GetLastSeenWhatsNewVersion:'2026.11.22.1',GetWindowDecorationStatus:{effective_mode:'native'},IsReady:true,GetThemeMode:'dark',GetLanguage:'en',GetMessageListDensity:'standard',GetUnifiedFolderCount:1,GetMarkAsReadDelay:-1,GetFolders:folders.map(t=>t.folder),
+        GetAccounts:['demo','other'].map(id=>({id,name:id,email:`${id}@example.test`,type:'imap',enabled:true})),
         GetUIState:{selectedAccountId:'unified',selectedFolderId:'inbox',selectedFolderName:'Inbox',selectedFolderType:'inbox'}}
       const own={
+        GetFolderTree:id=>id==='demo'?folders:[{folder:{id:'o1',accountId:'other',name:'Bills',path:'bills',type:'folder',unreadCount:0,totalCount:1},children:[]}],
         GetUnifiedFolderConversations:()=>[{threadId:'t-m1',accountId:'demo',folderId:'inbox',subject:'Subject m1',snippet:'Fixture',latestDate:'2026-11-20T12:00:00Z',messageCount:1,unreadCount:1,participants:[{name:'Fixture sender',email:'fixture@example.test'}],messageIds:['m1']}],
         ResolveMailActionTarget:target=>target.messages.map(ref=>ref.messageId),
         MoveToFolderWithUndo:(...args)=>{window.moved.push(args);return {operationId:'op'}},MoveFromFolderWithUndo:(...args)=>{window.moved.push(args);return {operationId:'op'}},
@@ -37,6 +38,14 @@ test('the folder that mail is about to move to is plain to see',{skip:!browserMo
     const row=page.locator('[data-conversation-row]').first();await row.waitFor({timeout:30000})
     await row.click({button:'right'});await page.getByRole('menuitem').filter({hasText:/^\s*Move to folder/i}).click()
     const dialog=page.getByRole('dialog');await dialog.locator('[data-folder-id="misc"]').waitFor()
+    // Cmd/Ctrl+D goes through the accounts, and the mail list behind stays as it is.
+    const accounts=()=>dialog.locator('[data-account-heading]').evaluateAll(all=>all.map(e=>e.dataset.accountHeading).join())
+    const view=()=>page.locator('[data-list-view-bar] [aria-pressed=true]').evaluateAll(all=>all.map(e=>e.textContent.trim()).join())
+    const viewBefore=await view();assert.notEqual(viewBefore,'')
+    assert.equal(await accounts(),'demo,other')
+    for(const [key,shown] of [['Control+d','demo'],['Control+d','other'],['Control+d','demo,other'],['Control+Shift+d','other'],['Control+Shift+d','demo'],['Control+Shift+d','demo,other']]){await page.keyboard.press(key);assert.equal(await accounts(),shown,key)}
+    assert.equal(await view(),viewBefore,'the list behind the dialog did not change')
+    assert.ok(await dialog.getByRole('searchbox').evaluate(e=>e===document.activeElement),'typing goes on in the search field')
     await dialog.getByRole('searchbox').fill('bis');await dialog.locator('[data-folder-id="b2"]').waitFor()
     await dialog.locator('[data-folder-id="b1"]').hover();await page.addStyleTag({content:'*{transition:none!important;animation:none!important}'})
     const target=()=>dialog.locator('[aria-selected=true]').evaluateAll(all=>all.map(o=>o.closest('[data-folder-id]').dataset.folderId))
@@ -52,11 +61,11 @@ test('the folder that mail is about to move to is plain to see',{skip:!browserMo
         document.documentElement.dataset.theme=theme
         const row=document.querySelector('[role=dialog] [aria-selected=true]').closest('[data-folder-id]'),hovered=document.querySelector('[role=dialog] [data-folder-id="b1"]')
         const list=behind(row.parentElement),fill=behind(row),s=getComputedStyle(row)
-        const edge=parseFloat(s.borderLeftWidth)>=1&&s.borderLeftStyle!=='none'?paint([...fill,s.borderLeftColor]):paint(list)
+        const edge=parseFloat(s.outlineWidth)>=1&&s.outlineStyle!=='none'?paint([...fill,s.outlineColor]):paint(list)
         const text=[...row.querySelectorAll('[role=option] > span, [role=option] > span > span')].map(e=>ratio(paint([...fill,getComputedStyle(e).color]),paint(fill)))
         const h=getComputedStyle(hovered)
         const hoverText=[...hovered.querySelectorAll('[role=option] > span, [role=option] > span > span')].map(e=>ratio(paint([...behind(hovered),getComputedStyle(e).color]),paint(behind(hovered))))
-        return {theme,edge:ratio(edge,paint(list)),text:Math.min(...text),hoverText:Math.min(...hoverText),sameAsHover:paint(fill).join()===paint(behind(hovered)).join()&&s.borderLeftColor===h.borderLeftColor}
+        return {theme,edge:ratio(edge,paint(list)),text:Math.min(...text),hoverText:Math.min(...hoverText),sameAsHover:paint(fill).join()===paint(behind(hovered)).join()&&s.outlineStyle===h.outlineStyle}
       })
     },themes)
     assert.ok(themes.length>20,'the themes were found')

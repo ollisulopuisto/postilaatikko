@@ -16,7 +16,7 @@
     --text-on-accent-fill: hsl(220 23% 95%);   /* base */
     --surface-sunken: hsl(223 16% 83%);            /* surface0 #CCD0DA */
  /* text */
-    --text-secondary: hsl(233 13% 41%);     /* subtext1 #5C5F77 */
+    --text-secondary: hsl(233 13% 38%);  /* subtext1 #5C5F77, 41% did not reach 4.5:1 */
     --surface-hover: hsl(223 16% 83%);               /* surface0 */
     /* text */
     --danger: hsl(347 87% 44%);          /* red #D20F39 */

@@ -21,6 +21,5 @@
       </div>
 
 <style>
-  .filter-target-warning { color: #92400e; }
-  :global([data-theme="dark"]) .filter-target-warning { color: #fde68a; }
+  .filter-target-warning { color: var(--warning-text); }
 </style>

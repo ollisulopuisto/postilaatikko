@@ -1633,6 +1633,8 @@
       "toggleRead": "Toggle read / unread",
       "moveTo": "Move to folder…",
       "copyTo": "Copy to folder…",
+      "pickerNextAccount": "Next account (in the move and copy dialog)",
+      "pickerPrevAccount": "Previous account (in the move and copy dialog)",
       "scrollDown": "Scroll down",
       "scrollUp": "Scroll up",
       "threadFocus": "Focus mode for conversation",
