@@ -107,8 +107,12 @@ const MENU_DEBT = [
   'lists.delete',
 ]
 
+// Keys of one dialog's own control. The control is in the dialog and shows the
+// key; the menu bar is off while a dialog is open (docs/native-menus.md).
+const IN_DIALOG = ['picker.nextAccount', 'picker.prevAccount']
+
 test('every command has a menu entry, except the listed debt', () => {
   const missing = CORE_SHORTCUTS.filter(d => !d.menu).map(d => d.id)
-  assert.deepEqual(missing.filter(id => !MENU_DEBT.includes(id)), [], 'new command without a menu entry')
+  assert.deepEqual(missing.filter(id => !MENU_DEBT.includes(id) && !IN_DIALOG.includes(id)), [], 'new command without a menu entry')
   assert.deepEqual(MENU_DEBT.filter(id => !missing.includes(id)), [], 'remove from MENU_DEBT: it has a menu entry now')
 })

@@ -6,6 +6,8 @@
   import { folder, account } from '../../../../wailsjs/go/models'
   import { GetFolderTree } from '../../../../wailsjs/go/app/App'
   import { _ } from '$lib/i18n'
+  import { PICKER_NEXT_ACCOUNT, PICKER_PREV_ACCOUNT } from '$lib/keyboard/shortcuts'
+  import { formatShortcut } from '$lib/keyboard/format'
   import { filterFolders, type FolderChoice } from '$lib/sidebar/folderSearch'
   import { prioritizeSourceAccount } from './folderPickerOrder'
 
@@ -125,7 +127,18 @@
   function select(item: FolderChoice) { onSelect(item.id, item.name, item.accountId) }
   function toggleExpanded(item: FolderChoice) { expandedFolders[item.id] = !expandedFolders[item.id] }
 
+  function cycleAccount(step: number) {
+    const choices = ['all', ...orderedAccounts.map(item => item.id)]
+    selectedAccountId = choices[(choices.indexOf(selectedAccountId) + step + choices.length) % choices.length]
+    searchInput?.focus()
+  }
+
   function handleKeydown(event: KeyboardEvent) {
+    if (open && active && (PICKER_NEXT_ACCOUNT(event) || PICKER_PREV_ACCOUNT(event))) {
+      event.preventDefault(); event.stopPropagation()
+      if (accounts.length > 1) cycleAccount(PICKER_NEXT_ACCOUNT(event) ? 1 : -1)
+      return
+    }
     if (!open || !active || event.altKey || event.metaKey || event.ctrlKey) return
     const target = event.target as HTMLElement | null
     if (target !== searchInput && (!target || !listEl?.contains(target))) return
@@ -165,7 +178,7 @@
       placeholder={$_('contextMenu.searchFolders')} class="h-10 w-full rounded-md border border-input bg-background px-3 text-sm" />
     {#if accounts.length > 1}
       <Select.Root value={selectedAccountId} onValueChange={(value) => { if (value) selectedAccountId = value }}>
-        <Select.Trigger><Select.Value>{selectedAccountId === 'all' ? $_('search.allAccounts') : accounts.find(item => item.id === selectedAccountId)?.name}</Select.Value></Select.Trigger>
+        <Select.Trigger><Select.Value>{selectedAccountId === 'all' ? $_('search.allAccounts') : accounts.find(item => item.id === selectedAccountId)?.name}</Select.Value><kbd class="ml-auto mr-2 font-sans text-xs text-muted-foreground">{formatShortcut('picker.nextAccount')}</kbd></Select.Trigger>
         <Select.Content>
           <Select.Item value="all" label={$_('search.allAccounts')} />
           {#each orderedAccounts as item (item.id)}<Select.Item value={item.id} label={item.name || item.email} />{/each}
@@ -188,7 +201,7 @@
             {@const hasChildren = row.node.children.length > 0}
             {@const isTarget = displayFolders[focusedIndex]?.id === item.id}
             <!-- Selkeä, Lists: the selected row has the accent's fill and outline, the hovered one only grey. -->
-            <div class="group flex items-center pr-2 rounded-md border {isTarget ? 'folder-target' : 'border-transparent hover:bg-[var(--surface-hover)] hover:border-border'}" style={`padding-left: ${12 + (row.depth || 0) * 20}px`} data-folder-id={item.id}>
+            <div class="group flex items-center pr-2 rounded-md border {isTarget ? 'row-target border-transparent' : 'border-transparent hover:bg-[var(--surface-hover)] hover:border-border'}" style={`padding-left: ${12 + (row.depth || 0) * 20}px`} data-folder-id={item.id}>
               {#if hasChildren}
                 <button type="button" class="h-8 w-7 shrink-0 grid place-items-center text-muted-foreground hover:text-foreground" aria-label={$_(expandedFolders[item.id] || searchQuery.trim() ? 'search.collapseFolder' : 'search.expandFolder')} aria-expanded={!!(expandedFolders[item.id] || searchQuery.trim())} onclick={() => toggleExpanded(item)}>
                   <Icon icon={expandedFolders[item.id] || searchQuery.trim() ? 'lucide:chevron-down' : 'lucide:chevron-right'} class="w-4 h-4" />
@@ -212,10 +225,3 @@
     <Dialog.Footer><Button variant="outline" onclick={() => (open = false)}>{$_('common.cancel')}</Button></Dialog.Footer>
   </Dialog.Content>
 </Dialog.Root>
-
-<style>
-  .folder-target {
-    background: color-mix(in srgb, var(--accent) 26%, transparent);
-    border-color: color-mix(in srgb, var(--accent) 70%, var(--foreground));
-  }
-</style>

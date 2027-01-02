@@ -13,7 +13,7 @@
     --accent: hsl(14 82% 52%);                 /* $orange #E95420 — Ubuntu brand */
     --text-on-accent-fill: hsl(0 0% 100%);       /* $white */
     --surface-sunken: hsl(0 0% 92%);                 /* $menu_selected_color (darken bg 6%) */
-    --text-secondary: hsl(0 0% 53%);          /* $ash #878787 */
+    --text-secondary: hsl(0 0% 41%);  /* $ash #878787, 53% did not reach 4.5:1 */
     --surface-hover: hsl(0 0% 92%);
     --danger: hsl(354 80% 43%);            /* $red #C7162B */
     --text-on-danger: hsl(0 0% 100%);
@@ -49,7 +49,7 @@
     --accent: hsl(14 82% 52%);                 /* $orange #E95420 */
     --text-on-accent-fill: hsl(0 0% 100%);
     --surface-sunken: hsl(0 0% 24%);                 /* $inkstone #3D3D3D — elevated panels */
-    --text-secondary: hsl(0 0% 53%);          /* $ash #878787 */
+    --text-secondary: hsl(0 0% 66%);  /* $ash #878787, 53% did not reach 4.5:1 */
     --surface-hover: hsl(0 0% 24%);
     --danger: hsl(354 80% 33%);            /* darken($red, 10%) */
     --text-on-danger: hsl(0 0% 100%);

@@ -39,6 +39,8 @@ const BY_DESIGN = {
   'mail|Enter': 'sidebar focus toggles the item, list focus opens the message',
   'mail|Space': 'sidebar focus toggles the item, list focus ticks the checkbox',
   'mail|Mod+a': 'viewer focus selects text, list focus selects messages',
+  'mail|Mod+d': 'an open move or copy dialog takes it for its accounts, else the list cycles its views',
+  'mail|Mod+Shift+d': 'an open move or copy dialog takes it for its accounts, else the list switches grouping',
   'mail|Shift+f': 'one key: message focus when a message is focused, else thread focus',
 }
 

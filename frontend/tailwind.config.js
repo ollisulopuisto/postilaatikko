@@ -33,6 +33,12 @@ export default {
         starred: '#eab308',
         archived: '#6b7280',
       },
+      // Accent and red as text: the darker (light themes) or lighter step that
+      // reaches 4.5:1. The colours above are for outlines and large shapes.
+      textColor: {
+        primary: { DEFAULT: token('--accent-text'), foreground: token('--text-on-accent-fill') },
+        destructive: { DEFAULT: token('--danger-text'), foreground: token('--text-on-danger') },
+      },
       backgroundColor: { primary: { DEFAULT: token('--accent-fill'), foreground: token('--text-on-accent-fill') } },
       // Selkeä scales (step 2): corners and shadows are tokens from
       // src/themes/selkea-tokens-vars.css. sm/md keep today's sizes; lg grows

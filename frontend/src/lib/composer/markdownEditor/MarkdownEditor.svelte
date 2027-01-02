@@ -134,7 +134,7 @@
     border-radius: 4px;
     padding: 0 3px;
   }
-  .markdown-editor :global(.cm-md-link) { color: var(--accent); text-decoration: underline; }
+  .markdown-editor :global(.cm-md-link) { color: var(--accent-text); text-decoration: underline; }
   .markdown-editor :global(.cm-md-quote) {
     border-left: 3px solid var(--border);
     padding-left: 10px;

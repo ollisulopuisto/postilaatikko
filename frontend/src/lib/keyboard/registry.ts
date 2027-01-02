@@ -265,6 +265,8 @@ export const CORE_SHORTCUTS: ShortcutDef[] = [
   { id: 'mail.toggleRead', icon: 'lucide:refresh-cw', label: 'shortcuts.action.toggleRead', group: 'messageActions', combos: ['m'], panes: MAIL, predicates: [KEY.LIST_TOGGLE_READ], dispatch: true },
   { id: 'mail.moveTo', icon: 'lucide:folder-input', label: 'shortcuts.action.moveTo', group: 'messageActions', combos: ['v', 'Alt+m'], panes: MAIL, predicates: [KEY.LIST_MOVE_TO], dispatch: true, legacy: ['Alt+m'] },
   { id: 'mail.copyTo', icon: 'lucide:copy', label: 'shortcuts.action.copyTo', group: 'messageActions', combos: ['Alt+c'], panes: MAIL, predicates: [KEY.LIST_COPY_TO] },
+  { id: 'picker.nextAccount', label: 'shortcuts.action.pickerNextAccount', group: 'messageActions', combos: ['Mod+d'], panes: MAIL, predicates: [KEY.PICKER_NEXT_ACCOUNT] },
+  { id: 'picker.prevAccount', label: 'shortcuts.action.pickerPrevAccount', group: 'messageActions', combos: ['Mod+Shift+d'], panes: MAIL, predicates: [KEY.PICKER_PREV_ACCOUNT] },
 
   // Conversation viewer (viewer focused)
   { id: 'viewer.scrollDown', label: 'shortcuts.action.scrollDown', group: 'viewer', combos: ['ArrowDown', 'j'], panes: MAIL, predicates: [KEY.LIST_NEXT] },

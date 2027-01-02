@@ -81,7 +81,7 @@
             {$_('updates.later')}
           </button>
           <button
-            class="ml-auto px-1 py-1.5 text-[11px] text-muted-foreground/80 transition-colors hover:text-foreground"
+            class="ml-auto px-1 py-1.5 text-[11px] text-muted-foreground transition-colors hover:text-foreground"
             onclick={skipRelease}
           >
             {$_('updates.skipVersion')}

@@ -101,6 +101,8 @@ On macOS, `⌘` works wherever `Ctrl` is listed below, unless macOS reserves the
 | `m` | Toggle read / unread |
 | `v` / `Alt+M` (macOS `⌥M`) | Move to folder… |
 | `Alt+C` (macOS `⌥C`) | Copy to folder… |
+| `Ctrl+D` (macOS `⌘D`) | Next account (in the move and copy dialog) |
+| `Ctrl+Shift+D` (macOS `⌘⇧D`) | Previous account (in the move and copy dialog) |
 
 ### Conversation viewer
 

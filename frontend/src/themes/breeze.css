@@ -13,7 +13,7 @@
     --accent: hsl(200 80% 58%);                /* Selection BackgroundNormal #3DAEE9 — Breeze blue */
     --text-on-accent-fill: hsl(0 0% 100%);       /* Selection ForegroundNormal */
     --surface-sunken: hsl(210 8% 90%);               /* Window BackgroundAlternate #E3E5E7 */
-    --text-secondary: hsl(210 11% 49%);       /* Window ForegroundInactive #707D8A */
+    --text-secondary: hsl(210 11% 40%);  /* Window ForegroundInactive #707D8A, 49% did not reach 4.5:1 */
     --surface-hover: hsl(210 8% 90%);
     --danger: hsl(354 67% 56%);            /* ForegroundNegative #DA4453 — KDE standard red */
     --text-on-danger: hsl(0 0% 100%);

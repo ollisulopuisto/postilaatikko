@@ -49,7 +49,7 @@
     --accent: hsl(208 100% 42%);           /* button.background #0078D4 — VS Code blue */
     --text-on-accent-fill: hsl(0 0% 100%);
     --surface-sunken: hsl(0 0% 19%);             /* dropdown.background #313131 */
-    --text-secondary: hsl(0 0% 53%);      /* activityBar.inactiveForeground #868686 */
+    --text-secondary: hsl(0 0% 60%);  /* activityBar.inactiveForeground #868686, 53% did not reach 4.5:1 */
     --surface-hover: hsl(0 0% 19%);
     --danger: hsl(3 92% 63%);          /* errorForeground #F85149 */
     --text-on-danger: hsl(0 0% 100%);

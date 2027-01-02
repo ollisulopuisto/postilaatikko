@@ -1633,6 +1633,8 @@
       "toggleRead": "Vaihda luettu / lukematon",
       "moveTo": "Siirrä kansioon…",
       "copyTo": "Kopioi kansioon…",
+      "pickerNextAccount": "Seuraava tili (siirto- ja kopiointi-ikkunassa)",
+      "pickerPrevAccount": "Edellinen tili (siirto- ja kopiointi-ikkunassa)",
       "scrollDown": "Vieritä alas",
       "scrollUp": "Vieritä ylös",
       "threadFocus": "Keskustelun keskitystila",
