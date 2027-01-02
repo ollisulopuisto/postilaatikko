@@ -65,7 +65,6 @@
     handleConversationSelect(item.threadId, item.folderId, item.accountId, item.subject)
     viewerRef?.revealMessage(item.messageId)
   }
-  let showUndoHistory = $state(false)
   import MessageList from './lib/components/list/MessageList.svelte'
   import ConversationViewer from './lib/components/viewer/ConversationViewer.svelte'
   import ComposerDock from './lib/components/composer/ComposerDock.svelte'
@@ -113,6 +112,7 @@
   import { isDialogGuardActive } from '$lib/stores/dialogGuard'
   import { windowWithKeys } from '$lib/stores/floatingWindow'
   import { dispatchExtensionShortcut } from '$lib/stores/extensionShortcuts.svelte'
+  import { undoHistory } from '$lib/stores/undoHistory.svelte'
   import { shortcutsOverlay, openShortcutsOverlay } from '$lib/stores/shortcutsOverlay.svelte'
   import { executeCommand, openCommandPalette, registerCommand } from '$lib/stores/commandPalette.svelte'
   import { contextPaneVisible as computeContextPaneVisible } from '$lib/contextPaneVisibility'
@@ -1264,6 +1264,7 @@
     registerCommand('app.preferences', () => sidebarRef?.openSettings())
     registerCommand('app.shortcuts', () => openShortcutsOverlay())
     registerCommand('app.about', () => { showAboutDialog = true })
+    registerCommand('app.history', () => { undoHistory.open = true })
     registerCommand('app.undo', () => handleGlobalUndo())
     registerCommand('app.quit', () => handleQuit())
     registerCommand('theme.toggle', () => {
@@ -1362,7 +1363,7 @@
     add('app.whatsNew', openWhatsNew)
     add('app.checkForUpdates', checkForUpdatesNow)
     add('edit.undo', handleGlobalUndo, mail)
-    add('edit.history', () => { showUndoHistory = true }, mail)
+    add('edit.history', () => { undoHistory.open = true }, mail)
     add('app.find', findInMessage, mail)
     add('app.close', () => closeWorkspaceTab(activeMailWorkspace), () => noComposer() && getActiveExtension()==='mail' && activeMailWorkspace !== 'primary')
     for (const id of ['mail.archive','mail.archiveAndMarkRead','mail.spam','mail.trash','mail.star','mail.markRead','mail.markUnread','mail.toggleRead','mail.deletePermanently','mail.moveTo','mail.copyTo','mail.createFilter','mail.readLater','mail.snooze','mail.reply','mail.replyAll','mail.forward'] as const) {
@@ -2777,6 +2778,7 @@
       </div>
     {/if}
     {#if getActiveExtension() === 'mail'}
+      <div style="--wails-draggable: no-drag"><button type="button" data-history-button class="flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" title={$_('undoHistory.title')} aria-label={$_('undoHistory.title')} aria-haspopup="dialog" onclick={() => { undoHistory.open = true }}><Icon icon="lucide:history" width="16" /></button></div>
       <div style="--wails-draggable: no-drag"><button type="button" class="flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-pressed={contextPaneAutoHide} title={contextPaneAutoHide ? $_('triage.keepContextVisible') : $_('triage.autoHideContext')} aria-label={contextPaneAutoHide ? $_('triage.keepContextVisible') : $_('triage.autoHideContext')} onclick={toggleContextPaneAutoHide}><Icon icon="lucide:pin" width="16" class={contextPaneAutoHide ? '' : 'icon-filled'} /></button></div>
     {/if}
   </div>
@@ -3016,7 +3018,7 @@
 {#if shortcutsOverlay.open}
   <ShortcutsDialog />
 {/if}
-<UndoHistoryPanel bind:open={showUndoHistory} />
+<UndoHistoryPanel bind:open={undoHistory.open} />
 {#if showSuggestedFilterDialog && filterSuggestion}
   <FilterDialog
     bind:open={showSuggestedFilterDialog}

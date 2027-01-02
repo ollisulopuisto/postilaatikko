@@ -94,17 +94,36 @@
     "keepContextVisible": "Pidä tämä sarake näkyvissä"
   },
   "undoHistory": {
-    "outcomeUnknown": "Tulos epäselvä · tarkista postilaatikko ennen uutta yritystä",
-    "title": "Kumoushistoria",
-    "description": "Viimeisimmät sähköpostitoiminnot, jotka voit vielä kumota. Cmd-Z Macissa (Ctrl-Z muilla alustoilla) kumoaa viimeisimmän sähköpostitoiminnon, kun et muokkaa viestiä kirjoittimessa.",
-    "loading": "Ladataan kumoushistoriaa…",
-    "empty": "Kumottavia toimintoja ei ole.",
-    "loadFailed": "Kumoushistoriaa ei voitu ladata.",
+    "title": "Historia",
+    "description": "Mitä sähköposteille on tehty. Toiminnon voi kumota 24 tunnin ajan. Lähetettyä tai pysyvästi poistettua viestiä ei saa takaisin, eikä niitä näytetä tässä.",
+    "loading": "Ladataan historiaa…",
+    "empty": "Sähköposteille ei ole vielä tehty mitään.",
+    "loadFailed": "Historiaa ei voitu ladata.",
     "retry": "Yritä uudelleen",
     "undo": "Kumoa",
     "minutesLeft": "Kumous käytettävissä vielä {count} min",
     "hoursLeft": "Kumous käytettävissä vielä {count} h",
-    "messages": "{count} viestiä"
+    "messages": "{count, plural, one {# viesti} other {# viestiä}}",
+    "emptyUndoable": "Kumottavaa ei ole.",
+    "filter": "Näytä",
+    "filterAll": "Kaikki",
+    "filterUndoable": "Kumottavissa",
+    "more": "+ {count} muuta",
+    "times": "{count} kertaa",
+    "status": {
+      "undone": "Kumottu",
+      "changed": "Muuttunut",
+      "expired": "Liian vanha",
+      "unknown": "Tulos epäselvä",
+      "unavailable": "Ei voi kumota"
+    },
+    "why": {
+      "undone": "Tämä toiminto on kumottu.",
+      "changed": "Viesti on muuttunut tämän jälkeen. Kumoa ensin uudemmat toiminnot.",
+      "expired": "Toiminnosta on yli 24 tuntia.",
+      "unknown": "Postipalvelin ei vahvistanut, mitä tapahtui. Tarkista, missä viesti on.",
+      "unavailable": "Tätä toimintoa ei voi perua."
+    }
   },
   "mailWindow": {
     "allMail": "Kaikki viestit",

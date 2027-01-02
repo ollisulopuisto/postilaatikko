@@ -115,7 +115,7 @@
         "shortcutId": "composer.redo"
       },
       {
-        "label": "Undo History…",
+        "label": "History…",
         "id": "edit.history",
         "labelKey": "undoHistory.title"
       },

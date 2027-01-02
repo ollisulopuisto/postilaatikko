@@ -47,6 +47,10 @@ type UndoHistoryEntry struct {
 	State         string    `json:"state"`
 	UndoState     string    `json:"undoState"`
 	UndoAvailable bool      `json:"undoAvailable"`
+	// Blocked is "changed" when the mail has changed since, so Undo would be refused.
+	Blocked     string                 `json:"blocked"`
+	Destination string                 `json:"destination"`
+	Mails       []v1.ActionHistoryMail `json:"mails"`
 }
 
 type undoFolderDiagnostics interface {
@@ -237,8 +241,10 @@ func (a *App) publishTriageUndoReconciliation(refs []v1.AffectedTriageRef) {
 	}
 }
 
-// GetUndoHistory returns at most 100 active mailbox operations, newest first.
-func (a *App) GetUndoHistory(limit int) []UndoHistoryEntry {
+// GetUndoHistory returns at most 100 mailbox operations, newest first. Through
+// the helper it has also those that can no longer be undone; the app's own stack
+// forgets them.
+func (a *App) GetUndoHistory(limit int) ([]UndoHistoryEntry, error) {
 	ctx := a.ctx
 	if ctx == nil {
 		ctx = context.Background()
@@ -248,7 +254,7 @@ func (a *App) GetUndoHistory(limit int) []UndoHistoryEntry {
 		log := logging.WithComponent("undo")
 		if serviceErr != nil {
 			log.Warn().Err(serviceErr).Msg("Could not read helper Undo history")
-			return []UndoHistoryEntry{}
+			return nil, serviceErr
 		}
 		if limit > 100 {
 			limit = 100
@@ -256,11 +262,11 @@ func (a *App) GetUndoHistory(limit int) []UndoHistoryEntry {
 		rows, err := service.undoHistory(ctx, limit)
 		if err != nil {
 			log.Warn().Err(err).Msg("Could not read helper Undo history")
-			return []UndoHistoryEntry{}
+			return nil, err
 		}
 		out := make([]UndoHistoryEntry, 0, len(rows))
 		for _, row := range rows {
-			if !row.UndoAvailable && row.UndoState != "outcome_unknown" {
+			if row.State == "processing" {
 				continue
 			}
 			out = append(out, UndoHistoryEntry{
@@ -273,12 +279,15 @@ func (a *App) GetUndoHistory(limit int) []UndoHistoryEntry {
 				State:         row.State,
 				UndoState:     row.UndoState,
 				UndoAvailable: row.UndoAvailable,
+				Blocked:       row.Blocked,
+				Destination:   row.Destination,
+				Mails:         row.Mails,
 			})
 		}
-		return out
+		return out, nil
 	}
 	if a.undoStack == nil {
-		return []UndoHistoryEntry{}
+		return []UndoHistoryEntry{}, nil
 	}
 	rows := a.undoStack.History(limit)
 	out := make([]UndoHistoryEntry, 0, len(rows))
@@ -293,7 +302,7 @@ func (a *App) GetUndoHistory(limit int) []UndoHistoryEntry {
 			UndoAvailable: true,
 		})
 	}
-	return out
+	return out, nil
 }
 
 func undoActionDescription(action v1.ActionKind) string {
