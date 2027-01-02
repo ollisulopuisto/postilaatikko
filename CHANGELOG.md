@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- New guide, "Getting started": one page on going through mail with the keyboard. It tells how T picks a mail so that you can archive or move it without opening it.
 - "Move to folder": the folder that Enter moves to has the accent colour and an outline, so it is plain to see. The row under the mouse is only grey.
 - "Move to folder": after a search, Enter moves to the first folder that matches. Before, it could move to that folder's parent, which is listed only to show where the match is.
 
